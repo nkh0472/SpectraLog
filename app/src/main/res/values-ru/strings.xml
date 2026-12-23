@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SpectraLog</string>
+    <string name="action_start">Старт</string>
+    <string name="action_stop">Стоп</string>
+    <string name="action_settings">Настройки</string>
+    <string name="action_files">Файлы</string>
+    <string name="action_done">Готово</string>
+    <string name="action_play">Воспроизвести</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_import">Импорт</string>
+    <string name="action_export">Экспорт</string>
+    <string name="action_export_wav">Экспорт WAV</string>
+
+    <string name="status_idle">Ожидание — нажмите «Старт»</string>
+    <string name="status_starting">Запуск…</string>
+    <string name="status_capturing">Запись · %1$s</string>
+    <string name="status_capturing_generic">Запись</string>
+    <string name="status_replaying">Анализ записанного файла</string>
+    <string name="status_replay_done">Анализ завершён</string>
+    <string name="status_error">Ошибка</string>
+    <string name="status_permission_required">Для записи требуется разрешение на микрофон</string>
+    <string name="status_source_fallback">%1$s недоступен — используется микрофон по умолчанию</string>
+    <string name="error_audio_start">Аудиоустройство не запустилось</string>
+    <string name="error_capture">Ошибка записи: %1$s</string>
+    <string name="error_replay">Ошибка воспроизведения: %1$s</string>
+    <string name="hint_gestures">Спектр: один палец — просмотр частоты · два пальца: по горизонтали масштаб/сдвиг частоты, по вертикали масштаб/сдвиг дБ · двойное касание — сброс\nВодопад: вертикальный щипок двумя пальцами = время истории · перетащите разделитель = высота</string>
+    <string name="spectrum_label">Спектр частот</string>
+    <string name="waterfall_label">История водопада</string>
+    <string name="scope_label">Осциллограмма</string>
+    <string name="waterfall_time_gesture">Временной диапазон истории водопада</string>
+    <string name="divider_gesture">Перетащите, чтобы изменить высоту водопада</string>
+
+    <string name="footer_params">%1$.1f kHz · FFT %2$d · %3$s · %4$.1f Hz/bin</string>
+    <string name="footer_level">RMS %1$.1f dBFS · Пик %2$.1f dBFS · %3$.0f Hz: %4$.1f dB</string>
+    <string name="footer_inspect">%1$.0f Hz: %2$.1f dB</string>
+
+    <string name="title_settings">Настройки</string>
+    <string name="section_audio">Вход аудио</string>
+    <string name="section_analysis">Преобразование</string>
+    <string name="section_display">Отображение</string>
+    <string name="section_recording">Запись</string>
+    <string name="pref_source">Источник</string>
+    <string name="pref_sample_rate">Частота дискретизации</string>
+    <string name="pref_test_signal">Встроенный тестовый сигнал (1 кГц + гармоники)</string>
+    <string name="pref_fft_size">Размер FFT</string>
+    <string name="pref_window">Оконная функция</string>
+    <string name="pref_interval">Интервал преобразования</string>
+    <string name="pref_subtract_dc">Вычитать постоянную составляющую (среднее по кадру)</string>
+    <string name="pref_filter">Фильтр сигнала</string>
+    <string name="pref_log_scale">Логарифмическая ось частот</string>
+    <string name="pref_max_hold">Трасса максимального удержания</string>
+    <string name="pref_show_peaks">Маркеры пиков</string>
+    <string name="pref_show_harmonics">Маркеры гармоник на выбранной частоте</string>
+    <string name="pref_show_scope">Полоса осциллографа (временная область)</string>
+    <string name="pref_peak_count">Количество маркеров пиков</string>
+    <string name="pref_waterfall_size">Высота водопада</string>
+    <string name="pref_waterfall_time">Временной диапазон истории водопада</string>
+    <string name="pref_colormap">Палитра водопада</string>
+    <string name="pref_keep_screen_on">Не выключать экран</string>
+    <string name="pref_codec">Кодирование записи</string>
+    <string name="settings_restart_note">Изменения аудио, фильтра, преобразования и режима только записи вступают в силу после перезапуска записи. При возврате к анализатору активная запись перезапускается автоматически; изменения отображения и жестов применяются сразу.</string>
+
+    <string name="source_default">По умолчанию</string>
+    <string name="source_microphone">Микрофон</string>
+    <string name="source_voice_recognition">Распознавание речи</string>
+    <string name="source_voice_communication">Голосовая связь</string>
+    <string name="source_unprocessed">Без обработки</string>
+    <string name="source_camcorder">Видеокамера</string>
+    <string name="source_test_signal">Тестовый сигнал</string>
+
+    <string name="window_von_hann">von Hann</string>
+    <string name="window_hamming">Хэмминга</string>
+    <string name="window_blackman">Блэкмана</string>
+    <string name="window_blackman_harris">Блэкмана–Харриса</string>
+    <string name="window_flat_top">Плоская вершина</string>
+    <string name="window_rectangular">Прямоугольное</string>
+    <string name="window_triangular">Треугольное</string>
+    <string name="window_welch">Welch</string>
+    <string name="window_cosine">Косинус</string>
+
+    <string name="colormap_inferno">Inferno</string>
+    <string name="colormap_viridis">Viridis</string>
+    <string name="colormap_gray">Оттенки серого</string>
+    <string name="colormap_magma">Magma</string>
+    <string name="colormap_plasma">Plasma</string>
+    <string name="colormap_roseus">Roseus</string>
+    <string name="colormap_roseus_reversed">Roseus (обратная)</string>
+    <string name="codec_raw">PCM 16 бит · без сжатия</string>
+    <string name="codec_deflate">PCM 16 бит · Deflate</string>
+
+    <string name="filter_none">Выкл.</string>
+    <string name="filter_dc_block">Блокировка постоянной составляющей (5 Гц)</string>
+    <string name="filter_high_pass_20">Фильтр верхних частот 20 Гц</string>
+    <string name="filter_low_pass_12k">Фильтр нижних частот 12 кГц</string>
+    <string name="filter_speech_band">Речевой диапазон 300–3400 Гц</string>
+    <string name="filter_notch_50">Режекторный фильтр 50 Гц</string>
+    <string name="filter_notch_60">Режекторный фильтр 60 Гц</string>
+    <string name="filter_mains_50">Фильтр сетевого фона (50 Гц + гармоники)</string>
+    <string name="filter_mains_60">Фильтр сетевого фона (60 Гц + гармоники)</string>
+
+    <string name="waterfall_time_current">История %1$s</string>
+    <string name="time_seconds">%1$d с</string>
+    <string name="time_minutes">%1$.1f мин</string>
+    <string name="time_hours">%1$.1f ч</string>
+
+    <string name="files_title">Файлы</string>
+    <string name="files_empty">Записей пока нет. Нажмите «Старт» для записи или импортируйте файл WAV/SPLG.</string>
+    <string name="files_delete_confirm">Удалить %1$s?</string>
+    <string name="files_importing">Импорт…</string>
+    <string name="files_import_done">%1$s импортирован</string>
+    <string name="files_import_failed">Неподдерживаемый или повреждённый файл</string>
+    <string name="files_exporting">Экспорт…</string>
+    <string name="files_export_done">Экспорт завершён</string>
+    <string name="files_export_failed">Ошибка экспорта</string>
+
+    <string name="notification_channel">Запись</string>
+    <string name="notification_channel_desc">Постоянная служба захвата спектра</string>
+    <string name="notification_capturing">Запись и анализ аудио</string>
+
+    <string name="about_title">О программе SpectraLog</string>
+    <string name="about_button">О программе и лицензии</string>
+    <string name="about_message">SpectraLog 1.0.0\n\nАнализатор спектра звука и водопада в реальном времени. История водопада использует ограниченную 12-уровневую временную пирамиду (около 3 МиБ), поэтому при длительной записи память не растёт без ограничений.\n\nЛицензия: MIT + NO CLAUDE License (MITNC-1.0), авторские права nkh0472. MITNC — это source-available, а не одобренная OSI лицензия.\n\nСторонние компоненты: PFFFT 1.3.2 (в стиле BSD), sse2neon (MIT), JTransforms 3.1 (BSD-2-Clause), Apache Commons Math 3.5 (Apache-2.0), JLargeArrays 1.5 (BSD-2-Clause). JUnit используется только для тестов (EPL). Авторы цветовых карт: Viridis, Magma, Inferno и Plasma — CC0 (mpl-colormaps: Nathaniel J. Smith, Stefan van der Walt, для Viridis — Eric Firing); Roseus — MIT, Copyright (c) 2021 Myungchul Keum. Полные тексты — в LICENSE и NOTICE в исходном репозитории.</string>
+    <string name="action_black_screen">Чёрный экран</string>
+    <string name="action_help">Справка</string>
+    <string name="footer_loudness_lufs">Громкость I %1$s · S %2$s · M %3$s LUFS</string>
+    <string name="footer_loudness_rms">Громкость I %1$s · S %2$s · M %3$s dBFS RMS</string>
+    <string name="footer_loudness_none">Громкость —</string>
+    <string name="record_only_note">Включён режим только записи: спектр, водопад и осциллограмма скрыты для экономии батареи. Аудио и одна строка статистики CSV в секунду по-прежнему записываются.</string>
+    <string name="pref_show_loudness">Измеритель громкости (LUFS или RMS)</string>
+    <string name="pref_loudness_method">Метод громкости</string>
+    <string name="pref_cache_files">Файлов воспроизведения в кэше</string>
+    <string name="pref_record_only">Режим только записи (без отрисовки)</string>
+    <string name="cache_files_note">Декодированные файлы воспроизведения хранятся в кэше приложения, управляемом системой. Хранится только указанное число файлов; устаревшие временные файлы удаляются при запуске.</string>
+    <string name="window_metrics">Когерентное усиление %1$.3f · ENBW %2$.2f бина</string>
+    <string name="settings_help_note">Нажмите ?, чтобы увидеть краткую справку по параметру.</string>
+    <string name="help_source">Предустановка источника микрофона. DEFAULT следует системе; UNPROCESSED избегает обработки речи и лучше всего подходит для измерений, когда поддерживается; VOICE_RECOGNITION часто является наименее обработанным практичным запасным вариантом. Если источник не запускается, приложение переключается на DEFAULT.</string>
+    <string name="help_sample_rate">Отсчётов в секунду. 48 кГц — безопасное значение по умолчанию, охватывает до 24 кГц. Используйте 96 кГц только если микрофон действительно захватывает выше 24 кГц; 8–16 кГц достаточно для голоса и сетевого фона и экономит батарею.</string>
+    <string name="help_test_signal">Заменяет микрофон синтетическим тоном 1 кГц с гармониками и шумом низкого уровня. Полезно для проверки калибровки частоты, масштаба отображения и поведения экспорта файлов.</string>
+    <string name="help_fft_size">Отсчётов на одно FFT. Большие размеры дают более тонкие частотные бины (частота дискретизации, делённая на размер FFT), но более медленную реакцию и более длинное временное окно. 4096 при 48 кГц даёт 11,7 Гц на бин и около 85 мс; для разделения низкочастотного фона используйте 8192–16384, для переходных процессов — 1024–2048.</string>
+    <string name="help_window">Оконная функция, применяемая перед FFT. von Hann — лучший общий вариант (низкие утечки, ENBW 1,5 бина). Flat-top — для точной амплитуды, Blackman–Harris — для слабых побочных составляющих, Rectangular — для максимально резкого временного представления ценой больших утечек.</string>
+    <string name="help_interval">Как часто создаются новое FFT и строка водопада. 25 мс даёт 40 строк в секунду и плавную картинку. Более короткие интервалы расходуют CPU и батарею без улучшения частотного разрешения; более длинные экономят энергию и удлиняют видимую историю.</string>
+    <string name="help_subtract_dc">Перед взвешиванием окном вычитает среднее каждого кадра, подавляя DC-бин и дрейф очень низких частот. Для аудио оставляйте включённым; отключайте, только если сам DC-сдвиг является измеряемым сигналом.</string>
+    <string name="help_filter">Фильтр только для анализа, применяется до спектра и индикаторов уровня; записываемый PCM не фильтруется. Для общих задач — выключен. Пресеты сети подавляют основную частоту и гармоники режектором, а речевая полоса и ФНЧ уменьшают внеполосную энергию для более чистых пиков.</string>
+    <string name="help_log_scale">Логарифмическая частота даёт равную ширину октавы, что подходит для аудио и музыки. Линейная показывает одинаковое число Гц на пиксель, полезно для низких частот или проверки равномерно расположенных тонов.</string>
+    <string name="help_max_hold">Хранит максимальный уровень, виденный в каждом столбце отображения. Помогает находить прерывистые тоны и побочные составляющие, но статистически растёт со временем (около 7 дБ после 100 кадров шума). Дважды коснитесь спектра, чтобы сбросить.</string>
+    <string name="help_show_peaks">Отмечает самые сильные локальные максимумы с частотой, уточнённой параболой. Уточнение точно для чистых пиков с окнами типа Hann; для измерения амплитуды лучше подходит Flat-top.</string>
+    <string name="help_show_harmonics">Рисует пунктирные маркеры на 2×–8× от проверяемой частоты (коснитесь спектра, чтобы задать её). Полезно для выявления гармонических искажений, перегрузки и семейств сетевого фона.</string>
+    <string name="help_show_loudness">Показывает измеритель громкости в нижней строке на основе отфильтрованного анализируемого сигнала. LUFS следует ITU-R BS.1770-4 (K-взвешивание и стробирование); RMS — невзвешенный dBFS. Для монофонической синусоиды 1 кГц оба показывают одинаковое значение.</string>
+    <string name="help_loudness_method">LUFS — стандарт громкости вещания (K-взвешивание плюс абсолютное и относительное стробирование), подходит для сведения и проверки соответствия уровней. RMS — простое невзвешенное значение dBFS, удобно для быстрой проверки и сравнения уровней сигнала.</string>
+    <string name="help_show_scope">Добавляет синхронизированную полосу осциллограммы во временной области. Она показывает перегрузку, DC-сдвиг и форму огибающей, скрытые частотным отображением, за счёт дополнительной отрисовки.</string>
+    <string name="help_peak_count">Максимальное число подписей пиков. Больше подписей — больше деталей, но график может стать тесным; 0 скрывает их.</string>
+    <string name="help_waterfall_size">Доля экрана, которую занимает водопад. Также можно перетаскивать разделитель между спектром и водопадом; и настройка, и перетаскивание сохраняются.</string>
+    <string name="help_waterfall_time">Сколько прошедшего времени показывает водопад (от 5 с до 1 ч; это не визуальная высота). Сведите двумя пальцами вертикально на водопаде, чтобы изменить интервал времени, или используйте этот ползунок. История хранится в ограниченной временной пирамиде из 512 строк, старые детали агрегируются, поэтому смена интервала никогда не требует сброса.</string>
+    <string name="help_colormap">Цветовая карта водопада. Roseus и Roseus (обратная) — значения по умолчанию для тёмной и светлой темы; Viridis, Magma, Inferno и Plasma перцепционно равномерны; оттенки серого нейтральны. Предпросмотр выше показывает карту.</string>
+    <string name="help_keep_screen_on">Не даёт устройству засыпать, пока приложение видно. Запись продолжается в фоновом сервисе переднего плана; отключите, чтобы снизить расход экрана.</string>
+    <string name="help_record_only">Пропускает спектр, водопад, осциллограмму и обновление интерфейса на каждый кадр, но продолжает записывать SPLG и одну строку статистики CSV в секунду. Лучше всего для долгих записей с экономией батареи.</string>
+    <string name="help_codec">Raw сохраняет PCM16 без сжатия и работает быстрее всего. Deflate сохраняет тот же PCM16 без потерь в файле меньшего размера, когда сигнал хорошо сжимается; это стоит CPU, что важно при долгих записях.</string>
+    <string name="help_cache_files">Декодированные файлы воспроизведения (WAV, MP3, AAC и другие) хранятся в кэше приложения и переиспользуются, если у источника совпадают путь, размер и время изменения. Храните один файл, чтобы минимизировать занимаемое место; старые записи удаляются автоматически. Настройки хранилища Android могут очистить кэш в любой момент.</string>
+    <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
+    <string name="loudness_rms">RMS (невзвешенный dBFS)</string>
+</resources>

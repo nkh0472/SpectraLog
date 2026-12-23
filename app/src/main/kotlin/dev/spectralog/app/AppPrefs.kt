@@ -1,0 +1,169 @@
+package dev.spectralog.app
+
+import dev.spectralog.R
+
+import android.content.Context
+import android.media.MediaRecorder
+import android.os.Environment
+import dev.spectralog.core.dsp.FilterPreset
+import dev.spectralog.core.dsp.WindowFunction
+import dev.spectralog.core.format.SplgFormat
+import java.io.File
+
+enum class LoudnessMethod { LUFS, RMS }
+
+data class AnalysisConfig(
+    val sampleRate: Int = 48000,
+    val fftSize: Int = 4096,
+    val window: WindowFunction = WindowFunction.VON_HANN,
+    val intervalMs: Int = 25,
+    val source: Int = MediaRecorder.AudioSource.DEFAULT,
+    val subtractDc: Boolean = true,
+    val filter: FilterPreset = FilterPreset.NONE,
+    val useTestSignal: Boolean = false,
+    val logScale: Boolean = true,
+    val maxHold: Boolean = true,
+    val showPeaks: Boolean = true,
+    val showHarmonics: Boolean = false,
+    val showLoudness: Boolean = true,
+    val loudnessMethod: LoudnessMethod = LoudnessMethod.LUFS,
+    val maxPeaks: Int = 6,
+    val waterfallFraction: Float = 0.45f,
+    val waterfallTimeSeconds: Int = 30,
+    val colormap: Int = Colormap.ROSEUS,
+    val showScope: Boolean = false,
+    val codec: SplgFormat.Codec = SplgFormat.Codec.PCM16_RAW,
+    val keepScreenOn: Boolean = true,
+    val cacheFileLimit: Int = 1,
+    val recordOnly: Boolean = false,
+) {
+    /**
+     * Audio/FFT/recording settings require a new worker. Display-only settings
+     * (palette, waterfall geometry, scope, harmonics, max hold, axis style) can
+     * be applied live without splitting a long capture.
+     */
+    fun requiresRestart(other: AnalysisConfig): Boolean =
+        sampleRate != other.sampleRate ||
+            fftSize != other.fftSize ||
+            window != other.window ||
+            intervalMs != other.intervalMs ||
+            source != other.source ||
+            subtractDc != other.subtractDc ||
+            filter != other.filter ||
+            useTestSignal != other.useTestSignal ||
+            codec != other.codec ||
+            recordOnly != other.recordOnly
+}
+
+object AppPrefs {
+    private const val FILE = "analysis_prefs"
+
+    fun capturesDir(context: Context): File {
+        val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
+        return File(base, "captures").apply { mkdirs() }
+    }
+
+    /** Selectable microphone sources, best audio quality first. */
+    val sourceOptions: List<Int> = listOf(
+        MediaRecorder.AudioSource.UNPROCESSED,
+        MediaRecorder.AudioSource.VOICE_RECOGNITION,
+        MediaRecorder.AudioSource.DEFAULT,
+        MediaRecorder.AudioSource.MIC,
+        MediaRecorder.AudioSource.CAMCORDER,
+        MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+    )
+
+    fun sourceLabel(context: Context, source: Int): String = when (source) {
+        MediaRecorder.AudioSource.UNPROCESSED -> context.getString(R.string.source_unprocessed)
+        MediaRecorder.AudioSource.VOICE_RECOGNITION -> context.getString(R.string.source_voice_recognition)
+        MediaRecorder.AudioSource.MIC -> context.getString(R.string.source_microphone)
+        MediaRecorder.AudioSource.CAMCORDER -> context.getString(R.string.source_camcorder)
+        MediaRecorder.AudioSource.VOICE_COMMUNICATION -> context.getString(R.string.source_voice_communication)
+        else -> context.getString(R.string.source_default)
+    }
+
+    /** Number of decoded replay files kept in the system-managed app cache. */
+    val cacheFileOptions: List<Int> = listOf(1, 2, 4, 8)
+
+    fun load(context: Context): AnalysisConfig {
+        val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val defaults = AnalysisConfig()
+        val codec = runCatching {
+            SplgFormat.Codec.valueOf(p.getString("codec", defaults.codec.name)!!)
+        }.getOrDefault(defaults.codec)
+        val window = runCatching {
+            WindowFunction.valueOf(p.getString("window", defaults.window.name)!!)
+        }.getOrDefault(defaults.window)
+        val filter = runCatching {
+            FilterPreset.valueOf(p.getString("filter", defaults.filter.name)!!)
+        }.getOrDefault(defaults.filter)
+        val loudnessMethod = runCatching {
+            LoudnessMethod.valueOf(p.getString("loudnessMethod", defaults.loudnessMethod.name)!!)
+        }.getOrDefault(defaults.loudnessMethod)
+        val defaultColormap = if (UiTheme.isNight(context)) Colormap.ROSEUS else Colormap.ROSEUS_REVERSED
+        return AnalysisConfig(
+            sampleRate = p.getInt("sampleRate", defaults.sampleRate),
+            fftSize = p.getInt("fftSize", defaults.fftSize),
+            window = window,
+            intervalMs = p.getInt("intervalMs", defaults.intervalMs),
+            source = p.getInt("source", defaults.source),
+            subtractDc = p.getBoolean("subtractDc", defaults.subtractDc),
+            filter = filter,
+            useTestSignal = p.getBoolean("useTestSignal", defaults.useTestSignal),
+            logScale = p.getBoolean("logScale", defaults.logScale),
+            maxHold = p.getBoolean("maxHold", defaults.maxHold),
+            showPeaks = p.getBoolean("showPeaks", defaults.showPeaks),
+            showHarmonics = p.getBoolean("showHarmonics", defaults.showHarmonics),
+            showLoudness = p.getBoolean("showLoudness", defaults.showLoudness),
+            loudnessMethod = loudnessMethod,
+            maxPeaks = p.getInt("maxPeaks", defaults.maxPeaks),
+            waterfallFraction = p.getFloat("waterfallFraction", defaults.waterfallFraction),
+            waterfallTimeSeconds = p.getInt("waterfallTimeSeconds", defaults.waterfallTimeSeconds),
+            colormap = p.getInt("colormap", defaultColormap),
+            showScope = p.getBoolean("showScope", defaults.showScope),
+            codec = codec,
+            keepScreenOn = p.getBoolean("keepScreenOn", defaults.keepScreenOn),
+            cacheFileLimit = p.getInt("cacheFileLimit", defaults.cacheFileLimit),
+            recordOnly = p.getBoolean("recordOnly", defaults.recordOnly),
+        ).let { cfg ->
+            cfg.copy(
+                sampleRate = cfg.sampleRate.coerceIn(8000, 192000),
+                fftSize = cfg.fftSize.coerceIn(256, 32768),
+                intervalMs = cfg.intervalMs.coerceIn(10, 500),
+                maxPeaks = cfg.maxPeaks.coerceIn(0, 12),
+                waterfallFraction = cfg.waterfallFraction.coerceIn(0.2f, 0.7f),
+                waterfallTimeSeconds = cfg.waterfallTimeSeconds.coerceIn(5, 3600),
+                colormap = if (cfg.colormap in Colormap.all) cfg.colormap else defaultColormap,
+                cacheFileLimit = if (cfg.cacheFileLimit in cacheFileOptions) cfg.cacheFileLimit else 1,
+            )
+        }
+    }
+
+    fun save(context: Context, cfg: AnalysisConfig) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putInt("sampleRate", cfg.sampleRate)
+            .putInt("fftSize", cfg.fftSize)
+            .putString("window", cfg.window.name)
+            .putInt("intervalMs", cfg.intervalMs)
+            .putInt("source", cfg.source)
+            .putBoolean("subtractDc", cfg.subtractDc)
+            .putString("filter", cfg.filter.name)
+            .putBoolean("useTestSignal", cfg.useTestSignal)
+            .putBoolean("logScale", cfg.logScale)
+            .putBoolean("maxHold", cfg.maxHold)
+            .putBoolean("showPeaks", cfg.showPeaks)
+            .putBoolean("showHarmonics", cfg.showHarmonics)
+            .putBoolean("showLoudness", cfg.showLoudness)
+            .putString("loudnessMethod", cfg.loudnessMethod.name)
+            .putInt("maxPeaks", cfg.maxPeaks)
+            .putFloat("waterfallFraction", cfg.waterfallFraction)
+            .putInt("waterfallTimeSeconds", cfg.waterfallTimeSeconds)
+            .putInt("colormap", cfg.colormap)
+            .putBoolean("showScope", cfg.showScope)
+            .putString("codec", cfg.codec.name)
+            .putBoolean("keepScreenOn", cfg.keepScreenOn)
+            .putInt("cacheFileLimit", cfg.cacheFileLimit)
+            .putBoolean("recordOnly", cfg.recordOnly)
+            .apply()
+    }
+}

@@ -1,0 +1,194 @@
+SpectraLog
+Copyright (c) 2026 nkh0472
+
+This project is licensed under the MIT + NO CLAUDE License (MITNC-1.0,
+SPDX-License-Identifier: LicenseRef-MITNC-1.0; see the LICENSE file). MITNC-1.0
+is a source-available license derived from MIT: it grants MIT-style permissions
+to everyone except Anthropic, PBC and its affiliates, and includes an express
+opt-out from text and data mining (see Section 2 of LICENSE). It is not an
+OSI-approved open source license.
+
+This project includes or depends on the third-party software listed below. Each
+component remains under its own license; the notices here are provided for
+attribution. MITNC-1.0 applies only to original SpectraLog code; third-party
+licenses are not changed or superseded.
+
+================================================================================
+PFFFT v1.3.2 (vendored in vendor/pffft)
+================================================================================
+
+PFFFT ("Pretty Fast FFT") is used as the native FFT backend on Android through
+JNI. The vendored copy retains its upstream license file at
+vendor/pffft/LICENSE.txt, reproduced below verbatim.
+
+--------------------------------------------------------------------------------
+Copyright (c) 2020  Dario Mambro ( dario.mambro@gmail.com )
+Copyright (c) 2019  Hayati Ayguen ( h_ayguen@web.de )
+Copyright (c) 2013  Julien Pommier ( pommier@modartt.com )
+
+Copyright (c) 2004 the University Corporation for Atmospheric
+Research ("UCAR"). All rights reserved. Developed by NCAR's
+Computational and Information Systems Laboratory, UCAR,
+www.cisl.ucar.edu.
+
+Redistribution and use of the Software in source and binary forms,
+with or without modification, is permitted provided that the
+following conditions are met:
+
+- Neither the names of NCAR's Computational and Information Systems
+Laboratory, the University Corporation for Atmospheric Research,
+nor the names of its sponsors or contributors may be used to
+endorse or promote products derived from this Software without
+specific prior written permission.  
+
+- Redistributions of source code must retain the above copyright
+notices, this list of conditions, and the disclaimer below.
+
+- Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions, and the disclaimer below in the
+documentation and/or other materials provided with the
+distribution.
+
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING, BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE CONTRIBUTORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
+SOFTWARE.
+--------------------------------------------------------------------------------
+
+================================================================================
+sse2neon (vendored in vendor/pffft/src/sse2neon.h)
+================================================================================
+
+sse2neon is a header-only SSE-to-NEON translation layer distributed inside the
+vendored PFFFT sources. Its header file retains the following MIT license
+notice:
+
+  sse2neon is freely redistributable under the MIT License.
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+================================================================================
+JTransforms 3.1
+================================================================================
+
+Artifact: com.github.wendykierp:JTransforms:3.1 (Maven Central)
+Used as the JVM-side FFT engine (FftEngine / JTransformsFft) in the :core
+module, including as the fallback when the native PFFFT library is not
+available. The artifact's POM declares the BSD 2-Clause license; the text
+below is from the upstream JTransforms LICENSE file
+(https://github.com/wendykierp/JTransforms).
+
+  JTransforms
+  Copyright (c) 2007 onward, Piotr Wendykier
+  All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+
+  1. Redistributions of source code must retain the above copyright notice, this
+     list of conditions and the following disclaimer. 
+  2. Redistributions in binary form must reproduce the above copyright notice,
+     this list of conditions and the following disclaimer in the documentation
+     and/or other materials provided with the distribution.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+  ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+  WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+  DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+  ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+  (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+  LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+  ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+  SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+JTransforms declares two runtime dependencies, which are distributed with it:
+
+  * Apache Commons Math 3.5 (org.apache.commons:commons-math3:3.5)
+    Apache License 2.0 - https://www.apache.org/licenses/LICENSE-2.0
+  * JLargeArrays 1.5 (pl.edu.icm:JLargeArrays:1.5)
+    BSD 2-Clause License (declared in its Maven POM; ICM UW)
+
+  (The JTransforms POM lists the licenses; full license texts for these
+  transitive dependencies ship with their respective Maven artifacts.)
+
+================================================================================
+Colormap data
+================================================================================
+
+The 256-entry RGB colormap tables in
+app/src/main/kotlin/dev/spectralog/app/ColormapData.kt include the following
+third-party colormaps:
+
+  * Viridis, Magma, Inferno and Plasma
+    License: CC0 1.0 Universal (public domain dedication)
+    Source: mpl-colormaps by Nathaniel J. Smith, Stefan van der Walt, and
+    (for Viridis) Eric Firing - https://github.com/BIDS/mpl-colormaps
+    License text: https://creativecommons.org/publicdomain/zero/1.0/
+    To the extent possible under law, the authors have waived all copyright
+    and related or neighboring rights to these colormaps.
+
+  * Roseus and Roseus (reversed)
+    License: MIT License
+    Copyright (c) 2021 Myungchul Keum
+    Source: https://github.com/dofuuz/roseus
+
+    MIT License text for Roseus:
+
+    Copyright (c) 2021 Myungchul Keum
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the "Software"),
+    to deal in the Software without restriction, including without limitation
+    the rights to use, copy, modify, merge, publish, distribute, sublicense,
+    and/or sell copies of the Software, and to permit persons to whom the
+    Software is furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+    DEALINGS IN THE SOFTWARE.
+
+================================================================================
+JUnit 4.13.2
+================================================================================
+
+Test-only dependency (JUnit 4, Eclipse Public License 1.0). It is not part of
+the shipped application.
+
+================================================================================
+AndroidX
+================================================================================
+
+The project enables android.useAndroidX=true and no AndroidX library was a
+direct dependency at the time of writing. If AndroidX libraries are added to
+the :app module, they are licensed under the Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0) and retain their own copyright
+notices.

@@ -1,0 +1,491 @@
+package dev.spectralog.app
+
+import dev.spectralog.R
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Spinner
+import android.widget.Switch
+import android.widget.TextView
+import dev.spectralog.core.dsp.FilterPreset
+import dev.spectralog.core.dsp.WindowFunction
+import dev.spectralog.core.format.SplgFormat
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.roundToInt
+
+/**
+ * Analysis, display and recording preferences. Values are persisted immediately;
+ * audio/FFT changes take effect when capture is restarted (MainActivity restarts
+ * an active capture when returning from this screen).
+ */
+class SettingsActivity : Activity() {
+    private var cfg = AnalysisConfig()
+    private var loading = true
+    private var windowPreview: WindowPreviewView? = null
+    private var windowMetrics: TextView? = null
+    private var colormapPreview: ColormapPreviewView? = null
+    private val helpMap: Map<Int, Int> = mapOf(
+        R.string.pref_source to R.string.help_source,
+        R.string.pref_sample_rate to R.string.help_sample_rate,
+        R.string.pref_test_signal to R.string.help_test_signal,
+        R.string.pref_fft_size to R.string.help_fft_size,
+        R.string.pref_window to R.string.help_window,
+        R.string.pref_interval to R.string.help_interval,
+        R.string.pref_subtract_dc to R.string.help_subtract_dc,
+        R.string.pref_filter to R.string.help_filter,
+        R.string.pref_log_scale to R.string.help_log_scale,
+        R.string.pref_max_hold to R.string.help_max_hold,
+        R.string.pref_show_peaks to R.string.help_show_peaks,
+        R.string.pref_show_harmonics to R.string.help_show_harmonics,
+        R.string.pref_show_loudness to R.string.help_show_loudness,
+        R.string.pref_loudness_method to R.string.help_loudness_method,
+        R.string.pref_show_scope to R.string.help_show_scope,
+        R.string.pref_peak_count to R.string.help_peak_count,
+        R.string.pref_waterfall_size to R.string.help_waterfall_size,
+        R.string.pref_waterfall_time to R.string.help_waterfall_time,
+        R.string.pref_colormap to R.string.help_colormap,
+        R.string.pref_keep_screen_on to R.string.help_keep_screen_on,
+        R.string.pref_record_only to R.string.help_record_only,
+        R.string.pref_codec to R.string.help_codec,
+        R.string.pref_cache_files to R.string.help_cache_files,
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        cfg = AppPrefs.load(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(color(R.color.bg))
+        }
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(8), dp(8))
+        }
+        toolbar.addView(TextView(this).apply {
+            text = getString(R.string.title_settings)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        toolbar.addView(Button(this).apply {
+            text = getString(R.string.action_done)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = null
+            stateListAnimator = null
+            setOnClickListener { finish() }
+        })
+        root.addView(toolbar)
+
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, dp(14), dp(20))
+        }
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        list.addView(TextView(this).apply {
+            text = getString(R.string.settings_help_note)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(8), 0, 0)
+        })
+
+        section(list, R.string.section_audio)
+        val sources = AppPrefs.sourceOptions
+        spinner(
+            list,
+            R.string.pref_source,
+            sources.map { AppPrefs.sourceLabel(this, it) },
+            sources.indexOf(cfg.source).coerceAtLeast(0),
+        ) { index -> update { it.copy(source = sources[index]) } }
+        val rates = listOf(8000, 16000, 44100, 48000, 96000)
+        spinner(
+            list,
+            R.string.pref_sample_rate,
+            rates.map { "$it Hz" },
+            rates.indexOf(cfg.sampleRate).coerceAtLeast(0),
+        ) { index -> update { it.copy(sampleRate = rates[index]) } }
+        toggle(list, R.string.pref_test_signal, cfg.useTestSignal) { v ->
+            update { it.copy(useTestSignal = v) }
+        }
+
+        section(list, R.string.section_analysis)
+        val fftSizes = listOf(512, 1024, 2048, 4096, 8192, 16384, 32768)
+        spinner(
+            list,
+            R.string.pref_fft_size,
+            fftSizes.map { it.toString() },
+            fftSizes.indexOf(cfg.fftSize).coerceAtLeast(0),
+        ) { index ->
+            update { it.copy(fftSize = fftSizes[index]) }
+            refreshWindowPreview()
+        }
+        val windows = WindowFunction.entries
+        spinner(
+            list,
+            R.string.pref_window,
+            windows.map { UiLabels.window(this, it) },
+            windows.indexOf(cfg.window).coerceAtLeast(0),
+        ) { index ->
+            update { it.copy(window = windows[index]) }
+            refreshWindowPreview()
+        }
+        windowPreview = WindowPreviewView(this)
+        list.addView(windowPreview, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(100),
+        ).apply { topMargin = dp(8) })
+        windowMetrics = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(6), 0, 0)
+        }
+        list.addView(windowMetrics)
+        refreshWindowPreview()
+        val intervals = listOf(10, 15, 20, 25, 30, 50, 100)
+        spinner(
+            list,
+            R.string.pref_interval,
+            intervals.map { "$it ms" },
+            intervals.indexOf(cfg.intervalMs).coerceAtLeast(0),
+        ) { index -> update { it.copy(intervalMs = intervals[index]) } }
+        toggle(list, R.string.pref_subtract_dc, cfg.subtractDc) { v ->
+            update { it.copy(subtractDc = v) }
+        }
+        val filters = FilterPreset.entries
+        spinner(
+            list,
+            R.string.pref_filter,
+            filters.map { UiLabels.filter(this, it) },
+            filters.indexOf(cfg.filter).coerceAtLeast(0),
+        ) { index -> update { it.copy(filter = filters[index]) } }
+
+        section(list, R.string.section_display)
+        toggle(list, R.string.pref_log_scale, cfg.logScale) { v -> update { it.copy(logScale = v) } }
+        toggle(list, R.string.pref_max_hold, cfg.maxHold) { v -> update { it.copy(maxHold = v) } }
+        toggle(list, R.string.pref_show_peaks, cfg.showPeaks) { v -> update { it.copy(showPeaks = v) } }
+        toggle(list, R.string.pref_show_harmonics, cfg.showHarmonics) { v ->
+            update { it.copy(showHarmonics = v) }
+        }
+        toggle(list, R.string.pref_show_loudness, cfg.showLoudness) { v ->
+            update { it.copy(showLoudness = v) }
+        }
+        val loudnessMethods = LoudnessMethod.entries
+        spinner(
+            list,
+            R.string.pref_loudness_method,
+            loudnessMethods.map { UiLabels.loudnessMethod(this, it) },
+            loudnessMethods.indexOf(cfg.loudnessMethod).coerceAtLeast(0),
+        ) { index -> update { it.copy(loudnessMethod = loudnessMethods[index]) } }
+        val peakCounts = listOf(0, 2, 4, 6, 8, 10, 12)
+        spinner(
+            list,
+            R.string.pref_peak_count,
+            peakCounts.map { it.toString() },
+            peakCounts.indexOf(cfg.maxPeaks).coerceAtLeast(0),
+        ) { index -> update { it.copy(maxPeaks = peakCounts[index]) } }
+        toggle(list, R.string.pref_show_scope, cfg.showScope) { v -> update { it.copy(showScope = v) } }
+        val fractions = listOf(0.3f, 0.4f, 0.45f, 0.5f, 0.6f)
+        spinner(
+            list,
+            R.string.pref_waterfall_size,
+            fractions.map { "${(it * 100).toInt()}%" },
+            fractions.indexOfFirst { kotlin.math.abs(it - cfg.waterfallFraction) < 0.02f }.coerceAtLeast(0),
+        ) { index -> update { it.copy(waterfallFraction = fractions[index]) } }
+        timeSpanSlider(list, cfg.waterfallTimeSeconds)
+        val colormaps = Colormap.all.toList()
+        spinner(
+            list,
+            R.string.pref_colormap,
+            colormaps.map { UiLabels.colormap(this, it) },
+            colormaps.indexOf(cfg.colormap).coerceAtLeast(0),
+        ) { index ->
+            update { it.copy(colormap = colormaps[index]) }
+            colormapPreview?.setColormap(cfg.colormap)
+        }
+        colormapPreview = ColormapPreviewView(this)
+        list.addView(colormapPreview, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(130),
+        ).apply { topMargin = dp(8) })
+        colormapPreview?.setColormap(cfg.colormap)
+        toggle(list, R.string.pref_keep_screen_on, cfg.keepScreenOn) { v ->
+            update { it.copy(keepScreenOn = v) }
+        }
+
+        section(list, R.string.section_recording)
+        toggle(list, R.string.pref_record_only, cfg.recordOnly) { v ->
+            update { it.copy(recordOnly = v) }
+        }
+        val codecs = SplgFormat.Codec.entries
+        spinner(
+            list,
+            R.string.pref_codec,
+            codecs.map { UiLabels.codec(this, it) },
+            codecs.indexOf(cfg.codec).coerceAtLeast(0),
+        ) { index -> update { it.copy(codec = codecs[index]) } }
+        val cacheLimits = AppPrefs.cacheFileOptions
+        spinner(
+            list,
+            R.string.pref_cache_files,
+            cacheLimits.map { it.toString() },
+            cacheLimits.indexOf(cfg.cacheFileLimit).coerceAtLeast(0),
+        ) { index -> update { it.copy(cacheFileLimit = cacheLimits[index]) } }
+        list.addView(TextView(this).apply {
+            text = getString(R.string.cache_files_note)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(6), 0, 0)
+        })
+        list.addView(TextView(this).apply {
+            text = getString(R.string.settings_restart_note)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(14), 0, dp(4))
+        })
+
+        section(list, R.string.about_title)
+        list.addView(Button(this).apply {
+            text = getString(R.string.about_button)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            setOnClickListener {
+                AlertDialog.Builder(this@SettingsActivity)
+                    .setTitle(R.string.about_title)
+                    .setMessage(R.string.about_message)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        })
+
+        setContentView(root)
+        UiTheme.applySystemBars(this, root)
+        loading = false
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun color(res: Int): Int = UiTheme.color(this, res)
+
+    private fun refreshWindowPreview() {
+        val preview = windowPreview ?: return
+        preview.setWindow(cfg.window)
+        var sum = 0.0
+        var sumSquares = 0.0
+        for (i in 0 until cfg.fftSize) {
+            val c = cfg.window.coefficient(i, cfg.fftSize).toDouble()
+            sum += c
+            sumSquares += c * c
+        }
+        val coherentGain = if (sum == 0.0) 0.0 else sum / cfg.fftSize
+        val enbw = if (sum == 0.0) 0.0 else cfg.fftSize * sumSquares / (sum * sum)
+        windowMetrics?.text = getString(R.string.window_metrics, coherentGain, enbw)
+    }
+
+    private fun update(transform: (AnalysisConfig) -> AnalysisConfig) {
+        if (loading) return
+        cfg = transform(cfg)
+        AppPrefs.save(this, cfg)
+    }
+
+    private fun section(parent: LinearLayout, titleRes: Int) {
+        parent.addView(TextView(this).apply {
+            text = getString(titleRes)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(0, dp(18), 0, dp(6))
+        })
+    }
+
+    private fun rowLabel(parent: LinearLayout, labelRes: Int) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, 0)
+        }
+        row.addView(
+            TextView(this).apply {
+                text = getString(labelRes)
+                setTextColor(color(R.color.text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        helpMap[labelRes]?.let { helpRes ->
+            row.addView(helpIcon(labelRes, helpRes))
+        }
+        parent.addView(row)
+    }
+
+    private fun spinner(
+        parent: LinearLayout,
+        labelRes: Int,
+        options: List<String>,
+        selectedIndex: Int,
+        onSelected: (Int) -> Unit,
+    ) {
+        rowLabel(parent, labelRes)
+        val spinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@SettingsActivity,
+                android.R.layout.simple_spinner_item,
+                options,
+            ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            setSelection(selectedIndex, false)
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    if (!loading) onSelected(position)
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
+        }
+        val lp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dp(4) }
+        parent.addView(spinner, lp)
+    }
+
+    private fun toggle(parent: LinearLayout, labelRes: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(44)
+        }
+        val label = TextView(this).apply {
+            text = getString(labelRes)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        row.addView(
+            label,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        helpMap[labelRes]?.let { helpRes ->
+            row.addView(helpIcon(labelRes, helpRes))
+        }
+        val switch = Switch(this).apply {
+            contentDescription = getString(labelRes)
+            isChecked = checked
+            setOnCheckedChangeListener { _, isChecked -> if (!loading) onChange(isChecked) }
+        }
+        label.setOnClickListener { switch.toggle() }
+        row.addView(switch)
+        parent.addView(row, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+    }
+
+    private fun helpIcon(titleRes: Int, helpRes: Int): TextView = TextView(this).apply {
+        text = "?"
+        contentDescription = getString(R.string.action_help)
+        setTextColor(color(R.color.accent))
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setPadding(dp(12), dp(4), dp(4), dp(4))
+        isClickable = true
+        isFocusable = true
+        setOnClickListener {
+            AlertDialog.Builder(this@SettingsActivity)
+                .setTitle(titleRes)
+                .setMessage(helpRes)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+        }
+    }
+
+    private fun timeSpanSlider(parent: LinearLayout, seconds: Int) {
+        rowLabel(parent, R.string.pref_waterfall_time)
+        val value = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.MONOSPACE
+            text = formatTimeSpan(seconds)
+        }
+        parent.addView(value)
+        val seek = SeekBar(this).apply {
+            max = SLIDER_STEPS
+            progress = secondsToProgress(seconds)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (loading || !fromUser) return
+                    val next = progressToSeconds(progress)
+                    value.text = formatTimeSpan(next)
+                    update { it.copy(waterfallTimeSeconds = next) }
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+        }
+        parent.addView(seek, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+    }
+
+    private fun formatTimeSpan(seconds: Int): String = when {
+        seconds < 60 -> getString(R.string.time_seconds, seconds)
+        seconds < 3600 -> getString(R.string.time_minutes, seconds / 60f)
+        else -> getString(R.string.time_hours, seconds / 3600f)
+    }
+
+    private fun secondsToProgress(seconds: Int): Int {
+        val t = (ln(seconds.toDouble()) - LN_MIN) / (LN_MAX - LN_MIN)
+        return (t.coerceIn(0.0, 1.0) * SLIDER_STEPS).roundToInt()
+    }
+
+    private fun progressToSeconds(progress: Int): Int {
+        val t = progress.toDouble() / SLIDER_STEPS
+        return exp(LN_MIN + t * (LN_MAX - LN_MIN)).roundToInt().coerceIn(5, 3600)
+    }
+
+    private companion object {
+        const val SLIDER_STEPS = 1000
+        val LN_MIN = ln(5.0)
+        val LN_MAX = ln(3600.0)
+    }
+}

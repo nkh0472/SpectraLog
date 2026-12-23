@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SpectraLog</string>
+    <string name="action_start">Iniciar</string>
+    <string name="action_stop">Parar</string>
+    <string name="action_settings">Configurações</string>
+    <string name="action_files">Arquivos</string>
+    <string name="action_done">Concluído</string>
+    <string name="action_play">Reproduzir</string>
+    <string name="action_delete">Excluir</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_import">Importar</string>
+    <string name="action_export">Exportar</string>
+    <string name="action_export_wav">Exportar WAV</string>
+
+    <string name="status_idle">Ocioso — pressione Iniciar</string>
+    <string name="status_starting">Iniciando…</string>
+    <string name="status_capturing">Capturando · %1$s</string>
+    <string name="status_capturing_generic">Capturando</string>
+    <string name="status_replaying">Analisando arquivo gravado</string>
+    <string name="status_replay_done">Análise concluída</string>
+    <string name="status_error">Erro</string>
+    <string name="status_permission_required">É necessária permissão de microfone para capturar</string>
+    <string name="status_source_fallback">%1$s indisponível — usando o microfone padrão</string>
+    <string name="error_audio_start">O dispositivo de áudio não iniciou</string>
+    <string name="error_capture">Falha na captura: %1$s</string>
+    <string name="error_replay">Falha na reprodução: %1$s</string>
+    <string name="hint_gestures">Espectro: um dedo inspeciona uma frequência · dois dedos: horizontal para zoom/deslocar frequência, vertical para zoom/deslocar dB · toque duplo: redefinir\nWaterfall: pinça vertical com dois dedos = tempo do histórico · arraste o divisor = altura</string>
+    <string name="spectrum_label">Espectro de frequências</string>
+    <string name="waterfall_label">Histórico do waterfall</string>
+    <string name="scope_label">Forma de onda do osciloscópio</string>
+    <string name="waterfall_time_gesture">Intervalo de tempo do histórico do waterfall</string>
+    <string name="divider_gesture">Arraste para redimensionar a altura do waterfall</string>
+
+    <string name="footer_params">%1$.1f kHz · FFT %2$d · %3$s · %4$.1f Hz/bin</string>
+    <string name="footer_level">RMS %1$.1f dBFS · Pico %2$.1f dBFS · %3$.0f Hz: %4$.1f dB</string>
+    <string name="footer_inspect">%1$.0f Hz: %2$.1f dB</string>
+
+    <string name="title_settings">Configurações</string>
+    <string name="section_audio">Entrada de áudio</string>
+    <string name="section_analysis">Transformada</string>
+    <string name="section_display">Exibição</string>
+    <string name="section_recording">Gravação</string>
+    <string name="pref_source">Fonte</string>
+    <string name="pref_sample_rate">Taxa de amostragem</string>
+    <string name="pref_test_signal">Sinal de teste integrado (1 kHz + harmônicos)</string>
+    <string name="pref_fft_size">Tamanho da FFT</string>
+    <string name="pref_window">Função de janela</string>
+    <string name="pref_interval">Intervalo da transformada</string>
+    <string name="pref_subtract_dc">Subtrair CC (média por quadro)</string>
+    <string name="pref_filter">Filtro de sinal</string>
+    <string name="pref_log_scale">Eixo de frequência logarítmico</string>
+    <string name="pref_max_hold">Traço de retenção máxima</string>
+    <string name="pref_show_peaks">Marcadores de picos</string>
+    <string name="pref_show_harmonics">Marcadores de harmônicos na frequência inspecionada</string>
+    <string name="pref_show_scope">Faixa de osciloscópio (domínio do tempo)</string>
+    <string name="pref_peak_count">Número de marcadores de picos</string>
+    <string name="pref_waterfall_size">Altura do waterfall</string>
+    <string name="pref_waterfall_time">Intervalo de tempo do histórico do waterfall</string>
+    <string name="pref_colormap">Paleta do waterfall</string>
+    <string name="pref_keep_screen_on">Manter tela ligada</string>
+    <string name="pref_codec">Codificação da captura</string>
+    <string name="settings_restart_note">Alterações de áudio, filtro, transformada e modo somente gravação entram em vigor ao reiniciar a captura. Ao voltar ao analisador, uma captura ativa é reiniciada automaticamente; alterações de exibição e gestos são aplicadas imediatamente.</string>
+
+    <string name="source_default">Padrão</string>
+    <string name="source_microphone">Microfone</string>
+    <string name="source_voice_recognition">Reconhecimento de voz</string>
+    <string name="source_voice_communication">Comunicação de voz</string>
+    <string name="source_unprocessed">Não processado</string>
+    <string name="source_camcorder">Filmadora</string>
+    <string name="source_test_signal">Sinal de teste</string>
+
+    <string name="window_von_hann">von Hann</string>
+    <string name="window_hamming">Hamming</string>
+    <string name="window_blackman">Blackman</string>
+    <string name="window_blackman_harris">Blackman–Harris</string>
+    <string name="window_flat_top">Topo plano</string>
+    <string name="window_rectangular">Retangular</string>
+    <string name="window_triangular">Triangular</string>
+    <string name="window_welch">Welch</string>
+    <string name="window_cosine">Cosseno</string>
+
+    <string name="colormap_inferno">Inferno</string>
+    <string name="colormap_viridis">Viridis</string>
+    <string name="colormap_gray">Escala de cinza</string>
+    <string name="colormap_magma">Magma</string>
+    <string name="colormap_plasma">Plasma</string>
+    <string name="colormap_roseus">Roseus</string>
+    <string name="colormap_roseus_reversed">Roseus (invertida)</string>
+    <string name="codec_raw">PCM 16 bits · bruto</string>
+    <string name="codec_deflate">PCM 16 bits · Deflate</string>
+
+    <string name="filter_none">Desligado</string>
+    <string name="filter_dc_block">Bloqueio de CC (5 Hz)</string>
+    <string name="filter_high_pass_20">Passa-altas 20 Hz</string>
+    <string name="filter_low_pass_12k">Passa-baixas 12 kHz</string>
+    <string name="filter_speech_band">Faixa de voz 300–3400 Hz</string>
+    <string name="filter_notch_50">Filtro rejeita-faixa 50 Hz</string>
+    <string name="filter_notch_60">Filtro rejeita-faixa 60 Hz</string>
+    <string name="filter_mains_50">Filtro de zumbido da rede (50 Hz + harmônicos)</string>
+    <string name="filter_mains_60">Filtro de zumbido da rede (60 Hz + harmônicos)</string>
+
+    <string name="waterfall_time_current">Histórico %1$s</string>
+    <string name="time_seconds">%1$d s</string>
+    <string name="time_minutes">%1$.1f min</string>
+    <string name="time_hours">%1$.1f h</string>
+
+    <string name="files_title">Arquivos</string>
+    <string name="files_empty">Ainda não há capturas. Pressione Iniciar para gravar ou importe um arquivo WAV/SPLG.</string>
+    <string name="files_delete_confirm">Excluir %1$s?</string>
+    <string name="files_importing">Importando…</string>
+    <string name="files_import_done">%1$s importado</string>
+    <string name="files_import_failed">Arquivo não suportado ou corrompido</string>
+    <string name="files_exporting">Exportando…</string>
+    <string name="files_export_done">Exportação concluída</string>
+    <string name="files_export_failed">Falha na exportação</string>
+
+    <string name="notification_channel">Captura</string>
+    <string name="notification_channel_desc">Serviço contínuo de captura de espectro</string>
+    <string name="notification_capturing">Gravando e analisando áudio</string>
+
+    <string name="about_title">Sobre o SpectraLog</string>
+    <string name="about_button">Sobre e licenças</string>
+    <string name="about_message">SpectraLog 1.0.0\n\nAnalisador em tempo real de espectro de áudio e waterfall. O histórico do waterfall usa uma pirâmide temporal limitada de 12 níveis (cerca de 3 MiB), de modo que capturas longas nunca fazem a memória crescer sem limite.\n\nLicença: MIT + NO CLAUDE License (MITNC-1.0), copyright nkh0472. MITNC é source-available e não é uma licença aprovada pela OSI.\n\nComponentes de terceiros: PFFFT 1.3.2 (estilo BSD), sse2neon (MIT), JTransforms 3.1 (BSD-2-Clause), Apache Commons Math 3.5 (Apache-2.0), JLargeArrays 1.5 (BSD-2-Clause). JUnit é usado apenas para testes (EPL). Créditos dos mapas de cor: Viridis, Magma, Inferno e Plasma são CC0 (mpl-colormaps, por Nathaniel J. Smith e Stefan van der Walt, com Eric Firing para Viridis); Roseus é MIT, Copyright (c) 2021 Myungchul Keum. Os textos completos estão em LICENSE e NOTICE no repositório de origem.</string>
+    <string name="action_black_screen">Tela preta</string>
+    <string name="action_help">Ajuda</string>
+    <string name="footer_loudness_lufs">Loudness I %1$s · S %2$s · M %3$s LUFS</string>
+    <string name="footer_loudness_rms">Loudness I %1$s · S %2$s · M %3$s dBFS RMS</string>
+    <string name="footer_loudness_none">Loudness —</string>
+    <string name="record_only_note">O modo somente gravação está ativado: espectro, waterfall e osciloscópio ficam ocultos para economizar bateria. O áudio e uma linha de estatísticas CSV por segundo continuam sendo gravados.</string>
+    <string name="pref_show_loudness">Medidor de loudness (LUFS ou RMS)</string>
+    <string name="pref_loudness_method">Método de loudness</string>
+    <string name="pref_cache_files">Arquivos de reprodução em cache</string>
+    <string name="pref_record_only">Modo somente gravação (pular renderização)</string>
+    <string name="cache_files_note">Os arquivos de reprodução decodificados ficam no cache do app gerenciado pelo sistema. Apenas essa quantidade é mantida; arquivos temporários antigos são removidos ao iniciar.</string>
+    <string name="window_metrics">Ganho coerente %1$.3f · ENBW %2$.2f bins</string>
+    <string name="settings_help_note">Toque em ? ao lado de uma configuração para ver uma explicação curta.</string>
+    <string name="help_source">Predefinição de fonte de microfone. DEFAULT segue o sistema; UNPROCESSED evita o processamento de voz e é melhor para medições quando suportado; VOICE_RECOGNITION costuma ser a alternativa prática menos processada. Se uma fonte falhar, o app volta para DEFAULT.</string>
+    <string name="help_sample_rate">Amostras por segundo. 48 kHz é o padrão seguro e cobre até 24 kHz. Use 96 kHz somente quando o microfone realmente capturar acima de 24 kHz; 8–16 kHz basta para voz e zumbidos e economiza bateria.</string>
+    <string name="help_test_signal">Substitui o microfone por um tom sintético de 1 kHz com harmônicos e ruído de baixo nível. Útil para verificar a calibração de frequência, a escala da tela e o comportamento de exportação de arquivos.</string>
+    <string name="help_fft_size">Amostras por FFT. Tamanhos maiores dão bins de frequência mais finos (taxa de amostragem dividida pelo tamanho da FFT), mas resposta mais lenta e janela de tempo mais longa. 4096 a 48 kHz dá 11,7 Hz por bin e cerca de 85 ms; use 8192–16384 para separar zumbidos de baixa frequência e 1024–2048 para transientes.</string>
+    <string name="help_window">Janela aplicada antes da FFT. von Hann é o melhor padrão geral (baixo vazamento, ENBW de 1,5 bins). Flat-top é para amplitude precisa, Blackman–Harris para espúrios fracos e Rectangular para a visão temporal mais nítida ao custo de alto vazamento.</string>
+    <string name="help_interval">Com que frequência uma nova FFT e uma linha do waterfall são produzidas. 25 ms dá 40 linhas por segundo e fica suave. Intervalos mais curtos gastam CPU e bateria sem melhorar a resolução de frequência; intervalos mais longos economizam energia e ampliam o histórico visível.</string>
+    <string name="help_subtract_dc">Remove a média de cada quadro antes do janelamento, suprimindo o bin DC e a deriva de frequência muito baixa. Mantenha ligado para áudio; desligue apenas quando o próprio deslocamento DC for o sinal a medir.</string>
+    <string name="help_filter">Filtro somente de análise aplicado antes do espectro e das leituras de nível; o PCM gravado não é filtrado. Desligado para uso geral. As predefinições de rede cortam a fundamental e harmônicos com notch, enquanto a banda de fala e o passa-baixas reduzem a energia fora da banda para picos mais limpos.</string>
+    <string name="help_log_scale">A frequência logarítmica dá largura igual por oitava, adequada para áudio e música. A linear mostra o mesmo Hz por pixel, útil para trabalho em baixa frequência ou para verificar tons igualmente espaçados.</string>
+    <string name="help_max_hold">Mantém o maior nível visto em cada coluna da tela. Encontra tons e espúrios intermitentes, mas sobe estatisticamente com o tempo (cerca de 7 dB após 100 quadros de ruído). Toque duas vezes no espectro para redefinir.</string>
+    <string name="help_show_peaks">Marca os máximos locais mais fortes com frequências refinadas por parábola. O refinamento é preciso para picos limpos com janelas tipo Hann; Flat-top é melhor para medir amplitude.</string>
+    <string name="help_show_harmonics">Desenha marcadores tracejados em 2×–8× a frequência inspecionada (toque no espectro para defini-la). Útil para identificar distorção harmônica, clipping e famílias de zumbido.</string>
+    <string name="help_show_loudness">Mostra um medidor de loudness no rodapé usando o sinal de análise filtrado. LUFS segue a ITU-R BS.1770-4 (ponderação K e gating); RMS é dBFS sem ponderação. Para uma senoide mono de 1 kHz, ambos leem o mesmo valor.</string>
+    <string name="help_loudness_method">LUFS é o padrão de loudness de radiodifusão (ponderação K mais gating absoluto e relativo) e serve para mixagem e conformidade de níveis. RMS é uma leitura simples de dBFS sem ponderação, útil para verificações e comparações rápidas de nível de sinal.</string>
+    <string name="help_show_scope">Adiciona uma faixa de forma de onda no domínio do tempo com disparo. Revela clipping, deslocamento DC e forma do envelope que a tela de frequência esconde, ao custo de desenho extra.</string>
+    <string name="help_peak_count">Número máximo de rótulos de pico. Mais rótulos mostram mais detalhes, mas podem lotar o gráfico; 0 os oculta.</string>
+    <string name="help_waterfall_size">Fração da tela usada pelo waterfall. Você também pode arrastar o divisor entre espectro e waterfall; tanto a configuração quanto o arrasto são salvos.</string>
+    <string name="help_waterfall_time">Quanto tempo passado o waterfall mostra (5 s a 1 h; não a altura visual). Faça pinça vertical no waterfall para mudar o intervalo ou use este controle deslizante. O histórico fica em uma pirâmide temporal limitada de 512 linhas e os detalhes mais antigos são agregados, então mudar o intervalo nunca exige reinício.</string>
+    <string name="help_colormap">Mapeamento de cor do waterfall. Roseus e Roseus (invertida) são os padrões para tema claro e escuro; Viridis, Magma, Inferno e Plasma são perceptualmente uniformes; tons de cinza são neutros. A prévia acima mostra o mapeamento.</string>
+    <string name="help_keep_screen_on">Impede que o dispositivo durma enquanto o app está visível. A gravação continua em um serviço em primeiro plano; desligue para reduzir o consumo da tela.</string>
+    <string name="help_record_only">Pula o espectro, o waterfall, o osciloscópio e as atualizações de UI por quadro, mas continua gravando a captura SPLG e uma linha de estatísticas CSV por segundo. Ideal para gravações longas e econômicas em bateria.</string>
+    <string name="help_codec">Raw armazena PCM16 sem compressão e é o mais rápido. Deflate armazena o mesmo PCM16 sem perdas com arquivo menor quando o sinal comprime bem; custa CPU, o que importa em capturas longas.</string>
+    <string name="help_cache_files">Arquivos de reprodução decodificados (WAV, MP3, AAC e outros) ficam no cache do app e são reutilizados quando a fonte tem o mesmo caminho, tamanho e data de modificação. Mantenha um arquivo para minimizar o armazenamento; entradas mais antigas são removidas automaticamente. As configurações de armazenamento do Android podem limpar o cache a qualquer momento.</string>
+    <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
+    <string name="loudness_rms">RMS (dBFS sem ponderação)</string>
+</resources>

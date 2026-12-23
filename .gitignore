@@ -1,0 +1,13 @@
+.gradle/
+build/
+**/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+*.splg
+*.csv
+*.wav
+*.apk
+.smoke/

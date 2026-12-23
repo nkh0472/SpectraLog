@@ -1,0 +1,202 @@
+# SpectraLog 开发指南
+
+简体中文 | [English](../DEVELOPMENT.md)
+
+面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。项目当前处于**开发中**状态，`:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（本地使用 debug keystore 回退签名）当前均在本地通过。调试 APK 已在模拟器上验证；release APK 已安装并完成采集冒烟测试。使用正式 release keystore 的签名与 GitHub Actions 尚未实际运行验证，详见 [README](../../README.zh-CN.md)。
+
+## 1. 工具链
+
+| 项目 | 版本 / 说明 |
+| --- | --- |
+| JDK | 17 及以上；本地开发当前使用 JDK 25，GitHub Actions 使用 Temurin JDK 21 |
+| Gradle | 9.9.4，通过 Wrapper 使用（无需本地安装） |
+| Android Gradle Plugin | 9.5.3 |
+| Kotlin | 2.4.21（`:core` 使用 `kotlin.jvm` 插件；`:app` 使用 AGP 内置 Kotlin） |
+| compileSdk / targetSdk / minSdk | 37 / 36 / 26 |
+| JVM target | 17（`:core` 与 `:app` 一致） |
+| NDK | 30.0.16248370（`app/build.gradle.kts` 的 `ndkVersion`） |
+| CMake | 4.4.5（`app/build.gradle.kts` 的 `externalNativeBuild.cmake.version`） |
+| ABI | `arm64-v8a`、`x86_64` |
+
+AGP 9.x 要求 JDK 17 或更高；如果本地 `JAVA_HOME` 指向旧 JDK，构建会在配置阶段失败。CI 与本地使用的 JDK 版本可以不同，但都应 ≥ 17。
+
+### Android SDK 组件
+
+用 `sdkmanager` 安装（新版 `cmdline-tools` 使用斜杠路径，旧版需要分号）：
+
+```bash
+sdkmanager --install "platforms/android-37.0" "ndk/30.0.16248370" "cmake/4.4.5"
+```
+
+`platforms/android-37.0`、NDK 与 CMake 是 CI 中显式安装的三个组件；AGP 还会按需使用 build-tools、platform-tools。新版 `cmdline-tools` 使用斜杠分隔的包路径，工作流会从 SDK 包列表中检测旧版分号写法并自动转换。
+
+### `local.properties`
+
+`local.properties` 已被 `.gitignore` 忽略，不要提交。内容示例（Windows 路径需转义反斜杠与冒号）：
+
+```properties
+sdk.dir=C\:\\Users\\you\\AppData\\Local\\Android\\Sdk
+```
+
+未设置 `ANDROID_HOME` / `ANDROID_SDK_ROOT` 且没有 `local.properties` 时，Gradle 会报找不到 Android SDK。
+
+## 2. 常用命令
+
+在仓库根目录执行（Windows 用 `gradlew.bat` 替代 `./gradlew`）：
+
+```bash
+# :core 单元测试（JUnit 4）
+./gradlew :core:test
+
+# 调试 APK（需要 :app 源码完整）
+./gradlew :app:assembleDebug
+
+# 发布 APK（release 开启 R8/资源收缩）
+./gradlew :app:assembleRelease
+
+# 对调试变体运行 Android lint（本地通过，0 errors）
+./gradlew :app:lintDebug
+
+# 与 CI 相同的检查序列
+./gradlew :core:test :app:assembleDebug
+
+# 清理
+./gradlew clean
+```
+
+`gradle.properties` 已开启 `org.gradle.caching=true` 和 `org.gradle.configuration-cache=true`；如果修改了构建脚本后遇到配置缓存问题，可先尝试 `./gradlew --stop` 或临时加 `--no-configuration-cache` 排查（不要把 `--no-configuration-cache` 提交到脚本中）。
+
+`:core` 测试输出配置为只打印 `failed` / `skipped` 事件，失败时带完整异常栈。
+
+## 3. Gradle Wrapper 与镜像
+
+- `gradle/wrapper/gradle-wrapper.properties` 中的 `distributionUrl` 指向腾讯镜像的 Gradle 9.9.4，并带有 `distributionSha256Sum`（`b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b`）与 `networkTimeout=60000`。校验值固定，因此下载源被替换时仍会验证同一分发包。
+- GitHub Actions 在 runner 内把 `distributionUrl` 的 `mirrors.cloud.tencent.com/gradle` 替换为 `services.gradle.org/distributions`（见 `.github/workflows/android.yml`），以减少海外 runner 访问国内镜像的不确定性；本地开发不改写，直接使用镜像。如需在本地使用官方源，手动修改 `distributionUrl` 即可，注意保持 `distributionSha256Sum` 一致。
+
+### 依赖仓库镜像（`-PuseChinaMirrors=true`）
+
+`settings.gradle.kts` 读取 Gradle 属性 `useChinaMirrors`（默认 `false`）：
+
+| 位置 | 默认（false） | 开启（true）时**优先**追加 |
+| --- | --- | --- |
+| `pluginManagement.repositories` | `google()`、`mavenCentral()`、`gradlePluginPortal()` | 阿里云 `gradle-plugin`、`google`、`public`（之后仍保留官方仓库） |
+| `dependencyResolutionManagement.repositories` | `google()`、`mavenCentral()` | 阿里云 `google`、`public`（之后仍保留官方仓库） |
+
+用法：
+
+```bash
+./gradlew :core:test -PuseChinaMirrors=true
+./gradlew :app:assembleDebug -PuseChinaMirrors=true
+```
+
+也可以在 `~/.gradle/gradle.properties` 中写 `useChinaMirrors=true` 作为本机默认值（这是个人环境配置，不要改仓库里的 `gradle.properties`）。
+
+- `RepositoriesMode.FAIL_ON_PROJECT_REPOS`：任何子模块都不能自己声明仓库；新增依赖时请加到 `gradle/libs.versions.toml` 并在模块中使用 `libs.*`。
+- CI 不开启中国镜像（不传该属性），使用官方仓库。
+
+## 4. 依赖与环境变量
+
+依赖版本集中在 `gradle/libs.versions.toml`：`agp 9.5.3`、`kotlin 2.4.21`、`jtransforms 3.1`、`junit 4.13.2`。`:core` 依赖 `com.github.wendykierp:JTransforms:3.1`（会传递引入 Apache Commons Math 3.5 与 JLargeArrays 1.5）与测试依赖 JUnit 4。
+
+### 4.1 release 签名环境变量
+
+`app/build.gradle.kts` 从环境变量读取 release 签名信息：
+
+| 环境变量 | 说明 |
+| --- | --- |
+| `SPECTRALOG_KEYSTORE` | keystore 文件路径。只有该变量非空且文件存在时，才创建 `release` 签名配置 |
+| `SPECTRALOG_KEYSTORE_PASSWORD` | keystore 密码 |
+| `SPECTRALOG_KEY_ALIAS` | 密钥别名 |
+| `SPECTRALOG_KEY_PASSWORD` | 密钥密码 |
+
+行为细节：
+
+- 若 `SPECTRALOG_KEYSTORE` 未设置、为空白，或指向的文件不存在，则 release 构建**退回使用 debug 签名配置**（`signingConfig = signingConfigs.getByName("debug")`）。这只是方便本地构建，不要用于分发。
+- 若 `SPECTRALOG_KEYSTORE` 指向的文件存在但密码/别名变量为空，构建会在签名任务失败。
+- debug 构建的 `applicationIdSuffix` 为 `.debug`、`versionNameSuffix` 为 `-debug`；`versionCode = 1`、`versionName = "1.0.0"` 目前硬编码在 `app/build.gradle.kts` 中。
+
+本地 release 构建示例（PowerShell）：
+
+```powershell
+$env:SPECTRALOG_KEYSTORE = 'C:\keys\spectralog-release.jks'
+$env:SPECTRALOG_KEYSTORE_PASSWORD = '...'
+$env:SPECTRALOG_KEY_ALIAS = 'spectralog'
+$env:SPECTRALOG_KEY_PASSWORD = '...'
+.\gradlew.bat :app:assembleRelease
+```
+
+（bash 用 `export SPECTRALOG_KEYSTORE=...`。不要把真实密钥/密码写进仓库文件。）
+
+### 4.2 GitHub Actions secrets
+
+仓库 Settings → Secrets and variables → Actions 中配置：
+
+| Secret | 工作流中的用途 |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | release keystore 的 Base64（**单行**，无换行） |
+| `KEYSTORE_PASSWORD` | → `SPECTRALOG_KEYSTORE_PASSWORD` |
+| `KEY_ALIAS` | → `SPECTRALOG_KEY_ALIAS` |
+| `KEY_PASSWORD` | → `SPECTRALOG_KEY_PASSWORD` |
+
+生成 Base64（跨平台）：
+
+```bash
+# Linux / macOS
+base64 -w0 release.keystore > release.keystore.b64
+# Windows PowerShell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\keys\release.keystore')) | Set-Content release.keystore.b64 -NoNewline
+```
+
+## 5. CI 工作流（`.github/workflows/android.yml`）
+
+触发条件：任意分支 push、`v*` 标签 push、pull_request、`workflow_dispatch`。并发组为 `${{ github.workflow }}-${{ github.ref }}`，pull_request 运行会取消同组旧运行。
+
+| Job | 条件 | 步骤概要 | 产物 |
+| --- | --- | --- | --- |
+| `build` | 非 tag 的 push / PR / 手动 | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → 安装 `platforms/android-37.0`、`ndk/30.0.16248370`、`cmake/4.4.5`（旧版工具自动回退分号写法）→ 切换 wrapper 分发源为官方 → `./gradlew :core:test :app:assembleDebug --stacktrace` | 调试 APK 作为 `SpectralLog-debug-apk` artifact 上传（保留 7 天），不发布 Release |
+| `release` | 仅 `v*` 标签 | 同上环境准备 → 校验 4 个 secret（缺失即失败并输出 `::error::` 说明，**不构建、不发布**）→ 解码 keystore 到 `$RUNNER_TEMP/spectralog-release.keystore` 并写入 `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → 收集 APK 到 `dist/SpectraLog-<tag>.apk`，并把 `LICENSE` 与 `NOTICE` 复制到 `dist/` → `softprops/action-gh-release@v2` 发布（`contents: write`，`GITHUB_TOKEN`；标签名含 `-` 时标为 prerelease）→ 清理临时 keystore | GitHub Release 附件 `SpectraLog-<tag>.apk`、`LICENSE`、`NOTICE` |
+
+注意：
+
+- 工作流只读取仓库 secrets，不向任何镜像或 Registry 推送；也没有配置任何外部发布凭证。release job 会把 `LICENSE` 与 `NOTICE` 复制到 `dist/` 并随 APK 一并发布；`:app:lintDebug` 不在 CI 中。
+- 工作流显式安装的平台是 `platforms/android-37.0`；如果未来 Android SDK 仓库中该平台不可用或 AGP 要求不同的 build-tools，需要在工作流与本文档中同步更新。
+- `:app:assembleDebug`、`:app:assembleRelease`（本地使用 debug keystore 回退签名）与 `:app:lintDebug`（0 errors）已在本地验证通过；工作流本身尚未在 GitHub Actions 上实际运行，runner 环境中的 SDK/NDK 安装与 wrapper 切换仍需首次 CI 运行确认。
+- 可选改进（尚未加入）：验证 APK 签名（`apksigner verify --print-certs`）、按 ABI 拆分发布包、为 tag 生成版本号覆盖（目前 `versionName` 为硬编码）。
+
+## 6. 测试
+
+```bash
+./gradlew :core:test
+```
+
+测试文件：
+
+- `core/src/test/kotlin/dev/spectralog/core/dsp/SpectrumAnalyzerTest.kt`
+- `core/src/test/kotlin/dev/spectralog/core/format/ContainerTest.kt`
+- `core/src/test/kotlin/dev/spectralog/core/dsp/SignalFilterTest.kt`
+- `core/src/test/kotlin/dev/spectralog/core/dsp/LoudnessMeterTest.kt`
+- `core/src/test/kotlin/dev/spectralog/core/signal/TestSignalSpectrumTest.kt`
+
+`ContainerTest` 覆盖 SPLG 写入/读取、截断与 CRC 损坏恢复、WAV/RF64 导入导出、统计 CSV 等容器行为。`dsp` 测试覆盖窗函数、频谱校准、显示映射、峰值检测、电平统计、滤波与响度计量；`TestSignalSpectrumTest` 检查测试信号的谐波与低频 bin 行为。
+
+调试 APK 已在模拟器上验证（麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩）；release APK 已安装并完成采集冒烟测试。目前 `:app` 没有自动化测试用例。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:assembleDebug` 与 `:app:assembleRelease`（debug keystore 回退签名）均在本地通过。
+
+## 7. 文档与许可证约定
+
+- 文档：`README.md`（默认英文，顶部含指向本中文版的链接）、`README.zh-CN.md`（简体中文）、`docs/ARCHITECTURE.md`、`docs/ALGORITHMS.md`、`docs/FORMAT.md`、`docs/DEVELOPMENT.md`（默认英文）；中文版位于 `docs/zh-CN/`（`ARCHITECTURE.md`、`ALGORITHMS.md`、`FORMAT.md`、`DEVELOPMENT.md`）。
+- 应用层模块（已实现，仍在开发中）：`AnalysisSession`（采集/回放工作线程，`onFrame` / `onWaveform` / `onLoudness` / `onStatus`，仅采集分支）、`CaptureService`、`MainActivity`、`SettingsActivity`、`FilesActivity`、`SpectrumView`、`ScopeView`、`Waterfall`（`WaterfallGlView` / `WaterfallCanvasView`，有界 12 级 × 512 行 × 512 列时间金字塔，时间跨度 5 s–1 h 可调）、`WaterfallOverlay`、`PreviewViews`、`AudioDecode`、`ReplayCache`、`Playback`、`AppPrefs`、`ColormapData`、`Palettes`、`Ui`、`UiLabels`、`fft/NativeFft`、`fft/PffftNative`；核心新增 `LoudnessMeter` 与 `SignalFilter`。详见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+- 许可证：原项目代码采用 MIT + NO CLAUDE License（MITNC-1.0，`LICENSE`，版权 “nkh0472”，2026；SPDX 自定义标识符 `LicenseRef-MITNC-1.0`；source-available，非 OSI 开源许可）；第三方组件保留各自许可证并归入 `NOTICE`。新增第三方代码或依赖时，请同时更新 `NOTICE`，并把许可证原文放在对应目录（如 `vendor/pffft/LICENSE.txt`）。
+- 色图：可用配色为 Viridis、Magma、Inferno、Plasma、Roseus、Roseus（reversed）、Grayscale；默认深色主题使用 Roseus，浅色主题使用 Roseus（reversed）。色图数据表位于 `app/src/main/kotlin/dev/spectralog/app/ColormapData.kt`，配色入口为 `Palettes`；第三方色图的许可（mpl-colormaps 为 CC0，Roseus 为 MIT，Copyright (c) 2021 Myungchul Keum）记录在 `NOTICE`，新增或替换色图数据时请同步维护。
+- 描述功能时请区分“已实现”与“规划中/实现中”，不要把路线图功能写成现有能力。
+
+## 8. 常见问题
+
+| 现象 | 排查方向 |
+| --- | --- |
+| Gradle Wrapper 下载慢或超时 | 检查 `gradle/wrapper/gradle-wrapper.properties` 是否被改动；确认网络可访问腾讯镜像。CI 上以 `grep '^distributionUrl='` 输出确认已切到官方源 |
+| 依赖解析失败（国内网络） | 加 `-PuseChinaMirrors=true`；首次启用后需重新解析依赖 |
+| `SDK location not found` | 设置 `ANDROID_HOME` 或创建 `local.properties` |
+| 找不到平台 37.0 / NDK / CMake | 用 `sdkmanager --install "platforms/android-37.0" "ndk/30.0.16248370" "cmake/4.4.5"` 安装（旧版工具用分号），并确认 `ANDROID_HOME` 指向同一 SDK |
+| tag 构建在 “Validate release signing secrets” 步骤失败 | 按第 4.2 节配置全部 4 个 secret；Base64 必须是单行且为 keystore 文件本身的内容 |
+| release 构建出来是 debug 签名 | 本地未设置 `SPECTRALOG_KEYSTORE` 或路径不存在；这是 `app/build.gradle.kts` 的预期回退行为。CI tag 构建已显式阻止这种情况 |
+| 配置缓存导致异常 | 临时加 `--no-configuration-cache` 确认是否相关；修好后再不加该参数运行 |

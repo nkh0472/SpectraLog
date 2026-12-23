@@ -1,0 +1,63 @@
+package dev.spectralog.app
+
+import dev.spectralog.R
+
+import android.content.Context
+import dev.spectralog.core.dsp.FilterPreset
+import dev.spectralog.core.dsp.WindowFunction
+
+object UiLabels {
+    fun window(context: Context, window: WindowFunction): String = context.getString(
+        when (window) {
+            WindowFunction.VON_HANN -> R.string.window_von_hann
+            WindowFunction.HAMMING -> R.string.window_hamming
+            WindowFunction.BLACKMAN -> R.string.window_blackman
+            WindowFunction.BLACKMAN_HARRIS -> R.string.window_blackman_harris
+            WindowFunction.FLAT_TOP -> R.string.window_flat_top
+            WindowFunction.RECTANGULAR -> R.string.window_rectangular
+            WindowFunction.TRIANGULAR -> R.string.window_triangular
+            WindowFunction.WELCH -> R.string.window_welch
+            WindowFunction.COSINE -> R.string.window_cosine
+        },
+    )
+
+    fun colormap(context: Context, index: Int): String = context.getString(
+        when (index) {
+            Colormap.VIRIDIS -> R.string.colormap_viridis
+            Colormap.MAGMA -> R.string.colormap_magma
+            Colormap.INFERNO -> R.string.colormap_inferno
+            Colormap.PLASMA -> R.string.colormap_plasma
+            Colormap.ROSEUS_REVERSED -> R.string.colormap_roseus_reversed
+            Colormap.GRAY -> R.string.colormap_gray
+            else -> R.string.colormap_roseus
+        },
+    )
+
+    fun filter(context: Context, preset: FilterPreset): String = context.getString(
+        when (preset) {
+            FilterPreset.NONE -> R.string.filter_none
+            FilterPreset.DC_BLOCK -> R.string.filter_dc_block
+            FilterPreset.HIGH_PASS_20 -> R.string.filter_high_pass_20
+            FilterPreset.LOW_PASS_12K -> R.string.filter_low_pass_12k
+            FilterPreset.SPEECH_BAND -> R.string.filter_speech_band
+            FilterPreset.NOTCH_50 -> R.string.filter_notch_50
+            FilterPreset.NOTCH_60 -> R.string.filter_notch_60
+            FilterPreset.MAINS_50 -> R.string.filter_mains_50
+            FilterPreset.MAINS_60 -> R.string.filter_mains_60
+        },
+    )
+
+    fun codec(context: Context, codec: dev.spectralog.core.format.SplgFormat.Codec): String = context.getString(
+        when (codec) {
+            dev.spectralog.core.format.SplgFormat.Codec.PCM16_DEFLATE -> R.string.codec_deflate
+            else -> R.string.codec_raw
+        },
+    )
+
+    fun loudnessMethod(context: Context, method: LoudnessMethod): String = context.getString(
+        when (method) {
+            LoudnessMethod.LUFS -> R.string.loudness_lufs
+            LoudnessMethod.RMS -> R.string.loudness_rms
+        },
+    )
+}

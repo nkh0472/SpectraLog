@@ -1,0 +1,461 @@
+package dev.spectralog.app
+
+import dev.spectralog.R
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.util.AttributeSet
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.View
+import dev.spectralog.core.dsp.DisplayMap
+import dev.spectralog.core.dsp.PeakDetector
+import dev.spectralog.core.dsp.SpectrumFrame
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.ln
+import kotlin.math.pow
+
+/**
+ * Real-time spectrum plot. One finger inspects a frequency, two fingers zoom and
+ * pan the frequency axis horizontally and the dB axis vertically. Double tap
+ * resets both axes and clears max-hold.
+ */
+class SpectrumView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : View(context, attrs) {
+    var map: DisplayMap = DisplayMap()
+    var maxHzLimit: Float = 24000f
+    var maxHoldEnabled = true
+    var showPeaks = true
+    var maxPeaks = 6
+    var showHarmonics = false
+    var onMapChanged: ((DisplayMap) -> Unit)? = null
+    var onInspect: ((Float, Float) -> Unit)? = null
+
+    /** Currently inspected frequency, clamped to the visible map. */
+    val inspectedFrequency: Float get() = inspectFrequency
+
+    /** Latest dB reading at [inspectedFrequency], or NaN before any frame. */
+    val inspectedDb: Float get() = inspectDb
+
+    private var frame: SpectrumFrame? = null
+    private var maxHold = FloatArray(0)
+    private var holdMap: DisplayMap? = null
+    private var pixelStep = 2
+    private var inspectFrequency = 1000f
+    private var inspectDb = Float.NaN
+    private var multiTouch = false
+    private var lastMidX = 0f
+    private var lastMidY = 0f
+    private var lastDx = 0f
+    private var lastDy = 0f
+    private val density = resources.displayMetrics.density
+    private val scaledDensity = resources.displayMetrics.scaledDensity
+
+    private val bgPaint = Paint().apply { color = context.getColor(R.color.bg) }
+    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.grid)
+        strokeWidth = 1f * density
+        style = Paint.Style.STROKE
+    }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.label)
+        textSize = 10f * scaledDensity
+    }
+    private val tracePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.trace)
+        strokeWidth = 2f * density
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val holdPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.max_hold)
+        strokeWidth = 1.5f * density
+        style = Paint.Style.STROKE
+    }
+    private val peakPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.peak)
+        textSize = 10f * scaledDensity
+    }
+    private val peakDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.peak)
+        style = Paint.Style.FILL
+    }
+    private val inspectPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.inspect)
+        strokeWidth = 1.2f * density
+        style = Paint.Style.STROKE
+    }
+    private val inspectDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.inspect)
+        style = Paint.Style.FILL
+    }
+    private val harmonicPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.harmonic)
+        strokeWidth = 1f * density
+        style = Paint.Style.STROKE
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(5f * density, 4f * density), 0f)
+        textSize = 9f * scaledDensity
+    }
+    private val path = Path()
+    private val holdPath = Path()
+    private val gridFrequencies = intArrayOf(
+        20, 30, 50, 70, 100, 200, 300, 500, 700, 1000, 2000, 3000, 5000, 7000, 10000, 20000, 24000,
+    )
+    private val textRect = RectF()
+
+    private val gestureDetector = GestureDetector(
+        context,
+        object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean = true
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                resetView()
+                return true
+            }
+        },
+    )
+
+    init {
+        isFocusable = true
+        contentDescription = context.getString(R.string.spectrum_label)
+    }
+
+    fun setFrame(newFrame: SpectrumFrame) {
+        frame = newFrame
+        inspectFrequency = inspectFrequency.coerceIn(map.minHz, map.maxHz)
+        inspectDb = newFrame.dbAtFrequency(inspectFrequency)
+        invalidate()
+    }
+
+    fun clearMaxHold() {
+        holdMap = null
+        invalidate()
+    }
+
+    fun resetView() {
+        holdMap = null
+        map = DisplayMap(
+            logScale = map.logScale,
+            minHz = 20f,
+            maxHz = maxHzLimit,
+            topDb = 0f,
+            bottomDb = -120f,
+        )
+        inspectFrequency = inspectFrequency.coerceIn(map.minHz, map.maxHz)
+        onMapChanged?.invoke(map)
+        invalidate()
+    }
+
+    fun updateMap(newMap: DisplayMap) {
+        map = newMap
+        invalidate()
+    }
+
+    fun selectFrequency(freqHz: Float) {
+        inspectFrequency = freqHz.coerceIn(map.minHz, map.maxHz)
+        inspectDb = frame?.dbAtFrequency(inspectFrequency) ?: Float.NaN
+        onInspect?.invoke(inspectFrequency, inspectDb)
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width
+        val h = height
+        if (w <= 0 || h <= 0) return
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
+        drawGrid(canvas, w, h)
+        val f = frame ?: run {
+            drawInspect(canvas, w, h)
+            if (showHarmonics) drawHarmonics(canvas, w, h)
+            return
+        }
+        if (map != holdMap) {
+            holdMap = map
+            maxHold = FloatArray((w + pixelStep - 1) / pixelStep) { Float.NEGATIVE_INFINITY }
+        }
+        drawTrace(canvas, w, h, f)
+        drawInspect(canvas, w, h)
+        if (showPeaks) drawPeaks(canvas, w, h, f)
+        if (showHarmonics) drawHarmonics(canvas, w, h)
+    }
+
+    private fun drawGrid(canvas: Canvas, w: Int, h: Int) {
+        val spanDb = map.topDb - map.bottomDb
+        val dbStep = if (spanDb <= 60f) 10f else if (spanDb <= 100f) 20f else 30f
+        var db = ceil(map.bottomDb / dbStep) * dbStep
+        while (db <= map.topDb) {
+            val y = map.dbToY(db) * h
+            canvas.drawLine(0f, y, w.toFloat(), y, gridPaint)
+            // The frequency-axis labels occupy the top strip; don't draw dB
+            // numbers underneath them.
+            if (y >= 18f * density) {
+                canvas.drawText(formatDb(db), 4f * density, y - 2f * density, labelPaint)
+            }
+            db += dbStep
+        }
+        var lastLabelRight = Float.NEGATIVE_INFINITY
+        val minLabelGap = 8f * density
+        for (freq in gridFrequencies) {
+            if (freq < map.minHz || freq > map.maxHz) continue
+            val x = map.frequencyToX(freq.toFloat()).coerceIn(0f, 1f) * w
+            canvas.drawLine(x, 0f, x, h.toFloat(), gridPaint)
+            // Short kHz labels keep the dense top-octave ticks readable on a
+            // narrow screen; peak readouts still use the full formatHz text.
+            val label = formatAxisHz(freq.toFloat())
+            val textWidth = labelPaint.measureText(label)
+            val lx = (x + 2f * density).coerceAtMost((w - textWidth - 2f * density).coerceAtLeast(2f * density))
+            if (lx >= lastLabelRight + minLabelGap) {
+                canvas.drawText(label, lx, 12f * density, labelPaint)
+                lastLabelRight = lx + textWidth
+            }
+        }
+    }
+
+    private fun drawTrace(canvas: Canvas, w: Int, h: Int, f: SpectrumFrame) {
+        val cols = (w + pixelStep - 1) / pixelStep
+        path.rewind()
+        holdPath.rewind()
+        if (maxHold.size != cols) {
+            maxHold = FloatArray(cols) { Float.NEGATIVE_INFINITY }
+        }
+        for (i in 0 until cols) {
+            val db = map.dbForColumn(f, i, cols)
+            val x = (i * pixelStep).toFloat()
+            val y = map.dbToY(db) * h
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            if (maxHold[i] == Float.NEGATIVE_INFINITY || db > maxHold[i]) maxHold[i] = db
+            val holdY = map.dbToY(maxHold[i]) * h
+            if (i == 0) holdPath.moveTo(x, holdY) else holdPath.lineTo(x, holdY)
+        }
+        canvas.drawPath(path, tracePaint)
+        if (maxHoldEnabled) canvas.drawPath(holdPath, holdPaint)
+    }
+
+    private fun drawInspect(canvas: Canvas, w: Int, h: Int) {
+        if (inspectFrequency < map.minHz || inspectFrequency > map.maxHz) return
+        val normX = map.frequencyToX(inspectFrequency).coerceIn(0f, 1f)
+        val x = normX * w
+        canvas.drawLine(x, 0f, x, h.toFloat(), inspectPaint)
+        val db = frame?.dbAtFrequency(inspectFrequency) ?: return
+        inspectDb = db
+        val y = map.dbToY(db).coerceIn(0f, 1f) * h
+        canvas.drawLine(0f, y, w.toFloat(), y, inspectPaint)
+        canvas.drawCircle(x, y, 3.5f * density, inspectDotPaint)
+    }
+
+    private fun drawPeaks(canvas: Canvas, w: Int, h: Int, f: SpectrumFrame) {
+        val peaks = PeakDetector.findPeaks(
+            f,
+            minHz = map.minHz,
+            maxHz = map.maxHz,
+            maxPeaks = maxPeaks.coerceAtLeast(0),
+        )
+        var index = 1
+        val placedLabels = ArrayList<RectF>(peaks.size)
+        for (peak in peaks) {
+            val frequencyHz = peak.frequencyHz
+            if (frequencyHz < map.minHz || frequencyHz > map.maxHz) continue
+            val x = map.frequencyToX(frequencyHz).coerceIn(0f, 1f) * w
+            val y = map.dbToY(peak.db).coerceIn(0f, 1f) * h
+            canvas.drawCircle(x, y, 2.5f * density, peakDotPaint)
+            val text = "$index ${formatHz(frequencyHz)} ${formatDb(peak.db)}"
+            val textWidth = peakPaint.measureText(text)
+            val tx = (x + 4f * density).coerceIn(2f * density, (w - textWidth - 2f * density).coerceAtLeast(2f * density))
+            // Keep labels near the top below the peak so they don't sit on the
+            // frequency-axis labels, and skip labels that would overlap.
+            val above = y - 5f * density
+            val ty = (if (y < 32f * density) y + 18f * density else above)
+                .coerceIn(14f * density, h - 4f * density)
+            val bounds = RectF(tx, ty - peakPaint.textSize, tx + textWidth, ty + 2f * density)
+            if (placedLabels.none { RectF.intersects(it, bounds) }) {
+                canvas.drawText(text, tx, ty, peakPaint)
+                placedLabels.add(bounds)
+            }
+            index++
+        }
+    }
+
+    private fun drawHarmonics(canvas: Canvas, w: Int, h: Int) {
+        val f0 = inspectFrequency
+        if (f0 < map.minHz || f0 <= 0f) return
+        val top = minOf(map.maxHz, maxHzLimit)
+        val maxOrder = minOf(8, (top / f0).toInt())
+        val rowRight = floatArrayOf(Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY)
+        var row = 0
+        for (order in 2..maxOrder) {
+            val freq = f0 * order
+            if (freq > map.maxHz || freq > maxHzLimit) break
+            val x = map.frequencyToX(freq).coerceIn(0f, 1f) * w
+            canvas.drawLine(x, 0f, x, h.toFloat(), harmonicPaint)
+            val label = "×$order"
+            val tw = harmonicPaint.measureText(label)
+            val lx = (x + 2f * density).coerceAtMost((w - tw - 2f * density).coerceAtLeast(2f * density))
+            if (lx >= rowRight[row] + 3f * density) {
+                val ly = h - (if (row == 0) 4f else 15f) * density
+                canvas.drawText(label, lx, ly, harmonicPaint)
+                rowRight[row] = lx + tw
+            }
+            row = 1 - row
+        }
+    }
+
+    private fun formatHz(hz: Float): String =
+        if (hz >= 1000f) String.format(java.util.Locale.US, "%.1f kHz", hz / 1000f)
+        else "${hz.toInt()} Hz"
+
+    private fun formatAxisHz(hz: Float): String =
+        if (hz >= 1000f) String.format(java.util.Locale.US, "%.0fk", hz / 1000f)
+        else "${hz.toInt()} Hz"
+
+    private fun formatDb(db: Float): String = String.format(java.util.Locale.US, "%.0f dB", db)
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        gestureDetector.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                multiTouch = false
+                inspectAt(event.x, event.y)
+                parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (event.pointerCount >= 2) {
+                    multiTouch = true
+                    captureGestureState(event)
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (multiTouch && event.pointerCount >= 2) {
+                    val midX = (event.getX(0) + event.getX(1)) / 2f
+                    val midY = (event.getY(0) + event.getY(1)) / 2f
+                    val dx = abs(event.getX(0) - event.getX(1))
+                    val dy = abs(event.getY(0) - event.getY(1))
+                    val scaleX = if (lastDx > 2f && dx > 2f) dx / lastDx else 1f
+                    val scaleY = if (lastDy > 2f && dy > 2f) dy / lastDy else 1f
+                    if (width > 0 && height > 0) {
+                        val transformed = transformMap(
+                            map = map,
+                            maxHzLimit = maxHzLimit,
+                            scaleX = scaleX.coerceIn(0.7f, 1.4f),
+                            scaleY = scaleY.coerceIn(0.7f, 1.4f),
+                            fromX = lastMidX / width,
+                            fromY = lastMidY / height,
+                            toX = midX / width,
+                            toY = midY / height,
+                        )
+                        if (transformed != map) {
+                            map = transformed
+                            onMapChanged?.invoke(map)
+                            invalidate()
+                        }
+                    }
+                    captureGestureState(event)
+                } else if (!multiTouch) {
+                    inspectAt(event.x, event.y)
+                }
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                if (event.pointerCount <= 2) multiTouch = false
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                multiTouch = false
+                parent?.requestDisallowInterceptTouchEvent(false)
+            }
+        }
+        return true
+    }
+
+    private fun captureGestureState(event: MotionEvent) {
+        lastMidX = (event.getX(0) + event.getX(1)) / 2f
+        lastMidY = (event.getY(0) + event.getY(1)) / 2f
+        lastDx = abs(event.getX(0) - event.getX(1))
+        lastDy = abs(event.getY(0) - event.getY(1))
+    }
+
+    private fun inspectAt(x: Float, y: Float) {
+        if (width <= 0) return
+        val nx = (x / width).coerceIn(0f, 1f)
+        inspectFrequency = map.xToFrequency(nx).coerceIn(map.minHz, map.maxHz)
+        inspectDb = frame?.dbAtFrequency(inspectFrequency) ?: Float.NaN
+        onInspect?.invoke(inspectFrequency, inspectDb)
+        invalidate()
+    }
+
+    companion object {
+        /**
+         * Applies a pinch/pan increment to [map]. Frequency is preserved at [fromX]
+         * and moved to [toX]; dB is preserved at [fromY] and moved to [toY].
+         */
+        fun transformMap(
+            map: DisplayMap,
+            maxHzLimit: Float,
+            scaleX: Float,
+            scaleY: Float,
+            fromX: Float,
+            fromY: Float,
+            toX: Float,
+            toY: Float,
+        ): DisplayMap {
+            val fAt = map.xToFrequency(fromX.coerceIn(0f, 1f))
+            var newMin: Double
+            var newMax: Double
+            if (map.logScale) {
+                val span = ln((map.maxHz / map.minHz).toDouble()) / scaleX
+                val logMin = ln(fAt.toDouble()) - toX.coerceIn(0f, 1f) * span
+                newMin = lnToFreq(logMin)
+                newMax = lnToFreq(logMin + span)
+            } else {
+                val span = (map.maxHz - map.minHz).toDouble() / scaleX
+                newMin = fAt - toX.coerceIn(0f, 1f) * span
+                newMax = newMin + span
+            }
+            val minRatio = 1.5f
+            if (newMax / newMin < minRatio) {
+                val center = (newMin * newMax).let { kotlin.math.sqrt(it) }
+                newMin = center / kotlin.math.sqrt(minRatio.toDouble())
+                newMax = center * kotlin.math.sqrt(minRatio.toDouble())
+            }
+            if (newMin < 10.0) {
+                val shift = 10.0 - newMin
+                newMin += shift
+                newMax += shift
+            }
+            if (newMax > maxHzLimit) {
+                val shift = newMax - maxHzLimit
+                newMin -= shift
+                newMax -= shift
+            }
+            if (newMin < 10.0) newMin = 10.0
+            if (newMax > maxHzLimit) newMax = maxHzLimit.toDouble()
+
+            val oldSpanDb = map.topDb - map.bottomDb
+            val newSpanDb = (oldSpanDb / scaleY).coerceIn(20f, 150f)
+            val dbAt = map.yToDb(fromY.coerceIn(0f, 1f))
+            var newTop = dbAt + toY.coerceIn(0f, 1f) * newSpanDb
+            var newBottom = newTop - newSpanDb
+            if (newTop > 20f) {
+                newBottom -= newTop - 20f
+                newTop = 20f
+            }
+            if (newBottom < -160f) {
+                newTop += -160f - newBottom
+                newBottom = -160f
+            }
+            return DisplayMap(
+                logScale = map.logScale,
+                minHz = newMin.toFloat(),
+                maxHz = newMax.toFloat(),
+                topDb = newTop,
+                bottomDb = newBottom,
+            )
+        }
+
+        private fun lnToFreq(logValue: Double): Double = kotlin.math.exp(logValue)
+    }
+}

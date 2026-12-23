@@ -1,0 +1,217 @@
+# SpectraLog Architecture
+
+English | [简体中文](zh-CN/ARCHITECTURE.md)
+
+> This document describes SpectraLog's module breakdown, core DSP pipeline and app-layer structure.  
+> **Status:** `:core` is implemented and its JUnit 4 unit tests (`:core:test`) pass. The `:app` module sources live in `app/src` (UI, capture service, playback and decoding cache, native library, rendering, SAF import/export, replay); `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` (local debug-keystore fallback signing) pass locally. The debug APK has been validated on an emulator for capture, playback and import; the release APK has been installed and smoke-tested for capture. The app is still in development; signing with a real release keystore and the GitHub Actions workflow have not yet been verified by an actual run.
+
+## 1. Modules
+
+The repository is a Gradle multi-module project (`include(":app", ":core")` in `settings.gradle.kts`) with only two modules:
+
+| Module | Type | Responsibility |
+| --- | --- | --- |
+| `:core` | Pure JVM Kotlin library (`kotlin.jvm` plugin) | DSP (window functions, FFT engine abstraction, spectrum analysis, display mapping, peaks/noise floor, level statistics, loudness metering, analysis filters, test signal) and file formats (SPLG, WAV/RF64, statistics CSV). No Android API dependency; JVM target 17. |
+| `:app` | Android application (`com.android.application`, AGP 9.5.3 built-in Kotlin) | Native platform View UI, `AudioRecord` microphone capture, screen-off capture foreground service, spectrum/waterfall/scope rendering (OpenGL ES 2.0 + Canvas fallback), SAF import/export, WAV/SPLG replay and MP3/M4A/AAC/FLAC decoding with a decode cache, loudness display, record-only mode, black-screen overlay, PFFFT JNI bridge. Package / applicationId `dev.spectralog`. |
+
+`:app` depends one-way on `:core`; `:core` provides identical behavior on both platforms (JVM tests and Android runtime) through the `FftEngine` interface and pure functions such as `DisplayMap`.
+
+### 1.1 `:core` source layout
+
+```
+core/src/main/kotlin/dev/spectralog/core/
+├── dsp/
+│   ├── WindowFunction.kt      # 9 window functions + coherent gain
+│   ├── FftEngine.kt           # FftEngine interface + JTransformsFft
+│   ├── SpectrumAnalyzer.kt    # SpectrumFrame + SpectrumAnalyzer
+│   ├── DisplayMap.kt          # frequency/dB ↔ screen coordinates, column decimation
+│   ├── PeakDetector.kt        # PeakDetector + SpectrumStatistics
+│   ├── LevelStats.kt          # LevelSnapshot + LevelStats
+│   ├── LoudnessMeter.kt       # LoudnessSnapshot + LoudnessMeter (BS.1770-4)
+│   └── SignalFilter.kt        # SignalFilter, BiquadFilter, FilterChain, FilterPreset
+├── signal/
+│   └── TestSignal.kt          # TestSignalGenerator
+└── format/
+    ├── SplgFormat.kt          # SplgFormat + SplgWriter + SplgReader
+    ├── WavCodec.kt            # WAV/RF64 parse, import, export
+    └── StatsCsvWriter.kt      # per-second statistics CSV
+```
+
+Tests live in `core/src/test/kotlin/dev/spectralog/core/` (`dsp/SpectrumAnalyzerTest.kt`, `format/ContainerTest.kt`) and use JUnit 4.
+
+## 2. DSP pipeline (`:core`, implemented)
+
+Algorithm details are documented in [ALGORITHMS.md](ALGORITHMS.md).
+
+### 2.1 Analysis flow
+
+```
+Normalized PCM (FloatArray, [-1, 1], length == fftSize)
+        │
+        ▼
+SpectrumAnalyzer.analyze(input, timestampMs)
+  1. subtract the frame mean when subtractDc = true
+  2. multiply point-wise by the window function
+  3. FftEngine.forward(work) → packed real FFT output
+  4. magnitude → dBFS (noise floor floorDb = -140 dB)
+        │
+        ▼
+SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
+        │
+        ├──► DisplayMap.dbForColumn / normalizedLevel → spectrum column, waterfall column
+        ├──► PeakDetector.findPeaks / refineFrequency / harmonicFrequencies
+        └──► SpectrumStatistics.noiseFloorDb
+```
+
+### 2.2 `WindowFunction`
+
+The enum in `core/src/main/kotlin/dev/spectralog/core/dsp/WindowFunction.kt` contains 9 windows with symmetric coefficients using `N-1` as the denominator (`x = 2π·index/(N-1)`):
+
+`VON_HANN`, `HAMMING`, `BLACKMAN`, `BLACKMAN_HARRIS` (4-term coefficients), `FLAT_TOP` (5-term coefficients), `RECTANGULAR`, `TRIANGULAR`, `WELCH`, `COSINE`.
+
+- `create(size)`: generates the window coefficient array.
+- `coherentSum(size)`: sum of window coefficients, used for coherent gain compensation in amplitude calibration.
+- Returns 1 when `size <= 1`; out-of-range indices return 0.
+
+### 2.3 `FftEngine` and packed output
+
+`FftEngine` defines `val size: Int` and `fun forward(windowed: FloatArray): FloatArray`.
+
+The output layout matches JTransforms `realForward` / PFFFT ordered real forward:
+
+| Array position | Meaning |
+| --- | --- |
+| `out[0]` | DC (real) |
+| `out[1]` | Nyquist (real) |
+| `out[2k]`, `out[2k+1]` | real / imaginary part of bin `k`, `1 <= k < size/2` |
+
+This lets the JVM engine (`JTransformsFft`) and the native engine (PFFFT; the native bridge is implemented in `:app`) be swapped without extra reordering. `JTransformsFft` requires `size` to be a power of two not less than 8, uses `org.jtransforms.fft.FloatFFT_1D` internally, and applies `realForward` to a copy of the input.
+
+### 2.4 `SpectrumAnalyzer` and `SpectrumFrame`
+
+- Constructor parameters: `sampleRate`, `fftSize`, `window = VON_HANN`, `subtractDc = true`, `floorDb = -140f`, optional `fftEngine` (uses `JTransformsFft(fftSize)` when null).
+- Input must be normalized samples (`[-1, 1]`) whose length equals `fftSize`.
+- Amplitude calibration: each bin's amplitude is `|X[k]| / Σw[n]`, interior bins multiplied by 2; DC and Nyquist are not multiplied by 2. **A full-scale sine reads 0 dBFS under any window**.
+- The output `SpectrumFrame.binsDb` has length `fftSize/2 + 1`, indexed by bin; `binWidthHz = sampleRate / fftSize`; `binForFrequency` / `dbAtFrequency` provide frequency lookups.
+- Because amplitudes below the floor are clamped, values in `binsDb` never fall below `floorDb`.
+
+### 2.5 `DisplayMap`
+
+Screen coordinate convention: `x` from 0 (left) to 1 (right), `y` from 0 (top) to 1 (bottom).
+
+- Defaults: `logScale = true`, `minHz = 20`, `maxHz = 24000`, `topDb = 0`, `bottomDb = -120`.
+- Log axis: `f = minHz * (maxHz/minHz)^x`; linear axis: `f = minHz + (maxHz-minHz)*x`.
+- dB axis: `y = (topDb - db)/(topDb - bottomDb)`, inverse is `yToDb`.
+- `dbForColumn(frame, column, columns)`: maps the screen interval of column `column` to a frequency interval and takes the **maximum** dB value over the covered bins (decimation, avoiding lost narrow peaks); `normalizedLevel` then normalizes that value to 0..1 for waterfall coloring.
+
+### 2.6 Peaks and noise floor
+
+- `PeakDetector.findPeaks`: finds local peaks within `[minHz, maxHz]` that satisfy both `v > db[b-1]` and `v >= db[b+1]`, and are not below `minDb` (default: minimum of the whole frame), sorted by dB descending, at most `maxPeaks = 8`.
+- `refineFrequency`: parabolic interpolation over the log magnitude (dB) of the peak bin and its two neighbors, with the offset clamped to ±0.5 bin.
+- `harmonicFrequencies`: generates 2×…N× harmonic frequencies from the fundamental, at most `maxCount = 8` and not exceeding `maxHz`.
+- `SpectrumStatistics.noiseFloorDb`: the 20th percentile of bins in `[minHz (default 40 Hz), maxHz (default Nyquist)]`.
+
+These objects have no Android dependencies; display policies such as smoothing or peak hold belong in the app layer.
+
+### 2.7 `LevelStats`
+
+- Accumulates sum of squares, absolute peak and sample count; `addNormalized` accepts floats in `[-1, 1]`, `addPcm16` accepts 16-bit PCM (divided by 32768).
+- `takeSnapshot(reset = true)` returns `LevelSnapshot(rmsDb, peakDb, sampleCount)`; RMS is `20·log10(sqrt(mean(v²)))`, the peak is likewise converted to dBFS, and zero/very low values are clamped to -160 dB.
+- Designed to call `takeSnapshot()` once per second and write the result to the statistics CSV.
+
+### 2.8 `TestSignalGenerator`
+
+Deterministic test signal: a sine at the fundamental (default 1000 Hz) with amplitude 0.25, plus very small 2nd/3rd harmonics and xorshift noise (about -84 dB/sample, per source constants). Used for tests and demos without a real microphone.
+
+### 2.9 `LoudnessMeter`
+
+- Single-channel ITU-R BS.1770-4 loudness over normalized samples (`FloatArray`): K-weighting = a high-shelf (f0 ≈ 1681.97 Hz, +4.0 dB, Q ≈ 0.707) followed by the RLB high-pass (f0 ≈ 38.14 Hz, Q ≈ 0.500), with atan-based coefficients computed for the actual sample rate.
+- 100 ms hops (`hopSamples = sampleRate / 10`, at least 1); momentary = 4 hops (400 ms), short-term = 30 hops (3 s), kept in a 30-hop ring.
+- Integrated loudness is computed from 100 ms K-weighted mean-square blocks (75 % overlap with the 400 ms blocks) using a 0.05-LU histogram with an absolute −70 LUFS gate followed by a relative −10 LU gate; `LUFS = −0.691 + 10·log10(meanSquare)`.
+- The same windows are also accumulated on the unweighted input for the RMS method (`rmsIntegratedDb`, `rmsMomentaryDb`, `rmsShortTermDb`); `LoudnessSnapshot` carries the integrated / momentary / short-term loudness and RMS values.
+- By design the K-weighting is close to 0 dB at 1 kHz, so a full-scale 1 kHz mono sine reads about 0 LUFS and about 0 dBFS RMS. Only analysis-path samples are metered; the SPLG capture stays unfiltered.
+
+### 2.10 `SignalFilter` / `FilterPreset`
+
+- `SignalFilter` interface: `process(x: Float): Float`, `process(buffer: FloatArray, offset: Int = 0, length: Int = buffer.size)`, `reset()`.
+- `BiquadFilter` implements low-pass, high-pass, band-pass and notch (transposed direct form II) with configurable frequency and Q (default 0.70710678).
+- `FilterChain` runs a list of filters in order; `FilterPreset.create(sampleRate)` builds the configured chain, clamping cutoff frequencies to just below Nyquist (`sampleRate * 0.49f`).
+- The filter is applied only on the analysis path (FFT, level statistics, loudness, scope); the PCM written to the SPLG capture is the unfiltered input.
+
+## 3. Format layer (`:core`, implemented)
+
+Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibilities are listed here:
+
+| Type | Responsibility |
+| --- | --- |
+| `SplgFormat` | Constants (`VERSION=1`, `HEADER_SIZE=32`, `BLOCK_HEADER_SIZE=24`, `MAX_PAYLOAD_BYTES=16 MiB`, `FLAG_PAYLOAD_RAW=1`), the `Codec` enum, `Header`, header encode/decode and CRC verification. |
+| `SplgWriter` | Writes the 32-byte header first; accumulates PCM until `blockFrames` (default 4096) and writes a block; `close()` writes the 12-byte `END1` trailer and does `fsync`. Mono 16-bit by default, any positive sample rate. |
+| `SplgReader` | Verifies the header, reads blocks one by one and validates CRC / decompression / frame count; stops at a truncated or corrupt tail and records the reason in the `error` property. |
+| `WavCodec` | `info/parse` parses WAV/RF64; `export(splgFile, out, onProgress)` streams out PCM16 WAV, using RF64 above 4 GiB; `import(wavFile, outSplg, codec, onProgress)` converts WAV to mono PCM16 SPLG. |
+| `StatsCsvWriter` | Writes the header and per-second statistics lines, flushing each line. |
+
+## 4. App-layer structure (`:app`, in development)
+
+> The following describes the app layer based on the current sources in `app/src`. The app layer has a manifest, resources (English and 9 translated `values-*` string sets) and UI implementations; `:app:assembleDebug` passes and the debug APK has been validated on an emulator. The app is still in development and component names/division may change. Refer to the repository sources.
+
+### 4.1 Audio capture and foreground service (in development)
+
+- Capture source: `AudioRecord` (microphone, PCM 16-bit, `READ_BLOCKING`), read on a dedicated thread into the analysis pipeline; `AnalysisSession` tries available audio sources in the order `UNPROCESSED` → `VOICE_RECOGNITION` → `MIC` → `CAMCORDER` → `VOICE_COMMUNICATION` and reports status/error messages.
+- Screen-off/background capture is carried by the **foreground service** `CaptureService` (with a persistent notification), so the app is not suspended after moving to the background; notification channels and permissions (`RECORD_AUDIO`, Android 13+ `POST_NOTIFICATIONS`, etc.) are handled by the app layer.
+- If the device does not support the target sample rate or capture fails, `AnalysisSession` switches the state to `ERROR` and reports an error message.
+
+### 4.2 Analysis pipeline and replay (in development)
+
+- Real-time path: ring buffer → sliding window (length `fftSize`) → optional analysis filter → `SpectrumAnalyzer.analyze` → `SpectrumFrame` → (1) UI spectrum/waterfall; (2) `SplgWriter` persistence (unfiltered PCM16); (3) `LevelStats` and `LoudnessMeter` updates plus peak detection written by `StatsCsvWriter`.
+- The optional `FilterPreset` chain (`SignalFilter`) is applied only to the analysis path (FFT, level statistics, loudness meter, scope); the SPLG capture is written from the unfiltered PCM16 input.
+- The worker publishes frames to the UI through a latest-frame slot (`AtomicReference`); `AnalysisSession.Listener` has `onFrame(frame, level)`, `onWaveform(samples)`, `onLoudness(loudness)` and `onStatus(state, message)`; the scope waveform is only delivered when waveform delivery is enabled (`setWaveformEnabled`).
+- **Record-only mode**: when `AnalysisConfig.recordOnly` is enabled, the worker skips per-hop FFT, loudness, waveform and UI publication; it analyzes only when a new second boundary is due (`ringSamples >= fftSize && now − lastCsvMs >= 1000`) and writes the SPLG capture plus the per-second CSV row. The UI hides the spectrum, divider, waterfall and scope and shows the record-only note in the status area.
+- **Replay**: `AnalysisSession.playFile` reads an SPLG file (`SplgReader`) directly. WAV/RF64 input is converted with `WavCodec.import`; other audio (MP3 / M4A / AAC / FLAC) is decoded with `AudioDecode` (platform `MediaExtractor` + `MediaCodec`, downmixed to mono PCM16) into a temporary SPLG. The resulting PCM is fed into the **same** analysis pipeline (same `SpectrumAnalyzer`, `DisplayMap`, `LevelStats`, `LoudnessMeter` and filter) as real-time capture, paced at the configured analysis interval. Replay does not write a capture file; `FilesActivity` passes the selected path via `FilesActivity.EXTRA_PLAY_PATH`. The replay path is part of the debug build and is still under validation; it is not yet covered by automated tests.
+- **Replay decode cache** (`ReplayCache`): the cache key is `SourceKey(identity, size, modifiedMs)`, whose digest is the SHA-1 of `"v1|<identity>|<size>|<modifiedMs>"`; it is stored under the app's external cache directory when available (`externalCacheDir ?: cacheDir`). Entries are written to a temporary file and renamed into place, marked active while being replayed, and reused by path, size and modification time. The cache keeps at most 1 / 2 / 4 / 8 files (`cacheFileLimit`, `cacheFileOptions`) and is trimmed on launch and resume; the active entry is never evicted.
+- Threading model: capture/write and replay run on dedicated worker threads; FFT computation runs on the worker, and the latest frame is handed to the UI thread through the frame slot; audio reads never wait for rendering. `SplgWriter` syncs on its own schedule (see [FORMAT.md](FORMAT.md)), not on the UI thread.
+
+### 4.3 Views and rendering (in development)
+
+- Implemented only on platform Views (no Compose / AppCompat).
+- Spectrum view: `SpectrumView` (platform View) draws grid, spectrum curve, cursor and peak labels on Canvas, with numbers formatted using `Locale.US`.
+- Waterfall: `WaterfallGlView` (**OpenGL ES 2.0 shaders**, 512×512 luminance ring texture + 256×1 palette texture) and `WaterfallCanvasView` (**Canvas fallback** with a ring `Bitmap`); `MainActivity` tries the GL view first and falls back to the Canvas view on failure.
+- Waterfall history: the displayed time span is adjustable from 5 s to 1 h by a two-finger vertical pinch on the waterfall (`WaterfallGestureOverlay`), by dragging the divider, or through the Settings slider; it is independent of the visible height. `Waterfall` keeps a bounded pyramid of 12 levels × 512 rows × 512 columns (`WF_WIDTH = 512`, `WF_ROWS = 512`, `LEVELS = 12`); each level stores one bucket per `baseIntervalMs << level` in a byte ring, with 0 as the no-data/background sentinel and 1..255 as data derived from the bucket maximum. The level shown for a span is the finest one whose `bucketMs * 512 >= spanMs`; gaps insert blank rows, long breaks reset that level, and changing the time span never clears history. The `WaterfallSink` interface exposes `colormap`, `timeSpanSeconds`, `intervalMs`, `setDisplayMap`, `pushFrame`, `clear`, `onHostPause` and `onHostResume`.
+- Scope: `ScopeView` is a Canvas time-domain strip showing up to the 2048 most recent samples, centred, with auto-gain `0.42 / peak`; it is visible only when `show_scope` is enabled (default off) and not in record-only mode. The worker publishes the ring-buffer tail to it via `onWaveform`.
+- Settings previews (`PreviewViews`): `WindowPreviewView` draws the selected window's 1024-sample curve, and the Settings screen shows coherent gain (`Σw/N`) and ENBW (`N·Σw²/(Σw)²` bins) next to it; `ColormapPreviewView` draws the palette gradient and a 2D demo grid.
+- Themes and help: `UiTheme` handles light/dark detection and system-bar styling. `SettingsActivity` shows a "?" help button next to each of 23 options (`helpMap`) and a help note; `UiLabels` maps enum values to localized names. `AppPrefs` persists all options (source, sample rate, test signal, FFT size, window, interval, DC removal, filter preset, log/linear axis, max hold, peaks, harmonics, loudness method, show loudness, scope, peak count, waterfall size/time span, colormap, keep screen on, record-only, SPLG codec, replay cache size); `cacheFileLimit` accepts 1 / 2 / 4 / 8.
+- Black screen button: `MainActivity.enterBlackout()` raises a full-screen overlay and sets `screenBrightness = 0` (keeping `FLAG_KEEP_SCREEN_ON`); a tap on the overlay, Back, or pausing/stopping ends it, and capture continues. On API 30+ it changes only the system-bar icon appearance via `insetsController` (bars are not hidden, so no immersive-mode confirmation appears); on older versions the bars are coloured black. The saved brightness and bar state are restored on exit.
+- Palette definitions live in `ColormapData` (256-entry RGB tables) and `Palettes` (palette indices and shared entry point), shared by both rendering paths. Available palettes: Viridis, Magma, Inferno, Plasma, Roseus, Roseus (reversed), Grayscale; **default: Roseus on dark theme, Roseus (reversed) on light theme**. Viridis, Magma, Inferno and Plasma come from mpl-colormaps (CC0, Nathaniel J. Smith, Stefan van der Walt, with Eric Firing for Viridis); Roseus is MIT, Copyright (c) 2021 Myungchul Keum; see `NOTICE` for license details.
+
+### 4.4 Native FFT (in development)
+
+- Bundled **PFFFT v1.3.2** (`vendor/pffft`, see `NOTICE` and its `LICENSE.txt`), exposed through JNI with an interface equivalent to `FftEngine` (packed output layout in 2.3).
+- Build: CMake 4.4.5 / NDK 30.0.16248370, ABIs `arm64-v8a` and `x86_64` (`abiFilters` in `app/build.gradle.kts`), C++ static STL (`-DANDROID_STL=c++_static`), optimization flags: `-O3 -ffast-math` via `cppFlags` in `app/build.gradle.kts`, and the target also sets `-O3` in `app/src/main/cpp/CMakeLists.txt`.
+- Native sources are in `app/src/main/cpp/`: `CMakeLists.txt` builds the `spectralog_fft` shared library (`pffft_jni.c` + `vendor/pffft/src/pffft.c`, `pffft_common.c`), referenced by `externalNativeBuild.cmake` in `app/build.gradle.kts`; the Kotlin side is `fft/NativeFft` (implements `FftEngine`, `AutoCloseable`) and `fft/PffftNative`.
+- At runtime, if loading the native library fails or the engine size is unsupported, it falls back to `JTransformsFft`, keeping JVM tests and device behavior consistent.
+
+### 4.5 SAF import/export (in development)
+
+- Import / replay: select a file through `FilesActivity`'s SAF picker; `Imports.importDocument` copies the document into the captures directory with a sanitized, unique name and hands it to replay. Replay inputs: SPLG, WAV / RF64 (`WavCodec.import`), and MP3 / M4A / AAC / FLAC (`AudioDecode` via `MediaExtractor` + `MediaCodec`); WAV and decoded inputs are converted to mono PCM16 SPLG first, and converted inputs go through `ReplayCache`.
+- Export: export SPLG captures as WAV via `WavCodec.export`, or copy the SPLG file directly to a user-chosen location.
+- All SAF operations run on background threads; `WavCodec` provides an `onProgress` callback.
+- Settings (audio source, sample rate, test signal, FFT size, window, interval, DC removal, filter preset, log/linear axis, max hold, peaks, harmonics, loudness method, show loudness, scope, peak count, waterfall size/time span, colormap, keep screen on, record-only, SPLG codec, replay cache size) are persisted by `AppPrefs` with UI in `SettingsActivity`; the Settings screen also shows the window and colormap previews and the window metrics (coherent gain, ENBW).
+
+### 4.6 Build configuration
+
+- `app/build.gradle.kts`: `compileSdk 37`, `targetSdk 36`, `minSdk 26`, JVM target 17; debug builds have `applicationIdSuffix = ".debug"` and `versionNameSuffix = "-debug"`; release enables R8 shrinking and resource shrinking (`isMinifyEnabled = true`, `isShrinkResources = true`); signing environment variables are described in [DEVELOPMENT.md](DEVELOPMENT.md).
+- AGP 9.5.3, Gradle 9.9.4, Kotlin 2.4.21; `:app` uses AGP built-in Kotlin, `:core` uses the `kotlin.jvm` plugin.
+- Global Gradle settings: `org.gradle.caching=true`, `org.gradle.configuration-cache=true`, `android.useAndroidX=true`, `android.nonTransitiveRClass=true`, `kotlin.code.style=official`.
+
+## 5. Testing and validation strategy
+
+- JVM side: `:core:test` covers window functions/analyzer calibration, display mapping, peaks, level statistics, filters, loudness metering, SPLG round-trip and corruption recovery, WAV/RF64 import/export, CSV output and the test-signal spectrum.
+- Device side: the debug APK has been validated on an emulator with microphone/test-signal capture, replay, WAV and compressed-audio import, loudness, record-only mode and the black-screen overlay; the release APK has been installed and smoke-tested for capture. `:app` currently has no automated tests, and the verified build checks are `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` (debug-keystore fallback signing).
+
+## 6. Known limitations and open items
+
+- Microphone levels are dBFS relative to digital full scale, not calibrated sound pressure level; dB SPL would require an external calibration factor.
+- The SPLG writer currently writes mono 16-bit only (the reader accepts 1–8 channels declared in the header but only supports 16-bit samples).
+- Each `PCM16_DEFLATE` SPLG block uses an independent zlib (RFC 1950) stream produced by Java `Deflater`'s default format; when compression does not pay off, the writer automatically falls back to a raw block (RAW bit set in `flags`).
+- `:app` is in development: the debug build and locally built release APK pass; the debug APK has been validated on an emulator, and the release APK has been installed and smoke-tested for capture. Signing with a real release keystore, long-run stability, localization proofreading and the GitHub Actions workflow are still outstanding.
+- Loudness metering is single-channel and uses the filtered analysis path; there is no multi-channel BS.1770 weighting or true-peak measurement. The noise-floor metric appears only in the statistics CSV (`noise_floor_dbfs`), not in the footer or Settings; the statistics CSV has no tag/source column.
+- The black-screen overlay does not hide the system bars (to avoid immersive-mode confirmation), and it is not a screen lock: any tap wakes it.

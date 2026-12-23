@@ -1,0 +1,497 @@
+package dev.spectralog.app
+
+import dev.spectralog.R
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.opengl.GLES20
+import android.opengl.GLSurfaceView
+import android.util.AttributeSet
+import android.view.View
+import dev.spectralog.core.dsp.DisplayMap
+import dev.spectralog.core.dsp.SpectrumFrame
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.ceil
+
+/** Common sink for the waterfall implementations. */
+interface WaterfallSink {
+    var colormap: Int
+
+    /** Visible history duration in seconds (independent of the view height). */
+    var timeSpanSeconds: Float
+
+    /** Analysis hop length; the finest time bucket in the history pyramid. */
+    var intervalMs: Int
+    fun setDisplayMap(map: DisplayMap)
+    fun pushFrame(frame: SpectrumFrame)
+    fun clear()
+    fun onHostPause() {}
+    fun onHostResume() {}
+}
+
+private const val WF_WIDTH = 512
+private const val WF_ROWS = 512
+
+internal data class WaterfallSnapshot(val shownRows: Int, val visibleRows: Int)
+
+/**
+ * Bounded time pyramid for the waterfall. Every level is a ring of 512 rows;
+ * level L aggregates frames into buckets of `intervalMs << L` milliseconds by
+ * taking the per-column maximum. Rendering a different history duration only
+ * selects another level/row count, so changing the time span never clears data
+ * and memory stays at ~3 MiB regardless of capture length.
+ */
+internal class WaterfallHistory {
+    private class Level(
+        val bucketMs: Long,
+        val rows: Array<ByteArray> = Array(WF_ROWS) { ByteArray(WF_WIDTH) },
+    ) {
+        var head = 0
+        var filled = 0
+        var currentIdx = -1L
+        val pending = ByteArray(WF_WIDTH)
+    }
+
+    private var baseIntervalMs = 25
+    private var levels = buildLevels(baseIntervalMs)
+    private var displayMap = DisplayMap()
+
+    private fun buildLevels(baseMs: Int): Array<Level> =
+        Array(LEVELS) { index -> Level(baseMs.toLong() shl index) }
+
+    @Synchronized
+    fun setInterval(intervalMs: Int) {
+        val clean = intervalMs.coerceIn(1, 500)
+        if (clean == baseIntervalMs) return
+        baseIntervalMs = clean
+        levels = buildLevels(clean)
+    }
+
+    @Synchronized
+    fun setDisplayMap(map: DisplayMap) {
+        displayMap = map
+    }
+
+    @Synchronized
+    fun clear() {
+        for (level in levels) {
+            level.head = 0
+            level.filled = 0
+            level.currentIdx = -1L
+            level.pending.fill(0)
+        }
+    }
+
+    @Synchronized
+    fun push(frame: SpectrumFrame) {
+        val map = displayMap
+        if (frame.sampleRate / 2f < map.minHz) return
+        val row = ByteArray(WF_WIDTH)
+        for (i in 0 until WF_WIDTH) {
+            val level = map.normalizedLevel(frame, i, WF_WIDTH, map.bottomDb)
+            // 0 is reserved for "no data" so gaps stay the background colour
+            // while real samples use the full 1..255 range.
+            row[i] = ((level * 254f).toInt().coerceIn(0, 254) + 1).toByte()
+        }
+        val ts = frame.timestampMs.coerceAtLeast(0L)
+        for (level in levels) {
+            val idx = ts / level.bucketMs
+            if (level.currentIdx < 0L || idx < level.currentIdx) {
+                resetLevel(level, idx)
+                level.pending.fill(0)
+                maxInto(level.pending, row)
+                System.arraycopy(level.pending, 0, level.rows[level.head], 0, WF_WIDTH)
+            } else if (idx == level.currentIdx) {
+                maxInto(level.pending, row)
+                System.arraycopy(level.pending, 0, level.rows[level.head], 0, WF_WIDTH)
+            } else {
+                val steps = (idx - level.currentIdx).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                if (steps >= WF_ROWS) {
+                    resetLevel(level, idx)
+                } else {
+                    repeat(steps) {
+                        level.head = (level.head + 1) % WF_ROWS
+                        level.filled = (level.filled + 1).coerceAtMost(WF_ROWS)
+                        level.rows[level.head].fill(0)
+                    }
+                }
+                level.currentIdx = idx
+                level.pending.fill(0)
+                maxInto(level.pending, row)
+                System.arraycopy(level.pending, 0, level.rows[level.head], 0, WF_WIDTH)
+            }
+        }
+    }
+
+    private fun resetLevel(level: Level, idx: Long) {
+        level.head = 0
+        level.filled = 1
+        level.currentIdx = idx
+        level.rows[0].fill(0)
+        level.pending.fill(0)
+    }
+
+    private fun maxInto(dst: ByteArray, src: ByteArray) {
+        for (i in 0 until WF_WIDTH) {
+            if ((src[i].toInt() and 0xFF) > (dst[i].toInt() and 0xFF)) dst[i] = src[i]
+        }
+    }
+
+    /**
+     * Copies the newest [rowsToDraw] rows into [out] (display order: row 0 is
+     * the newest and therefore the top of the waterfall) and returns how many
+     * valid rows were written. [out] must hold at least WF_ROWS * WF_WIDTH bytes.
+     */
+    @Synchronized
+    fun snapshot(timeSpanSeconds: Float, out: ByteArray): WaterfallSnapshot {
+        val spanMs = (timeSpanSeconds.coerceIn(5f, 3600f) * 1000f).toLong().coerceAtLeast(1L)
+        var chosen = LEVELS - 1
+        for (i in 0 until LEVELS) {
+            if (levels[i].bucketMs * WF_ROWS >= spanMs) {
+                chosen = i
+                break
+            }
+        }
+        val level = levels[chosen]
+        val rowsToDraw = ceil(spanMs.toDouble() / level.bucketMs.toDouble())
+            .toInt().coerceIn(1, WF_ROWS)
+        val shown = minOf(rowsToDraw, level.filled)
+        for (r in 0 until shown) {
+            val src = level.rows[(level.head - r + WF_ROWS) % WF_ROWS]
+            System.arraycopy(src, 0, out, r * WF_WIDTH, WF_WIDTH)
+        }
+        // A just-started capture has fewer rows than the full time span: draw
+        // only the top shown/visible portion of the view instead of stretching
+        // partial history to the full height.
+        return WaterfallSnapshot(shown, rowsToDraw)
+    }
+
+    private companion object {
+        const val LEVELS = 12
+    }
+}
+
+/**
+ * CPU/Canvas waterfall fallback. The history bytes are converted with the
+ * current palette into a bitmap each frame; newest data is at the top.
+ */
+class WaterfallCanvasView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : View(context, attrs), WaterfallSink {
+    override var colormap: Int = Colormap.ROSEUS
+        set(value) {
+            field = value
+            palette = Palettes.argb(value)
+        }
+    private var palette = Palettes.argb(Colormap.ROSEUS)
+    private val history = WaterfallHistory()
+    private val bytes = ByteArray(WF_WIDTH * WF_ROWS)
+    private val pixels = IntArray(WF_WIDTH * WF_ROWS)
+    private val ring = Bitmap.createBitmap(WF_WIDTH, WF_ROWS, Bitmap.Config.ARGB_8888)
+    private val paint = Paint().apply { isFilterBitmap = false }
+    private val src = Rect()
+    private val dst = Rect()
+    private val backgroundColor = context.getColor(R.color.waterfall_bg)
+
+    override var timeSpanSeconds: Float = 30f
+        set(value) {
+            field = value.coerceIn(5f, 3600f)
+            invalidate()
+        }
+
+    override var intervalMs: Int = 25
+        set(value) {
+            field = value.coerceIn(1, 500)
+            history.setInterval(field)
+        }
+
+    init {
+        contentDescription = context.getString(R.string.waterfall_label)
+    }
+
+    override fun setDisplayMap(map: DisplayMap) {
+        history.setDisplayMap(map)
+    }
+
+    override fun pushFrame(frame: SpectrumFrame) {
+        history.push(frame)
+        invalidate()
+    }
+
+    override fun clear() {
+        history.clear()
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width
+        val h = height
+        if (w <= 0 || h <= 0) return
+        canvas.drawColor(backgroundColor)
+        val snapshot = history.snapshot(timeSpanSeconds, bytes)
+        val shown = snapshot.shownRows
+        if (shown <= 0) return
+        val count = shown * WF_WIDTH
+        for (i in 0 until count) {
+            val level = bytes[i].toInt() and 0xFF
+            pixels[i] = if (level == 0) backgroundColor else palette[level]
+        }
+        ring.setPixels(pixels, 0, WF_WIDTH, 0, 0, WF_WIDTH, shown)
+        src.set(0, 0, WF_WIDTH, shown)
+        val drawHeight = (h * shown / snapshot.visibleRows.coerceAtLeast(1)).coerceAtLeast(1)
+        dst.set(0, 0, w, drawHeight)
+        canvas.drawBitmap(ring, src, dst, paint)
+    }
+}
+
+/**
+ * GLES 2.0 waterfall: a 512x512 LUMINANCE texture is refreshed from the shared
+ * history and coloured through a 256-entry palette texture. Requires OpenGL ES 2.0.
+ */
+class WaterfallGlView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : GLSurfaceView(context, attrs), WaterfallSink {
+    private val history = WaterfallHistory()
+    private val renderer = Renderer(history)
+
+    init {
+        setEGLContextClientVersion(2)
+        preserveEGLContextOnPause = true
+        setRenderer(renderer)
+        renderMode = RENDERMODE_WHEN_DIRTY
+        renderer.setBackground(context.getColor(R.color.waterfall_bg))
+    }
+
+    override var colormap: Int = Colormap.ROSEUS
+        set(value) {
+            field = value
+            renderer.setPalette(value)
+            requestRender()
+        }
+
+    override var timeSpanSeconds: Float = 30f
+        set(value) {
+            field = value.coerceIn(5f, 3600f)
+            renderer.timeSpanSeconds = field
+            requestRender()
+        }
+
+    override var intervalMs: Int = 25
+        set(value) {
+            field = value.coerceIn(1, 500)
+            history.setInterval(field)
+            requestRender()
+        }
+
+    override fun setDisplayMap(map: DisplayMap) {
+        history.setDisplayMap(map)
+    }
+
+    override fun pushFrame(frame: SpectrumFrame) {
+        history.push(frame)
+        requestRender()
+    }
+
+    override fun clear() {
+        history.clear()
+        requestRender()
+    }
+
+    override fun onHostPause() = onPause()
+    override fun onHostResume() = onResume()
+
+    private class Renderer(private val history: WaterfallHistory) : GLSurfaceView.Renderer {
+        private var program = 0
+        private var aPos = 0
+        private var aUv = 0
+        private var uData = 0
+        private var uPalette = 0
+        private val dataTex = IntArray(1)
+        private val paletteTex = IntArray(1)
+        private var paletteDirty = true
+        private var paletteLoaded = false
+        @Volatile
+        private var colormap = Colormap.ROSEUS
+        @Volatile
+        var timeSpanSeconds = 30f
+        @Volatile
+        private var background = floatArrayOf(0.043f, 0.055f, 0.078f, 1f)
+        private val data = ByteArray(WF_WIDTH * WF_ROWS)
+        private val direct = ByteBuffer.allocateDirect(WF_WIDTH * WF_ROWS).order(ByteOrder.nativeOrder())
+        private val vertex = ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder())
+            .asFloatBuffer()
+
+        fun setPalette(model: Int) {
+            colormap = model
+            paletteDirty = true
+        }
+
+        fun setBackground(color: Int) {
+            background = floatArrayOf(
+                ((color shr 16) and 0xFF) / 255f,
+                ((color shr 8) and 0xFF) / 255f,
+                (color and 0xFF) / 255f,
+                1f,
+            )
+        }
+
+        override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+            val bg = background
+            GLES20.glClearColor(bg[0], bg[1], bg[2], bg[3])
+            program = buildProgram()
+            aPos = GLES20.glGetAttribLocation(program, "a_pos")
+            aUv = GLES20.glGetAttribLocation(program, "a_uv")
+            uData = GLES20.glGetUniformLocation(program, "u_data")
+            uPalette = GLES20.glGetUniformLocation(program, "u_palette")
+            GLES20.glGenTextures(1, dataTex, 0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, dataTex[0])
+            setTextureParams()
+            GLES20.glTexImage2D(
+                GLES20.GL_TEXTURE_2D, 0, GLES20.GL_LUMINANCE, WF_WIDTH, WF_ROWS, 0,
+                GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, null,
+            )
+            GLES20.glGenTextures(1, paletteTex, 0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, paletteTex[0])
+            setTextureParams()
+            paletteDirty = true
+            paletteLoaded = false
+        }
+
+        private fun setTextureParams() {
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        }
+
+        override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+            GLES20.glViewport(0, 0, width, height)
+        }
+
+        override fun onDrawFrame(gl: GL10?) {
+            val bg = background
+            GLES20.glClearColor(bg[0], bg[1], bg[2], bg[3])
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+            if (program == 0) return
+            if (paletteDirty || !paletteLoaded) {
+                val rgb = Palettes.rgb(colormap)
+                val buf = ByteBuffer.allocateDirect(256 * 3).order(ByteOrder.nativeOrder())
+                // Palette slot 0 is the background colour for missing rows.
+                buf.put((background[0] * 255f + 0.5f).toInt().toByte())
+                buf.put((background[1] * 255f + 0.5f).toInt().toByte())
+                buf.put((background[2] * 255f + 0.5f).toInt().toByte())
+                for (i in 1 until 256) {
+                    buf.put(rgb[i * 3].toByte())
+                    buf.put(rgb[i * 3 + 1].toByte())
+                    buf.put(rgb[i * 3 + 2].toByte())
+                }
+                buf.position(0)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, paletteTex[0])
+                GLES20.glTexImage2D(
+                    GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGB, 256, 1, 0,
+                    GLES20.GL_RGB, GLES20.GL_UNSIGNED_BYTE, buf,
+                )
+                paletteDirty = false
+                paletteLoaded = true
+            }
+            val snapshot = history.snapshot(timeSpanSeconds, data)
+            val shown = snapshot.shownRows
+            if (shown <= 0) return
+            direct.clear()
+            direct.put(data, 0, shown * WF_WIDTH)
+            direct.position(0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, dataTex[0])
+            GLES20.glTexSubImage2D(
+                GLES20.GL_TEXTURE_2D, 0, 0, 0, WF_WIDTH, shown,
+                GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, direct,
+            )
+            GLES20.glUseProgram(program)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, dataTex[0])
+            GLES20.glUniform1i(uData, 0)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, paletteTex[0])
+            GLES20.glUniform1i(uPalette, 1)
+            drawQuad(shown, snapshot.visibleRows)
+        }
+
+        private fun drawQuad(shown: Int, visible: Int) {
+            // Data row 0 is the newest row and is mapped to v=0, drawn at the top.
+            val bottomY = 1f - 2f * shown / visible.coerceAtLeast(1).toFloat()
+            val vBottom = shown / WF_ROWS.toFloat()
+            vertex.clear()
+            vertex.put(floatArrayOf(-1f, 1f, 0f, 0f))
+            vertex.put(floatArrayOf(-1f, bottomY, 0f, vBottom))
+            vertex.put(floatArrayOf(1f, 1f, 1f, 0f))
+            vertex.put(floatArrayOf(1f, bottomY, 1f, vBottom))
+            vertex.position(0)
+            GLES20.glEnableVertexAttribArray(aPos)
+            GLES20.glEnableVertexAttribArray(aUv)
+            GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, vertex)
+            vertex.position(2)
+            GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, 16, vertex)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+            GLES20.glDisableVertexAttribArray(aPos)
+            GLES20.glDisableVertexAttribArray(aUv)
+        }
+
+        private fun buildProgram(): Int {
+            val vs = compile(GLES20.GL_VERTEX_SHADER, VERTEX_SHADER)
+            val fs = compile(GLES20.GL_FRAGMENT_SHADER, FRAGMENT_SHADER)
+            if (vs == 0 || fs == 0) return 0
+            val p = GLES20.glCreateProgram()
+            GLES20.glAttachShader(p, vs)
+            GLES20.glAttachShader(p, fs)
+            GLES20.glLinkProgram(p)
+            val status = IntArray(1)
+            GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, status, 0)
+            GLES20.glDeleteShader(vs)
+            GLES20.glDeleteShader(fs)
+            return if (status[0] == 0) 0 else p
+        }
+
+        private fun compile(type: Int, source: String): Int {
+            val shader = GLES20.glCreateShader(type)
+            GLES20.glShaderSource(shader, source)
+            GLES20.glCompileShader(shader)
+            val status = IntArray(1)
+            GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
+            if (status[0] == 0) {
+                GLES20.glDeleteShader(shader)
+                return 0
+            }
+            return shader
+        }
+
+        companion object {
+            private const val VERTEX_SHADER = """
+                attribute vec2 a_pos;
+                attribute vec2 a_uv;
+                varying vec2 v_uv;
+                void main() {
+                    gl_Position = vec4(a_pos, 0.0, 1.0);
+                    v_uv = a_uv;
+                }
+            """
+            private const val FRAGMENT_SHADER = """
+                precision mediump float;
+                uniform sampler2D u_data;
+                uniform sampler2D u_palette;
+                varying vec2 v_uv;
+                void main() {
+                    float level = texture2D(u_data, v_uv).r;
+                    vec3 color = texture2D(u_palette, vec2(clamp(level, 0.0, 1.0), 0.5)).rgb;
+                    gl_FragColor = vec4(color, 1.0);
+                }
+            """
+        }
+    }
+}

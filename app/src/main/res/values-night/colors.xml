@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FF0B0E14</color>
+    <color name="panel">#FF1E2633</color>
+    <color name="text_primary">#FFECEFF1</color>
+    <color name="text_secondary">#FFB0BEC5</color>
+    <color name="accent">#FF4DD0E1</color>
+    <color name="button_bg">#FF1E2633</color>
+    <color name="button_stroke">#FF334155</color>
+    <color name="grid">#22FFFFFF</color>
+    <color name="label">#88FFFFFF</color>
+    <color name="trace">#FFFFD54F</color>
+    <color name="max_hold">#FFEF5350</color>
+    <color name="peak">#FFFFEE58</color>
+    <color name="inspect">#FF4DD0E1</color>
+    <color name="harmonic">#FF69F0AE</color>
+    <color name="divider">#FF334155</color>
+    <color name="waterfall_bg">#FF0B0E14</color>
+    <color name="ic_launcher_background">#FF111827</color>
+</resources>

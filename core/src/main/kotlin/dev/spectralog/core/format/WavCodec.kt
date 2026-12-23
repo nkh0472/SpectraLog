@@ -1,0 +1,258 @@
+package dev.spectralog.core.format
+
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.OutputStream
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+object WavCodec {
+    const val FORMAT_PCM = 1
+    const val FORMAT_IEEE_FLOAT = 3
+    const val FORMAT_EXTENSIBLE = 0xFFFE
+
+    data class WavInfo(
+        val formatTag: Int,
+        val channels: Int,
+        val sampleRate: Int,
+        val bitsPerSample: Int,
+        val dataOffset: Long,
+        val dataSize: Long,
+        val rf64: Boolean,
+    ) {
+        val blockAlign: Int get() = channels * ((bitsPerSample + 7) / 8)
+        val frames: Long get() = if (blockAlign > 0) dataSize / blockAlign else 0L
+    }
+
+    fun parse(raf: RandomAccessFile): WavInfo {
+        raf.seek(0)
+        val head = ByteArray(12)
+        raf.readFully(head)
+        val riff = String(head, 0, 4, Charsets.US_ASCII)
+        require(riff == "RIFF" || riff == "RF64") { "Not a RIFF/WAVE file" }
+        require(String(head, 8, 4, Charsets.US_ASCII) == "WAVE") { "Missing WAVE marker" }
+        val rf64 = riff == "RF64"
+        var formatTag = 0
+        var channels = 0
+        var sampleRate = 0
+        var bits = 0
+        var ds64DataSize = -1L
+        var dataOffset = -1L
+        var dataSize = -1L
+        val chunkHeader = ByteArray(8)
+        while (true) {
+            if (raf.filePointer + 8 > raf.length()) break
+            raf.readFully(chunkHeader)
+            val id = String(chunkHeader, 0, 4, Charsets.US_ASCII)
+            val sizeU32 = ByteBuffer.wrap(chunkHeader, 4, 4).order(ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xffffffffL
+            when (id) {
+                "ds64" -> {
+                    val body = ByteArray(sizeU32.toInt().coerceAtMost(1024 * 1024))
+                    raf.readFully(body)
+                    val b = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN)
+                    // riffSize, dataSize, sampleCount, tableLength
+                    if (body.size >= 24) {
+                        b.getLong()
+                        ds64DataSize = b.getLong()
+                    }
+                    val tableLength = if (body.size >= 28) b.int else 0
+                    val skip = sizeU32 - body.size + tableLength.toLong() * 12L
+                    if (skip > 0) raf.seek(raf.filePointer + skip)
+                }
+                "fmt " -> {
+                    val body = ByteArray(sizeU32.toInt().coerceAtMost(1024 * 1024))
+                    raf.readFully(body)
+                    val b = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN)
+                    require(body.size >= 16) { "Truncated WAV fmt chunk" }
+                    formatTag = b.short.toInt() and 0xffff
+                    channels = b.short.toInt() and 0xffff
+                    sampleRate = b.int
+                    b.int // byte rate
+                    b.short // block align
+                    bits = b.short.toInt() and 0xffff
+                    if (formatTag == FORMAT_EXTENSIBLE && body.size >= 26) {
+                        formatTag = b.getShort(24).toInt() and 0xffff
+                    }
+                    val pad = (sizeU32 and 1L)
+                    if (pad != 0L) raf.seek(raf.filePointer + 1)
+                }
+                "data" -> {
+                    dataOffset = raf.filePointer
+                    dataSize = if (rf64 && sizeU32 == 0xffffffffL && ds64DataSize >= 0) {
+                        ds64DataSize
+                    } else if (sizeU32 == 0xffffffffL) {
+                        raf.length() - dataOffset
+                    } else {
+                        sizeU32
+                    }
+                    val available = raf.length() - dataOffset
+                    if (dataSize < 0 || dataSize > available) dataSize = available
+                    break
+                }
+                else -> {
+                    raf.seek(raf.filePointer + sizeU32 + (sizeU32 and 1L))
+                }
+            }
+        }
+        require(formatTag != 0 && channels in 1..8 && sampleRate > 0 && bits in 8..32 && bits % 8 == 0) {
+            "Unsupported WAV format"
+        }
+        require(formatTag == FORMAT_PCM || formatTag == FORMAT_IEEE_FLOAT) { "Unsupported WAV encoding $formatTag" }
+        require(dataOffset >= 0 && dataSize >= 0) { "WAV has no data chunk" }
+        require(formatTag != FORMAT_IEEE_FLOAT || bits == 32) { "Only 32-bit float WAV is supported" }
+        return WavInfo(formatTag, channels, sampleRate, bits, dataOffset, dataSize, rf64)
+    }
+
+    fun info(file: File): WavInfo = RandomAccessFile(file, "r").use { parse(it) }
+
+    /**
+     * Write a PCM16 WAV (or RF64 when the payload exceeds 4 GiB). Streams blocks
+     * from the SPLG file; the input is never loaded completely into memory.
+     */
+    fun export(splgFile: File, out: OutputStream, onProgress: ((Long, Long) -> Unit)? = null) {
+        val frames = SplgReader.countFrames(splgFile)
+        val sampleRate: Int
+        val channels: Int
+        SplgReader(splgFile).use { reader ->
+            sampleRate = reader.header.sampleRate
+            channels = reader.header.channels
+        }
+        require(channels == 1) { "Only mono SPLG is supported" }
+        val dataBytes = frames * channels * 2L
+        val rf64 = dataBytes > 0xffffffffL
+        val buffered = BufferedOutputStream(out, 64 * 1024)
+        val header = if (rf64) {
+            val b = ByteBuffer.allocate(80).order(ByteOrder.LITTLE_ENDIAN)
+            b.put("RF64".toByteArray(Charsets.US_ASCII))
+            b.putInt(0xffffffff.toInt())
+            b.put("WAVE".toByteArray(Charsets.US_ASCII))
+            b.put("ds64".toByteArray(Charsets.US_ASCII))
+            b.putInt(28)
+            b.putLong(72 + dataBytes)
+            b.putLong(dataBytes)
+            b.putLong(frames)
+            b.putInt(0)
+            putFmt(b, sampleRate, channels, 16)
+            b.put("data".toByteArray(Charsets.US_ASCII))
+            b.putInt(0xffffffff.toInt())
+            b.array()
+        } else {
+            val b = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+            b.put("RIFF".toByteArray(Charsets.US_ASCII))
+            b.putInt((36 + dataBytes).toInt())
+            b.put("WAVE".toByteArray(Charsets.US_ASCII))
+            putFmt(b, sampleRate, channels, 16)
+            b.put("data".toByteArray(Charsets.US_ASCII))
+            b.putInt(dataBytes.toInt())
+            b.array()
+        }
+        buffered.write(header)
+        var written = 0L
+        SplgReader(splgFile).use { reader ->
+            while (true) {
+                val block = reader.readNext() ?: break
+                val payload = ByteBuffer.allocate(block.pcm16.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+                for (s in block.pcm16) payload.putShort(s)
+                buffered.write(payload.array())
+                written += block.pcm16.size
+                onProgress?.invoke(written, frames)
+            }
+        }
+        buffered.flush()
+    }
+
+    private fun putFmt(b: ByteBuffer, sampleRate: Int, channels: Int, bits: Int) {
+        b.put("fmt ".toByteArray(Charsets.US_ASCII))
+        b.putInt(16)
+        b.putShort(FORMAT_PCM.toShort())
+        b.putShort(channels.toShort())
+        b.putInt(sampleRate)
+        b.putInt(sampleRate * channels * (bits / 8))
+        b.putShort((channels * (bits / 8)).toShort())
+        b.putShort(bits.toShort())
+    }
+
+    /**
+     * Convert a WAV file to SPLG mono PCM16, downmixing multi-channel input.
+     * Supports PCM 8/16/24/32 and IEEE float 32.
+     */
+    fun import(wavFile: File, outSplg: File, codec: SplgFormat.Codec = SplgFormat.Codec.PCM16_RAW, onProgress: ((Long) -> Unit)? = null) {
+        RandomAccessFile(wavFile, "r").use { raf ->
+            val info = parse(raf)
+            val frames = info.frames
+            val bytesPerFrame = info.blockAlign
+            SplgWriter(outSplg, info.sampleRate, codec).use { writer ->
+                raf.seek(info.dataOffset)
+                val framesPerChunk = 8192
+                val raw = ByteArray(framesPerChunk * bytesPerFrame)
+                if (info.formatTag == FORMAT_PCM && info.bitsPerSample == 16 && info.channels == 1) {
+                    val pcm = ShortArray(framesPerChunk)
+                    var done = 0L
+                    while (done < frames) {
+                        val n = minOf(framesPerChunk.toLong(), frames - done).toInt()
+                        val byteCount = n * 2
+                        val chunk = if (byteCount == raw.size) raw else ByteArray(byteCount)
+                        raf.readFully(chunk)
+                        ByteBuffer.wrap(chunk).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm, 0, n)
+                        writer.writePcm16(pcm, 0, n)
+                        done += n
+                        onProgress?.invoke(done)
+                    }
+                } else {
+                    val mono = FloatArray(framesPerChunk)
+                    var done = 0L
+                    while (done < frames) {
+                        val n = minOf(framesPerChunk.toLong(), frames - done).toInt()
+                        val byteCount = n * bytesPerFrame
+                        raf.readFully(raw, 0, byteCount)
+                        for (f in 0 until n) {
+                            var acc = 0.0
+                            val base = f * bytesPerFrame
+                            for (c in 0 until info.channels) {
+                                acc += decodeSample(raw, base + c * (info.bitsPerSample / 8), info)
+                            }
+                            mono[f] = (acc / info.channels).toFloat()
+                        }
+                        writer.writeNormalized(mono, 0, n)
+                        done += n
+                        onProgress?.invoke(done)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun decodeSample(raw: ByteArray, off: Int, info: WavInfo): Double {
+        return if (info.formatTag == FORMAT_IEEE_FLOAT) {
+            val bits = (raw[off].toInt() and 0xff) or
+                ((raw[off + 1].toInt() and 0xff) shl 8) or
+                ((raw[off + 2].toInt() and 0xff) shl 16) or
+                ((raw[off + 3].toInt() and 0xff) shl 24)
+            Float.fromBits(bits).toDouble()
+        } else {
+            when (info.bitsPerSample) {
+                8 -> ((raw[off].toInt() and 0xff) - 128) / 128.0
+                16 -> {
+                    val v = (raw[off].toInt() and 0xff) or ((raw[off + 1].toInt() and 0xff) shl 8)
+                    v.toShort() / 32768.0
+                }
+                24 -> {
+                    var v = (raw[off].toInt() and 0xff) or
+                        ((raw[off + 1].toInt() and 0xff) shl 8) or
+                        ((raw[off + 2].toInt() and 0xff) shl 16)
+                    if (v and 0x800000 != 0) v = v or -0x1000000
+                    v / 8388608.0
+                }
+                32 -> {
+                    val v = (raw[off].toInt() and 0xff) or
+                        ((raw[off + 1].toInt() and 0xff) shl 8) or
+                        ((raw[off + 2].toInt() and 0xff) shl 16) or
+                        ((raw[off + 3].toInt() and 0xff) shl 24)
+                    v / 2147483648.0
+                }
+                else -> error("Unsupported PCM width")
+            }
+        }
+    }
+}

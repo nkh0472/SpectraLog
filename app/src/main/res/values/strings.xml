@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SpectraLog</string>
+    <string name="action_start">Start</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_files">Files</string>
+    <string name="action_done">Done</string>
+    <string name="action_play">Play</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_import">Import</string>
+    <string name="action_export">Export</string>
+    <string name="action_export_wav">Export WAV</string>
+    <string name="action_black_screen">Black screen</string>
+    <string name="action_help">Help</string>
+
+    <string name="status_idle">Idle — press Start</string>
+    <string name="status_starting">Starting…</string>
+    <string name="status_capturing">Capturing · %1$s</string>
+    <string name="status_capturing_generic">Capturing</string>
+    <string name="status_replaying">Analyzing recorded file</string>
+    <string name="status_replay_done">Analysis finished</string>
+    <string name="status_error">Error</string>
+    <string name="status_permission_required">Microphone permission is required for capture</string>
+    <string name="status_source_fallback">%1$s unavailable — using the default microphone</string>
+    <string name="error_audio_start">The audio device did not start</string>
+    <string name="error_capture">Capture failed: %1$s</string>
+    <string name="error_replay">Playback failed: %1$s</string>
+    <string name="hint_gestures">Spectrum: 1 finger inspect · 2 fingers horizontal = frequency, vertical = dB · Double tap = reset\nWaterfall: 2-finger vertical pinch = history time · drag the divider = height</string>
+    <string name="spectrum_label">Frequency spectrum</string>
+    <string name="waterfall_label">Waterfall history</string>
+    <string name="scope_label">Oscilloscope waveform</string>
+    <string name="waterfall_time_gesture">Waterfall history time range</string>
+    <string name="divider_gesture">Drag to resize the waterfall</string>
+
+    <string name="footer_params">%1$.1f kHz · FFT %2$d · %3$s · %4$.1f Hz/bin</string>
+    <string name="footer_level">RMS %1$.1f dBFS · Peak %2$.1f dBFS · %3$.0f Hz: %4$.1f dB</string>
+    <string name="footer_inspect">%1$.0f Hz: %2$.1f dB</string>
+    <string name="footer_loudness_lufs">Loudness I %1$s · S %2$s · M %3$s LUFS</string>
+    <string name="footer_loudness_rms">Loudness I %1$s · S %2$s · M %3$s dBFS RMS</string>
+    <string name="footer_loudness_none">Loudness —</string>
+    <string name="record_only_note">Record-only mode is on: spectrum, waterfall and scope are hidden to save battery. Audio and one CSV statistics row per second are still written.</string>
+
+    <string name="title_settings">Settings</string>
+    <string name="section_audio">Audio input</string>
+    <string name="section_analysis">Transform</string>
+    <string name="section_display">Display</string>
+    <string name="section_recording">Recording</string>
+    <string name="pref_source">Source</string>
+    <string name="pref_sample_rate">Sample rate</string>
+    <string name="pref_test_signal">Built-in test signal (1 kHz + harmonics)</string>
+    <string name="pref_fft_size">FFT size</string>
+    <string name="pref_window">Window function</string>
+    <string name="pref_interval">Transform interval</string>
+    <string name="pref_subtract_dc">Subtract DC (per-frame mean)</string>
+    <string name="pref_filter">Signal filter</string>
+    <string name="pref_log_scale">Logarithmic frequency axis</string>
+    <string name="pref_max_hold">Max hold trace</string>
+    <string name="pref_show_peaks">Peak markers</string>
+    <string name="pref_show_harmonics">Harmonic markers at inspected frequency</string>
+    <string name="pref_show_loudness">Loudness meter (LUFS or RMS)</string>
+    <string name="pref_loudness_method">Loudness method</string>
+    <string name="pref_show_scope">Oscilloscope strip (time domain)</string>
+    <string name="pref_peak_count">Number of peak markers</string>
+    <string name="pref_waterfall_size">Waterfall height</string>
+    <string name="pref_waterfall_time">Waterfall history time span</string>
+    <string name="pref_colormap">Waterfall palette</string>
+    <string name="pref_keep_screen_on">Keep screen on</string>
+    <string name="pref_codec">Capture encoding</string>
+    <string name="pref_cache_files">Cached replay files</string>
+    <string name="pref_record_only">Record-only mode (skip rendering)</string>
+    <string name="cache_files_note">Decoded replay files live in the system-managed app cache. Only this many are kept; stale temporary files are removed on launch.</string>
+    <string name="window_metrics">Coherent gain %1$.3f · ENBW %2$.2f bins</string>
+    <string name="settings_restart_note">Audio, filter, transform and record-only changes take effect when capture is restarted. Returning to the analyzer restarts an active capture automatically; display and gesture changes apply immediately.</string>
+    <string name="settings_help_note">Tap ? next to a setting for a short explanation.</string>
+
+    <string name="help_source">Microphone source preset. DEFAULT follows the system; UNPROCESSED avoids voice processing and is best for measurements when supported; VOICE_RECOGNITION is often the least processed practical fallback. If a source fails, the app falls back to DEFAULT.</string>
+    <string name="help_sample_rate">Samples per second. 48 kHz is the safe default and covers 24 kHz. Use 96 kHz only when the microphone really captures above 24 kHz; 8–16 kHz is enough for voice and hum work and saves power.</string>
+    <string name="help_test_signal">Replaces the microphone with a synthetic 1 kHz tone plus harmonics and low-level noise. Useful for checking frequency calibration, display scaling, and file export behavior.</string>
+    <string name="help_fft_size">Samples per FFT. Larger sizes give finer frequency bins (sample rate divided by FFT size) but slower response and a longer time window. 4096 at 48 kHz gives 11.7 Hz per bin and about 85 ms; use 8192–16384 for low-frequency hum separation and 1024–2048 for transients.</string>
+    <string name="help_window">Taper applied before the FFT. von Hann is the best general default (low leakage, 1.5-bin ENBW). Flat-top is for accurate amplitude, Blackman–Harris for weak spurs, and Rectangular for the sharpest time view at the cost of high leakage.</string>
+    <string name="help_interval">How often a new FFT and waterfall row is produced. 25 ms gives 40 rows per second and is smooth. Shorter intervals cost CPU and battery without improving frequency resolution; longer intervals save power and extend the visible history.</string>
+    <string name="help_subtract_dc">Removes each frame’s average before windowing, suppressing the DC bin and very-low-frequency drift. Keep it on for audio; turn it off only when the DC offset itself is the signal to measure.</string>
+    <string name="help_filter">Analysis-only filter applied before the spectrum and level readouts; the recorded PCM stays unfiltered. Off for general work. Mains presets notch the fundamental and harmonics, while speech band and low-pass reduce out-of-band energy for cleaner peaks.</string>
+    <string name="help_log_scale">Logarithmic frequency gives equal width per octave, which suits audio and music. Linear shows equal Hz per pixel, useful for low-frequency work or checking evenly spaced tones.</string>
+    <string name="help_max_hold">Keeps the highest level seen at each display column. It finds intermittent tones and spurs, but rises statistically over time (about 7 dB after 100 frames of noise). Double-tap the spectrum to reset it.</string>
+    <string name="help_show_peaks">Marks the strongest local maxima with parabolically refined frequencies. Refinement is accurate for clean peaks with Hann-like windows; Flat-top is better for amplitude measurement.</string>
+    <string name="help_show_harmonics">Draws dashed markers at 2×–8× the inspected frequency (touch the spectrum to set it). Useful for identifying harmonic distortion, clipping, and hum families.</string>
+    <string name="help_show_loudness">Shows a loudness meter in the footer using the filtered analysis signal. LUFS follows ITU-R BS.1770-4 (K-weighted and gated); RMS is unweighted dBFS. For a mono 1 kHz sine both read the same.</string>
+    <string name="help_loudness_method">LUFS is the broadcast loudness standard (K-weighting plus absolute and relative gating) and suits mixing and level compliance. RMS is a plain unweighted dBFS reading, useful for quick signal-level checks and comparisons.</string>
+    <string name="help_show_scope">Adds a triggered time-domain waveform strip. It reveals clipping, DC offset, and envelope shape that the frequency display hides, at the cost of extra drawing.</string>
+    <string name="help_peak_count">Maximum number of peak labels. More labels show more detail but can crowd the plot; 0 hides them.</string>
+    <string name="help_waterfall_size">Share of the display used by the waterfall. You can also drag the divider between spectrum and waterfall; both the setting and the drag are saved.</string>
+    <string name="help_waterfall_time">How much past time the waterfall shows (5 s to 1 h; not the visual height). Pinch vertically on the waterfall to change the time span, or use this slider. History is kept in a bounded 512-row time pyramid and older detail is aggregated, so changing the span never needs a reset.</string>
+    <string name="help_colormap">Color mapping for the waterfall. Roseus and Roseus reversed are the light and dark defaults; Viridis, Magma, Inferno, and Plasma are perceptually uniform; grayscale is neutral. The preview above shows the mapping.</string>
+    <string name="help_keep_screen_on">Prevents the device from sleeping while the app is visible. Recording itself continues in a foreground service; turn this off to reduce screen power use.</string>
+    <string name="help_record_only">Skips the spectrum, waterfall, scope, and per-frame UI updates while still writing the SPLG capture and one CSV statistics row per second. Best for long, battery-sensitive recordings.</string>
+    <string name="help_codec">Raw stores PCM16 without compression and is fastest. Deflate stores the same PCM16 losslessly with a smaller file when the signal compresses well; it costs CPU, which matters on long captures.</string>
+    <string name="help_cache_files">Decoded replay files (WAV, MP3, AAC, and others) live in the app cache and are reused when a source has the same path, size, and modification time. Keep one file to minimize storage; older entries are removed automatically. Android’s storage settings can clear the cache at any time.</string>
+
+    <string name="source_default">Default</string>
+    <string name="source_microphone">Microphone</string>
+    <string name="source_voice_recognition">Voice recognition</string>
+    <string name="source_voice_communication">Voice communication</string>
+    <string name="source_unprocessed">Unprocessed</string>
+    <string name="source_camcorder">Camcorder</string>
+    <string name="source_test_signal">Test signal</string>
+
+    <string name="window_von_hann">von Hann</string>
+    <string name="window_hamming">Hamming</string>
+    <string name="window_blackman">Blackman</string>
+    <string name="window_blackman_harris">Blackman–Harris</string>
+    <string name="window_flat_top">Flat top</string>
+    <string name="window_rectangular">Rectangular</string>
+    <string name="window_triangular">Triangular</string>
+    <string name="window_welch">Welch</string>
+    <string name="window_cosine">Cosine</string>
+
+    <string name="colormap_inferno">Inferno</string>
+    <string name="colormap_viridis">Viridis</string>
+    <string name="colormap_gray">Grayscale</string>
+    <string name="colormap_magma">Magma</string>
+    <string name="colormap_plasma">Plasma</string>
+    <string name="colormap_roseus">Roseus</string>
+    <string name="colormap_roseus_reversed">Roseus (reversed)</string>
+    <string name="codec_raw">PCM 16-bit · raw</string>
+    <string name="codec_deflate">PCM 16-bit · Deflate</string>
+
+    <string name="filter_none">Off</string>
+    <string name="filter_dc_block">DC blocker (5 Hz)</string>
+    <string name="filter_high_pass_20">High-pass 20 Hz</string>
+    <string name="filter_low_pass_12k">Low-pass 12 kHz</string>
+    <string name="filter_speech_band">Speech band 300–3400 Hz</string>
+    <string name="filter_notch_50">Notch 50 Hz</string>
+    <string name="filter_notch_60">Notch 60 Hz</string>
+    <string name="filter_mains_50">Mains hum filter (50 Hz + harmonics)</string>
+    <string name="filter_mains_60">Mains hum filter (60 Hz + harmonics)</string>
+
+    <string name="waterfall_time_current">History %1$s</string>
+    <string name="time_seconds">%1$d s</string>
+    <string name="time_minutes">%1$.1f min</string>
+    <string name="time_hours">%1$.1f h</string>
+    <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
+    <string name="loudness_rms">RMS (unweighted dBFS)</string>
+
+    <string name="files_title">Files</string>
+    <string name="files_empty">No captures yet. Press Start to record, or import a WAV/SPLG file.</string>
+    <string name="files_delete_confirm">Delete %1$s?</string>
+    <string name="files_importing">Importing…</string>
+    <string name="files_import_done">Imported %1$s</string>
+    <string name="files_import_failed">Unsupported or corrupt file</string>
+    <string name="files_exporting">Exporting…</string>
+    <string name="files_export_done">Export complete</string>
+    <string name="files_export_failed">Export failed</string>
+
+    <string name="notification_channel">Capture</string>
+    <string name="notification_channel_desc">Ongoing spectrum capture service</string>
+    <string name="notification_capturing">Recording and analyzing audio</string>
+
+    <string name="about_title">About SpectraLog</string>
+    <string name="about_button">About &amp; licences</string>
+    <string name="about_message">SpectraLog 1.0.0\n\nReal-time audio spectrum and waterfall analyzer. Waterfall history uses a bounded 12-level time pyramid (about 3 MiB) so long captures never grow memory without limit.\n\nLicense: MIT + NO CLAUDE License (MITNC-1.0), copyright nkh0472. MITNC is source-available, not an OSI-approved license.\n\nThird-party components: PFFFT 1.3.2 (BSD-style), sse2neon (MIT), JTransforms 3.1 (BSD-2-Clause), Apache Commons Math 3.5 (Apache-2.0), JLargeArrays 1.5 (BSD-2-Clause). JUnit is used for tests only (EPL). Colormap credits: Viridis, Magma, Inferno and Plasma are CC0 (mpl-colormaps by Nathaniel J. Smith, Stefan van der Walt, and Eric Firing for Viridis); Roseus is MIT, Copyright (c) 2021 Myungchul Keum. Full texts are in LICENSE and NOTICE in the source repository.</string>
+</resources>

@@ -1,0 +1,489 @@
+package dev.spectralog.app
+
+import dev.spectralog.R
+
+import android.annotation.SuppressLint
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import dev.spectralog.core.dsp.DisplayMap
+import dev.spectralog.core.dsp.LevelSnapshot
+import dev.spectralog.core.dsp.LevelStats
+import dev.spectralog.core.dsp.LoudnessMeter
+import dev.spectralog.core.dsp.LoudnessSnapshot
+import dev.spectralog.core.dsp.PeakDetector
+import dev.spectralog.core.dsp.SpectrumAnalyzer
+import dev.spectralog.core.dsp.SpectrumFrame
+import dev.spectralog.core.dsp.SpectrumStatistics
+import dev.spectralog.core.format.SplgReader
+import dev.spectralog.core.format.SplgWriter
+import dev.spectralog.core.format.StatsCsvWriter
+import dev.spectralog.core.format.WavCodec
+import dev.spectralog.core.signal.TestSignalGenerator
+import dev.spectralog.fft.NativeFft
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * Owns the single analysis worker (microphone capture or file replay). The
+ * foreground service keeps the process alive while [State.CAPTURING]; the UI
+ * only attaches a listener and renders what the worker publishes.
+ */
+object AnalysisSession {
+    enum class State { IDLE, CAPTURING, REPLAYING, ERROR }
+
+    interface Listener {
+        fun onFrame(frame: SpectrumFrame, level: LevelSnapshot)
+        /** Latest time-domain samples (only sent while a scope wants them). */
+        fun onWaveform(samples: FloatArray) {}
+        /** Latest loudness and RMS readings (filtered analysis path). */
+        fun onLoudness(loudness: LoudnessSnapshot) {}
+        fun onStatus(state: State, message: String?)
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private val observers = ArrayList<(State, String?) -> Unit>()
+
+    @Volatile
+    var state: State = State.IDLE
+        private set
+
+    @Volatile
+    var statusMessage: String? = null
+        private set
+
+    @Volatile
+    private var listener: Listener? = null
+
+    @Volatile
+    private var worker: Thread? = null
+
+    @Volatile
+    private var cancelFlag: AtomicBoolean? = null
+
+    private data class PendingFrame(
+        val frame: SpectrumFrame,
+        val level: LevelSnapshot,
+        val waveform: FloatArray?,
+        val loudness: LoudnessSnapshot?,
+    )
+
+    private val pending = AtomicReference<PendingFrame?>(null)
+    private val drainScheduled = AtomicBoolean(false)
+
+    @Volatile
+    private var waveformEnabled = false
+
+    fun setWaveformEnabled(enabled: Boolean) {
+        waveformEnabled = enabled
+    }
+
+    fun setListener(l: Listener?) {
+        listener = l
+    }
+
+    fun addObserver(o: (State, String?) -> Unit) {
+        synchronized(observers) { observers.add(o) }
+    }
+
+    fun removeObserver(o: (State, String?) -> Unit) {
+        synchronized(observers) { observers.remove(o) }
+    }
+
+    fun isActive(): Boolean = state == State.CAPTURING || state == State.REPLAYING
+
+    /** Starts microphone (or test signal) capture on a worker thread. */
+    @Synchronized
+    fun startCapture(context: Context, cfg: AnalysisConfig) {
+        stopWorker()
+        val cancel = AtomicBoolean(false)
+        cancelFlag = cancel
+        val app = context.applicationContext
+        setState(State.CAPTURING, null)
+        val thread = Thread({ runCapture(app, cfg, cancel) }, "spectralog-capture")
+        worker = thread
+        thread.start()
+    }
+
+    /** Starts replayed analysis of SPLG, WAV or platform-decodable audio. */
+    @Synchronized
+    fun playFile(context: Context, file: File, cfg: AnalysisConfig) {
+        stopWorker()
+        val cancel = AtomicBoolean(false)
+        cancelFlag = cancel
+        val app = context.applicationContext
+        setState(State.REPLAYING, app.getString(R.string.status_replaying))
+        val thread = Thread({ runReplay(app, file, cfg, cancel) }, "spectralog-replay")
+        worker = thread
+        thread.start()
+    }
+
+    /** Stops only microphone capture; a replay is left untouched. */
+    @Synchronized
+    fun stopCapture() {
+        if (state == State.CAPTURING) stopWorker()
+    }
+
+    @Synchronized
+    fun stop() {
+        stopWorker()
+    }
+
+    private fun stopWorker() {
+        cancelFlag?.set(true)
+        cancelFlag = null
+        val thread = worker
+        worker = null
+        thread?.interrupt()
+        if (thread != null && thread !== Thread.currentThread()) {
+            try {
+                thread.join(2500)
+            } catch (_: InterruptedException) {
+            }
+        }
+        if (state != State.IDLE) setState(State.IDLE, null)
+    }
+
+    private fun setState(newState: State, message: String?) {
+        state = newState
+        statusMessage = message
+        main.post {
+            listener?.onStatus(newState, message)
+            val snapshot = synchronized(observers) { observers.toList() }
+            snapshot.forEach { it(newState, message) }
+        }
+    }
+
+    private fun publish(
+        frame: SpectrumFrame,
+        level: LevelSnapshot,
+        waveform: FloatArray? = null,
+        loudness: LoudnessSnapshot? = null,
+    ) {
+        pending.set(PendingFrame(frame, level, waveform, loudness))
+        if (!drainScheduled.compareAndSet(false, true)) return
+        main.post {
+            drainScheduled.set(false)
+            val p = pending.getAndSet(null) ?: return@post
+            listener?.onFrame(p.frame, p.level)
+            p.waveform?.let { listener?.onWaveform(it) }
+            p.loudness?.let { listener?.onLoudness(it) }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun runCapture(app: Context, cfg: AnalysisConfig, cancel: AtomicBoolean) {
+        val rate = cfg.sampleRate
+        val fftSize = cfg.fftSize
+        val hop = (rate.toLong() * cfg.intervalMs / 1000L).toInt().coerceIn(64, fftSize)
+        val ring = FloatArray(fftSize)
+        var ringSamples = 0L
+        val shortBuf = ShortArray(hop)
+        val floatBuf = FloatArray(hop)
+        val level = LevelStats()
+        val secondStats = LevelStats()
+        val recordOnly = cfg.recordOnly
+        val loudness = if (recordOnly) null else LoudnessMeter(rate)
+        var record: AudioRecord? = null
+        val dir = AppPrefs.capturesDir(app)
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val base = Imports.uniqueFile(dir, "capture-$stamp.splg")
+        val csvFile = File(base.parentFile, base.nameWithoutExtension + ".csv")
+        var writer: SplgWriter? = null
+        var csv: StatsCsvWriter? = null
+        var lastCsvMs = 0L
+        var startWallMs = 0L
+        var analyzer: SpectrumAnalyzer? = null
+        val periodNs = hop.toLong() * 1_000_000_000L / rate
+        var nextSignalNs = SystemClock.elapsedRealtimeNanos()
+        try {
+            val filter = cfg.filter.create(rate)
+            val spectrumAnalyzer = createAnalyzer(cfg)
+            analyzer = spectrumAnalyzer
+            val sourceName = if (cfg.useTestSignal) {
+                app.getString(R.string.source_test_signal)
+            } else {
+                AppPrefs.sourceLabel(app, cfg.source)
+            }
+            setState(State.CAPTURING, app.getString(R.string.status_capturing, sourceName))
+            writer = SplgWriter(
+                file = base,
+                sampleRate = rate,
+                codec = cfg.codec,
+                blockFrames = 4096,
+            )
+            csv = StatsCsvWriter(csvFile)
+            startWallMs = System.currentTimeMillis()
+            val generator = if (cfg.useTestSignal) TestSignalGenerator(rate) else null
+            if (generator == null) {
+                val array = openAudioRecord(app, cfg)
+                record = array.first
+                if (array.second != null) {
+                    setState(State.CAPTURING, array.second)
+                }
+                record.startRecording()
+                if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                    throw IllegalStateException(app.getString(R.string.error_audio_start))
+                }
+            }
+
+            while (!cancel.get() && !Thread.currentThread().isInterrupted) {
+                if (generator != null) {
+                    // The test signal must be generated at the configured sample
+                    // rate, otherwise capture files fill disks and timestamps lie.
+                    val waitMs = (nextSignalNs - SystemClock.elapsedRealtimeNanos()) / 1_000_000L
+                    if (waitMs > 0) {
+                        try {
+                            Thread.sleep(waitMs)
+                        } catch (_: InterruptedException) {
+                            break
+                        }
+                    }
+                    generator.next(floatBuf)
+                    nextSignalNs += periodNs
+                    val nowNs = SystemClock.elapsedRealtimeNanos()
+                    if (nowNs - nextSignalNs > 500_000_000L) nextSignalNs = nowNs + periodNs
+                    for (i in 0 until hop) {
+                        shortBuf[i] = (floatBuf[i] * 32767f).roundToInt()
+                            .coerceIn(-32768, 32767).toShort()
+                    }
+                } else {
+                    val read = record!!.read(shortBuf, 0, hop, AudioRecord.READ_BLOCKING)
+                    if (read < 0) throw IllegalStateException("AudioRecord read error $read")
+                    if (read < hop) continue
+                    for (i in 0 until hop) floatBuf[i] = shortBuf[i] / 32768f
+                }
+                // The file keeps the unfiltered PCM. Filters shape only the
+                // analysis path (spectrum, waterfall, levels and CSV stats).
+                filter.process(floatBuf)
+                writer.writePcm16(shortBuf)
+                secondStats.addNormalized(floatBuf)
+                level.addNormalized(floatBuf)
+                ringSamples += hop
+                ring.shiftAppend(floatBuf, hop)
+                if (recordOnly) {
+                    // One spectrum per second keeps the CSV statistics honest while
+                    // skipping the per-hop FFT, waterfall, scope and UI redraws.
+                    val now = SystemClock.elapsedRealtime()
+                    if (ringSamples >= fftSize && now - lastCsvMs >= 1000L) {
+                        lastCsvMs = now
+                        val frame = spectrumAnalyzer.analyze(ring, now)
+                        val sec = secondStats.takeSnapshot()
+                        writeCsvRow(csv, frame, sec, rate, startWallMs)
+                    }
+                    continue
+                }
+                loudness?.add(floatBuf)
+                if (ringSamples >= fftSize) {
+                    val frame = spectrumAnalyzer.analyze(ring, SystemClock.elapsedRealtime())
+                    val levelSnap = level.takeSnapshot()
+                    val waveform = if (waveformEnabled) tailOf(ring) else null
+                    publish(frame, levelSnap, waveform, loudness?.snapshot())
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastCsvMs >= 1000L) {
+                        lastCsvMs = now
+                        val sec = secondStats.takeSnapshot()
+                        writeCsvRow(csv, frame, sec, rate, startWallMs)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            if (!cancel.get()) {
+                setState(State.ERROR, app.getString(R.string.error_capture, t.message ?: t.javaClass.simpleName))
+            }
+        } finally {
+            runCatching { record?.stop() }
+            runCatching { record?.release() }
+            runCatching { analyzer?.close() }
+            runCatching { writer?.close() }
+            runCatching { csv?.close() }
+            if (!cancel.get() && state == State.CAPTURING) setState(State.IDLE, null)
+        }
+    }
+
+    private fun openAudioRecord(
+        app: Context,
+        cfg: AnalysisConfig,
+    ): Pair<AudioRecord, String?> {
+        if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            throw SecurityException("RECORD_AUDIO permission is not granted")
+        }
+        val minBuf = AudioRecord.getMinBufferSize(
+            cfg.sampleRate,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+        )
+        val bufferBytes = max(minBuf.coerceAtLeast(0), cfg.fftSize * 4) * 2
+        fun attempt(source: Int): AudioRecord {
+            val rec = AudioRecord(
+                source,
+                cfg.sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                bufferBytes,
+            )
+            if (rec.state != AudioRecord.STATE_INITIALIZED) {
+                rec.release()
+                throw IllegalStateException("AudioRecord init failed for source $source")
+            }
+            return rec
+        }
+        return try {
+            attempt(cfg.source) to null
+        } catch (e: Throwable) {
+            if (cfg.source == MediaRecorder.AudioSource.DEFAULT) throw e
+            val name = AppPrefs.sourceLabel(app, cfg.source)
+            attempt(MediaRecorder.AudioSource.DEFAULT) to
+                app.getString(R.string.status_source_fallback, name)
+        }
+    }
+
+    private fun runReplay(app: Context, source: File, cfg: AnalysisConfig, cancel: AtomicBoolean) {
+        var cached: File? = null
+        var reader: SplgReader? = null
+        var analyzer: SpectrumAnalyzer? = null
+        try {
+            var file = source
+            val magic = ByteArray(4).also { m -> source.inputStream().use { it.read(m) } }
+                .let { String(it, Charsets.US_ASCII) }
+            if (magic != "SPLG") {
+                // Decode WAV or compressed input into a bounded, reusable cache
+                // entry. Replay never holds the whole source or decoded PCM.
+                val key = ReplayCache.sourceForFile(source)
+                val decoded = ReplayCache.obtain(app, key, cfg.cacheFileLimit) { tmp ->
+                    if (magic == "RIFF" || magic == "RF64") {
+                        WavCodec.import(source, tmp)
+                    } else {
+                        AudioDecode.decodeFileToSplg(source, tmp)
+                    }
+                }
+                ReplayCache.markActive(decoded)
+                cached = decoded
+                file = decoded
+            }
+            reader = SplgReader(file)
+            val rate = reader.header.sampleRate
+            val filter = cfg.filter.create(rate)
+            val replayAnalyzer = createAnalyzer(cfg.copy(sampleRate = rate))
+            analyzer = replayAnalyzer
+            val fftSize = cfg.fftSize
+            val hop = (rate.toLong() * cfg.intervalMs / 1000L).toInt().coerceIn(64, fftSize)
+            val ring = FloatArray(fftSize)
+            val floatBuf = FloatArray(hop)
+            var ringSamples = 0L
+            val level = LevelStats()
+            val loudness = LoudnessMeter(rate)
+            var pendingIndex = 0
+            var total = 0
+            setState(State.REPLAYING, app.getString(R.string.status_replaying))
+            while (!cancel.get() && !Thread.currentThread().isInterrupted) {
+                val block = reader.readNext() ?: break
+                var off = 0
+                val samples = block.pcm16
+                while (off < samples.size && !cancel.get()) {
+                    val n = minOf(hop - pendingIndex, samples.size - off)
+                    for (i in 0 until n) {
+                        floatBuf[pendingIndex + i] = samples[off + i] / 32768f
+                    }
+                    pendingIndex += n
+                    off += n
+                    if (pendingIndex == hop) {
+                        pendingIndex = 0
+                        filter.process(floatBuf)
+                        ring.shiftAppend(floatBuf, hop)
+                        ringSamples += hop
+                        level.addNormalized(floatBuf)
+                        loudness.add(floatBuf)
+                        if (ringSamples >= fftSize) {
+                            publish(
+                                replayAnalyzer.analyze(ring, ringSamples * 1000L / rate),
+                                level.takeSnapshot(),
+                                if (waveformEnabled) tailOf(ring) else null,
+                                loudness.snapshot(),
+                            )
+                        }
+                        total++
+                        try {
+                            Thread.sleep(cfg.intervalMs.toLong())
+                        } catch (_: InterruptedException) {
+                            // stopRequested was set by stop()
+                        }
+                    }
+                }
+            }
+            if (!cancel.get()) {
+                setState(State.IDLE, app.getString(R.string.status_replay_done))
+            }
+        } catch (t: Throwable) {
+            if (!cancel.get()) {
+                setState(State.ERROR, app.getString(R.string.error_replay, t.message ?: t.javaClass.simpleName))
+            }
+        } finally {
+            runCatching { reader?.close() }
+            cached?.let { ReplayCache.clearActive(it) }
+            runCatching { analyzer?.close() }
+            if (!cancel.get() && state == State.REPLAYING) setState(State.IDLE, null)
+        }
+    }
+
+    private fun createAnalyzer(cfg: AnalysisConfig): SpectrumAnalyzer {
+        val engine = runCatching { NativeFft.create(cfg.fftSize) }.getOrNull()
+        return SpectrumAnalyzer(
+            sampleRate = cfg.sampleRate,
+            fftSize = cfg.fftSize,
+            window = cfg.window,
+            subtractDc = cfg.subtractDc,
+            fftEngine = engine,
+        )
+    }
+
+    private fun writeCsvRow(
+        csv: StatsCsvWriter,
+        frame: SpectrumFrame,
+        second: LevelSnapshot,
+        rate: Int,
+        startWallMs: Long,
+    ) {
+        val peaks = PeakDetector.findPeaks(
+            frame,
+            minHz = 40f,
+            maxHz = rate / 2f,
+            maxPeaks = 1,
+        )
+        csv.write(
+            timestampMs = System.currentTimeMillis() - startWallMs,
+            rmsDb = second.rmsDb,
+            peakDb = second.peakDb,
+            noiseFloorDb = SpectrumStatistics.noiseFloorDb(frame, 40f, rate / 2f),
+            peakFrequencyHz = peaks.firstOrNull()?.frequencyHz ?: 0f,
+            peakDbAtFrequency = peaks.firstOrNull()?.db ?: -160f,
+        )
+    }
+
+    private fun tailOf(samples: FloatArray): FloatArray {
+        val keep = minOf(samples.size, WAVEFORM_SAMPLES)
+        return samples.copyOfRange(samples.size - keep, samples.size)
+    }
+
+    private const val WAVEFORM_SAMPLES = 2048
+}
+
+/** Shifts [ring] left by [count] and appends the new samples. */
+private fun FloatArray.shiftAppend(newSamples: FloatArray, count: Int) {
+    System.arraycopy(this, count, this, 0, size - count)
+    System.arraycopy(newSamples, 0, this, size - count, count)
+}

@@ -1,0 +1,217 @@
+# SpectraLog 架构说明
+
+简体中文 | [English](../ARCHITECTURE.md)
+
+> 本文档描述 SpectraLog 的模块划分、核心 DSP 管线与应用层结构。  
+> **状态说明**：`:core` 模块已实现，JUnit 4 单元测试（`:core:test`）通过。`:app` 模块的源码位于 `app/src`（界面、采集服务、回放与解码缓存、原生库、渲染、SAF 导入导出、回放）；`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（本地使用 debug keystore 回退签名）当前均在本地通过。调试 APK 已在模拟器上验证采集、回放与导入；release APK 已安装并完成采集冒烟测试。应用仍在开发中；使用正式 release keystore 的签名与 GitHub Actions 尚未实际运行验证。
+
+## 1. 模块划分
+
+仓库是一个 Gradle 多模块工程（`settings.gradle.kts` 中 `include(":app", ":core")`），只包含两个模块：
+
+| 模块 | 类型 | 职责 |
+| --- | --- | --- |
+| `:core` | 纯 JVM Kotlin 库（`kotlin.jvm` 插件） | DSP（窗函数、FFT 引擎抽象、频谱分析、显示映射、峰值/底噪、电平统计、响度计量、分析滤波器、测试信号）与文件格式（SPLG、WAV/RF64、统计 CSV）。不依赖 Android API，JVM target 17。 |
+| `:app` | Android 应用（`com.android.application`，AGP 9.5.3 内置 Kotlin） | 原生平台 View 界面、`AudioRecord` 麦克风采集、熄屏采集前台服务、频谱/瀑布图/波形条渲染（OpenGL ES 2.0 + Canvas 回退）、SAF 导入导出、WAV/SPLG 回放与 MP3/M4A/AAC/FLAC 解码及解码缓存、响度显示、仅采集模式、黑屏遮罩、PFFFT JNI 桥接。包名 / applicationId 为 `dev.spectralog`。 |
+
+`:app` 对 `:core` 只有单向依赖；`:core` 通过 `FftEngine` 接口与 `DisplayMap` 等纯函数为两个平台（JVM 测试与 Android 运行时）提供相同行为。
+
+### 1.1 `:core` 源码布局
+
+```
+core/src/main/kotlin/dev/spectralog/core/
+├── dsp/
+│   ├── WindowFunction.kt      # 9 种窗函数 + 相干增益
+│   ├── FftEngine.kt           # FftEngine 接口 + JTransformsFft
+│   ├── SpectrumAnalyzer.kt    # SpectrumFrame + SpectrumAnalyzer
+│   ├── DisplayMap.kt          # 频率/dB ↔ 屏幕坐标，列降采样
+│   ├── PeakDetector.kt        # PeakDetector + SpectrumStatistics
+│   ├── LevelStats.kt          # LevelSnapshot + LevelStats
+│   ├── LoudnessMeter.kt       # LoudnessSnapshot + LoudnessMeter (BS.1770-4)
+│   └── SignalFilter.kt        # SignalFilter, BiquadFilter, FilterChain, FilterPreset
+├── signal/
+│   └── TestSignal.kt          # TestSignalGenerator
+└── format/
+    ├── SplgFormat.kt          # SplgFormat + SplgWriter + SplgReader
+    ├── WavCodec.kt            # WAV/RF64 解析、导入、导出
+    └── StatsCsvWriter.kt      # 每秒统计 CSV
+```
+
+测试位于 `core/src/test/kotlin/dev/spectralog/core/`（`dsp/SpectrumAnalyzerTest.kt`、`format/ContainerTest.kt`），使用 JUnit 4。
+
+## 2. DSP 管线（`:core`，已实现）
+
+算法细节见 [ALGORITHMS.md](ALGORITHMS.md)。
+
+### 2.1 分析流程
+
+```
+归一化 PCM (FloatArray, [-1, 1], 长度 == fftSize)
+        │
+        ▼
+SpectrumAnalyzer.analyze(input, timestampMs)
+  1. subtractDc = true 时减去帧均值
+  2. 逐点乘窗函数
+  3. FftEngine.forward(work)  → 打包的实数 FFT 输出
+  4. 幅度 → dBFS（底噪下限 floorDb = -140 dB）
+        │
+        ▼
+SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
+        │
+        ├──► DisplayMap.dbForColumn / normalizedLevel → 频谱列、瀑布图列
+        ├──► PeakDetector.findPeaks / refineFrequency / harmonicFrequencies
+        └──► SpectrumStatistics.noiseFloorDb
+```
+
+### 2.2 `WindowFunction`
+
+`core/src/main/kotlin/dev/spectralog/core/dsp/WindowFunction.kt` 中的枚举包含 9 种窗，系数对称、使用 `N-1` 作为分母（`x = 2π·index/(N-1)`）：
+
+`VON_HANN`、`HAMMING`、`BLACKMAN`、`BLACKMAN_HARRIS`（4 项系数）、`FLAT_TOP`（5 项系数）、`RECTANGULAR`、`TRIANGULAR`、`WELCH`、`COSINE`。
+
+- `create(size)`：生成窗系数数组。
+- `coherentSum(size)`：窗系数之和，用于幅度校准中的相干增益补偿。
+- `size <= 1` 时返回 1；越界索引返回 0。
+
+### 2.3 `FftEngine` 与打包输出
+
+`FftEngine` 定义 `val size: Int` 与 `fun forward(windowed: FloatArray): FloatArray`。
+
+输出布局与 JTransforms `realForward` / PFFFT ordered real forward 一致：
+
+| 数组位置 | 含义 |
+| --- | --- |
+| `out[0]` | DC（实数） |
+| `out[1]` | Nyquist（实数） |
+| `out[2k]`、`out[2k+1]` | bin `k` 的实部 / 虚部，`1 <= k < size/2` |
+
+这样 JVM 引擎（`JTransformsFft`）与原生引擎（PFFFT，已在 `:app` 中实现）可以互换，无需额外重排。`JTransformsFft` 要求 `size` 为不小于 8 的 2 的幂，内部使用 `org.jtransforms.fft.FloatFFT_1D`，对输入副本做 `realForward`。
+
+### 2.4 `SpectrumAnalyzer` 与 `SpectrumFrame`
+
+- 构造参数：`sampleRate`、`fftSize`、`window = VON_HANN`、`subtractDc = true`、`floorDb = -140f`、可选 `fftEngine`（传入 null 时使用 `JTransformsFft(fftSize)`）。
+- 输入必须是长度等于 `fftSize` 的归一化样本（`[-1, 1]`）。
+- 幅度校准：每 bin 幅度为 `|X[k]| / Σw[n]`，内部 bin 乘 2；DC 与 Nyquist 不乘 2。**满幅度正弦在任意窗下读 0 dBFS**。
+- 输出 `SpectrumFrame.binsDb` 长度为 `fftSize/2 + 1`，索引即 bin；`binWidthHz = sampleRate / fftSize`；`binForFrequency` / `dbAtFrequency` 提供按频率查询。
+- 由于幅度低于底噪下限时会被钳位，`binsDb` 中的值不会低于 `floorDb`。
+
+### 2.5 `DisplayMap`
+
+屏幕坐标约定：`x` 从 0（左）到 1（右），`y` 从 0（上）到 1（下）。
+
+- 默认 `logScale = true`、`minHz = 20`、`maxHz = 24000`、`topDb = 0`、`bottomDb = -120`。
+- 对数轴：`f = minHz * (maxHz/minHz)^x`；线性轴：`f = minHz + (maxHz-minHz)*x`。
+- dB 轴：`y = (topDb - db)/(topDb - bottomDb)`，反向为 `yToDb`。
+- `dbForColumn(frame, column, columns)`：把第 `column` 列的屏幕区间映射为频率区间，取覆盖 bin 的**最大** dB 值（降采样，避免窄峰丢失）；`normalizedLevel` 再把该值归一化到 0..1，用于瀑布图着色。
+
+### 2.6 峰值与底噪
+
+- `PeakDetector.findPeaks`：在 `[minHz, maxHz]` 内寻找同时满足 `v > db[b-1]` 与 `v >= db[b+1]`、且不低于 `minDb`（默认整帧最小值）的局部峰，按 dB 降序，最多 `maxPeaks = 8` 个。
+- `refineFrequency`：对峰值 bin 使用相邻三 bin 的对数幅度（dB）做抛物线插值，偏移量限制在 ±0.5 bin。
+- `harmonicFrequencies`：由基频生成 2×…N× 谐波频率，最多 `maxCount = 8` 个且不超过 `maxHz`。
+- `SpectrumStatistics.noiseFloorDb`：取 `[minHz（默认 40 Hz）, maxHz（默认 Nyquist）]` 内各 bin 的 20 百分位。
+
+这些对象不持有 Android 依赖，界面层若需要平滑/保持（peak hold）等显示策略，应在应用层实现。
+
+### 2.7 `LevelStats`
+
+- 累计平方和、绝对值峰值与样本计数，`addNormalized` 接收 `[-1, 1]` 的 float，`addPcm16` 接收 16 位 PCM（除以 32768）。
+- `takeSnapshot(reset = true)` 返回 `LevelSnapshot(rmsDb, peakDb, sampleCount)`；RMS 为 `20·log10(sqrt(mean(v²)))`，峰值同样转换为 dBFS，零值/极低值钳位到 -160 dB。
+- 设计为每秒调用一次 `takeSnapshot()` 并把结果写入统计 CSV。
+
+### 2.8 `TestSignalGenerator`
+
+确定性测试信号：基频（默认 1000 Hz）幅度 0.25 的正弦，叠加极小的 2/3 次谐波与 xorshift 噪声（约 -84 dB/样本，按源码常量）。用于无真实麦克风的测试与演示。
+
+### 2.9 `LoudnessMeter`
+
+- 对归一化样本（`FloatArray`）计算单声道 ITU-R BS.1770-4 响度：K 加权 = 高架滤波器（f0 ≈ 1681.97 Hz，+4.0 dB，Q ≈ 0.707）后接 RLB 高通（f0 ≈ 38.14 Hz，Q ≈ 0.500），系数按实际采样率用 atan 形式计算。
+- 100 ms 跳步（`hopSamples = sampleRate / 10`，至少为 1）；瞬时（momentary）= 4 个跳步（400 ms），短时（short-term）= 30 个跳步（3 s），保存在 30 跳步的环形缓冲中。
+- 整体响度由 100 ms K 加权均方块（与 400 ms 块 75 % 重叠）经 0.05 LU 直方图计算：先应用绝对 -70 LUFS 门限，再应用相对 -10 LU 门限；`LUFS = -0.691 + 10·log10(meanSquare)`。
+- 同一窗口也在未加权输入上累计，供 RMS 模式使用（`rmsIntegratedDb`、`rmsMomentaryDb`、`rmsShortTermDb`）；`LoudnessSnapshot` 同时携带整体 / 瞬时 / 短时的 LUFS 与 RMS 值。
+- K 加权在 1 kHz 附近设计为约 0 dB，因此满幅度 1 kHz 单声道正弦读数约为 0 LUFS、约 0 dBFS RMS。仅分析路径上的样本参与计量；SPLG 采集保持未滤波。
+
+### 2.10 `SignalFilter` / `FilterPreset`
+
+- `SignalFilter` 接口：`process(x: Float): Float`、`process(buffer: FloatArray, offset: Int = 0, length: Int = buffer.size)`、`reset()`。
+- `BiquadFilter` 实现低通、高通、带通与陷波（转置直接 II 型），频率与 Q 可配置（Q 默认 0.70710678）。
+- `FilterChain` 依次执行一组滤波器；`FilterPreset.create(sampleRate)` 构建所选滤波器链，截止频率钳位到 Nyquist 以下（`sampleRate * 0.49f`）。
+- 滤波器仅作用于分析路径（FFT、电平统计、响度、波形条）；写入 SPLG 采集的 PCM 为未滤波输入。
+
+## 3. 格式层（`:core`，已实现）
+
+字段级定义见 [FORMAT.md](FORMAT.md)，这里只列 API 与职责：
+
+| 类型 | 职责 |
+| --- | --- |
+| `SplgFormat` | 常量（`VERSION=1`、`HEADER_SIZE=32`、`BLOCK_HEADER_SIZE=24`、`MAX_PAYLOAD_BYTES=16 MiB`、`FLAG_PAYLOAD_RAW=1`）、`Codec` 枚举、`Header`、头部编解码与 CRC 校验。 |
+| `SplgWriter` | 先写出 32 字节头；把 PCM 攒满 `blockFrames`（默认 4096）后写块；`close()` 写出 12 字节 `END1` 尾标记并 `fsync`。默认单声道 16 位，采样率任意正数。 |
+| `SplgReader` | 校验文件头，逐块读取并验证 CRC / 解压 / 帧数；遇到截断或损坏的尾部时停止，并把原因写入 `error` 属性。 |
+| `WavCodec` | `info/parse` 解析 WAV/RF64；`export(splgFile, out, onProgress)` 流式导出 PCM16 WAV，超过 4 GiB 用 RF64；`import(wavFile, outSplg, codec, onProgress)` 把 WAV 转成单声道 PCM16 SPLG。 |
+| `StatsCsvWriter` | 写表头与逐秒统计行，每行 flush。 |
+
+## 4. 应用层结构（`:app`，开发中）
+
+> 下面按当前 `app/src` 中的源码描述应用层。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）与界面实现；`:app:assembleDebug` 当前通过，调试 APK 已在模拟器上验证可用。应用仍在开发中，组件名称与划分可能调整，请以仓库源码为准。
+
+### 4.1 音频采集与前台服务（开发中）
+
+- 采集源：`AudioRecord`（麦克风，PCM 16 位，`READ_BLOCKING`），在独立线程读取到分析管线；`AnalysisSession` 会按 `UNPROCESSED` → `VOICE_RECOGNITION` → `MIC` → `CAMCORDER` → `VOICE_COMMUNICATION` 顺序回退尝试可用音源，并给出状态/错误提示。
+- 熄屏/后台采集由**前台服务** `CaptureService` 承载（带常驻通知），避免应用退到后台后被系统挂起；通知渠道与权限（`RECORD_AUDIO`、Android 13+ 的 `POST_NOTIFICATIONS` 等）由应用层处理。
+- 若设备不支持目标采样率或采集失败，`AnalysisSession` 会把状态切到 `ERROR` 并上报错误信息。
+
+### 4.2 分析管线与回放（开发中）
+
+- 实时路径：环形缓冲区 → 滑动窗口（长度为 `fftSize`）→ 可选分析滤波 → `SpectrumAnalyzer.analyze` → `SpectrumFrame` →（1）界面频谱/瀑布图；（2）`SplgWriter` 落盘（未滤波 PCM16）；（3）`LevelStats` 与 `LoudnessMeter` 更新，配合峰值检测写 `StatsCsvWriter`。
+- 可选的 `FilterPreset` 链（`SignalFilter`）仅作用于分析路径（FFT、电平统计、响度、波形条）；SPLG 采集写入的是未滤波 PCM16 输入。
+- 工作线程通过最新帧槽（`AtomicReference`）向界面发布帧；`AnalysisSession.Listener` 提供 `onFrame(frame, level)`、`onWaveform(samples)`、`onLoudness(loudness)` 与 `onStatus(state, message)`；仅在启用波形投递（`setWaveformEnabled`）时才发送波形条样本。
+- **仅采集模式**：启用 `AnalysisConfig.recordOnly` 时，工作线程跳过逐跳 FFT、响度、波形与界面发布；仅在到达新的一秒边界时（`ringSamples >= fftSize && now − lastCsvMs >= 1000`）做一次分析，并写入 SPLG 采集与每秒一行 CSV。界面隐藏频谱、分隔条、瀑布图与波形条，并在状态区显示仅采集提示。
+- **回放（重放）**：`AnalysisSession.playFile` 直接读取 SPLG 文件（`SplgReader`）。WAV/RF64 输入用 `WavCodec.import` 转成 SPLG；其余音频（MP3 / M4A / AAC / FLAC）由 `AudioDecode`（平台 `MediaExtractor` + `MediaCodec`，下混为单声道 PCM16）解码到临时 SPLG。得到的 PCM 送入与实时采集**相同**的分析管线（同一 `SpectrumAnalyzer`、`DisplayMap`、`LevelStats`、`LoudnessMeter` 与滤波器），并按配置的分析间隔回放。回放不写采集文件；`FilesActivity` 通过 `FilesActivity.EXTRA_PLAY_PATH` 传递所选路径。回放路径已包含在调试构建中，仍在验证，尚无自动化测试覆盖。
+- **回放解码缓存**（`ReplayCache`）：缓存键为 `SourceKey(identity, size, modifiedMs)`，其摘要是 `"v1|<identity>|<size>|<modifiedMs>"` 的 SHA-1；缓存位于应用的外部缓存目录（可用时，`externalCacheDir ?: cacheDir`）。条目先写临时文件再改名就位，播放期间标记为活动，并按路径、大小与修改时间复用。缓存最多保留 1 / 2 / 4 / 8 个文件（`cacheFileLimit`、`cacheFileOptions`），在启动与恢复时清理；活动条目不会被淘汰。
+- 线程模型：采集/写入与回放运行在专用工作线程；FFT 在工作线程计算，最新帧通过帧槽交给 UI 线程；音频读取不等待渲染。`SplgWriter` 按其自身节奏同步（见 [FORMAT.md](FORMAT.md)），不发生在 UI 线程。
+
+### 4.3 视图与渲染（开发中）
+
+- 仅在平台 View 上实现（无 Compose / AppCompat）。
+- 频谱图：`SpectrumView`（平台 View）用 Canvas 绘制网格、频谱曲线、检查线与峰值标注，数值使用 `Locale.US` 格式化。
+- 瀑布图：`WaterfallGlView`（**OpenGL ES 2.0 着色器**，512×512 亮度环形纹理 + 256×1 调色板纹理）与 `WaterfallCanvasView`（环形 `Bitmap` 的 **Canvas 回退**）；`MainActivity` 优先尝试 GL 视图，失败时回退到 Canvas 视图。
+- 瀑布图历史：显示的时间跨度可在 5 s 至 1 h 之间调整（在瀑布图上双指垂直捏合 `WaterfallGestureOverlay`、拖动分隔条或使用设置滑块），与可见高度无关。`Waterfall` 维护有界的 12 级 × 512 行 × 512 列金字塔（`WF_WIDTH = 512`、`WF_ROWS = 512`、`LEVELS = 12`）；每级以 `baseIntervalMs << level` 为桶间隔保存在字节环形缓冲中，0 表示无数据/背景哨兵，1..255 为桶内最大值派生的数据。给定时间跨度时选择满足 `bucketMs * 512 >= spanMs` 的最细一级；间隔处插入空行，长时间中断会重置该级，改变时间跨度不会清空历史。`WaterfallSink` 接口提供 `colormap`、`timeSpanSeconds`、`intervalMs`、`setDisplayMap`、`pushFrame`、`clear`、`onHostPause` 与 `onHostResume`。
+- 波形条：`ScopeView` 为 Canvas 时域条，居中显示最近最多 2048 个样本，自动增益 `0.42 / peak`；仅在启用 `show_scope`（默认关闭）且非仅采集模式时可见。工作线程通过 `onWaveform` 发布环形缓冲尾部样本。
+- 设置预览（`PreviewViews`）：`WindowPreviewView` 绘制所选窗函数的 1024 点曲线，设置界面同时显示相干增益（`Σw/N`）与 ENBW（`N·Σw²/(Σw)²`，单位 bin）；`ColormapPreviewView` 绘制配色渐变与二维演示网格。
+- 主题与帮助：`UiTheme` 负责浅色/深色判定与系统栏样式。`SettingsActivity` 为 23 个选项（`helpMap`）各提供一个“?”帮助按钮和帮助说明；`UiLabels` 把枚举值映射为本地化名称。`AppPrefs` 持久化全部选项（音源、采样率、测试信号、FFT 大小、窗函数、间隔、去直流、滤波器预设、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）；`cacheFileLimit` 取 1 / 2 / 4 / 8。
+- 黑屏按钮：`MainActivity.enterBlackout()` 显示全屏遮罩并把 `screenBrightness` 设为 0（保持 `FLAG_KEEP_SCREEN_ON`）；点击遮罩、返回键或暂停/停止都会退出黑屏，采集继续进行。API 30+ 仅通过 `insetsController` 调整系统栏图标外观（不隐藏系统栏，因此不会出现沉浸模式确认）；旧版本把系统栏设为黑色。退出时恢复之前保存的亮度与系统栏状态。
+- 调色板定义集中在 `ColormapData`（256 级 RGB 表）与 `Palettes`（配色索引与共用入口），供两条渲染路径共用。可用配色：Viridis、Magma、Inferno、Plasma、Roseus、Roseus（reversed）、Grayscale；**默认深色主题使用 Roseus，浅色主题使用 Roseus（reversed）**。Viridis、Magma、Inferno、Plasma 来自 mpl-colormaps（CC0，Nathaniel J. Smith、Stefan van der Walt，Viridis 另含 Eric Firing）；Roseus 为 MIT，Copyright (c) 2021 Myungchul Keum；许可详情见 `NOTICE`。
+
+### 4.4 原生 FFT（开发中）
+
+- 内置 **PFFFT v1.3.2**（`vendor/pffft`，见 `NOTICE` 与其 `LICENSE.txt`），通过 JNI 暴露与 `FftEngine` 等价的接口（打包输出布局见 2.3）。
+- 构建：CMake 4.4.5 / NDK 30.0.16248370，ABI 为 `arm64-v8a` 与 `x86_64`（`app/build.gradle.kts` 的 `abiFilters`），C++ 静态 STL（`-DANDROID_STL=c++_static`），优化参数：`app/build.gradle.kts` 的 `cppFlags` 传入 `-O3 -ffast-math`，`app/src/main/cpp/CMakeLists.txt` 亦对目标设置 `-O3`。
+- 原生库源码位于 `app/src/main/cpp/`：`CMakeLists.txt` 构建 `spectralog_fft` 共享库（`pffft_jni.c` + `vendor/pffft/src/pffft.c`、`pffft_common.c`），由 `app/build.gradle.kts` 中的 `externalNativeBuild.cmake` 指向；Kotlin 侧为 `fft/NativeFft`（实现 `FftEngine`、`AutoCloseable`）与 `fft/PffftNative`。
+- 运行时若原生库加载失败或引擎尺寸不支持，回退到 `JTransformsFft`，保证 JVM 测试与设备行为一致。
+
+### 4.5 SAF 导入导出（开发中）
+
+- 导入 / 回放：通过 `FilesActivity` 的 SAF 选择器选取文件；`Imports.importDocument` 把文件复制到采集目录（文件名经清理并保证唯一）后交给回放。回放输入：SPLG、WAV / RF64（`WavCodec.import`），以及 MP3 / M4A / AAC / FLAC（`AudioDecode` 经 `MediaExtractor` + `MediaCodec` 解码）；WAV 与解码输入先转为单声道 PCM16 SPLG，转换得到的输入会经过 `ReplayCache`。
+- 导出：把 SPLG 捕获经 `WavCodec.export` 导出为 WAV，或直接把 SPLG 文件复制到用户选择的位置。
+- 所有 SAF 操作在后台线程执行；`WavCodec` 提供 `onProgress` 回调。
+- 设置项（音源、采样率、测试信号、FFT 大小、窗函数、间隔、去直流、滤波器预设、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）由 `AppPrefs` 持久化，`SettingsActivity` 提供界面；设置界面还显示窗函数与配色预览以及窗函数指标（相干增益、ENBW）。
+
+### 4.6 构建配置
+
+- `app/build.gradle.kts`：`compileSdk 37`、`targetSdk 36`、`minSdk 26`、JVM target 17；debug 构建带 `applicationIdSuffix = ".debug"` 与 `versionNameSuffix = "-debug"`；release 开启 R8 压缩与资源收缩（`isMinifyEnabled = true`、`isShrinkResources = true`），签名环境变量见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+- AGP 9.5.3、Gradle 9.9.4、Kotlin 2.4.21；`:app` 使用 AGP 内置 Kotlin，`:core` 使用 `kotlin.jvm` 插件。
+- 全局 Gradle 配置：`org.gradle.caching=true`、`org.gradle.configuration-cache=true`、`android.useAndroidX=true`、`android.nonTransitiveRClass=true`、`kotlin.code.style=official`。
+
+## 5. 测试与验证策略
+
+- JVM 侧：`:core:test` 覆盖窗函数/分析仪校准、显示映射、峰值、电平统计、滤波、响度计量、SPLG 往返与损坏恢复、WAV/RF64 导入导出、CSV 输出与测试信号频谱。
+- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩；release APK 已安装并完成采集冒烟测试。目前 `:app` 尚无自动化测试用例，已验证的构建检查为 `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（debug keystore 回退签名）。
+
+## 6. 已知限制与未决事项
+
+- 麦克风电平是相对于数字满刻度的 dBFS，不是校准声压级；若将来需要 dB SPL，需要加入外部校准系数。
+- SPLG 写入器当前固定单声道 16 位（读取器允许文件头声明 1–8 声道，但仅支持 16 位样本）。
+- SPLG 的 `PCM16_DEFLATE` 每个块使用独立的 zlib（RFC 1950）压缩流，由 Java `Deflater` 默认格式生成；压缩无收益时写入器自动退回原始块（`flags` 置 RAW 位）。
+- `:app` 模块处于开发中：调试构建与本地构建的 release APK 通过；调试 APK 已在模拟器上验证，release APK 已安装并完成采集冒烟测试。使用正式 release keystore 的签名、长时间运行稳定性、多语言文案校对与 GitHub Actions 工作流尚未完成。
+- 响度计量为单声道且基于滤波后的分析路径；不包含多声道 BS.1770 加权或真峰值测量。底噪指标仅出现在统计 CSV（`noise_floor_dbfs`）中，页脚与设置界面不显示；统计 CSV 没有标签/来源列。
+- 黑屏遮罩不隐藏系统栏（以避免沉浸模式确认），也不是屏幕锁：任意点击即唤醒。

@@ -1,0 +1,13 @@
+[versions]
+agp = "9.5.3"
+kotlin = "2.4.21"
+jtransforms = "3.1"
+junit = "4.13.2"
+
+[libraries]
+jtransforms = { module = "com.github.wendykierp:JTransforms", version.ref = "jtransforms" }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
