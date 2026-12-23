@@ -3,7 +3,7 @@
 English | [简体中文](zh-CN/ARCHITECTURE.md)
 
 > This document describes SpectraLog's module breakdown, core DSP pipeline and app-layer structure.  
-> **Status:** `:core` is implemented and its JUnit 4 unit tests (`:core:test`) pass. The `:app` module sources live in `app/src` (UI, capture service, playback and decoding cache, native library, rendering, SAF import/export, replay); `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` (local debug-keystore fallback signing) pass locally. The debug APK has been validated on an emulator for capture, playback and import; the release APK has been installed and smoke-tested for capture. The app is still in development; signing with a real release keystore and the GitHub Actions workflow have not yet been verified by an actual run.
+> **Status:** `:core` is implemented and its JUnit 4 unit tests (`:core:test`) pass. The `:app` module sources live in `app/src` (UI, capture service, playback and decoding cache, native library, rendering, SAF import/export, replay); `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` (local debug-keystore fallback signing) pass locally. The debug APK has been validated on an emulator for capture, playback and import; the release APK has been installed and smoke-tested for capture. The app is still in development. The GitHub Actions push workflow's build job has passed; signing with a real release keystore and the tag/release job have not yet been exercised.
 
 ## 1. Modules
 
@@ -212,6 +212,6 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 - Microphone levels are dBFS relative to digital full scale, not calibrated sound pressure level; dB SPL would require an external calibration factor.
 - The SPLG writer currently writes mono 16-bit only (the reader accepts 1–8 channels declared in the header but only supports 16-bit samples).
 - Each `PCM16_DEFLATE` SPLG block uses an independent zlib (RFC 1950) stream produced by Java `Deflater`'s default format; when compression does not pay off, the writer automatically falls back to a raw block (RAW bit set in `flags`).
-- `:app` is in development: the debug build and locally built release APK pass; the debug APK has been validated on an emulator, and the release APK has been installed and smoke-tested for capture. Signing with a real release keystore, long-run stability, localization proofreading and the GitHub Actions workflow are still outstanding.
+- `:app` is in development: the debug build and locally built release APK pass; the debug APK has been validated on an emulator, and the release APK has been installed and smoke-tested for capture. The GitHub Actions build job passes. Signing with a real release keystore, the tag/release job, long-run stability and localization proofreading remain outstanding.
 - Loudness metering is single-channel and uses the filtered analysis path; there is no multi-channel BS.1770 weighting or true-peak measurement. The noise-floor metric appears only in the statistics CSV (`noise_floor_dbfs`), not in the footer or Settings; the statistics CSV has no tag/source column.
 - The black-screen overlay does not hide the system bars (to avoid immersive-mode confirmation), and it is not a screen lock: any tap wakes it.

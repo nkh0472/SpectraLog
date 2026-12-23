@@ -11,7 +11,7 @@ SpectraLog is a real-time microphone spectrum + waterfall analyzer for Android: 
 > **Project status: in development.**
 >
 > - The `:core` module (DSP, SPLG / WAV / CSV formats) and its JUnit 4 unit tests are ready.
-> - `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` (local debug-keystore fallback signing) currently pass locally; both the debug and release APKs have been installed on an emulator, and the debug APK has been validated there for capture, playback, WAV and compressed-audio import, loudness, record-only mode and the black-screen overlay. The app is still under active development; signing with a real release keystore and the GitHub Actions workflow have not yet been verified by an actual run.
+> - `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` (local debug-keystore fallback signing) currently pass locally; both the debug and release APKs have been installed on an emulator, and the debug APK has been validated there for capture, playback, WAV and compressed-audio import, loudness, record-only mode and the black-screen overlay. The app is still under active development. The GitHub Actions push workflow's build job has passed; signing with a real release keystore and the tag/release job have not yet been exercised.
 > - The repository does not currently ship a verified official APK or release. The sections below distinguish "implemented" from "planned"; do not treat design goals as existing features.
 
 ## Features
@@ -176,6 +176,8 @@ The workflow lives at [.github/workflows/android.yml](.github/workflows/android.
 
   The workflow decodes the keystore to a temporary file and exports `SPECTRALOG_KEYSTORE`, `SPECTRALOG_KEYSTORE_PASSWORD`, `SPECTRALOG_KEY_ALIAS`, `SPECTRALOG_KEY_PASSWORD` for Gradle, runs `./gradlew :core:test :app:assembleRelease`, then publishes the APK together with `LICENSE` and `NOTICE` to the matching GitHub Release with `softprops/action-gh-release@v2` (marked prerelease when the tag name contains `-`). **When any secret is missing the job fails explicitly and terminates without building or publishing**; the workflow never pushes to any mirror.
 
+The debug build job has been run successfully on GitHub Actions ([run 51466722577](https://github.com/nkh0472/SpectraLog/actions/runs/51466722577)), including SDK/NDK/CMake installation, the wrapper switch and the debug APK artifact. The release job is exercised only by `v*` tags and has not run yet.
+
 ## File format overview
 
 - **SPLG v1**: little-endian append-only capture container. 32-byte file header (`"SPLG"`, version, codec, sample rate, channels, bits per sample, block frames, start time, CRC32) + data blocks (`"BLK1"`, payload length, frames, flags, block timestamp, payload CRC32) + a 12-byte end marker (`"END1"` + total frames) written on normal close. Payload is raw PCM16 bytes; in `PCM16_DEFLATE` mode, if zlib (RFC 1950) compression strictly reduces the size, the block uses a compressed payload (otherwise raw payload is still written). See [docs/FORMAT.md](docs/FORMAT.md) for full field offsets and recovery rules.
@@ -191,7 +193,7 @@ The following directions are not yet implemented and do not constitute a commitm
 - SDR reception and oscilloscope-like tools;
 - Longer continuous capture and rolling storage;
 - App-layer regression tests and stability validation, localization proofreading and improvement, full validation of replay / SAF flows and long captures;
-- Validation of signing with a real release keystore and of the GitHub Actions release workflow (CI has not run yet).
+- Validation of signing with a real release keystore and of the GitHub Actions tag/release workflow (the push CI build job has passed; the release job has not run yet).
 
 ## Documentation
 

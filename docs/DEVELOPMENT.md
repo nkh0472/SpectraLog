@@ -2,7 +2,7 @@
 
 English | [简体中文](zh-CN/DEVELOPMENT.md)
 
-For local developers and CI maintainers: toolchain requirements, common commands, environment variables, mirror switches and release signing configuration. The project is currently **in development**; `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` (local debug-keystore fallback signing) pass locally. The debug APK has been validated on an emulator; the release APK has been installed and smoke-tested for capture. Signing with a real release keystore and GitHub Actions have not yet been verified. See [README](../README.md) for details.
+For local developers and CI maintainers: toolchain requirements, common commands, environment variables, mirror switches and release signing configuration. The project is currently **in development**; `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` (local debug-keystore fallback signing) pass locally. The debug APK has been validated on an emulator; the release APK has been installed and smoke-tested for capture. The GitHub Actions push workflow's build job has passed; signing with a real release keystore and the tag/release job have not yet been exercised. See [README](../README.md) for details.
 
 ## 1. Toolchain
 
@@ -160,7 +160,7 @@ Notes:
 
 - The workflow only reads repository secrets and does not push to any mirror or registry; it also configures no external publishing credentials. The release job copies `LICENSE` and `NOTICE` into `dist/` and publishes them together with the APK; `:app:lintDebug` is not part of CI.
 - The platform explicitly installed by the workflow is `platforms/android-37.0`; if that platform is unavailable in the Android SDK repository in the future or AGP requires different build-tools, update both the workflow and this document.
-- `:app:assembleDebug`, `:app:assembleRelease` (local debug-keystore fallback signing) and `:app:lintDebug` (0 errors) have been verified locally; the workflow itself has not yet run on GitHub Actions — SDK/NDK installation and the wrapper switch in the runner environment still need to be confirmed by a first CI run.
+- `:app:assembleDebug`, `:app:assembleRelease` (local debug-keystore fallback signing) and `:app:lintDebug` (0 errors) have been verified locally. The push workflow's `build` job has passed on GitHub Actions (SDK/NDK/CMake installation, wrapper switch and debug APK artifact); the `release` job has not run yet.
 - Optional improvements (not yet added): verify APK signature (`apksigner verify --print-certs`), split release packages by ABI, generate a version override for tags (currently `versionName` is hard-coded).
 
 ## 6. Testing

@@ -375,7 +375,33 @@ Two practical habits: (1) turn **max-hold off** and look at the fresh trace when
 
 ---
 
-## 12. References
+## 12. Phase analysis and wavelet transforms
+
+These are popular "advanced" additions, but for a single, unsynchronized microphone they are diagnostics rather than replacements for the magnitude spectrum and waterfall.
+
+### Phase
+
+The FFT also produces a phase for every bin. SpectraLog currently keeps only magnitude (`binsDb`), so no phase is stored, displayed or written to the capture. Absolute phase from one microphone has no stable physical meaning: frame alignment and the window define the phase reference. Phase becomes useful when there is a second, clock-synchronized signal or a known stimulus:
+
+- The phase change between consecutive frames can refine a tone's frequency (phase vocoder); the app's parabolic peak interpolation is sufficient for ordinary peak readout.
+- Cross-channel phase and coherence distinguish a phase-locked signal from diffuse noise and are the basis of transfer-function and group-delay measurements.
+- A phase spectrogram is a niche debugging view: wrapped 2π values, an arbitrary origin, and strong dependence on hop and window make it hard to interpret for noise hunting.
+
+**Recommendation:** do not add phase now. Revisit it only with multi-channel capture (two inputs sharing a clock) or a calibrated measurement workflow; a single-channel phase spectrogram would add complexity without answering typical noise-hunting questions.
+
+### Wavelet
+
+The continuous wavelet transform (CWT) produces a scalogram with a variable time–frequency trade-off: sharper time at high frequencies and finer frequency at low frequencies. That helps locate short clicks, impacts, speech bursts and low-frequency vibration that coincide with other events; CWT is also used for denoising and feature extraction.
+
+- Its amplitude is not a bin power in dBFS: coefficients depend on the wavelet, scale, sampling rate and normalization, so values are not directly comparable to the FFT spectrum or CSV levels.
+- It is heavier than one real FFT and needs a wavelet/scale design and a different UI; the existing STFT already lets users trade resolution for latency by selecting `N` and the transform interval.
+- For log-frequency/harmonic work a constant-Q transform (CQT) may be more intuitive than a general wavelet; for noise work, a 1/3-octave band waterfall is cheaper and easier to interpret.
+
+**Recommendation:** keep wavelet analysis out of the default feature set. If an "advanced analysis" mode is added later, prototype a multi-resolution or constant-Q waterfall and validate it on real recordings before committing to CWT.
+
+---
+
+## 13. References
 
 1. F. J. Harris, "On the use of windows for harmonic analysis with the discrete Fourier transform," *Proceedings of the IEEE*, vol. 66, no. 1, pp. 51–83, 1978. https://doi.org/10.1109/PROC.1978.10837
 2. G. Heinzel, A. Rüdiger, R. Schilling, "Spectrum and spectral density estimation by the DFT, including a comprehensive list of window functions and some new flat-top windows," 2002. https://holometer.fnal.gov/GH_FFT.pdf

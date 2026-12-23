@@ -3,7 +3,7 @@
 简体中文 | [English](../ARCHITECTURE.md)
 
 > 本文档描述 SpectraLog 的模块划分、核心 DSP 管线与应用层结构。  
-> **状态说明**：`:core` 模块已实现，JUnit 4 单元测试（`:core:test`）通过。`:app` 模块的源码位于 `app/src`（界面、采集服务、回放与解码缓存、原生库、渲染、SAF 导入导出、回放）；`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（本地使用 debug keystore 回退签名）当前均在本地通过。调试 APK 已在模拟器上验证采集、回放与导入；release APK 已安装并完成采集冒烟测试。应用仍在开发中；使用正式 release keystore 的签名与 GitHub Actions 尚未实际运行验证。
+> **状态说明**：`:core` 模块已实现，JUnit 4 单元测试（`:core:test`）通过。`:app` 模块的源码位于 `app/src`（界面、采集服务、回放与解码缓存、原生库、渲染、SAF 导入导出、回放）；`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（本地使用 debug keystore 回退签名）当前均在本地通过。调试 APK 已在模拟器上验证采集、回放与导入；release APK 已安装并完成采集冒烟测试。应用仍在开发中。GitHub Actions push 工作流的 build 任务已经通过；使用正式 release keystore 的签名与 tag/release 任务尚未实际运行验证。
 
 ## 1. 模块划分
 
@@ -212,6 +212,6 @@ SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
 - 麦克风电平是相对于数字满刻度的 dBFS，不是校准声压级；若将来需要 dB SPL，需要加入外部校准系数。
 - SPLG 写入器当前固定单声道 16 位（读取器允许文件头声明 1–8 声道，但仅支持 16 位样本）。
 - SPLG 的 `PCM16_DEFLATE` 每个块使用独立的 zlib（RFC 1950）压缩流，由 Java `Deflater` 默认格式生成；压缩无收益时写入器自动退回原始块（`flags` 置 RAW 位）。
-- `:app` 模块处于开发中：调试构建与本地构建的 release APK 通过；调试 APK 已在模拟器上验证，release APK 已安装并完成采集冒烟测试。使用正式 release keystore 的签名、长时间运行稳定性、多语言文案校对与 GitHub Actions 工作流尚未完成。
+- `:app` 模块处于开发中：调试构建与本地构建的 release APK 通过；调试 APK 已在模拟器上验证，release APK 已安装并完成采集冒烟测试。GitHub Actions 的 build 任务已通过。使用正式 release keystore 的签名、tag/release 任务、长时间运行稳定性与多语言文案校对仍未完成。
 - 响度计量为单声道且基于滤波后的分析路径；不包含多声道 BS.1770 加权或真峰值测量。底噪指标仅出现在统计 CSV（`noise_floor_dbfs`）中，页脚与设置界面不显示；统计 CSV 没有标签/来源列。
 - 黑屏遮罩不隐藏系统栏（以避免沉浸模式确认），也不是屏幕锁：任意点击即唤醒。

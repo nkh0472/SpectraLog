@@ -2,7 +2,7 @@
 
 简体中文 | [English](../DEVELOPMENT.md)
 
-面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。项目当前处于**开发中**状态，`:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（本地使用 debug keystore 回退签名）当前均在本地通过。调试 APK 已在模拟器上验证；release APK 已安装并完成采集冒烟测试。使用正式 release keystore 的签名与 GitHub Actions 尚未实际运行验证，详见 [README](../../README.zh-CN.md)。
+面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。项目当前处于**开发中**状态，`:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（本地使用 debug keystore 回退签名）当前均在本地通过。调试 APK 已在模拟器上验证；release APK 已安装并完成采集冒烟测试。GitHub Actions push 工作流的 build 任务已经通过；使用正式 release keystore 的签名与 tag/release 任务尚未实际运行验证，详见 [README](../../README.zh-CN.md)。
 
 ## 1. 工具链
 
@@ -160,7 +160,7 @@ base64 -w0 release.keystore > release.keystore.b64
 
 - 工作流只读取仓库 secrets，不向任何镜像或 Registry 推送；也没有配置任何外部发布凭证。release job 会把 `LICENSE` 与 `NOTICE` 复制到 `dist/` 并随 APK 一并发布；`:app:lintDebug` 不在 CI 中。
 - 工作流显式安装的平台是 `platforms/android-37.0`；如果未来 Android SDK 仓库中该平台不可用或 AGP 要求不同的 build-tools，需要在工作流与本文档中同步更新。
-- `:app:assembleDebug`、`:app:assembleRelease`（本地使用 debug keystore 回退签名）与 `:app:lintDebug`（0 errors）已在本地验证通过；工作流本身尚未在 GitHub Actions 上实际运行，runner 环境中的 SDK/NDK 安装与 wrapper 切换仍需首次 CI 运行确认。
+- `:app:assembleDebug`、`:app:assembleRelease`（本地使用 debug keystore 回退签名）与 `:app:lintDebug`（0 errors）已在本地验证通过。push 工作流的 `build` 任务已在 GitHub Actions 上通过（SDK/NDK/CMake 安装、wrapper 切换与 debug APK artifact）；`release` 任务尚未运行。
 - 可选改进（尚未加入）：验证 APK 签名（`apksigner verify --print-certs`）、按 ABI 拆分发布包、为 tag 生成版本号覆盖（目前 `versionName` 为硬编码）。
 
 ## 6. 测试

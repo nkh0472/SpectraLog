@@ -11,7 +11,7 @@ SpectraLog 是一款面向 Android 的实时麦克风频谱 + 瀑布图分析仪
 > **项目状态：开发中（in development）。**
 >
 > - `:core` 模块（DSP、SPLG / WAV / CSV 格式）及其 JUnit 4 单元测试已经就绪。
-> - `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（本地使用 debug keystore 回退签名）当前均在本地通过；调试与 release APK 均已在模拟器上安装，其中调试 APK 已验证采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩。应用仍在持续开发中；使用正式 release keystore 的签名与 GitHub Actions 工作流尚未实际运行验证。
+> - `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（本地使用 debug keystore 回退签名）当前均在本地通过；调试与 release APK 均已在模拟器上安装，其中调试 APK 已验证采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩。应用仍在持续开发中。GitHub Actions push 工作流的 build 任务已经通过；使用正式 release keystore 的签名与 tag/release 任务尚未实际运行验证。
 > - 仓库目前不附带已验证可用的正式 APK 或发布版本。下文把“已实现”和“规划中”分开描述，请勿把设计目标当作现有功能。
 
 ## 功能特性
@@ -173,6 +173,8 @@ Windows 下请使用 `gradlew.bat`，或把示例中的 `./gradlew` 换成 `grad
   | `KEY_ALIAS` | 密钥别名 |
   | `KEY_PASSWORD` | 密钥密码 |
 
+调试构建任务已经在 GitHub Actions 上成功运行（[run 51466722577](https://github.com/nkh0472/SpectraLog/actions/runs/51466722577)），包括 SDK/NDK/CMake 安装、wrapper 切换与 debug APK artifact 上传。release 任务仅由 `v*` 标签触发，尚未运行。
+
   工作流把 keystore 解码到临时文件，并导出 `SPECTRALOG_KEYSTORE`、`SPECTRALOG_KEYSTORE_PASSWORD`、`SPECTRALOG_KEY_ALIAS`、`SPECTRALOG_KEY_PASSWORD` 供 Gradle 使用，执行 `./gradlew :core:test :app:assembleRelease`，随后用 `softprops/action-gh-release@v2` 把 APK 连同 `LICENSE` 和 `NOTICE` 发布到对应的 GitHub Release（标签名含 `-` 时标为 prerelease）。**任何 secret 缺失时该 job 会明确报错并终止，不会构建也不会发布**；工作流不会向任何镜像推送。
 
 ## 文件格式概览
@@ -190,7 +192,7 @@ Windows 下请使用 `gradlew.bat`，或把示例中的 `./gradlew` 换成 `grad
 - SDR 接收与示波器类工具；
 - 更长时间的连续采集与滚动存储；
 - 应用层回归测试与稳定性验证、多语言文案校对与完善、回放 / SAF 流程与长时间采集的完整验证；
-- 使用正式 release keystore 的签名与 GitHub Actions 发布流程的验证（CI 尚未运行）。
+- 使用正式 release keystore 的签名与 GitHub Actions tag/release 发布流程的验证（push CI build 任务已通过，release 任务尚未运行）。
 
 ## 文档
 
