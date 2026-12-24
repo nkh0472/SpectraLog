@@ -24,11 +24,13 @@ core/src/main/kotlin/dev/spectralog/core/
 │   ├── WindowFunction.kt      # 9 种窗函数 + 相干增益
 │   ├── FftEngine.kt           # FftEngine 接口 + JTransformsFft
 │   ├── SpectrumAnalyzer.kt    # SpectrumFrame + SpectrumAnalyzer
+│   ├── SpectrumAverager.kt    # 滑动功率 / 指数频谱平均
 │   ├── BandSpectrumAnalyzer.kt# 1/3 倍频程 + Constant-Q 频带分析器、频带中心
 │   ├── DisplayMap.kt          # 频率/dB ↔ 屏幕坐标，列降采样
 │   ├── PeakDetector.kt        # PeakDetector + SpectrumStatistics
 │   ├── LevelStats.kt          # LevelSnapshot + LevelStats
-│   ├── LoudnessMeter.kt       # LoudnessSnapshot + LoudnessMeter (BS.1770-4)
+│   ├── LoudnessMeter.kt       # LoudnessSnapshot + LoudnessMeter (BS.1770-4 + 真峰值)
+│   ├── TruePeakDetector.kt    # 4 倍过采样真峰值检测器
 │   └── SignalFilter.kt        # SignalFilter, BiquadFilter, FilterChain, FilterPreset
 ├── signal/
 │   └── TestSignal.kt          # TestSignalGenerator
@@ -38,7 +40,7 @@ core/src/main/kotlin/dev/spectralog/core/
     └── StatsCsvWriter.kt      # 每秒统计 CSV
 ```
 
-测试位于 `core/src/test/kotlin/dev/spectralog/core/`（`dsp/SpectrumAnalyzerTest.kt`、`dsp/BandSpectrumAnalyzerTest.kt`、`dsp/LoudnessMeterTest.kt`、`dsp/SignalFilterTest.kt`、`signal/TestSignalSpectrumTest.kt`、`format/ContainerTest.kt`），使用 JUnit 4。
+测试位于 `core/src/test/kotlin/dev/spectralog/core/`（`dsp/SpectrumAnalyzerTest.kt`、`dsp/SpectrumAveragerTest.kt`、`dsp/BandSpectrumAnalyzerTest.kt`、`dsp/LoudnessMeterTest.kt`、`dsp/TruePeakTest.kt`、`dsp/SignalFilterTest.kt`、`signal/TestSignalSpectrumTest.kt`、`format/ContainerTest.kt`），使用 JUnit 4。
 
 ## 2. DSP 管线（`:core`，已实现）
 
@@ -115,7 +117,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - `harmonicFrequencies`：由基频生成 2×…N× 谐波频率，最多 `maxCount = 8` 个且不超过 `maxHz`。
 - `SpectrumStatistics.noiseFloorDb`：取 `[minHz（默认 40 Hz）, maxHz（默认 Nyquist）]` 内各 bin 的 20 百分位。
 
-这些对象不持有 Android 依赖，界面层若需要平滑/保持（peak hold）等显示策略，应在应用层实现。
+这些对象不持有 Android 依赖，界面层若需要平滑/保持（peak hold）等显示策略，应在应用层实现；分析仪级的帧平均由 `SpectrumAverager`（§2.12）完成。
 
 ### 2.7 `LevelStats`
 
@@ -129,18 +131,20 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 
 ### 2.9 `LoudnessMeter`
 
-- 对归一化样本（`FloatArray`）计算单声道 ITU-R BS.1770-4 响度：K 加权 = 高架滤波器（f0 ≈ 1681.97 Hz，+4.0 dB，Q ≈ 0.707）后接 RLB 高通（f0 ≈ 38.14 Hz，Q ≈ 0.500），系数按实际采样率用 atan 形式计算。
+- 对 1–8 声道归一化样本计算 ITU-R BS.1770-4 响度：`LoudnessMeter(sampleRate, channelWeights)` 为每个声道接收一个非负有限权重（默认单声道 `[1.0]`；立体声 `[1.0, 1.0]`；5.1 常用 `[1.0, 1.0, 1.0, 0.0, 1.41, 1.41]`）。K 加权 = 每声道的高架滤波器（f0 ≈ 1681.97 Hz，+4.0 dB，Q ≈ 0.707）后接 RLB 高通（f0 ≈ 38.14 Hz，Q ≈ 0.500），系数按实际采样率用 atan 形式计算。
+- `add(samples, count)` 仅接受单声道输入；`addInterleaved(samples, frames)` 接受交错多声道帧（声道顺序与 `channelWeights` 一致）。
 - 100 ms 跳步（`hopSamples = sampleRate / 10`，至少为 1）；瞬时（momentary）= 4 个跳步（400 ms），短时（short-term）= 30 个跳步（3 s），保存在 30 跳步的环形缓冲中。
 - 整体响度由 100 ms K 加权均方块（与 400 ms 块 75 % 重叠）经 0.05 LU 直方图计算：先应用绝对 -70 LUFS 门限，再应用相对 -10 LU 门限；`LUFS = -0.691 + 10·log10(meanSquare)`。
-- 同一窗口也在未加权输入上累计，供 RMS 模式使用（`rmsIntegratedDb`、`rmsMomentaryDb`、`rmsShortTermDb`）；`LoudnessSnapshot` 同时携带整体 / 瞬时 / 短时的 LUFS 与 RMS 值。
-- K 加权在 1 kHz 附近设计为约 0 dB，因此满幅度 1 kHz 单声道正弦读数约为 0 LUFS、约 0 dBFS RMS。仅分析路径上的样本参与计量；SPLG 采集保持未滤波。
+- 同一窗口也在未加权输入上累计，供 RMS 模式使用（`rmsIntegratedDb`、`rmsMomentaryDb`、`rmsShortTermDb`）；原始 RMS 的分母计入所有声道。`LoudnessSnapshot` 同时携带加权响度、未加权 RMS 值与 `truePeakDb`。
+- 真峰值由 `TruePeakDetector`（internal）逐声道跟踪：通过固定的 48 抽头加窗 sinc 滤波器（每相位 12 抽头，Kaiser β = 8.6）做 4 倍过采样，并计及原始样本幅度。快照保留自上次复位以来各声道的最大值，没有样本或峰值为零时返回 NaN。
+- K 加权在 1 kHz 附近设计为约 0 dB，因此满幅度 1 kHz 单声道正弦读数约为 0 LUFS、约 0 dBFS RMS。响度计计量输入给它的信号；应用向它提供分析滤波器之前的未滤波单声道输入。
 
 ### 2.10 `SignalFilter` / `FilterPreset`
 
 - `SignalFilter` 接口：`process(x: Float): Float`、`process(buffer: FloatArray, offset: Int = 0, length: Int = buffer.size)`、`reset()`。
 - `BiquadFilter` 实现低通、高通、带通与陷波（转置直接 II 型），频率与 Q 可配置（Q 默认 0.70710678）。
 - `FilterChain` 依次执行一组滤波器；`FilterPreset.create(sampleRate)` 构建所选滤波器链，截止频率钳位到 Nyquist 以下（`sampleRate * 0.49f`）。
-- 滤波器仅作用于分析路径（FFT、电平统计、响度、波形条）；写入 SPLG 采集的 PCM 为未滤波输入。
+- 滤波器仅作用于分析路径（FFT、电平统计、波形条）；响度、真峰值与写入 SPLG 采集的 PCM 使用未滤波输入。
 
 ### 2.11 频带分析模式（1/3 倍频程与 Constant-Q beta）
 
@@ -148,6 +152,11 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - **1/3 倍频程**（`ThirdOctave`）：20 Hz–20 kHz 的 31 个 IEC 风格标称中心（`NOMINAL_CENTERS_HZ`），由 `centerFrequencies(sampleRate)` 限制在 `min(20000 Hz, 0.45·sampleRate)` 以内；`Q = 1/(2^(1/6) − 2^(−1/6))` ≈ 4.32。48 kHz 默认有 31 个频带，覆盖 20 Hz–20 kHz。
 - **Constant-Q（beta）**（`ConstantQ`）：从 20 Hz 起每倍频程 24 个几何间隔频带（`BINS_PER_OCTAVE = 24`），`Q = 1/(2^(1/24) − 1)` ≈ 34.1；48 kHz 下在 `0.45·sampleRate` 以下共有 240 个频带。低频间距更细，但 CPU 开销更高，界面中标记为 beta。
 - 频带帧使用 `fftSize = 0` 与 `binFrequenciesHz = centres`；FFT 大小、窗函数与去直流不适用于它们，但变换间隔（跳步）、可选输入滤波、峰值检测、显示映射与瀑布图仍然适用。仅采集模式下工作线程仍用 FFT 路径生成每秒 CSV 行。改变 `AnalysisConfig.analysisMode` 会重启当前采集。
+
+### 2.12 `SpectrumAverager`
+
+- `SpectrumAveraging` 包含 `NONE`、`POWER_AVERAGE` 与 `EXPONENTIAL`；`SpectrumAverager(mode, frames = 8, timeConstantMs = 500f)` 在线性功率域变换 `SpectrumFrame` 并转换回 dBFS。元数据（采样率、FFT 大小、时间戳、非均匀频率、分析模式）保持不变。
+- `POWER_AVERAGE` 对最近 `frames` 帧保留滑动算术平均（应用中可选 2–32 帧）。`EXPONENTIAL` 使用基于时间的指数移动平均，`alpha = 1 − exp(−dt / timeConstantMs)`，并从第一帧重新开始。`NONE`（以及 `POWER_AVERAGE` 且仅一帧）返回原始帧；bin 数量变化时状态复位。功率在转换为 dB 前钳位到 1e-30。
 
 ## 3. 格式层（`:core`，已实现）
 
@@ -173,11 +182,11 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 
 ### 4.2 分析管线与回放
 
-- 实时路径：环形缓冲区 → 滑动窗口（长度为 `fftSize`）→ 可选分析滤波 → `SpectrumAnalyzer.analyze` → `SpectrumFrame` →（1）界面频谱/瀑布图；（2）`SplgWriter` 落盘（未滤波 PCM16）；（3）`LevelStats` 与 `LoudnessMeter` 更新，配合峰值检测写 `StatsCsvWriter`。当 `analysisMode` 为 `THIRD_OCTAVE` 或 `CQT` 时，滤波后的跳步交给 `BandSpectrumAnalyzer` 而不是 FFT 分析器；仅采集模式仍用 FFT 路径生成 CSV 统计。
-- 可选的 `FilterPreset` 链（`SignalFilter`）仅作用于分析路径（FFT、电平统计、响度、波形条）；SPLG 采集写入的是未滤波 PCM16 输入。
+- 实时路径：未滤波输入 → `LoudnessMeter`（响度、RMS、真峰值）→ 采集落盘；未滤波输入同时进入环形缓冲区与可选分析滤波 → `SpectrumAnalyzer.analyze` / `BandSpectrumAnalyzer.analyze` → 可选 `SpectrumAverager` → `SpectrumFrame` →（1）界面频谱/瀑布图；（2）`LevelStats` 更新；（3）峰值检测与每秒一行 CSV（`StatsCsvWriter`）。当 `analysisMode` 为 `THIRD_OCTAVE` 或 `CQT` 时，滤波后的跳步交给 `BandSpectrumAnalyzer`；仅采集模式仍用 FFT 路径生成 CSV 统计，并将该帧送入平均器。
+- 可选的 `FilterPreset` 链（`SignalFilter`）仅作用于分析路径（FFT、电平统计、波形条）；响度、真峰值与 SPLG 采集使用未滤波输入。
 - 工作线程通过最新帧槽（`AtomicReference`）向界面发布帧；`AnalysisSession.Listener` 提供 `onFrame(frame, level)`、`onWaveform(samples)`、`onLoudness(loudness)`、`onPerformance(performance)` 与 `onStatus(state, message)`；仅在启用波形投递（`setWaveformEnabled`）时才发送波形条样本。
-- **仅采集模式**：启用 `AnalysisConfig.recordOnly` 时，工作线程跳过逐跳 FFT、响度、波形与界面发布；仅在到达新的一秒边界时（`ringSamples >= fftSize && now − lastCsvMs >= 1000`）做一次分析，并写入 SPLG 采集与每秒一行 CSV。界面隐藏频谱、分隔条、瀑布图与波形条，并在状态区显示仅采集提示。
-- **回放（重放）**：`AnalysisSession.playFile` 直接读取 SPLG 文件（`SplgReader`）。WAV/RF64 输入用 `WavCodec.import` 转成 SPLG；其余音频（MP3 / M4A / AAC / FLAC）由 `AudioDecode`（平台 `MediaExtractor` + `MediaCodec`，下混为单声道 PCM16）解码到临时 SPLG。得到的 PCM 送入与实时采集**相同**的分析管线（同一 `SpectrumAnalyzer`、`DisplayMap`、`LevelStats`、`LoudnessMeter` 与滤波器），并按配置的分析间隔回放。回放不写采集文件；`FilesActivity` 通过 `FilesActivity.EXTRA_PLAY_PATH` 传递所选路径。回放路径属于应用功能（release 构建同样包含）；各格式仅在模拟器上做过手工验证，尚无自动化测试；见 [TODO.md](TODO.md)。
+- **仅采集模式**：启用 `AnalysisConfig.recordOnly` 且正在采集时，工作线程跳过逐跳 FFT、响度、波形与界面发布；仅在到达新的一秒边界时（`ringSamples >= fftSize && now − lastCsvMs >= 1000`）做一次分析，将该帧送入 `SpectrumAverager`，并写入 SPLG 采集与每秒一行 CSV。界面隐藏频谱、分隔条、瀑布图与波形条，并在状态区显示仅采集提示。
+- **回放（重放）**：`AnalysisSession.playFile` 直接读取 SPLG 文件（`SplgReader`）。WAV/RF64 输入用 `WavCodec.import` 转成 SPLG；其余音频（MP3 / M4A / AAC / FLAC）由 `AudioDecode`（平台 `MediaExtractor` + `MediaCodec`，下混为单声道 PCM16）解码到临时 SPLG。得到的 PCM 送入与实时采集**相同**的分析管线（同一未滤波的 `LoudnessMeter`、`SpectrumAnalyzer`、`SpectrumAverager`、`DisplayMap`、`LevelStats` 与滤波器），并按配置的分析间隔回放。回放不写采集文件；`FilesActivity` 通过 `FilesActivity.EXTRA_PLAY_PATH` 传递所选路径。回放路径属于应用功能（release 构建同样包含）；各格式仅在模拟器上做过手工验证，尚无自动化测试；见 [TODO.md](TODO.md)。
 - **回放解码缓存**（`ReplayCache`）：缓存键为 `SourceKey(identity, size, modifiedMs)`，其摘要是 `"v1|<identity>|<size>|<modifiedMs>"` 的 SHA-1；缓存位于应用的外部缓存目录（可用时，`externalCacheDir ?: cacheDir`）。条目先写临时文件再改名就位，播放期间标记为活动，并按路径、大小与修改时间复用。缓存最多保留 1 / 2 / 4 / 8 个文件（`cacheFileLimit`、`cacheFileOptions`），在启动与恢复时清理；活动条目不会被淘汰。
 - 线程模型：采集/写入与回放运行在专用工作线程；FFT 在工作线程计算，最新帧通过帧槽交给 UI 线程；音频读取不等待渲染。`SplgWriter` 按其自身节奏同步（见 [FORMAT.md](FORMAT.md)），不发生在 UI 线程。
 - 性能监控：对于每个非仅采集的跳步，工作线程统计音频获取之后的工作（滤波、采集写入、FFT/频带分析、电平与响度测量以及发布），并维护指数滑动平均（`0.8 × 旧值 + 0.2 × 新值`）。每秒通过 `PerformanceSnapshot(analysisLoadPercent, fps, overloaded)` 报告一次；送达帧率在 UI 线程统计，期望帧率取 `min(1000 / interval, 60)` 以考虑显示刷新。当 `analysisLoadPercent >= 85` 或送达帧率低于期望值的 70 % 时显示界面警告。
@@ -191,7 +200,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - 瀑布图历史：显示的时间跨度可在 5 s 至 1 h 之间调整（在瀑布图上双指垂直捏合 `WaterfallGestureOverlay`、拖动分隔条或使用设置滑块），与可见高度无关。`Waterfall` 维护有界的 12 级 × 512 行 × 512 列金字塔（`WF_WIDTH = 512`、`WF_ROWS = 512`、`LEVELS = 12`）；每级以 `baseIntervalMs << level` 为桶间隔保存在字节环形缓冲中，0 表示无数据/背景哨兵，1..255 为桶内最大值派生的数据。给定时间跨度时选择满足 `bucketMs * 512 >= spanMs` 的最细一级；间隔处插入空行，长时间中断会重置该级，改变时间跨度不会清空历史。`WaterfallSink` 接口提供 `colormap`、`timeSpanSeconds`、`intervalMs`、`setDisplayMap`、`pushFrame`、`clear`、`onHostPause` 与 `onHostResume`。
 - 波形条：`ScopeView` 为 Canvas 时域条，居中显示最近最多 2048 个样本，自动增益 `0.42 / peak`；仅在启用 `show_scope`（默认关闭）且非仅采集模式时可见。工作线程通过 `onWaveform` 发布环形缓冲尾部样本。
 - 设置预览（`PreviewViews`）：`WindowPreviewView` 绘制所选窗函数的 1024 点曲线，设置界面同时显示相干增益（`Σw/N`）与 ENBW（`N·Σw²/(Σw)²`，单位 bin）；`ColormapPreviewView` 绘制配色渐变与二维演示网格。
-- 主题与帮助：`UiTheme` 负责浅色/深色判定与系统栏样式。`SettingsActivity` 为 25 个选项（`helpMap`）各提供一个“?”帮助按钮和帮助说明；`UiLabels` 把枚举值映射为本地化名称。`AppPrefs` 持久化全部选项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）；`cacheFileLimit` 取 1 / 2 / 4 / 8。性能区还提供一个不持久化的合成基准测试。
+- 主题与帮助：`UiTheme` 负责浅色/深色判定与系统栏样式。`SettingsActivity` 为 28 个选项（`helpMap`）各提供一个“?”帮助按钮和帮助说明；`UiLabels` 把枚举值映射为本地化名称。`AppPrefs` 持久化全部选项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设、频谱平均模式/帧数/时间常数、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）；`cacheFileLimit` 取 1 / 2 / 4 / 8。性能区还提供一个不持久化的合成基准测试。
 - 黑屏按钮：`MainActivity.enterBlackout()` 显示全屏遮罩并把 `screenBrightness` 设为 0（保持 `FLAG_KEEP_SCREEN_ON`）；点击遮罩、返回键或暂停/停止都会退出黑屏，采集继续进行。API 30+ 仅通过 `insetsController` 调整系统栏图标外观（不隐藏系统栏，因此不会出现沉浸模式确认）；旧版本把系统栏设为黑色。退出时恢复之前保存的亮度与系统栏状态。
 - 调色板定义集中在 `ColormapData`（256 级 RGB 表）与 `Palettes`（配色索引与共用入口），供两条渲染路径共用。可用配色：Viridis、Magma、Inferno、Plasma、Roseus、Roseus（reversed）、Grayscale；**默认深色主题使用 Roseus，浅色主题使用 Roseus（reversed）**。Viridis、Magma、Inferno、Plasma 来自 mpl-colormaps（CC0，Nathaniel J. Smith、Stefan van der Walt，Viridis 另含 Eric Firing）；Roseus 为 MIT，Copyright (c) 2021 Myungchul Keum；许可详情见 `NOTICE`。
 
@@ -207,7 +216,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - 导入 / 回放：通过 `FilesActivity` 的 SAF 选择器选取文件；`Imports.importDocument` 把文件复制到采集目录（文件名经清理并保证唯一）后交给回放。回放输入：SPLG、WAV / RF64（`WavCodec.import`），以及 MP3 / M4A / AAC / FLAC（`AudioDecode` 经 `MediaExtractor` + `MediaCodec` 解码）；WAV 与解码输入先转为单声道 PCM16 SPLG，转换得到的输入会经过 `ReplayCache`。
 - 导出：把 SPLG 捕获经 `WavCodec.export` 导出为 WAV，或直接把 SPLG 文件复制到用户选择的位置。
 - 所有 SAF 操作在后台线程执行；`WavCodec` 提供 `onProgress` 回调。
-- 设置项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）由 `AppPrefs` 持久化，`SettingsActivity` 提供界面；设置界面还显示窗函数与配色预览以及窗函数指标（相干增益、ENBW）。
+- 设置项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设、频谱平均模式/帧数/时间常数、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）由 `AppPrefs` 持久化，`SettingsActivity` 提供界面；设置界面还显示窗函数与配色预览以及窗函数指标（相干增益、ENBW）。
 
 ### 4.6 构建配置
 
@@ -217,7 +226,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 
 ## 5. 测试与验证策略
 
-- JVM 侧：`:core:test` 覆盖窗函数/分析仪校准、1/3 倍频程与 Constant-Q 频带校准（含非均匀帧的映射、峰值与底噪）、显示映射、峰值、电平统计、滤波、响度计量、SPLG 往返与损坏恢复、WAV/RF64 导入导出、CSV 输出与测试信号频谱。
+- JVM 侧：`:core:test` 覆盖窗函数/分析仪校准、频谱功率/指数平均、1/3 倍频程与 Constant-Q 频带校准（含非均匀帧的映射、峰值与底噪）、显示映射、峰值、电平统计、滤波、响度计量与真峰值（含间采样峰值与多声道权重）、SPLG 往返与损坏恢复、WAV/RF64 导入导出、CSV 输出与测试信号频谱。
 - 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、仅记录模式、黑屏遮罩、性能基准与过载警告（包括人为高负载场景）；签名的 release APK 已在本地独立验证（v2 与 v3 签名，SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），其中的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。目前 `:app` 尚无自动化测试用例。已验证的构建检查为 `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`；CI 只运行 `:core:test`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
 
 ## 6. 已知限制与未决事项
@@ -228,6 +237,6 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - SPLG 写入器当前固定单声道 16 位（读取器允许文件头声明 1–8 声道，但仅支持 16 位样本）。
 - SPLG 的 `PCM16_DEFLATE` 每个块使用独立的 zlib（RFC 1950）压缩流，由 Java `Deflater` 默认格式生成；压缩无收益时写入器自动退回原始块（`flags` 置 RAW 位）。
 - 此前本地/CI 构建的 debug 签名 APK 无法直接覆盖升级到 release 签名（请先卸载，必要时先导出采集文件）。
-- 响度计量为单声道且基于滤波后的分析路径；不包含多声道 BS.1770 加权或真峰值测量。底噪指标仅出现在统计 CSV（`noise_floor_dbfs`）中，页脚与设置界面不显示；统计 CSV 没有标签/来源列。
+- 由于麦克风采集及导入/回放输入均为单声道，应用中的响度显示为单声道；核心 `LoudnessMeter` 已支持 1–8 声道加权计量，供未来多声道输入使用。真峰值采用 4 倍过采样。底噪指标仅出现在统计 CSV（`noise_floor_dbfs`）中，页脚与设置界面不显示；统计 CSV 没有标签/来源列。
 - 性能监控与基准只测量分析耗时，不覆盖渲染、文件 I/O 与长时间运行的内存增长；警告阈值仅在模拟器上验证过。
 - 黑屏遮罩不隐藏系统栏（以避免沉浸模式确认），也不是屏幕锁：任意点击即唤醒。

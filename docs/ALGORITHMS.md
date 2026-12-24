@@ -4,7 +4,7 @@ English | [简体中文](zh-CN/ALGORITHMS.md)
 
 SpectraLog turns microphone audio into a live spectrum and a scrolling waterfall. This guide explains what each analysis option does, how it changes what you see, and which values are a good starting point when you are hunting noise with a phone. It is written for both users and developers; every value listed below matches the current implementation.
 
-> **Signal path.** Microphone → `AudioRecord` (mono PCM 16-bit) → optional time-domain filter → frame of `N` samples, advanced by `hop` → optional DC removal → window → FFT → single-sided magnitude → dBFS → spectrum trace, peaks, waterfall. Max-hold is a display overlay only. The capture file (SPLG, and any WAV exported from it) is written **before** the filter and always contains unfiltered audio; the spectrum, CSV statistics, loudness meter and scope use the filtered signal. dBFS is relative to digital full scale, **not** a calibrated sound pressure level.
+> **Signal path.** Microphone → `AudioRecord` (mono PCM 16-bit) → unfiltered `LoudnessMeter` (LUFS/RMS/true peak) and SPLG capture; the same stream feeds optional time-domain filtering → frame of `N` samples, advanced by `hop` → optional DC removal → window → FFT or band analyzer → optional `SpectrumAverager` → dBFS → spectrum trace, peaks, CSV and waterfall. Max-hold and the display-only trace smoothing are display overlays only. The capture file (SPLG, and any WAV exported from it) is written **before** the filter and always contains unfiltered audio; the spectrum, CSV statistics, band analysis and scope use the filtered signal, while loudness and true peak use the unfiltered signal. dBFS is relative to digital full scale, **not** a calibrated sound pressure level.
 
 Implementation reference for developers: [WindowFunction.kt](../core/src/main/kotlin/dev/spectralog/core/dsp/WindowFunction.kt), [SpectrumAnalyzer.kt](../core/src/main/kotlin/dev/spectralog/core/dsp/SpectrumAnalyzer.kt), [PeakDetector.kt](../core/src/main/kotlin/dev/spectralog/core/dsp/PeakDetector.kt), [SignalFilter.kt](../core/src/main/kotlin/dev/spectralog/core/dsp/SignalFilter.kt), [DisplayMap.kt](../core/src/main/kotlin/dev/spectralog/core/dsp/DisplayMap.kt), [Waterfall.kt](../app/src/main/kotlin/dev/spectralog/app/Waterfall.kt), [AnalysisSession.kt](../app/src/main/kotlin/dev/spectralog/app/AnalysisSession.kt).
 
@@ -94,9 +94,9 @@ Other rates: at 8 kHz, 4096 points gives 1.95 Hz bins and a 512 ms frame; at 16 
 
 The interval setting is the **hop**, not a hard display refresh limit. The session reads `hop` samples per loop and analyzes every hop once the ring buffer is full. Consequences:
 
-- With 4096 @ 48 kHz and 25 ms, a new spectrum is produced every 25 ms even though each frame covers 85.3 ms (70.7% overlap). This makes the trace and waterfall smooth; it does **not** average noise (see §4).
+- With 4096 @ 48 kHz and 25 ms, a new spectrum is produced every 25 ms even though each frame covers 85.3 ms (70.7% overlap). This makes the trace and waterfall smooth; overlap alone does **not** average noise (see §4 for analyzer-level averaging).
 - If the requested hop exceeds the frame length, it is clamped to `N`, so the update cadence becomes the frame duration `N/fs`. Example: 512 @ 48 kHz (10.7 ms frame) with a 25 ms setting still updates every 10.7 ms. Set the interval to at least the frame duration when you want to slow things down with a small FFT — or simply pick a larger FFT.
-- **Interval guidance:** 10–15 ms for clicks, sweeps and fast response (higher CPU, battery, heat); 25 ms default; 50–100 ms for slow, steady noise, hum studies and long sessions on battery. Since frames are shown, not averaged, overlap mostly affects visual smoothness and waterfall density.
+- **Interval guidance:** 10–15 ms for clicks, sweeps and fast response (higher CPU, battery, heat); 25 ms default; 50–100 ms for slow, steady noise, hum studies and long sessions on battery. Frame averaging is controlled separately by **Spectrum averaging**; overlap alone mostly affects visual smoothness and waterfall density.
 - For waterfall time span, `interval × 512` is the base history capacity per pyramid level. 25 ms gives 12.8 s at the finest level; the waterfall switches to coarser levels automatically (see §6).
 
 ### 1/3-octave and Constant-Q band analysis
@@ -166,13 +166,15 @@ The CSV `noiseFloorDb` column is the **20th percentile** of spectrum bins betwee
 - Therefore compare noise floors only at the same `fs`, `N`, window, source and filter. Do not compare a 4096-point floor with an 8192-point floor and conclude the noise changed.
 - Narrowband interference (hum, whine) does not move the 20th percentile much; broadband hiss does.
 
-### Averaging and smoothing (not implemented; see [TODO.md](TODO.md))
+### Spectrum averaging and display smoothing
 
-The current app displays each fresh frame; there is no power averaging or exponential smoothing. Only max-hold and the waterfall's per-bucket maximum exist. For context when comparing against other tools:
+**Settings → Analysis → Spectrum averaging** controls analyzer-level averaging. It works on the linear power of each spectrum frame and preserves the frame metadata:
 
-- **Power averaging over K independent frames** reduces the variance of the noise estimate by about `1/K` (in dB, fluctuations shrink ~`10·log10(K)`); it makes the floor smoother and lets low-level continuous features emerge. Overlapping frames are correlated, so use hop ≈ `N/2` or `N` for near-independence. Averaging also hides intermittent spurs — use max-hold for those.
-- **Exponential smoothing** with time constant τ is a compromise: 0.1–0.3 s tracks changing noise but still flickers; 1–3 s stabilises the floor and hides short events.
-- **Max-hold** is the opposite tool: it keeps the largest value ever seen in each display column. It catches spurs that appear for a single frame, but the noise floor creeps upward over time.
+- **Off** shows each frame as computed.
+- **Power average** keeps a sliding window of the most recent 2–32 frames and averages their linear power. Averaging over K independent frames reduces the noise-level variance by about `1/K` (in dB, fluctuations shrink by about `10·log10(K)`); the floor becomes smoother and low-level continuous features emerge. Overlapping frames are correlated, so near-independent noise estimates need a hop near `N/2` or `N`. The response time is roughly `(frames − 1) × interval`. Averaging also hides intermittent spurs — use max-hold for those.
+- **Exponential** is a time-based EMA of linear power with `alpha = 1 − exp(−dt/τ)` (τ = 50–10000 ms). About 63% of a step is shown after one time constant; longer values smooth more and lag more. It adapts to irregular frame timing.
+
+The averager affects the displayed spectrum and peaks, every CSV row (including record-only rows), and the waterfall rows. It does not change SPLG capture or the audio path. Band modes already smooth each band with their own time constant; further spectrum averaging is optional. **Display smoothing** (`Settings → Display`) is a separate 5-point moving average of neighbouring display columns in the power domain; it is display-only and does not alter peak markers, inspection readouts, CSV or the waterfall. **Max-hold** is the opposite tool: it keeps the largest value seen in each display column, catching single-frame spurs while the noise floor creeps upward over time.
 
 ### Max-hold behaviour and caveats
 
@@ -183,13 +185,14 @@ The current app displays each fresh frame; there is no power averaging or expone
 
 ### Loudness metering (LUFS)
 
-The optional loudness meter reports BS.1770-4-style loudness and unweighted RMS from the same filtered analysis signal:
+The optional loudness meter reports BS.1770-4-style loudness, unweighted RMS and true peak from the **unfiltered** input:
 
-- **K-weighting** is applied per sample: a high-shelf (f0 ≈ 1681.97 Hz, +4.0 dB, Q ≈ 0.707) followed by the RLB high-pass (f0 ≈ 38.14 Hz, Q ≈ 0.500), with coefficients computed for the actual sample rate. K-weighting is close to 0 dB at 1 kHz, so a 1 kHz mono sine reads nearly the same LUFS as its unweighted RMS level.
+- **K-weighting** is applied per sample, per channel: a high-shelf (f0 ≈ 1681.97 Hz, +4.0 dB, Q ≈ 0.707) followed by the RLB high-pass (f0 ≈ 38.14 Hz, Q ≈ 0.500), with coefficients computed for the actual sample rate. The core meter accepts 1–8 channels with per-channel weights (default mono `[1.0]`; stereo `[1.0, 1.0]`; 5.1 commonly `[1.0, 1.0, 1.0, 0.0, 1.41, 1.41]`). K-weighting is close to 0 dB at 1 kHz, so a 1 kHz mono sine reads nearly the same LUFS as its unweighted RMS level.
 - **Windows**: 100 ms hops (`sampleRate / 10`); momentary = 400 ms, short-term = 3 s.
 - **Integrated loudness** uses 100 ms mean-square blocks (75 % overlap with the 400 ms blocks): blocks below −70 LUFS are discarded (absolute gate), then blocks more than 10 LU below the mean of the remaining blocks are discarded (relative gate); the result is `−0.691 + 10·log10(meanSquare)` over the gated blocks. Values are accumulated in a 0.05-LU histogram.
-- **RMS method**: `LoudnessMeter` also accumulates unweighted input over the same windows and reports integrated / momentary / short-term RMS in dBFS. The footer shows I/S/M for the selected method; the CSV does not include loudness columns.
-- The meter is single-channel and covers only the analysis path; the SPLG capture stays unfiltered. It is not a substitute for a calibrated SPL meter or true-peak measurement.
+- **RMS method**: `LoudnessMeter` also accumulates unweighted input over the same windows and reports integrated / momentary / short-term RMS in dBFS (the RMS denominator includes all channels). The footer shows I/S/M for the selected method; the CSV does not include loudness, true-peak or RMS columns.
+- **True peak**: a per-channel 4× oversampling detector uses a fixed 48-tap windowed-sinc filter (12 taps per phase, Kaiser β = 8.6), combines the maximum interpolated magnitude with the raw sample magnitude, and takes the largest magnitude across channels. The footer appends `TP … dBTP` for either LUFS or RMS mode.
+- The app's microphone, imported files and replay inputs are mono, so the app displays mono loudness; the core meter is ready for 1–8 weighted channels when multichannel input is added. It is not a substitute for a calibrated SPL meter.
 
 ### Recommended dB display window
 
@@ -296,7 +299,7 @@ The waterfall maps each cell's level through a sequential colormap from the dB w
 
 ## 8. Filters
 
-Filters are **RBJ audio-EQ-cookbook biquads** (digital IIR, bilinear-transform design). They run on the time-domain signal **before** the FFT, level statistics, peaks and waterfall, so everything in the analysis path sees the filtered signal. The WAV capture is always written from the unfiltered stream, so you can replay a capture later with a different filter. `Q` is the quality factor: roughly `f0 / (−3 dB bandwidth)`; higher Q is narrower and rings longer. The default low/high-pass Q is 0.7071 (maximally flat Butterworth-like).
+Filters are **RBJ audio-EQ-cookbook biquads** (digital IIR, bilinear-transform design). They run on the time-domain signal **before** the FFT, band analysis, level statistics, peaks and waterfall, so those parts of the analysis path see the filtered signal. Loudness, true peak and the SPLG/WAV capture use the unfiltered stream, so you can replay a capture later with a different filter. `Q` is the quality factor: roughly `f0 / (−3 dB bandwidth)`; higher Q is narrower and rings longer. The default low/high-pass Q is 0.7071 (maximally flat Butterworth-like).
 
 | Preset | Implementation | Use it for | Caveats |
 |---|---|---|---|

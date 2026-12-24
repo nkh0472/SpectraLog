@@ -24,8 +24,6 @@ Current release: v1.1.0 (2026-12-24).
 
 - [ ] Add Opus / FLAC codecs to SPLG (v1 currently supports `PCM16_RAW` and `PCM16_DEFLATE` only).
 - [ ] Add multi-channel SPLG writing and capture (the writer currently writes mono 16-bit only; the reader accepts 1–8 channels, 16-bit samples only).
-- [ ] Add true-peak measurement and multi-channel BS.1770 loudness weighting (loudness metering is currently single-channel and uses the filtered analysis path).
-- [ ] Add spectrum power averaging and exponential smoothing (multi-frame analyzer averaging; currently only max-hold, a display-only moving-average trace, and the waterfall's per-bucket maximum exist).
 - [ ] **USB SDR receiver mode** — a separate mode, not part of the microphone analyzer; requires an external USB RTL-SDR dongle (RTL2832U + R820T2) connected through Android USB host.
   - [ ] USB access: enumerate and claim common RTL-SDR dongles via Android USB host (libusb/JNI), with clear messages when no dongle or USB permission is available.
   - [ ] RF tuning: set centre frequency and offset correction; control RF gain (automatic and manual) and sample rate.

@@ -14,15 +14,15 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 
 - Three analysis modes: linear **FFT** magnitude spectrum, **1/3-octave** band levels, and **Constant-Q** (beta, 24 bands per octave).
 - 9 FFT window functions, adjustable FFT size and transform interval, optional DC removal, peak markers, harmonic markers, max-hold trace, and log or linear frequency axis.
-- Spectrum curve drawn as a connected polyline, with an optional display-only moving-average smoothing; smoothing never affects recorded audio or measurements.
+- Optional analyzer-level spectrum power averaging (sliding window or time-based exponential) applied before display, peak detection and CSV statistics, plus a display-only moving-average smoothing that never affects recorded audio or measurements.
 - Waterfall with an adjustable history from **5 seconds to 1 hour**, 7 color palettes, and light/dark themes.
 - Tap a frequency to inspect its level; zoom and pan the spectrum and waterfall to focus on a range.
 
 ### Levels, loudness and filters
 
-- Footer readouts for RMS and peak level (dBFS) and for loudness, measured either as **LUFS** (ITU-R BS.1770-4) or unweighted **RMS** on the analysis signal.
+- Footer readouts for RMS and peak level (dBFS), loudness measured either as **LUFS** (ITU-R BS.1770-4) or unweighted **RMS**, and **true peak** (dBTP, 4× oversampling). Loudness and true peak use the unfiltered input before the analysis filter.
 - Optional triggered time-domain scope strip (waveform).
-- Optional analysis-only filter chain (DC blocker, high-pass, low-pass, speech band, notch and mains-hum presets); your capture itself is never filtered.
+- Optional analysis-only filter chain (DC blocker, high-pass, low-pass, speech band, notch and mains-hum presets); your capture and the loudness/true-peak measurements are never filtered.
 - Noise-floor estimate and per-second statistics written to a CSV file.
 
 ### Capturing and replaying
@@ -38,7 +38,7 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 
 ### Settings and performance
 
-- Settings for analysis mode, FFT size and window, display, palettes, loudness meter, scope, waterfall height and time span, keep-screen-on, record-only, capture encoding and replay cache size. Every option has a "?" help popup.
+- Settings for analysis mode, FFT size and window, spectrum averaging, display, palettes, loudness meter, scope, waterfall height and time span, keep-screen-on, record-only, capture encoding and replay cache size. Every option has a "?" help popup.
 - Previews in Settings for the window shape (with coherent gain and ENBW) and each color palette.
 - A real-time overload warning appears if analysis cannot keep up, with suggestions; a built-in benchmark measures analysis cost for representative configurations.
 - Native PFFFT FFT with a JVM fallback. Interface in English plus 9 translations: Simplified and Traditional Chinese, Japanese, Korean, Spanish, French, German, Russian and Brazilian Portuguese.
@@ -78,7 +78,7 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 
 ### Settings
 
-Settings covers what is saved (SPLG capture and CSV statistics are independent options), capture encoding (default: **Deflate**), analysis mode and FFT settings, analysis-only filters, the loudness meter (LUFS or RMS), the scope, waterfall height and history span, color palette, keep-screen-on, record-only mode, replay cache size and the performance benchmark. Tap the "?" next to any option for an explanation.
+Settings covers what is saved (SPLG capture and CSV statistics are independent options), capture encoding (default: **Deflate**), analysis mode and FFT settings, analysis-only filters, spectrum power averaging, the loudness meter (LUFS or RMS) with true peak, the scope, waterfall height and history span, color palette, keep-screen-on, record-only mode, replay cache size and the performance benchmark. Tap the "?" next to any option for an explanation.
 
 ### Files
 
@@ -104,7 +104,7 @@ Settings covers what is saved (SPLG capture and CSV statistics are independent o
 
 - Levels are referenced to digital full scale (**dBFS**), not calibrated sound pressure level (**dB SPL**); absolute SPL is not provided.
 - SpectraLog is not a certified measurement instrument. Use it for monitoring, education and reference — not for compliance measurements.
-- Loudness metering is single-channel and computed on the filtered analysis signal; true-peak measurement and multichannel weighting are not implemented.
+- The app's loudness display is single-channel because microphone capture and imported/replayed inputs are mono; the core loudness meter supports weighted 1–8-channel metering. True peak is measured with 4× oversampling, and both loudness and true peak use the unfiltered input.
 - Captures are written as mono 16-bit PCM; imported multi-channel files are averaged to mono.
 - Remaining unimplemented or unverified work is listed in [docs/TODO.md](docs/TODO.md).
 
