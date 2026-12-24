@@ -2,7 +2,7 @@
 
 简体中文 | [English](../DEVELOPMENT.md)
 
-面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。最新发布版本为 **v1.2.1**（2026-12-24）；`:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、真峰值显示与频谱平均；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.2.1、versionCode 102010、APK Signature Scheme v2 与 v3）。GitHub Actions 的 “Test core” 任务（run 51592518288）与 `v1.2.1` 标签的 release 任务（run 51592526295）均已成功。详见 [README](../../README.zh-CN.md)；尚未实现或尚未验证的工作见 [TODO.md](TODO.md)。
+面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。最新发布版本为 **v1.2.1**（2026-12-24）；`:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、真峰值显示与频谱平均；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.2.1、versionCode 102010、APK Signature Scheme v2 与 v3）。v3.1/v3.2 混合签名 APK 已在本地验证，并在 API 37 模拟器上覆盖升级、启动成功。GitHub Actions 的 “Test core” 任务（run 51592518288）与 `v1.2.1` 标签的 release 任务（run 51592526295）均已成功。详见 [README](../../README.zh-CN.md)；尚未实现或尚未验证的工作见 [TODO.md](TODO.md)。
 
 ## 1. 工具链
 
@@ -138,8 +138,8 @@ android docs search "AudioRecord"
 - 四个值可以混用环境变量和 `keystore.properties`；环境变量会覆盖对应的属性。
 - debug 构建的 `applicationIdSuffix` 为 `.debug`、`versionNameSuffix` 为 `-debug`。debug 签名的 APK 仅供本地开发，任何调试 APK 都不发布；debug 签名的 APK 无法直接覆盖升级到 release 签名（请先卸载，必要时先导出采集文件）。
 - `versionName` 与 `versionCode` 在配置阶段从 git tag 推导（通过 `providers.exec` 调用 `git describe`，兼容配置缓存）：精确匹配 `vX.Y.Z` tag 时 `versionName = X.Y.Z`、`versionCode = major*100000 + minor*1000 + patch*10`；tag 之后的提交为 `<tag>-dev.<distance>+g<sha7>`，版本码为 `base + min(distance, 9)`（1–9 预留给未打 tag 的构建，下一个补丁 tag 增加 10）；没有任何可达 tag 时为 `0.0.0-dev` / `1`。CI 会检出完整历史与 tag（`fetch-depth: 0`）。本地如需覆盖，同时传入 `-PspectralogVersionName=...` 与 `-PspectralogVersionCode=...`（例如在缺少 `.git` 的导出目录中）。
-- release 签名启用 APK Signature Scheme v2 与 v3。
-- `defaultConfig` 中的 `ndk.abiFilters` 为 `arm64-v8a`、`armeabi-v7a` 与 `x86_64` 构建原生库，debug 与 release 各生成一个 universal APK：`app-debug.apk` / `app-release.apk`（没有 release 签名配置时为 `app-release-unsigned.apk`）。不再配置 ABI 拆分，因此没有按 ABI 拆分的 APK 产物。`armeabi-v7a` 构建使用 NDK 默认的 NEON 目标，不做 VFPv4 运行时 dispatch。不要再同时配置 `splits.abi`；它与 `ndk.abiFilters` 冲突。
+- AGP 的 release 签名配置用现有 K0 密钥启用 APK Signature Scheme v2 与 v3。`:app:signReleaseV31V32`（4.1.1 节）生成 `app-release-v31-v32.apk`：K0 负责 v2/v3，C1 负责 v3.1，C2 + PQC1 负责 v3.2。
+- `defaultConfig` 中的 `ndk.abiFilters` 为 `arm64-v8a`、`armeabi-v7a` 与 `x86_64` 构建原生库，debug 与 release 各生成一个 universal APK：`app-debug.apk` / `app-release.apk`（没有 release 签名配置时为 `app-release-unsigned.apk`）；可选的混合签名任务另外写出 `app-release-v31-v32.apk`。不再配置 ABI 拆分，因此没有按 ABI 拆分的 APK 产物。`armeabi-v7a` 构建使用 NDK 默认的 NEON 目标，不做 VFPv4 运行时 dispatch。不要再同时配置 `splits.abi`；它与 `ndk.abiFilters` 冲突。
 
 使用环境变量的本地 release 构建示例（PowerShell）：
 
@@ -153,6 +153,51 @@ $env:SPECTRALOG_KEY_PASSWORD = '...'
 
 （bash 用 `export SPECTRALOG_KEYSTORE=...`。也可以创建仓库根目录的 `keystore.properties`，包含 `storeFile`、`storePassword`、`keyAlias` 与 `keyPassword`；该文件已被 gitignore，`*.jks`、`*.keystore`、`*.p12`、`*.b64` 同样被忽略。不要把真实密钥/密码写进受版本控制的仓库文件。）
 
+#### 4.1.1 v3.1 与 v3.2 混合 release 签名（Android 17+）
+
+APK Signature Scheme v3.1（API 33+）通过 lineage 轮换到新的经典签名密钥。v3.2（Android 17 / API 37+）在此基础上增加经典密钥与 ML-DSA（PQC）密钥的混合签名对。AGP 9.5.3 无法直接输出这两种方案，因此 `:app:signReleaseV31V32` 会对 AGP 已用 K0 签名的输出再运行 Build-Tools 37.0.0 的 `apksigner`。原始 K0 继续作为 API 32 及以下版本的 v2/v3 签名者以及所有既有 release 的升级路径。新增密钥不要复用于其他角色。
+
+混合签名密钥包保存在仓库之外、不被 git 跟踪的目录中（例如 `C:\keys\spectralog-hybrid-bundle`）：
+
+| 文件 | 作用 |
+| --- | --- |
+| `c1.p12` | EC P-256，别名 `c1`；API 33–36 的 v3.1 签名者，lineage K0 → C1 |
+| `c2.p12` | EC P-256，别名 `c2`；v3.2 混合签名中的经典签名者，lineage K0 → C1 → C2 |
+| `pqc1.p12` | ML-DSA-65，别名 `pqc1`；v3.2 混合签名中的 PQC 签名者，lineage K0 → C1 → PQC1 |
+| `lineage-k0-c1.bin` | K0 → C1 |
+| `lineage-k0-c1-c2.bin` | K0 → C1 → C2 |
+| `lineage-k0-c1-pqc1.bin` | K0 → C1 → PQC1 |
+| `hybrid-signing.properties` | 密钥包密码及文件/别名；**包含 secret**，不要提交 |
+
+扩展 lineage 中 K0 与 C1 具备 ROLLBACK 能力。证书 SHA-256 指纹：
+
+| 密钥 | SHA-256 |
+| --- | --- |
+| K0（现有，RSA 4096，别名 `spectralog`） | `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0` |
+| C1（v3.1） | `12b83668cb87ccb11320a02f849b9140e1583c99188e9cffdc6c74ba22c96bef` |
+| C2（v3.2 混合经典） | `c12c31b3144a10c07584034af2ade9319b0884c343b880795c527ba0c0d6909e` |
+| PQC1（v3.2 混合 PQC） | `c1faa651fec44b13eac2ad3b7d5313f2b6cb0f1e39466a94ea0d3591d1e24d20` |
+
+本地构建（PowerShell）：四个 K0 值仍然必须提供；另外用环境变量或被忽略的 `keystore.properties` 属性指向密钥包：
+
+```powershell
+$env:SPECTRALOG_HYBRID_BUNDLE_DIR = 'C:\keys\spectralog-hybrid-bundle'
+.\gradlew.bat :app:assembleRelease :app:signReleaseV31V32
+```
+
+```
+# 被忽略的根目录 keystore.properties；环境变量优先
+hybridBundleDir=C:/keys/spectralog-hybrid-bundle
+```
+
+只有 K0 release 签名配置完整时该任务才启用；普通 `:app:assembleRelease` 不变，仍生成 `app-release.apk`。任务需要 Build-Tools 37.0.0（依次从 `ANDROID_HOME`、`ANDROID_SDK_ROOT` 或 `local.properties` 的 `sdk.dir` 解析），输出 `app-release-v31-v32.apk`。验证：
+
+```powershell
+& "$env:ANDROID_HOME\build-tools\37.0.0\apksigner.bat" verify --verbose --print-certs app-release-v31-v32.apk
+```
+
+预期：v2、v3、v3.1、v3.2 均为 true，v1/v4 为 false，`Number of signers: 1`。V3.0 的 K0 为 maxSdkVersion 32；V3.1 的 C1 为 minSdkVersion 33；两个 V3.2 混合签名者均为 minSdkVersion 36 (dev release=true)、maxSdkVersion 2147483647。其中的 `36 (dev release=true)` 是 apksigner 对 Android 17 / API 37 的表示。任务故意不传 `--max-sdk-version`，以便未来版本继续被覆盖。Android 17+ 使用 v3.2，Android 13–16 使用 v3.1，更旧平台使用 K0 的 v2/v3 签名。混合 APK 已在本地验证，并在 API 37 模拟器上从 K0 基线覆盖升级后启动成功。
+
 已发布的 v1.2.1 release APK：包名 `dev.spectralog`、versionCode 102010、versionName 1.2.1、minSdk 26、targetSdk 36，为包含 `arm64-v8a`、`armeabi-v7a` 与 `x86_64` 的单个 universal APK（`SpectraLog-v1.2.1.apk`，589,243 字节），已在本地以 APK Signature Scheme v2 与 v3 验证；v1.1.0 与 v1.2.0 曾按 ABI 拆分发布，旧的 v1.0.0 单 APK 仅使用 v2。release 证书 SHA-256：`c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`。维护者本地的 release 密钥以 PKCS12 keystore 形式保存在仓库之外（别名 `spectralog`，RSA 4096），仓库内只有被忽略的 `keystore.properties` 指向它。
 
 ### 4.2 GitHub Actions secrets
@@ -162,6 +207,7 @@ $env:SPECTRALOG_KEY_PASSWORD = '...'
 | Secret | 工作流中的用途 |
 | --- | --- |
 | `ANDROID_KEYSTORE_BASE64` | release keystore 的 Base64（**单行**，无换行） |
+| `ANDROID_HYBRID_BUNDLE_BASE64` | 混合签名密钥包 zip 的 Base64（**单行**，无换行）；包含 C1/C2/PQC1 keystore、lineage 与密码属性，tag 构建必需 |
 | `KEYSTORE_PASSWORD` | → `SPECTRALOG_KEYSTORE_PASSWORD` |
 | `KEY_ALIAS` | → `SPECTRALOG_KEY_ALIAS` |
 | `KEY_PASSWORD` | → `SPECTRALOG_KEY_PASSWORD` |
@@ -175,22 +221,36 @@ base64 -w0 release.keystore > release.keystore.b64
 [Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\keys\release.keystore')) | Set-Content release.keystore.b64 -NoNewline
 ```
 
+混合签名密钥包（zip 根目录必须包含 `hybrid-signing.properties`）：
+
+```powershell
+Compress-Archive -Path 'C:\keys\spectralog-hybrid-bundle\*' -DestinationPath 'spectralog-hybrid-bundle.zip' -Force
+[Convert]::ToBase64String([IO.File]::ReadAllBytes('spectralog-hybrid-bundle.zip')) | Set-Content spectralog-hybrid-bundle.zip.b64 -NoNewline
+```
+
+```bash
+(cd spectralog-hybrid-bundle && zip -qr ../spectralog-hybrid-bundle.zip .)
+base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
+```
+
+密钥包 zip 及其 Base64 同样属于签名 secret，不要提交；现有 gitignore 已覆盖 `*.b64`。
+
 ## 5. CI 工作流（`.github/workflows/android.yml`）
 
 触发条件：任意分支 push、`v*` 标签 push、pull_request、`workflow_dispatch`。并发组为 `${{ github.workflow }}-${{ github.ref }}`，pull_request 运行会取消同组旧运行。
 
 | Job | 条件 | 步骤概要 | 产物 |
 | --- | --- | --- | --- |
-| `build`（显示名称 **Test core**） | 非 tag 的 push / PR / 手动 | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → 安装 `platforms/android-37.0`、`ndk/30.0.16248370`、`cmake/4.4.5`（旧版工具自动回退分号/斜杠写法）→ 切换 wrapper 分发源为官方 → `./gradlew :core:test --stacktrace` | 不构建、不上传任何 APK 或 artifact（GitHub Actions artifacts 数量为 0） |
-| `release`（显示名称 **Sign and publish release APK**） | 仅 `v*` 标签 | 同上环境准备 → 校验 4 个 secret（缺失即失败并输出 `::error::` 说明，**不构建、不发布**）→ 解码 keystore 到 `$RUNNER_TEMP/spectralog-release.keystore` 并把 `SPECTRALOG_*` 变量写入 `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → 把 `app/build/outputs/apk/release/app-release.apk` 复制为 `dist/SpectraLog-<tag>.apk`，确认其中包含 `arm64-v8a`、`armeabi-v7a` 与 `x86_64` 的 `lib/<abi>/libspectralog_fft.so`，并把 `LICENSE` 与 `NOTICE` 复制到 `dist/` → 用 `apksigner verify --verbose --print-certs` 验证 APK 的签名，要求 v2 与 v3 校验结果均为 true → `softprops/action-gh-release@v2` 发布（`contents: write`，`GITHUB_TOKEN`；标签名含 `-` 时标为 prerelease）→ 删除临时 keystore | GitHub Release 附件 `SpectraLog-<tag>.apk`、`LICENSE`、`NOTICE` |
+| `build`（显示名称 **Test core**） | 非 tag 的 push / PR / 手动 | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → 安装 `platforms/android-37.0`、`build-tools/37.0.0`、`ndk/30.0.16248370`、`cmake/4.4.5`（旧版工具自动回退分号/斜杠写法）→ 切换 wrapper 分发源为官方 → `./gradlew :core:test --stacktrace` | 不构建、不上传任何 APK 或 artifact（GitHub Actions artifacts 数量为 0） |
+| `release`（显示名称 **Sign and publish release APK**） | 仅 `v*` 标签 | 同上环境准备 → 校验 5 个 secret（缺失即失败并输出 `::error::` 说明，**不构建、不发布**）→ 解码 K0 keystore 到 `$RUNNER_TEMP/spectralog-release.keystore` 并把 `SPECTRALOG_*` 变量写入 `$GITHUB_ENV` → 解码混合签名密钥包 zip 到 `$RUNNER_TEMP/spectralog-hybrid-bundle` 并导出 `SPECTRALOG_HYBRID_BUNDLE_DIR` → `./gradlew :core:test :app:assembleRelease :app:signReleaseV31V32 --stacktrace` → 把 `app/build/outputs/apk/release/app-release-v31-v32.apk` 复制为 `dist/SpectraLog-<tag>.apk`，确认其中包含 `arm64-v8a`、`armeabi-v7a` 与 `x86_64` 的 `lib/<abi>/libspectralog_fft.so`，并把 `LICENSE` 与 `NOTICE` 复制到 `dist/` → 用 `apksigner 37.0.0 verify --verbose --print-certs` 验证，要求 v2、v3、v3.1、v3.2 均为 true，两个混合签名者与 V3.1 签名者存在，且 K0 证书 SHA-256 正确 → `softprops/action-gh-release@v2` 发布（`contents: write`，`GITHUB_TOKEN`；标签名含 `-` 时标为 prerelease）→ 删除临时 keystore 与混合密钥包 | GitHub Release 附件 `SpectraLog-<tag>.apk`、`LICENSE`、`NOTICE` |
 
 注意：
 
 - 工作流只读取仓库 secrets，不向任何镜像或 Registry 推送；也没有配置任何外部发布凭证。release job 会把 `LICENSE` 与 `NOTICE` 复制到 `dist/` 并随 APK 一并发布；`:app:lintDebug` 不在 CI 中，push/PR 任务不构建任何调试 APK（只运行 `:core:test`）。
 - 两个 job 都会检出完整历史与 tag（`fetch-depth: 0`），以便从被构建的标签推导应用版本。
 - 在 push、pull_request 与手动触发时，工作流不构建也不上传任何 APK 或 artifact（GitHub Actions artifact 数量为 0；两个旧的调试 artifact 已删除）。
-- 工作流显式安装的平台是 `platforms/android-37.0`；如果未来 Android SDK 仓库中该平台不可用或 AGP 要求不同的 build-tools，需要在工作流与本文档中同步更新。
-- `:app:assembleDebug`、`:app:assembleRelease`（通过 `SPECTRALOG_*` 环境变量或 `keystore.properties` 签名；完全无签名配置时未签名）与 `:app:lintDebug`（0 errors）已在本地验证通过。“Test core” 任务已在 GitHub Actions 上通过（run 51592518288）；release 任务已在 `v1.2.1` 标签上端到端通过（run 51592526295），发布了经 `apksigner` 验证（v2 与 v3）的单个签名 universal APK。v1.2.1 发布（2026-12-24）包含 `SpectraLog-v1.2.1.apk`（589,243 字节）、`LICENSE` 与 `NOTICE`，非 prerelease。
+- 工作流显式安装的平台与工具是 `platforms/android-37.0`、`build-tools/37.0.0`、`ndk/30.0.16248370`、`cmake/4.4.5`；如果未来 Android SDK 仓库中不可用，需要在工作流与本文档中同步更新。
+- `:app:assembleDebug`、`:app:assembleRelease`（通过 `SPECTRALOG_*` 环境变量或 `keystore.properties` 签名；完全无签名配置时未签名）、`:app:signReleaseV31V32` 与 `:app:lintDebug`（0 errors）已在本地验证通过。“Test core” 任务已在 GitHub Actions 上通过（run 51592518288）；release 任务已在 `v1.2.1` 标签上端到端通过（run 51592526295），发布了经 `apksigner` 验证（v2 与 v3）的单个签名 universal APK。v1.2.1 发布（2026-12-24）包含 `SpectraLog-v1.2.1.apk`（589,243 字节）、`LICENSE` 与 `NOTICE`，非 prerelease。v3.1/v3.2 混合 post-signing 任务在 v1.2.1 之后加入，已在本地与 API 37 模拟器验证；尚未用它发布 release。
 - 剩余的未实现与未验证工作见 [TODO.md](TODO.md)。
 
 ## 6. 测试
@@ -212,7 +272,7 @@ base64 -w0 release.keystore > release.keystore.b64
 
 设置中的性能基准与实时过载警告目前只在模拟器上验证过，尚无自动化测试。
 
-调试 APK 已在模拟器上验证（麦克风权限与自动监看、测试信号采集、开始/停止录制、SPLG 与 CSV 输出分离、回放、WAV 与压缩音频导入、响度、真峰值显示、频谱平均、显示平滑、仅采集模式以及黑屏遮罩）。签名的 release APK 已在本地独立验证（v2 与 v3 签名，证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`）；v1.1.0 的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1 universal release APK 已在本地验证，但未在模拟器上安装（没有设备连接），`armeabi-v7a` 的运行时行为也尚未验证。目前 `:app` 没有自动化测试用例。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:assembleDebug` 与 `:app:assembleRelease` 均在本地通过。CI 在 push/PR/手动触发时只运行 `:core:test`，不发布调试 APK。
+调试 APK 已在模拟器上验证（麦克风权限与自动监看、测试信号采集、开始/停止录制、SPLG 与 CSV 输出分离、回放、WAV 与压缩音频导入、响度、真峰值显示、频谱平均、显示平滑、仅采集模式以及黑屏遮罩）。签名的 release APK 已在本地独立验证（v2 与 v3 签名，证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`）；v1.1.0 的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1 universal release APK 已在本地验证，但未在模拟器上安装（没有设备连接），`armeabi-v7a` 的运行时行为也尚未验证。v3.1/v3.2 混合开发版 APK（从 K0 基线覆盖升级为混合 APK）已在 API 37 模拟器上安装并启动。目前 `:app` 没有自动化测试用例。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:assembleDebug`、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 均在本地通过。CI 在 push/PR/手动触发时只运行 `:core:test`，不发布调试 APK。
 
 ## 7. 架构概览
 
@@ -261,8 +321,10 @@ base64 -w0 release.keystore > release.keystore.b64
 | Gradle Wrapper 下载慢或超时 | 检查 `gradle/wrapper/gradle-wrapper.properties` 是否被改动；确认网络可访问腾讯镜像。CI 上以 `grep '^distributionUrl='` 输出确认已切到官方源 |
 | 依赖解析失败（国内网络） | 加 `-PuseChinaMirrors=true`；首次启用后需重新解析依赖 |
 | `SDK location not found` | 设置 `ANDROID_HOME` 或创建 `local.properties` |
-| 找不到平台 37.0 / NDK / CMake | 用 `sdkmanager --install "platforms/android-37.0" "ndk/30.0.16248370" "cmake/4.4.5"` 安装（旧版工具用分号），并确认 `ANDROID_HOME` 指向同一 SDK |
-| tag 构建在 “Validate release signing secrets” 步骤失败 | 按第 4.2 节配置全部 4 个 secret；Base64 必须是单行且为 keystore 文件本身的内容 |
+| 找不到平台 37.0 / Build-Tools 37.0.0 / NDK / CMake | 用 `sdkmanager --install "platforms/android-37.0" "build-tools/37.0.0" "ndk/30.0.16248370" "cmake/4.4.5"` 安装（旧版工具用分号），并确认 `ANDROID_HOME` 指向同一 SDK |
+| tag 构建在 “Validate release signing secrets” 步骤失败 | 按第 4.2 节配置全部 5 个 secret；Base64 必须是单行；混合密钥包必须是根目录包含 `hybrid-signing.properties` 的 zip |
+| `:app:signReleaseV31V32` 提示混合密钥包目录不存在 | 设置 `SPECTRALOG_HYBRID_BUNDLE_DIR`，或在被忽略的根目录 `keystore.properties` 中添加 `hybridBundleDir=...`（见 4.1.1 节） |
+| `:app:signReleaseV31V32` 提示找不到 apksigner | 安装 Android SDK Build-Tools 37.0.0，并设置 `ANDROID_HOME`、`ANDROID_SDK_ROOT` 或 `local.properties` 的 `sdk.dir` |
 | 运行 `:app:assembleRelease` 报 `Incomplete release signing configuration` | 四个签名值必须全部提供且 keystore 文件存在；请提供四个 `SPECTRALOG_*` 环境变量或完整的 `keystore.properties` |
 | release APK 未签名 | 当完全没有签名配置时属预期行为；release 构建没有 debug 密钥回退。提供全部四个签名值（或 `keystore.properties`）即可签名 |
 | 旧的 debug 签名 APK 无法覆盖安装 release APK | 两者签名不同；请先卸载调试版本（必要时先导出采集文件），再安装 release APK |

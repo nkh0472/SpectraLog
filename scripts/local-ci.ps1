@@ -15,6 +15,8 @@
   Test the current index (staged tree) instead of Ref. Used by the pre-commit hook.
 .PARAMETER Release
   Also build the release variant (unsigned when no signing configuration exists).
+  When the four SPECTRALOG_* signing variables and SPECTRALOG_HYBRID_BUNDLE_DIR
+  are set, also run :app:signReleaseV31V32 and require the v3.1/v3.2 APK.
 .PARAMETER UseChinaMirrors
   Pass -PuseChinaMirrors=true to Gradle.
 #>
@@ -146,7 +148,13 @@ foreach ($name in @('JAVA_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'GRADLE_USE
 $savedErrorAction = $ErrorActionPreference
 
 $tasks = @(':core:test', ':app:assembleDebug', ':app:lintDebug')
-if ($Release) { $tasks += ':app:assembleRelease' }
+$k0Configured = ($env:SPECTRALOG_KEYSTORE -and $env:SPECTRALOG_KEYSTORE_PASSWORD -and
+    $env:SPECTRALOG_KEY_ALIAS -and $env:SPECTRALOG_KEY_PASSWORD)
+$hybridConfigured = $Release -and $k0Configured -and $env:SPECTRALOG_HYBRID_BUNDLE_DIR
+if ($Release) {
+    $tasks += ':app:assembleRelease'
+    if ($hybridConfigured) { $tasks += ':app:signReleaseV31V32' }
+}
 $gradleArgs = @(
     '--console=plain',
     '--stacktrace',
@@ -198,10 +206,19 @@ if (-not (Test-Path -LiteralPath $debugApk)) {
 }
 if ($Release) {
     $releaseDir = Join-Path $build 'app\outputs\apk\release'
-    $releaseApks = @(Get-ChildItem -LiteralPath $releaseDir -Filter 'app-release*.apk' -File -ErrorAction SilentlyContinue)
-    if ($releaseApks.Count -eq 0) {
-        Write-Host "Local CI FAILED: universal release APK is missing in $releaseDir" -ForegroundColor Red
-        exit 3
+    if ($hybridConfigured) {
+        $hybridApk = Join-Path $releaseDir 'app-release-v31-v32.apk'
+        if (-not (Test-Path -LiteralPath $hybridApk)) {
+            Write-Host "Local CI FAILED: v3.1/v3.2 release APK is missing: $hybridApk" -ForegroundColor Red
+            exit 3
+        }
+        $releaseApks = @(Get-Item -LiteralPath $hybridApk)
+    } else {
+        $releaseApks = @(Get-ChildItem -LiteralPath $releaseDir -Filter 'app-release*.apk' -File -ErrorAction SilentlyContinue)
+        if ($releaseApks.Count -eq 0) {
+            Write-Host "Local CI FAILED: universal release APK is missing in $releaseDir" -ForegroundColor Red
+            exit 3
+        }
     }
 }
 

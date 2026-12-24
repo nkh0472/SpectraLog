@@ -2,7 +2,7 @@
 
 English | [简体中文](zh-CN/DEVELOPMENT.md)
 
-For local developers and CI maintainers: toolchain requirements, common commands, environment variables, mirror switches and release signing configuration. The latest published release is **v1.2.1** (2026-12-24); `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` pass locally. The debug APK has been validated on an emulator for capture, playback, import, true-peak readout and spectrum averaging; the signed release APK was verified locally (package `dev.spectralog`, version 1.2.1, versionCode 102010, APK Signature Scheme v2 and v3). GitHub Actions: the "Test core" job (run 51592518288) and the release job on tag `v1.2.1` (run 51592526295) both succeeded. See [README](../README.md) for details and [TODO.md](TODO.md) for remaining unimplemented and unverified work.
+For local developers and CI maintainers: toolchain requirements, common commands, environment variables, mirror switches and release signing configuration. The latest published release is **v1.2.1** (2026-12-24); `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors), `:app:assembleRelease` and `:app:signReleaseV31V32` pass locally. The debug APK has been validated on an emulator for capture, playback, import, true-peak readout and spectrum averaging; the signed release APK was verified locally (package `dev.spectralog`, version 1.2.1, versionCode 102010, APK Signature Scheme v2 and v3). The v3.1/v3.2 hybrid APK was verified locally, updated in place on an API 37 emulator and launched. GitHub Actions: the "Test core" job (run 51592518288) and the release job on tag `v1.2.1` (run 51592526295) both succeeded. See [README](../README.md) for details and [TODO.md](TODO.md) for remaining unimplemented and unverified work.
 
 ## 1. Toolchain
 
@@ -138,8 +138,8 @@ Behavior details:
 - The four values may be mixed between environment variables and `keystore.properties`; an environment variable overrides the corresponding property.
 - Debug builds use `applicationIdSuffix = ".debug"` and `versionNameSuffix = "-debug"`. The debug-signed APK is for local development only, no debug APK is published, and a debug-signed APK cannot update in place to the release signature (uninstall it first, exporting capture files first if needed).
 - `versionName` and `versionCode` are derived from git tags at configuration time (`providers.exec` `git describe`, compatible with the configuration cache): an exact `vX.Y.Z` tag gives `versionName = X.Y.Z` and `versionCode = major*100000 + minor*1000 + patch*10`; commits after a tag get `<tag>-dev.<distance>+g<sha7>` and code `base + min(distance, 9)` (1–9 are reserved for untagged builds; the next patch tag adds 10); with no reachable tag the version is `0.0.0-dev` / `1`. CI checks out full history and tags (`fetch-depth: 0`). Use `-PspectralogVersionName=...` and `-PspectralogVersionCode=...` together to override both locally (for example in an exported tree without `.git`).
-- Release signing enables APK Signature Scheme v2 and v3.
-- `ndk.abiFilters` in `defaultConfig` builds the native library for `arm64-v8a`, `armeabi-v7a` and `x86_64`, and each debug/release build produces one universal APK: `app-debug.apk` / `app-release.apk` (or `app-release-unsigned.apk` without release signing). No ABI splits are configured, so there are no per-ABI APK outputs. The `armeabi-v7a` build uses the NDK's default NEON target without VFPv4 runtime dispatch. Do not also configure `splits.abi`; it conflicts with `ndk.abiFilters`.
+- The AGP release signing config enables APK Signature Scheme v2 and v3 with the existing K0 key. `:app:signReleaseV31V32` (section 4.1.1) produces `app-release-v31-v32.apk` with K0 for v2/v3, C1 for v3.1 and C2 + PQC1 for v3.2.
+- `ndk.abiFilters` in `defaultConfig` builds the native library for `arm64-v8a`, `armeabi-v7a` and `x86_64`, and each debug/release build produces one universal APK: `app-debug.apk` / `app-release.apk` (or `app-release-unsigned.apk` without release signing); the optional hybrid task additionally writes `app-release-v31-v32.apk`. No ABI splits are configured, so there are no per-ABI APK outputs. The `armeabi-v7a` build uses the NDK's default NEON target without VFPv4 runtime dispatch. Do not also configure `splits.abi`; it conflicts with `ndk.abiFilters`.
 
 Local release build with environment variables (PowerShell):
 
@@ -153,6 +153,51 @@ $env:SPECTRALOG_KEY_PASSWORD = '...'
 
 (For bash use `export SPECTRALOG_KEYSTORE=...`. Alternatively create a root `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`; it is gitignored, as are `*.jks`, `*.keystore`, `*.p12` and `*.b64`. Do not write real keys/passwords into tracked repository files.)
 
+#### 4.1.1 v3.1 and v3.2 hybrid release signing (Android 17+)
+
+APK Signature Scheme v3.1 (API 33+) rotates to a new classic signer through a lineage. v3.2 (Android 17 / API 37+) adds a hybrid classical + ML-DSA (PQC) signer pair. AGP 9.5.3 cannot emit either, so `:app:signReleaseV31V32` runs the Build-Tools 37.0.0 `apksigner` on the already K0-signed AGP output. The original K0 key remains the v2/v3 signer for API 32 and below and the upgrade path from every existing release. Do not reuse the new keys for other roles.
+
+The hybrid bundle is kept outside the repository, in a directory that is not tracked by git (for example `C:\keys\spectralog-hybrid-bundle`):
+
+| File | Role |
+| --- | --- |
+| `c1.p12` | EC P-256, alias `c1`; v3.1 signer for API 33–36, lineage K0 → C1 |
+| `c2.p12` | EC P-256, alias `c2`; v3.2 hybrid classical signer, lineage K0 → C1 → C2 |
+| `pqc1.p12` | ML-DSA-65, alias `pqc1`; v3.2 hybrid PQC signer, lineage K0 → C1 → PQC1 |
+| `lineage-k0-c1.bin` | K0 → C1 |
+| `lineage-k0-c1-c2.bin` | K0 → C1 → C2 |
+| `lineage-k0-c1-pqc1.bin` | K0 → C1 → PQC1 |
+| `hybrid-signing.properties` | Bundle password and file/alias names; **contains secrets**, never commit it |
+
+The K0 and C1 entries in the extended lineages carry the ROLLBACK capability. Certificate SHA-256 fingerprints:
+
+| Key | SHA-256 |
+| --- | --- |
+| K0 (existing, RSA 4096, alias `spectralog`) | `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0` |
+| C1 (v3.1) | `12b83668cb87ccb11320a02f849b9140e1583c99188e9cffdc6c74ba22c96bef` |
+| C2 (v3.2 hybrid classical) | `c12c31b3144a10c07584034af2ade9319b0884c343b880795c527ba0c0d6909e` |
+| PQC1 (v3.2 hybrid PQC) | `c1faa651fec44b13eac2ad3b7d5313f2b6cb0f1e39466a94ea0d3591d1e24d20` |
+
+Local build (PowerShell): the four K0 values are still required. Also point the task at the bundle with either the environment variable or the ignored `keystore.properties` property:
+
+```powershell
+$env:SPECTRALOG_HYBRID_BUNDLE_DIR = 'C:\keys\spectralog-hybrid-bundle'
+.\gradlew.bat :app:assembleRelease :app:signReleaseV31V32
+```
+
+```
+# Ignored root keystore.properties; environment variables take precedence
+hybridBundleDir=C:/keys/spectralog-hybrid-bundle
+```
+
+The task is enabled only when the K0 release signing configuration is complete; plain `:app:assembleRelease` is unchanged and still produces `app-release.apk`. The task needs Build-Tools 37.0.0 (resolved from `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `local.properties` `sdk.dir`) and writes `app-release-v31-v32.apk`. Verify with:
+
+```powershell
+& "$env:ANDROID_HOME\build-tools\37.0.0\apksigner.bat" verify --verbose --print-certs app-release-v31-v32.apk
+```
+
+Expected: `Verified using v2 scheme: true`, v3 true, v3.1 true, v3.2 true, v1/v4 false, and `Number of signers: 1`. V3.0 K0 has maxSdkVersion 32; V3.1 C1 has minSdkVersion 33; both V3.2 hybrid signers have minSdkVersion 36 (dev release=true) and maxSdkVersion 2147483647. `36 (dev release=true)` is apksigner's rendering of Android 17 / API 37. The task deliberately omits `--max-sdk-version` so future platforms stay covered. Android 17+ uses v3.2, Android 13–16 uses v3.1, and older platforms use v2/v3 with the original K0 certificate. The hybrid APK was verified locally, installed on the API 37 emulator after the K0 baseline, updated in place, and launched.
+
 The published v1.2.1 release APK: package `dev.spectralog`, versionCode 102010, versionName 1.2.1, minSdk 26, targetSdk 36, one universal APK containing `arm64-v8a`, `armeabi-v7a` and `x86_64` (`SpectraLog-v1.2.1.apk`, 589,243 bytes), verified locally with APK Signature Scheme v2 and v3. The v1.1.0 and v1.2.0 releases were split per ABI; the legacy v1.0.0 single APK used v2 only. Release certificate SHA-256: `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`. The maintainer's local release key is kept outside the repository as a PKCS12 keystore (alias `spectralog`, RSA 4096); only the ignored `keystore.properties` refers to it.
 
 ### 4.2 GitHub Actions secrets
@@ -162,6 +207,7 @@ Configure in the repository under Settings → Secrets and variables → Actions
 | Secret | Use in the workflow |
 | --- | --- |
 | `ANDROID_KEYSTORE_BASE64` | Base64 of the release keystore (**single line**, no line breaks) |
+| `ANDROID_HYBRID_BUNDLE_BASE64` | Base64 of a zip of the hybrid bundle directory (**single line**, no line breaks); contains the C1/C2/PQC1 keystores, lineages and password properties. Required for tag builds |
 | `KEYSTORE_PASSWORD` | → `SPECTRALOG_KEYSTORE_PASSWORD` |
 | `KEY_ALIAS` | → `SPECTRALOG_KEY_ALIAS` |
 | `KEY_PASSWORD` | → `SPECTRALOG_KEY_PASSWORD` |
@@ -175,22 +221,36 @@ base64 -w0 release.keystore > release.keystore.b64
 [Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\keys\release.keystore')) | Set-Content release.keystore.b64 -NoNewline
 ```
 
+Hybrid bundle (the zip must contain `hybrid-signing.properties` at its root):
+
+```powershell
+Compress-Archive -Path 'C:\keys\spectralog-hybrid-bundle\*' -DestinationPath 'spectralog-hybrid-bundle.zip' -Force
+[Convert]::ToBase64String([IO.File]::ReadAllBytes('spectralog-hybrid-bundle.zip')) | Set-Content spectralog-hybrid-bundle.zip.b64 -NoNewline
+```
+
+```bash
+(cd spectralog-hybrid-bundle && zip -qr ../spectralog-hybrid-bundle.zip .)
+base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
+```
+
+Treat the bundle zip and its base64 as signing secrets. Do not commit them; the ignored file globs already cover `*.b64`.
+
 ## 5. CI workflow (`.github/workflows/android.yml`)
 
 Triggers: push to any branch, push of `v*` tags, pull_request, workflow_dispatch. The concurrency group is `${{ github.workflow }}-${{ github.ref }}`, and pull_request runs cancel older runs in the same group.
 
 | Job | Condition | Step summary | Output |
 | --- | --- | --- | --- |
-| `build` (display name **Test core**) | push (non-tag) / PR / manual | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → install `platforms/android-37.0`, `ndk/30.0.16248370`, `cmake/4.4.5` (with semicolon/slash separator fallback) → switch wrapper distribution source to official → `./gradlew :core:test --stacktrace` | No APK and no artifacts are built or uploaded (GitHub Actions artifacts count is 0) |
-| `release` (display name **Sign and publish release APK**) | `v*` tags only | same environment setup → validate 4 secrets (fail immediately with an `::error::` message, **no build, no publish**, if missing) → decode keystore to `$RUNNER_TEMP/spectralog-release.keystore` and write `SPECTRALOG_*` variables to `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → copy `app/build/outputs/apk/release/app-release.apk` to `dist/SpectraLog-<tag>.apk`, verify that it contains `lib/<abi>/libspectralog_fft.so` for `arm64-v8a`, `armeabi-v7a` and `x86_64`, and copy `LICENSE` and `NOTICE` into `dist/` → verify the APK with `apksigner verify --verbose --print-certs` and require the v2 and v3 scheme checks to be true → publish with `softprops/action-gh-release@v2` (`contents: write`, `GITHUB_TOKEN`; marked prerelease when the tag name contains `-`) → remove the temporary keystore | GitHub Release assets `SpectraLog-<tag>.apk`, `LICENSE`, `NOTICE` |
+| `build` (display name **Test core**) | push (non-tag) / PR / manual | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → install `platforms/android-37.0`, `build-tools/37.0.0`, `ndk/30.0.16248370`, `cmake/4.4.5` (with semicolon/slash separator fallback) → switch wrapper distribution source to official → `./gradlew :core:test --stacktrace` | No APK and no artifacts are built or uploaded (GitHub Actions artifacts count is 0) |
+| `release` (display name **Sign and publish release APK**) | `v*` tags only | same environment setup → validate 5 secrets (fail immediately with an `::error::` message, **no build, no publish**, if missing) → decode K0 keystore to `$RUNNER_TEMP/spectralog-release.keystore` and write `SPECTRALOG_*` variables to `$GITHUB_ENV` → decode the hybrid bundle zip to `$RUNNER_TEMP/spectralog-hybrid-bundle` and export `SPECTRALOG_HYBRID_BUNDLE_DIR` → `./gradlew :core:test :app:assembleRelease :app:signReleaseV31V32 --stacktrace` → copy `app/build/outputs/apk/release/app-release-v31-v32.apk` to `dist/SpectraLog-<tag>.apk`, verify that it contains `lib/<abi>/libspectralog_fft.so` for `arm64-v8a`, `armeabi-v7a` and `x86_64`, and copy `LICENSE` and `NOTICE` into `dist/` → verify with `apksigner 37.0.0 verify --verbose --print-certs` and require v2, v3, v3.1 and v3.2 true, both hybrid signers and the V3.1 signer present, and the K0 certificate SHA-256 digest → publish with `softprops/action-gh-release@v2` (`contents: write`, `GITHUB_TOKEN`; marked prerelease when the tag name contains `-`) → remove the temporary keystore and hybrid bundle | GitHub Release assets `SpectraLog-<tag>.apk`, `LICENSE`, `NOTICE` |
 
 Notes:
 
 - The workflow only reads repository secrets and does not push to any mirror or registry; it also configures no external publishing credentials. The release job copies `LICENSE` and `NOTICE` into `dist/` and publishes them together with the APK; `:app:lintDebug` is not part of CI, and the push/PR job builds no debug APK (it only runs `:core:test`).
 - Both jobs check out full history and tags (`fetch-depth: 0`) so the app version is derived from the tag being built.
 - On push, pull_request and manual runs the workflow builds and uploads no APK or artifacts (GitHub Actions artifact count is 0; two old debug artifacts were deleted).
-- The platform explicitly installed by the workflow is `platforms/android-37.0`; if that platform is unavailable in the Android SDK repository in the future or AGP requires different build-tools, update both the workflow and this document.
-- `:app:assembleDebug`, `:app:assembleRelease` (signed via `SPECTRALOG_*` environment variables or `keystore.properties`; unsigned when no signing config is provided) and `:app:lintDebug` (0 errors) have been verified locally. The "Test core" job has passed on GitHub Actions (run 51592518288); the release job has passed end-to-end on tag `v1.2.1` (run 51592526295), publishing one signed universal APK verified with `apksigner` (v2 and v3). The v1.2.1 release (2026-12-24) contains `SpectraLog-v1.2.1.apk` (589,243 bytes), `LICENSE` and `NOTICE`; it is not a prerelease.
+- The platforms and tools explicitly installed by the workflow are `platforms/android-37.0`, `build-tools/37.0.0`, `ndk/30.0.16248370` and `cmake/4.4.5`; if those packages are unavailable in the Android SDK repository in the future, update both the workflow and this document.
+- `:app:assembleDebug`, `:app:assembleRelease` (signed via `SPECTRALOG_*` environment variables or `keystore.properties`; unsigned when no signing config is provided), `:app:signReleaseV31V32` and `:app:lintDebug` (0 errors) have been verified locally. The "Test core" job has passed on GitHub Actions (run 51592518288); the release job has passed end-to-end on tag `v1.2.1` (run 51592526295), publishing one signed universal APK verified with `apksigner` (v2 and v3). The v1.2.1 release (2026-12-24) contains `SpectraLog-v1.2.1.apk` (589,243 bytes), `LICENSE` and `NOTICE`; it is not a prerelease. The v3.1/v3.2 hybrid post-signing task was added after v1.2.1 and verified locally and on an API 37 emulator; no release has been published with it yet.
 - Remaining unimplemented and unverified work is tracked in [TODO.md](TODO.md).
 
 ## 6. Testing
@@ -212,7 +272,7 @@ Test files:
 
 The Settings performance benchmark and the real-time overload warning have been validated on an emulator only; they are not covered by automated tests.
 
-The debug APK has been validated on an emulator (microphone permission and automatic monitoring, test-signal capture, Start/Stop recording, separate SPLG and CSV outputs, replay, WAV and compressed-audio import, loudness, true-peak readout, spectrum averaging, display smoothing, record-only mode and the black-screen overlay). The signed release APKs were independently verified locally (v2 and v3 signatures, certificate SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`); the v1.1.0 x86_64 split was installed on an Android 15 / API 37 emulator, where launch and live monitoring worked. The v1.2.1 universal release APK was verified locally but not installed on an emulator because no device was attached, and `armeabi-v7a` runtime behavior remains unverified. `:app` currently has no automated tests. `:app:lintDebug` passes with 0 errors, and `:core:test`, `:app:assembleDebug` and `:app:assembleRelease` pass locally. CI runs only `:core:test` for push/PR/manual and publishes no debug APK.
+The debug APK has been validated on an emulator (microphone permission and automatic monitoring, test-signal capture, Start/Stop recording, separate SPLG and CSV outputs, replay, WAV and compressed-audio import, loudness, true-peak readout, spectrum averaging, display smoothing, record-only mode and the black-screen overlay). The signed release APKs were independently verified locally (v2 and v3 signatures, certificate SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`); the v1.1.0 x86_64 split was installed on an Android 15 / API 37 emulator, where launch and live monitoring worked. The v1.2.1 universal release APK was verified locally but not installed on an emulator because no device was attached, and `armeabi-v7a` runtime behavior remains unverified. The v3.1/v3.2 hybrid development APK (K0 baseline updated in place to the hybrid APK) was installed and launched on the API 37 emulator. `:app` currently has no automated tests. `:app:lintDebug` passes with 0 errors, and `:core:test`, `:app:assembleDebug`, `:app:assembleRelease` and `:app:signReleaseV31V32` pass locally. CI runs only `:core:test` for push/PR/manual and publishes no debug APK.
 
 ## 7. Architecture overview
 
@@ -261,8 +321,10 @@ The debug APK has been validated on an emulator (microphone permission and autom
 | Gradle Wrapper download slow or times out | Check whether `gradle/wrapper/gradle-wrapper.properties` has been changed; confirm the Tencent mirror is reachable. In CI, use `grep '^distributionUrl='` to confirm it switched to the official source |
 | Dependency resolution fails (domestic network) | Add `-PuseChinaMirrors=true`; dependencies need to be resolved again after first enabling |
 | `SDK location not found` | Set `ANDROID_HOME` or create `local.properties` |
-| Platform 37.0 / NDK / CMake not found | Install with `sdkmanager --install "platforms/android-37.0" "ndk/30.0.16248370" "cmake/4.4.5"` (older tools: use semicolons) and confirm `ANDROID_HOME` points to the same SDK |
-| Tag build fails at the "Validate release signing secrets" step | Configure all 4 secrets as described in section 4.2; Base64 must be single-line and be the keystore file content itself |
+| Platform 37.0 / Build-Tools 37.0.0 / NDK / CMake not found | Install with `sdkmanager --install "platforms/android-37.0" "build-tools/37.0.0" "ndk/30.0.16248370" "cmake/4.4.5"` (older tools: use semicolons) and confirm `ANDROID_HOME` points to the same SDK |
+| Tag build fails at the "Validate release signing secrets" step | Configure all 5 secrets as described in section 4.2; Base64 must be single-line. The hybrid bundle must be a zip with `hybrid-signing.properties` at its root |
+| `:app:signReleaseV31V32` says the hybrid bundle directory does not exist | Set `SPECTRALOG_HYBRID_BUNDLE_DIR` or add `hybridBundleDir=...` to the ignored root `keystore.properties` (section 4.1.1) |
+| `:app:signReleaseV31V32` says apksigner was not found | Install Android SDK Build-Tools 37.0.0 and set `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `local.properties` `sdk.dir` |
 | `Incomplete release signing configuration` when running `:app:assembleRelease` | All four signing values must be present and the keystore file must exist; provide the four `SPECTRALOG_*` environment variables or a complete `keystore.properties` |
 | Release APK is unsigned | This is expected when no signing configuration is present at all; the release build has no debug-key fallback. Provide all four signing values (or `keystore.properties`) to sign it |
 | Old debug-signed APK cannot install over the release APK | The signatures differ; uninstall the debug build first (export captures first if needed) and install the release APK |
