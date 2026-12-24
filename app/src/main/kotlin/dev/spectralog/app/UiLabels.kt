@@ -3,6 +3,7 @@ package dev.spectralog.app
 import dev.spectralog.R
 
 import android.content.Context
+import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.WindowFunction
 
@@ -30,6 +31,14 @@ object UiLabels {
             Colormap.ROSEUS_REVERSED -> R.string.colormap_roseus_reversed
             Colormap.GRAY -> R.string.colormap_gray
             else -> R.string.colormap_roseus
+        },
+    )
+
+    fun analysisMode(context: Context, mode: AnalysisMode): String = context.getString(
+        when (mode) {
+            AnalysisMode.FFT -> R.string.analysis_mode_fft
+            AnalysisMode.THIRD_OCTAVE -> R.string.analysis_mode_third_octave
+            AnalysisMode.CQT -> R.string.analysis_mode_cqt
         },
     )
 

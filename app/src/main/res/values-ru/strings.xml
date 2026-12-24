@@ -33,6 +33,8 @@
     <string name="divider_gesture">Перетащите, чтобы изменить высоту водопада</string>
 
     <string name="footer_params">%1$.1f kHz · FFT %2$d · %3$s · %4$.1f Hz/bin</string>
+<string name="footer_params_bands">%1$.1f kHz · %2$s · %3$d полос</string>
+<string name="footer_params_cqt">%1$.1f kHz · %2$s · %3$d бинов</string>
     <string name="footer_level">RMS %1$.1f dBFS · Пик %2$.1f dBFS · %3$.0f Hz: %4$.1f dB</string>
     <string name="footer_inspect">%1$.0f Hz: %2$.1f dB</string>
 
@@ -44,6 +46,7 @@
     <string name="pref_source">Источник</string>
     <string name="pref_sample_rate">Частота дискретизации</string>
     <string name="pref_test_signal">Встроенный тестовый сигнал (1 кГц + гармоники)</string>
+<string name="pref_analysis_mode">Режим анализа</string>
     <string name="pref_fft_size">Размер FFT</string>
     <string name="pref_window">Оконная функция</string>
     <string name="pref_interval">Интервал преобразования</string>
@@ -79,6 +82,9 @@
     <string name="window_triangular">Треугольное</string>
     <string name="window_welch">Welch</string>
     <string name="window_cosine">Косинус</string>
+<string name="analysis_mode_fft">FFT</string>
+<string name="analysis_mode_third_octave">1/3 октавы</string>
+<string name="analysis_mode_cqt">Constant-Q (бета)</string>
 
     <string name="colormap_inferno">Inferno</string>
     <string name="colormap_viridis">Viridis</string>
@@ -138,6 +144,7 @@
     <string name="help_source">Предустановка источника микрофона. DEFAULT следует системе; UNPROCESSED избегает обработки речи и лучше всего подходит для измерений, когда поддерживается; VOICE_RECOGNITION часто является наименее обработанным практичным запасным вариантом. Если источник не запускается, приложение переключается на DEFAULT.</string>
     <string name="help_sample_rate">Отсчётов в секунду. 48 кГц — безопасное значение по умолчанию, охватывает до 24 кГц. Используйте 96 кГц только если микрофон действительно захватывает выше 24 кГц; 8–16 кГц достаточно для голоса и сетевого фона и экономит батарею.</string>
     <string name="help_test_signal">Заменяет микрофон синтетическим тоном 1 кГц с гармониками и шумом низкого уровня. Полезно для проверки калибровки частоты, масштаба отображения и поведения экспорта файлов.</string>
+<string name="help_analysis_mode">FFT показывает линейный спектр взвешенного окном кадра; размер FFT, оконная функция и вычитание постоянной составляющей действуют только здесь. 1/3 октавы суммирует стандартные полосы для широкополосных уровней и акустических измерений. Constant-Q (бета) использует 24 логарифмически распределённые полосы на октаву для стабильного разрешения в низких частотах при более высокой нагрузке на ЦП; смена режима перезапускает активную запись.</string>
     <string name="help_fft_size">Отсчётов на одно FFT. Большие размеры дают более тонкие частотные бины (частота дискретизации, делённая на размер FFT), но более медленную реакцию и более длинное временное окно. 4096 при 48 кГц даёт 11,7 Гц на бин и около 85 мс; для разделения низкочастотного фона используйте 8192–16384, для переходных процессов — 1024–2048.</string>
     <string name="help_window">Оконная функция, применяемая перед FFT. von Hann — лучший общий вариант (низкие утечки, ENBW 1,5 бина). Flat-top — для точной амплитуды, Blackman–Harris — для слабых побочных составляющих, Rectangular — для максимально резкого временного представления ценой больших утечек.</string>
     <string name="help_interval">Как часто создаются новое FFT и строка водопада. 25 мс даёт 40 строк в секунду и плавную картинку. Более короткие интервалы расходуют CPU и батарею без улучшения частотного разрешения; более длинные экономят энергию и удлиняют видимую историю.</string>

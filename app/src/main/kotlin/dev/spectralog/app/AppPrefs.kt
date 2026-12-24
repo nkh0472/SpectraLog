@@ -5,6 +5,7 @@ import dev.spectralog.R
 import android.content.Context
 import android.media.MediaRecorder
 import android.os.Environment
+import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.WindowFunction
 import dev.spectralog.core.format.SplgFormat
@@ -16,6 +17,7 @@ data class AnalysisConfig(
     val sampleRate: Int = 48000,
     val fftSize: Int = 4096,
     val window: WindowFunction = WindowFunction.VON_HANN,
+    val analysisMode: AnalysisMode = AnalysisMode.FFT,
     val intervalMs: Int = 25,
     val source: Int = MediaRecorder.AudioSource.DEFAULT,
     val subtractDc: Boolean = true,
@@ -46,6 +48,7 @@ data class AnalysisConfig(
         sampleRate != other.sampleRate ||
             fftSize != other.fftSize ||
             window != other.window ||
+            analysisMode != other.analysisMode ||
             intervalMs != other.intervalMs ||
             source != other.source ||
             subtractDc != other.subtractDc ||
@@ -94,6 +97,9 @@ object AppPrefs {
         val window = runCatching {
             WindowFunction.valueOf(p.getString("window", defaults.window.name)!!)
         }.getOrDefault(defaults.window)
+        val analysisMode = runCatching {
+            AnalysisMode.valueOf(p.getString("analysisMode", defaults.analysisMode.name)!!)
+        }.getOrDefault(defaults.analysisMode)
         val filter = runCatching {
             FilterPreset.valueOf(p.getString("filter", defaults.filter.name)!!)
         }.getOrDefault(defaults.filter)
@@ -105,6 +111,7 @@ object AppPrefs {
             sampleRate = p.getInt("sampleRate", defaults.sampleRate),
             fftSize = p.getInt("fftSize", defaults.fftSize),
             window = window,
+            analysisMode = analysisMode,
             intervalMs = p.getInt("intervalMs", defaults.intervalMs),
             source = p.getInt("source", defaults.source),
             subtractDc = p.getBoolean("subtractDc", defaults.subtractDc),
@@ -144,6 +151,7 @@ object AppPrefs {
             .putInt("sampleRate", cfg.sampleRate)
             .putInt("fftSize", cfg.fftSize)
             .putString("window", cfg.window.name)
+            .putString("analysisMode", cfg.analysisMode.name)
             .putInt("intervalMs", cfg.intervalMs)
             .putInt("source", cfg.source)
             .putBoolean("subtractDc", cfg.subtractDc)

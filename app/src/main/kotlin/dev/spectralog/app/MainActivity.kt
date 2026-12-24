@@ -24,10 +24,13 @@ import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import dev.spectralog.core.dsp.AnalysisMode
+import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.LevelSnapshot
 import dev.spectralog.core.dsp.LoudnessSnapshot
 import dev.spectralog.core.dsp.SpectrumFrame
+import dev.spectralog.core.dsp.ThirdOctave
 import java.io.File
 import java.util.Locale
 import kotlin.math.min
@@ -692,13 +695,27 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     }
 
     private fun updateFooter() {
-        val base = getString(
-            R.string.footer_params,
-            config.sampleRate / 1000f,
-            config.fftSize,
-            UiLabels.window(this, config.window),
-            config.sampleRate.toFloat() / config.fftSize,
-        )
+        val base = when (config.analysisMode) {
+            AnalysisMode.FFT -> getString(
+                R.string.footer_params,
+                config.sampleRate / 1000f,
+                config.fftSize,
+                UiLabels.window(this, config.window),
+                config.sampleRate.toFloat() / config.fftSize,
+            )
+            AnalysisMode.THIRD_OCTAVE -> getString(
+                R.string.footer_params_bands,
+                config.sampleRate / 1000f,
+                UiLabels.analysisMode(this, config.analysisMode),
+                ThirdOctave.centerFrequencies(config.sampleRate).size,
+            )
+            AnalysisMode.CQT -> getString(
+                R.string.footer_params_cqt,
+                config.sampleRate / 1000f,
+                UiLabels.analysisMode(this, config.analysisMode),
+                ConstantQ.centerFrequencies(config.sampleRate).size,
+            )
+        }
         val level = lastLevel
         val levelLine = if (level != null && !inspectDb.isNaN()) {
             getString(

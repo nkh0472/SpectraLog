@@ -35,6 +35,8 @@
     <string name="divider_gesture">Drag to resize the waterfall</string>
 
     <string name="footer_params">%1$.1f kHz · FFT %2$d · %3$s · %4$.1f Hz/bin</string>
+    <string name="footer_params_bands">%1$.1f kHz · %2$s · %3$d bands</string>
+    <string name="footer_params_cqt">%1$.1f kHz · %2$s · %3$d bins</string>
     <string name="footer_level">RMS %1$.1f dBFS · Peak %2$.1f dBFS · %3$.0f Hz: %4$.1f dB</string>
     <string name="footer_inspect">%1$.0f Hz: %2$.1f dB</string>
     <string name="footer_loudness_lufs">Loudness I %1$s · S %2$s · M %3$s LUFS</string>
@@ -50,6 +52,7 @@
     <string name="pref_source">Source</string>
     <string name="pref_sample_rate">Sample rate</string>
     <string name="pref_test_signal">Built-in test signal (1 kHz + harmonics)</string>
+    <string name="pref_analysis_mode">Analysis mode</string>
     <string name="pref_fft_size">FFT size</string>
     <string name="pref_window">Window function</string>
     <string name="pref_interval">Transform interval</string>
@@ -78,6 +81,7 @@
     <string name="help_source">Microphone source preset. DEFAULT follows the system; UNPROCESSED avoids voice processing and is best for measurements when supported; VOICE_RECOGNITION is often the least processed practical fallback. If a source fails, the app falls back to DEFAULT.</string>
     <string name="help_sample_rate">Samples per second. 48 kHz is the safe default and covers 24 kHz. Use 96 kHz only when the microphone really captures above 24 kHz; 8–16 kHz is enough for voice and hum work and saves power.</string>
     <string name="help_test_signal">Replaces the microphone with a synthetic 1 kHz tone plus harmonics and low-level noise. Useful for checking frequency calibration, display scaling, and file export behavior.</string>
+    <string name="help_analysis_mode">FFT shows a linear spectrum from a windowed frame; FFT size, window function and DC subtraction apply only here. 1/3-octave sums standard bands for broadband levels and acoustic measurements. Constant-Q (beta) uses 24 logarithmically spaced bands per octave for stable low-frequency resolution, with higher CPU cost; changing the mode restarts an active capture.</string>
     <string name="help_fft_size">Samples per FFT. Larger sizes give finer frequency bins (sample rate divided by FFT size) but slower response and a longer time window. 4096 at 48 kHz gives 11.7 Hz per bin and about 85 ms; use 8192–16384 for low-frequency hum separation and 1024–2048 for transients.</string>
     <string name="help_window">Taper applied before the FFT. von Hann is the best general default (low leakage, 1.5-bin ENBW). Flat-top is for accurate amplitude, Blackman–Harris for weak spurs, and Rectangular for the sharpest time view at the cost of high leakage.</string>
     <string name="help_interval">How often a new FFT and waterfall row is produced. 25 ms gives 40 rows per second and is smooth. Shorter intervals cost CPU and battery without improving frequency resolution; longer intervals save power and extend the visible history.</string>
@@ -116,6 +120,10 @@
     <string name="window_triangular">Triangular</string>
     <string name="window_welch">Welch</string>
     <string name="window_cosine">Cosine</string>
+
+    <string name="analysis_mode_fft">FFT</string>
+    <string name="analysis_mode_third_octave">1/3 octave</string>
+    <string name="analysis_mode_cqt">Constant-Q (beta)</string>
 
     <string name="colormap_inferno">Inferno</string>
     <string name="colormap_viridis">Viridis</string>

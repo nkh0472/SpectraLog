@@ -12,6 +12,9 @@ import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import dev.spectralog.core.dsp.AnalysisMode
+import dev.spectralog.core.dsp.BandSpectrumAnalyzer
+import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.LevelSnapshot
 import dev.spectralog.core.dsp.LevelStats
@@ -21,6 +24,7 @@ import dev.spectralog.core.dsp.PeakDetector
 import dev.spectralog.core.dsp.SpectrumAnalyzer
 import dev.spectralog.core.dsp.SpectrumFrame
 import dev.spectralog.core.dsp.SpectrumStatistics
+import dev.spectralog.core.dsp.ThirdOctave
 import dev.spectralog.core.format.SplgReader
 import dev.spectralog.core.format.SplgWriter
 import dev.spectralog.core.format.StatsCsvWriter
@@ -206,12 +210,23 @@ object AnalysisSession {
         var lastCsvMs = 0L
         var startWallMs = 0L
         var analyzer: SpectrumAnalyzer? = null
+        var bandAnalyzer: BandSpectrumAnalyzer? = null
         val periodNs = hop.toLong() * 1_000_000_000L / rate
         var nextSignalNs = SystemClock.elapsedRealtimeNanos()
         try {
             val filter = cfg.filter.create(rate)
-            val spectrumAnalyzer = createAnalyzer(cfg)
+            val spectrumAnalyzer = if (cfg.analysisMode == AnalysisMode.FFT || recordOnly) {
+                createAnalyzer(cfg)
+            } else {
+                null
+            }
+            val bandAnalyzerLocal = if (!recordOnly && cfg.analysisMode != AnalysisMode.FFT) {
+                createBandAnalyzer(cfg)
+            } else {
+                null
+            }
             analyzer = spectrumAnalyzer
+            bandAnalyzer = bandAnalyzerLocal
             val sourceName = if (cfg.useTestSignal) {
                 app.getString(R.string.source_test_signal)
             } else {
@@ -279,19 +294,23 @@ object AnalysisSession {
                     val now = SystemClock.elapsedRealtime()
                     if (ringSamples >= fftSize && now - lastCsvMs >= 1000L) {
                         lastCsvMs = now
-                        val frame = spectrumAnalyzer.analyze(ring, now)
+                        val frame = spectrumAnalyzer!!.analyze(ring, now)
                         val sec = secondStats.takeSnapshot()
                         writeCsvRow(csv, frame, sec, rate, startWallMs)
                     }
                     continue
                 }
                 loudness?.add(floatBuf)
-                if (ringSamples >= fftSize) {
-                    val frame = spectrumAnalyzer.analyze(ring, SystemClock.elapsedRealtime())
+                val now = SystemClock.elapsedRealtime()
+                val frame: SpectrumFrame? = if (cfg.analysisMode == AnalysisMode.FFT) {
+                    if (ringSamples >= fftSize) spectrumAnalyzer!!.analyze(ring, now) else null
+                } else {
+                    bandAnalyzerLocal!!.analyze(floatBuf, 0, hop, now)
+                }
+                if (frame != null) {
                     val levelSnap = level.takeSnapshot()
                     val waveform = if (waveformEnabled) tailOf(ring) else null
                     publish(frame, levelSnap, waveform, loudness?.snapshot())
-                    val now = SystemClock.elapsedRealtime()
                     if (now - lastCsvMs >= 1000L) {
                         lastCsvMs = now
                         val sec = secondStats.takeSnapshot()
@@ -307,6 +326,7 @@ object AnalysisSession {
             runCatching { record?.stop() }
             runCatching { record?.release() }
             runCatching { analyzer?.close() }
+            runCatching { bandAnalyzer?.close() }
             runCatching { writer?.close() }
             runCatching { csv?.close() }
             if (!cancel.get() && state == State.CAPTURING) setState(State.IDLE, null)
@@ -356,6 +376,7 @@ object AnalysisSession {
         var cached: File? = null
         var reader: SplgReader? = null
         var analyzer: SpectrumAnalyzer? = null
+        var bandAnalyzer: BandSpectrumAnalyzer? = null
         try {
             var file = source
             val magic = ByteArray(4).also { m -> source.inputStream().use { it.read(m) } }
@@ -378,8 +399,17 @@ object AnalysisSession {
             reader = SplgReader(file)
             val rate = reader.header.sampleRate
             val filter = cfg.filter.create(rate)
-            val replayAnalyzer = createAnalyzer(cfg.copy(sampleRate = rate))
+            val replayAnalyzer = if (cfg.analysisMode == AnalysisMode.FFT) {
+                createAnalyzer(cfg.copy(sampleRate = rate))
+            } else {
+                null
+            }
             analyzer = replayAnalyzer
+            bandAnalyzer = if (cfg.analysisMode != AnalysisMode.FFT) {
+                createBandAnalyzer(cfg.copy(sampleRate = rate))
+            } else {
+                null
+            }
             val fftSize = cfg.fftSize
             val hop = (rate.toLong() * cfg.intervalMs / 1000L).toInt().coerceIn(64, fftSize)
             val ring = FloatArray(fftSize)
@@ -408,9 +438,18 @@ object AnalysisSession {
                         ringSamples += hop
                         level.addNormalized(floatBuf)
                         loudness.add(floatBuf)
-                        if (ringSamples >= fftSize) {
+                        val frame: SpectrumFrame? = if (cfg.analysisMode == AnalysisMode.FFT) {
+                            if (ringSamples >= fftSize) {
+                                replayAnalyzer!!.analyze(ring, ringSamples * 1000L / rate)
+                            } else {
+                                null
+                            }
+                        } else {
+                            bandAnalyzer!!.analyze(floatBuf, 0, hop, ringSamples * 1000L / rate)
+                        }
+                        if (frame != null) {
                             publish(
-                                replayAnalyzer.analyze(ring, ringSamples * 1000L / rate),
+                                frame,
                                 level.takeSnapshot(),
                                 if (waveformEnabled) tailOf(ring) else null,
                                 loudness.snapshot(),
@@ -436,6 +475,7 @@ object AnalysisSession {
             runCatching { reader?.close() }
             cached?.let { ReplayCache.clearActive(it) }
             runCatching { analyzer?.close() }
+            runCatching { bandAnalyzer?.close() }
             if (!cancel.get() && state == State.REPLAYING) setState(State.IDLE, null)
         }
     }
@@ -449,6 +489,12 @@ object AnalysisSession {
             subtractDc = cfg.subtractDc,
             fftEngine = engine,
         )
+    }
+
+    private fun createBandAnalyzer(cfg: AnalysisConfig): BandSpectrumAnalyzer = when (cfg.analysisMode) {
+        AnalysisMode.THIRD_OCTAVE -> ThirdOctave.create(cfg.sampleRate)
+        AnalysisMode.CQT -> ConstantQ.create(cfg.sampleRate)
+        AnalysisMode.FFT -> error("FFT mode does not use a band analyzer")
     }
 
     private fun writeCsvRow(

@@ -20,6 +20,7 @@ import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
+import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.WindowFunction
 import dev.spectralog.core.format.SplgFormat
@@ -42,6 +43,7 @@ class SettingsActivity : Activity() {
         R.string.pref_source to R.string.help_source,
         R.string.pref_sample_rate to R.string.help_sample_rate,
         R.string.pref_test_signal to R.string.help_test_signal,
+        R.string.pref_analysis_mode to R.string.help_analysis_mode,
         R.string.pref_fft_size to R.string.help_fft_size,
         R.string.pref_window to R.string.help_window,
         R.string.pref_interval to R.string.help_interval,
@@ -133,6 +135,13 @@ class SettingsActivity : Activity() {
         }
 
         section(list, R.string.section_analysis)
+        val analysisModes = AnalysisMode.entries
+        spinner(
+            list,
+            R.string.pref_analysis_mode,
+            analysisModes.map { UiLabels.analysisMode(this, it) },
+            analysisModes.indexOf(cfg.analysisMode).coerceAtLeast(0),
+        ) { index -> update { it.copy(analysisMode = analysisModes[index]) } }
         val fftSizes = listOf(512, 1024, 2048, 4096, 8192, 16384, 32768)
         spinner(
             list,

@@ -33,6 +33,8 @@
     <string name="divider_gesture">Ziehen zum Ändern der Wasserfallhöhe</string>
 
     <string name="footer_params">%1$.1f kHz · FFT %2$d · %3$s · %4$.1f Hz/Bin</string>
+<string name="footer_params_bands">%1$.1f kHz · %2$s · %3$d Bänder</string>
+<string name="footer_params_cqt">%1$.1f kHz · %2$s · %3$d Bins</string>
     <string name="footer_level">RMS %1$.1f dBFS · Spitze %2$.1f dBFS · %3$.0f Hz: %4$.1f dB</string>
     <string name="footer_inspect">%1$.0f Hz: %2$.1f dB</string>
 
@@ -44,6 +46,7 @@
     <string name="pref_source">Quelle</string>
     <string name="pref_sample_rate">Abtastrate</string>
     <string name="pref_test_signal">Integriertes Testsignal (1 kHz + Oberwellen)</string>
+<string name="pref_analysis_mode">Analysemodus</string>
     <string name="pref_fft_size">FFT-Größe</string>
     <string name="pref_window">Fensterfunktion</string>
     <string name="pref_interval">Transformationsintervall</string>
@@ -79,6 +82,9 @@
     <string name="window_triangular">Dreieckig</string>
     <string name="window_welch">Welch</string>
     <string name="window_cosine">Kosinus</string>
+<string name="analysis_mode_fft">FFT</string>
+<string name="analysis_mode_third_octave">1/3-Oktave</string>
+<string name="analysis_mode_cqt">Constant-Q (Beta)</string>
 
     <string name="colormap_inferno">Inferno</string>
     <string name="colormap_viridis">Viridis</string>
@@ -138,6 +144,7 @@
     <string name="help_source">Mikrofonquellen-Voreinstellung. DEFAULT folgt dem System; UNPROCESSED vermeidet Sprachverarbeitung und ist für Messungen am besten geeignet, sofern unterstützt; VOICE_RECOGNITION ist oft der praktische Kompromiss mit der geringsten Verarbeitung. Wenn eine Quelle fehlschlägt, fällt die App auf DEFAULT zurück.</string>
     <string name="help_sample_rate">Abtastungen pro Sekunde. 48 kHz ist der sichere Standard und deckt bis 24 kHz ab. Verwenden Sie 96 kHz nur, wenn das Mikrofon wirklich über 24 kHz aufnimmt; 8–16 kHz reichen für Sprache und Brumm-Messungen und sparen Akku.</string>
     <string name="help_test_signal">Ersetzt das Mikrofon durch einen synthetischen 1-kHz-Ton mit Oberwellen und niederpegeligem Rauschen. Nützlich zur Prüfung von Frequenzkalibrierung, Anzeigeskalierung und Dateiexportverhalten.</string>
+<string name="help_analysis_mode">FFT zeigt ein lineares Spektrum eines gefensterten Rahmens; FFT-Größe, Fensterfunktion und Gleichstromentfernung gelten nur hier. 1/3-Oktave summiert Standardbänder für Breitbandpegel und akustische Messungen. Constant-Q (Beta) verwendet 24 logarithmisch verteilte Bänder pro Oktave für eine stabile Tieffrequenzauflösung bei höherem CPU-Aufwand; ein Moduswechsel startet die laufende Aufnahme neu.</string>
     <string name="help_fft_size">Abtastungen pro FFT. Größere Größen ergeben feinere Frequenzbins (Abtastrate geteilt durch FFT-Größe), aber eine trägere Reaktion und ein längeres Zeitfenster. 4096 bei 48 kHz ergibt 11,7 Hz pro Bin und etwa 85 ms; für die Trennung von Niederfrequenz-Brummen 8192–16384 verwenden, für Transienten 1024–2048.</string>
     <string name="help_window">Vor der FFT angewendetes Zeitfenster. von Hann ist der beste allgemeine Standard (geringes Leck, ENBW 1,5 Bins). Flat-top dient der genauen Amplitude, Blackman–Harris schwachen Störlinien, und Rectangular der schärfsten Zeitdarstellung auf Kosten hohen Lecks.</string>
     <string name="help_interval">Wie oft ein neues FFT und eine Wasserfallzeile erzeugt werden. 25 ms ergibt 40 Zeilen pro Sekunde und einen flüssigen Verlauf. Kürzere Intervalle kosten CPU und Akku, ohne die Frequenzauflösung zu verbessern; längere Intervalle sparen Strom und verlängern den sichtbaren Verlauf.</string>

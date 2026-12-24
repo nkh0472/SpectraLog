@@ -33,6 +33,8 @@
     <string name="divider_gesture">ドラッグしてウォーターフォールの高さを変更</string>
 
     <string name="footer_params">%1$.1f kHz · FFT %2$d · %3$s · %4$.1f Hz/bin</string>
+<string name="footer_params_bands">%1$.1f kHz · %2$s · %3$d バンド</string>
+<string name="footer_params_cqt">%1$.1f kHz · %2$s · %3$d ビン</string>
     <string name="footer_level">RMS %1$.1f dBFS · ピーク %2$.1f dBFS · %3$.0f Hz: %4$.1f dB</string>
     <string name="footer_inspect">%1$.0f Hz: %2$.1f dB</string>
 
@@ -44,6 +46,7 @@
     <string name="pref_source">入力ソース</string>
     <string name="pref_sample_rate">サンプルレート</string>
     <string name="pref_test_signal">内蔵テスト信号（1 kHz + 高調波）</string>
+<string name="pref_analysis_mode">解析モード</string>
     <string name="pref_fft_size">FFT サイズ</string>
     <string name="pref_window">窓関数</string>
     <string name="pref_interval">変換間隔</string>
@@ -79,6 +82,9 @@
     <string name="window_triangular">三角</string>
     <string name="window_welch">Welch</string>
     <string name="window_cosine">余弦</string>
+<string name="analysis_mode_fft">FFT</string>
+<string name="analysis_mode_third_octave">1/3 オクターブ</string>
+<string name="analysis_mode_cqt">Constant-Q（ベータ）</string>
 
     <string name="colormap_inferno">Inferno</string>
     <string name="colormap_viridis">Viridis</string>
@@ -138,6 +144,7 @@
     <string name="help_source">マイク入力ソースのプリセット。DEFAULT はシステムに従います。UNPROCESSED は音声処理を避けるため、対応していれば測定に最適です。VOICE_RECOGNITION は処理の少ない実用的な代替となることが多いです。ソースの開始に失敗した場合、アプリは DEFAULT にフォールバックします。</string>
     <string name="help_sample_rate">1 秒あたりのサンプル数。48 kHz は安全な既定値で 24 kHz までカバーします。96 kHz はマイクが実際に 24 kHz 以上を収録できる場合にのみ使用してください。8–16 kHz でも音声やハムの確認には十分で、消費電力を抑えられます。</string>
     <string name="help_test_signal">マイクの代わりに合成した 1 kHz のトーンに高調波と低レベルのノイズを加えた信号を使用します。周波数の校正、表示のスケーリング、ファイル書き出しの動作確認に便利です。</string>
+<string name="help_analysis_mode">FFT は窓関数を適用した線形スペクトルを表示します。FFT サイズ、窓関数、DC 除去はこのモードでのみ有効です。1/3 オクターブは標準帯域を合計し、広帯域レベルや音響測定に適しています。Constant-Q（ベータ）は 1 オクターブあたり 24 の対数間隔バンドを使い、低域の分解能が安定しますが CPU 負荷は高くなります。モードを変更すると進行中の録音は再起動されます。</string>
     <string name="help_fft_size">1 回の FFT あたりのサンプル数。大きくすると周波数ビンが細かくなります（サンプルレート ÷ FFT サイズ）が、応答は遅くなり時間窓も長くなります。48 kHz で 4096 の場合、1 bin あたり 11.7 Hz で約 85 ms です。低域のハム分離には 8192–16384、過渡現象には 1024–2048 を使用してください。</string>
     <string name="help_window">FFT の前に適用する窓関数です。von Hann は漏れが少なく ENBW 1.5 bin で、汎用的な既定値として最適です。振幅の正確な測定には Flat-top、弱いスプリアスには Blackman–Harris、鋭い時間表示が必要な場合は漏れの増加を許容して Rectangular を使用します。</string>
     <string name="help_interval">新しい FFT とウォーターフォールの行を生成する間隔。25 ms なら毎秒 40 行で滑らかな表示になります。短くしても周波数分解能は上がらず CPU と電池を消費します。長くすると省電力になり、表示できる履歴が伸びます。</string>

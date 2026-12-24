@@ -33,6 +33,8 @@
     <string name="divider_gesture">드래그하여 워터폴 높이 조절</string>
 
     <string name="footer_params">%1$.1f kHz · FFT %2$d · %3$s · %4$.1f Hz/bin</string>
+<string name="footer_params_bands">%1$.1f kHz · %2$s · %3$d 밴드</string>
+<string name="footer_params_cqt">%1$.1f kHz · %2$s · %3$d 빈</string>
     <string name="footer_level">RMS %1$.1f dBFS · 피크 %2$.1f dBFS · %3$.0f Hz: %4$.1f dB</string>
     <string name="footer_inspect">%1$.0f Hz: %2$.1f dB</string>
 
@@ -44,6 +46,7 @@
     <string name="pref_source">입력 소스</string>
     <string name="pref_sample_rate">샘플 레이트</string>
     <string name="pref_test_signal">내장 테스트 신호(1 kHz + 고조파)</string>
+<string name="pref_analysis_mode">분석 모드</string>
     <string name="pref_fft_size">FFT 크기</string>
     <string name="pref_window">윈도 함수</string>
     <string name="pref_interval">변환 간격</string>
@@ -79,6 +82,9 @@
     <string name="window_triangular">삼각</string>
     <string name="window_welch">Welch</string>
     <string name="window_cosine">코사인</string>
+<string name="analysis_mode_fft">FFT</string>
+<string name="analysis_mode_third_octave">1/3 옥타브</string>
+<string name="analysis_mode_cqt">Constant-Q(베타)</string>
 
     <string name="colormap_inferno">Inferno</string>
     <string name="colormap_viridis">Viridis</string>
@@ -138,6 +144,7 @@
     <string name="help_source">마이크 입력 소스 프리셋입니다. DEFAULT는 시스템을 따르며, UNPROCESSED는 음성 처리를 피하므로 지원되는 경우 측정에 가장 적합합니다. VOICE_RECOGNITION은 처리량이 적은 실용적인 대안인 경우가 많습니다. 소스 시작에 실패하면 앱은 DEFAULT로 대체합니다.</string>
     <string name="help_sample_rate">초당 샘플 수입니다. 48 kHz가 안전한 기본값이며 24 kHz까지 다룹니다. 96 kHz는 마이크가 실제로 24 kHz 이상을 수집할 때만 사용하세요. 8–16 kHz로도 음성이나 험 분석에 충분하고 전력을 절약할 수 있습니다.</string>
     <string name="help_test_signal">마이크 대신 1 kHz 합성 톤에 고조파와 저레벨 노이즈를 더한 신호를 사용합니다. 주파수 보정, 표시 스케일링, 파일 내보내기 동작을 확인하는 데 유용합니다.</string>
+<string name="help_analysis_mode">FFT는 창 함수를 적용한 선형 스펙트럼을 표시합니다. FFT 크기, 창 함수, DC 제거는 이 모드에서만 적용됩니다. 1/3 옥타브는 표준 대역을 합산하여 광대역 레벨과 음향 측정에 적합합니다. Constant-Q(베타)는 옥타브당 24개의 로그 간격 대역을 사용해 저주파 분해능이 안정적이지만 CPU 사용량이 더 높습니다. 모드를 변경하면 진행 중인 녹음이 다시 시작됩니다.</string>
     <string name="help_fft_size">FFT당 샘플 수입니다. 클수록 주파수 빈이 세밀해지지만(샘플 레이트 ÷ FFT 크기) 반응이 느려지고 시간 창이 길어집니다. 48 kHz에서 4096이면 bin당 11.7 Hz, 약 85 ms입니다. 저역 험 분리에는 8192–16384, 과도 현상에는 1024–2048을 사용하세요.</string>
     <string name="help_window">FFT 전에 적용하는 창 함수입니다. von Hann은 누설이 적고 ENBW 1.5 bin으로 범용 기본값으로 가장 적합합니다. 정확한 진폭에는 Flat-top, 약한 스퍼에는 Blackman–Harris, 시간 분해능이 가장 중요한 경우에는 누설을 감수하고 Rectangular를 사용하세요.</string>
     <string name="help_interval">새로운 FFT와 워터폴 행을 생성하는 간격입니다. 25 ms이면 초당 40행으로 부드럽게 표시됩니다. 간격을 줄여도 주파수 분해능은 향상되지 않고 CPU와 배터리를 소모합니다. 간격을 늘리면 전력을 아끼고 표시되는 기록이 길어집니다.</string>
