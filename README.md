@@ -46,6 +46,8 @@ The following features are implemented in `app/src`. `:app:assembleDebug` produc
 - Loudness meter in the footer: LUFS (ITU-R BS.1770-4) or unweighted RMS, computed on the filtered analysis signal; optional triggered time-domain scope strip.
 - Record-only mode: skips spectrum, waterfall, scope and per-frame UI updates while still writing the SPLG capture and one CSV statistics row per second.
 - Black screen button: covers the UI with a brightness-0 overlay; any tap, Back, or pausing/stopping wakes it, and recording continues. (No immersive mode is used.)
+- Real-time overload warning: each analysis hop is timed against its interval budget, and delivered UI frames are counted. When analysis reaches 85 % of the hop budget or delivered frames fall below 70 % of the expected rate (capped at 60 fps), a tappable warning opens Settings and suggests a longer transform interval, a lower FFT size (or FFT instead of Constant-Q), or Record-only followed by offline analysis.
+- Performance benchmark in Settings: eight representative 48 kHz FFT and band-analysis configurations are measured on synthetic audio; the result reports average analysis time per hop against its budget, load percentage and the active native or JVM FFT backend. It refuses to run during capture or playback and measures analysis only, not rendering or file I/O.
 - Settings previews: window shape with coherent-gain and ENBW metrics, and a colormap preview; level statistics are shown in the footer and level / noise-floor statistics in the CSV.
 - Import WAV via Storage Access Framework (SAF), export WAV and SPLG captures.
 - Replay of WAV / SPLG, and of MP3 / M4A / AAC / FLAC files decoded through the platform `MediaExtractor` / `MediaCodec`, through the same analyzer pipeline.
@@ -160,6 +162,7 @@ The published v1.0.0 release APK: package `dev.spectralog`, versionCode 1, versi
   ```
 
 - `:app` currently has no automated tests. `./gradlew :app:assembleDebug` builds a local debug APK for development (with `arm64-v8a` / `x86_64` `libspectralog_fft.so`) and is not published; `./gradlew :app:assembleRelease` builds the release APK. CI runs only `:core:test` and neither builds nor uploads a debug APK; `:app:lintDebug` is not part of CI.
+- The Settings benchmark and the real-time overload warning have been validated on an emulator only; they are not covered by automated tests.
 
 ## Continuous integration and releases (GitHub Actions)
 

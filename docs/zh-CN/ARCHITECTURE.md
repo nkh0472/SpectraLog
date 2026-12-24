@@ -175,11 +175,13 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 
 - 实时路径：环形缓冲区 → 滑动窗口（长度为 `fftSize`）→ 可选分析滤波 → `SpectrumAnalyzer.analyze` → `SpectrumFrame` →（1）界面频谱/瀑布图；（2）`SplgWriter` 落盘（未滤波 PCM16）；（3）`LevelStats` 与 `LoudnessMeter` 更新，配合峰值检测写 `StatsCsvWriter`。当 `analysisMode` 为 `THIRD_OCTAVE` 或 `CQT` 时，滤波后的跳步交给 `BandSpectrumAnalyzer` 而不是 FFT 分析器；仅采集模式仍用 FFT 路径生成 CSV 统计。
 - 可选的 `FilterPreset` 链（`SignalFilter`）仅作用于分析路径（FFT、电平统计、响度、波形条）；SPLG 采集写入的是未滤波 PCM16 输入。
-- 工作线程通过最新帧槽（`AtomicReference`）向界面发布帧；`AnalysisSession.Listener` 提供 `onFrame(frame, level)`、`onWaveform(samples)`、`onLoudness(loudness)` 与 `onStatus(state, message)`；仅在启用波形投递（`setWaveformEnabled`）时才发送波形条样本。
+- 工作线程通过最新帧槽（`AtomicReference`）向界面发布帧；`AnalysisSession.Listener` 提供 `onFrame(frame, level)`、`onWaveform(samples)`、`onLoudness(loudness)`、`onPerformance(performance)` 与 `onStatus(state, message)`；仅在启用波形投递（`setWaveformEnabled`）时才发送波形条样本。
 - **仅采集模式**：启用 `AnalysisConfig.recordOnly` 时，工作线程跳过逐跳 FFT、响度、波形与界面发布；仅在到达新的一秒边界时（`ringSamples >= fftSize && now − lastCsvMs >= 1000`）做一次分析，并写入 SPLG 采集与每秒一行 CSV。界面隐藏频谱、分隔条、瀑布图与波形条，并在状态区显示仅采集提示。
 - **回放（重放）**：`AnalysisSession.playFile` 直接读取 SPLG 文件（`SplgReader`）。WAV/RF64 输入用 `WavCodec.import` 转成 SPLG；其余音频（MP3 / M4A / AAC / FLAC）由 `AudioDecode`（平台 `MediaExtractor` + `MediaCodec`，下混为单声道 PCM16）解码到临时 SPLG。得到的 PCM 送入与实时采集**相同**的分析管线（同一 `SpectrumAnalyzer`、`DisplayMap`、`LevelStats`、`LoudnessMeter` 与滤波器），并按配置的分析间隔回放。回放不写采集文件；`FilesActivity` 通过 `FilesActivity.EXTRA_PLAY_PATH` 传递所选路径。回放路径属于应用功能（release 构建同样包含）；各格式仅在模拟器上做过手工验证，尚无自动化测试；见 [TODO.md](TODO.md)。
 - **回放解码缓存**（`ReplayCache`）：缓存键为 `SourceKey(identity, size, modifiedMs)`，其摘要是 `"v1|<identity>|<size>|<modifiedMs>"` 的 SHA-1；缓存位于应用的外部缓存目录（可用时，`externalCacheDir ?: cacheDir`）。条目先写临时文件再改名就位，播放期间标记为活动，并按路径、大小与修改时间复用。缓存最多保留 1 / 2 / 4 / 8 个文件（`cacheFileLimit`、`cacheFileOptions`），在启动与恢复时清理；活动条目不会被淘汰。
 - 线程模型：采集/写入与回放运行在专用工作线程；FFT 在工作线程计算，最新帧通过帧槽交给 UI 线程；音频读取不等待渲染。`SplgWriter` 按其自身节奏同步（见 [FORMAT.md](FORMAT.md)），不发生在 UI 线程。
+- 性能监控：对于每个非仅采集的跳步，工作线程统计音频获取之后的工作（滤波、采集写入、FFT/频带分析、电平与响度测量以及发布），并维护指数滑动平均（`0.8 × 旧值 + 0.2 × 新值`）。每秒通过 `PerformanceSnapshot(analysisLoadPercent, fps, overloaded)` 报告一次；送达帧率在 UI 线程统计，期望帧率取 `min(1000 / interval, 60)` 以考虑显示刷新。当 `analysisLoadPercent >= 85` 或送达帧率低于期望值的 70 % 时显示界面警告。
+- 性能基准：`设置 → 性能` 在 UI 线程之外运行 `Benchmark.run(48_000)`，覆盖八组合成测试（FFT 4096/25、8192/10、16384/25、32768/25、32768/10；1/3 倍频程 4096/10；Constant-Q 4096/25 与 4096/10，数值为 FFT 大小 / 间隔 ms），先预热 3 个跳步，再测量至少 5 个跳步或 250 ms。报告每跳平均耗时、预算、负载以及原生/JVM 后端。采集或回放进行中时拒绝运行；在 `onDestroy` 中中断并关闭对话框；只测量分析。
 
 ### 4.3 视图与渲染
 
@@ -189,7 +191,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - 瀑布图历史：显示的时间跨度可在 5 s 至 1 h 之间调整（在瀑布图上双指垂直捏合 `WaterfallGestureOverlay`、拖动分隔条或使用设置滑块），与可见高度无关。`Waterfall` 维护有界的 12 级 × 512 行 × 512 列金字塔（`WF_WIDTH = 512`、`WF_ROWS = 512`、`LEVELS = 12`）；每级以 `baseIntervalMs << level` 为桶间隔保存在字节环形缓冲中，0 表示无数据/背景哨兵，1..255 为桶内最大值派生的数据。给定时间跨度时选择满足 `bucketMs * 512 >= spanMs` 的最细一级；间隔处插入空行，长时间中断会重置该级，改变时间跨度不会清空历史。`WaterfallSink` 接口提供 `colormap`、`timeSpanSeconds`、`intervalMs`、`setDisplayMap`、`pushFrame`、`clear`、`onHostPause` 与 `onHostResume`。
 - 波形条：`ScopeView` 为 Canvas 时域条，居中显示最近最多 2048 个样本，自动增益 `0.42 / peak`；仅在启用 `show_scope`（默认关闭）且非仅采集模式时可见。工作线程通过 `onWaveform` 发布环形缓冲尾部样本。
 - 设置预览（`PreviewViews`）：`WindowPreviewView` 绘制所选窗函数的 1024 点曲线，设置界面同时显示相干增益（`Σw/N`）与 ENBW（`N·Σw²/(Σw)²`，单位 bin）；`ColormapPreviewView` 绘制配色渐变与二维演示网格。
-- 主题与帮助：`UiTheme` 负责浅色/深色判定与系统栏样式。`SettingsActivity` 为 24 个选项（`helpMap`）各提供一个“?”帮助按钮和帮助说明；`UiLabels` 把枚举值映射为本地化名称。`AppPrefs` 持久化全部选项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）；`cacheFileLimit` 取 1 / 2 / 4 / 8。
+- 主题与帮助：`UiTheme` 负责浅色/深色判定与系统栏样式。`SettingsActivity` 为 25 个选项（`helpMap`）各提供一个“?”帮助按钮和帮助说明；`UiLabels` 把枚举值映射为本地化名称。`AppPrefs` 持久化全部选项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）；`cacheFileLimit` 取 1 / 2 / 4 / 8。性能区还提供一个不持久化的合成基准测试。
 - 黑屏按钮：`MainActivity.enterBlackout()` 显示全屏遮罩并把 `screenBrightness` 设为 0（保持 `FLAG_KEEP_SCREEN_ON`）；点击遮罩、返回键或暂停/停止都会退出黑屏，采集继续进行。API 30+ 仅通过 `insetsController` 调整系统栏图标外观（不隐藏系统栏，因此不会出现沉浸模式确认）；旧版本把系统栏设为黑色。退出时恢复之前保存的亮度与系统栏状态。
 - 调色板定义集中在 `ColormapData`（256 级 RGB 表）与 `Palettes`（配色索引与共用入口），供两条渲染路径共用。可用配色：Viridis、Magma、Inferno、Plasma、Roseus、Roseus（reversed）、Grayscale；**默认深色主题使用 Roseus，浅色主题使用 Roseus（reversed）**。Viridis、Magma、Inferno、Plasma 来自 mpl-colormaps（CC0，Nathaniel J. Smith、Stefan van der Walt，Viridis 另含 Eric Firing）；Roseus 为 MIT，Copyright (c) 2021 Myungchul Keum；许可详情见 `NOTICE`。
 
@@ -216,7 +218,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 ## 5. 测试与验证策略
 
 - JVM 侧：`:core:test` 覆盖窗函数/分析仪校准、1/3 倍频程与 Constant-Q 频带校准（含非均匀帧的映射、峰值与底噪）、显示映射、峰值、电平统计、滤波、响度计量、SPLG 往返与损坏恢复、WAV/RF64 导入导出、CSV 输出与测试信号频谱。
-- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩；签名的 release APK 已在本地验证（v2 签名，SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。目前 `:app` 尚无自动化测试用例。已验证的构建检查为 `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`；CI 只运行 `:core:test`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
+- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、仅记录模式、黑屏遮罩、性能基准与过载警告（包括人为高负载场景）；签名的 release APK 已在本地验证（v2 签名，SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。目前 `:app` 尚无自动化测试用例。已验证的构建检查为 `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`；CI 只运行 `:core:test`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
 
 ## 6. 已知限制与未决事项
 
@@ -227,4 +229,5 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - SPLG 的 `PCM16_DEFLATE` 每个块使用独立的 zlib（RFC 1950）压缩流，由 Java `Deflater` 默认格式生成；压缩无收益时写入器自动退回原始块（`flags` 置 RAW 位）。
 - 此前本地/CI 构建的 debug 签名 APK 无法直接覆盖升级到 release 签名（请先卸载，必要时先导出采集文件）。
 - 响度计量为单声道且基于滤波后的分析路径；不包含多声道 BS.1770 加权或真峰值测量。底噪指标仅出现在统计 CSV（`noise_floor_dbfs`）中，页脚与设置界面不显示；统计 CSV 没有标签/来源列。
+- 性能监控与基准只测量分析耗时，不覆盖渲染、文件 I/O 与长时间运行的内存增长；警告阈值仅在模拟器上验证过。
 - 黑屏遮罩不隐藏系统栏（以避免沉浸模式确认），也不是屏幕锁：任意点击即唤醒。
