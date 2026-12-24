@@ -55,6 +55,32 @@ data class DisplayMap(
         val x1 = (column + 1).toFloat() / columns
         val f0 = xToFrequency(x0)
         val f1 = xToFrequency(x1)
+        val freqs = frame.binFrequenciesHz
+        if (freqs != null) {
+            var first = 0
+            var high = freqs.size
+            while (first < high) {
+                val mid = (first + high) ushr 1
+                if (freqs[mid] < f0) first = mid + 1 else high = mid
+            }
+            var last = first
+            high = freqs.size
+            while (last < high) {
+                val mid = (last + high) ushr 1
+                if (freqs[mid] <= f1) last = mid + 1 else high = mid
+            }
+            val end = last - 1
+            if (end >= first) {
+                var best = Float.NEGATIVE_INFINITY
+                for (b in first..end) {
+                    if (frame.binsDb[b] > best) best = frame.binsDb[b]
+                }
+                return best
+            }
+            // A narrow column can fall between two band centres; show the
+            // nearest band instead of leaving a hole in the trace/waterfall.
+            return frame.binsDb[frame.binForFrequency(xToFrequency((x0 + x1) / 2f))]
+        }
         val scale = frame.fftSize.toFloat() / frame.sampleRate
         var b0 = floor(f0 * scale).toInt()
         var b1 = ceil(f1 * scale).toInt() - 1

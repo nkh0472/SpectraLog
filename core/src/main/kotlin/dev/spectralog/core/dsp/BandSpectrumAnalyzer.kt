@@ -1,0 +1,157 @@
+package dev.spectralog.core.dsp
+
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.log10
+import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.sqrt
+
+/**
+ * Streaming fractional-octave / constant-Q style analyser.
+ *
+ * Each band is a resonant RBJ band-pass whose output power is averaged over
+ * one analysis hop and then smoothed with a per-band time constant derived
+ * from the filter's own decay time. A full-scale sine exactly at a band
+ * centre reads 0 dBFS (the 2x factor turns the mean square of a unit
+ * amplitude sine, 0.5, into an amplitude of 1.0).
+ */
+class BandSpectrumAnalyzer(
+    val sampleRate: Int,
+    centerFrequenciesHz: FloatArray,
+    val q: Float,
+    val analysisMode: AnalysisMode,
+    val floorDb: Float = -140f,
+) : AutoCloseable {
+    private val centers: FloatArray = centerFrequenciesHz.copyOf()
+    private val filters: Array<BiquadFilter>
+    private val powers = DoubleArray(centers.size)
+    private val primed = BooleanArray(centers.size)
+    private val timeConstants = DoubleArray(centers.size)
+    private val floorAmplitude = 10.0.pow(floorDb / 20.0)
+
+    init {
+        require(analysisMode != AnalysisMode.FFT) { "BandSpectrumAnalyzer requires a band-based mode" }
+        require(centers.isNotEmpty()) { "At least one band is required" }
+        require(q > 0f) { "q must be positive" }
+        for (i in centers.indices) {
+            require(centers[i] > 0f && centers[i] < sampleRate / 2f) {
+                "Band centre ${centers[i]} Hz must be inside (0, Nyquist)"
+            }
+            if (i > 0) require(centers[i] > centers[i - 1]) { "Band centres must be ascending" }
+            // 1/e decay time of the resonator; smoothing faster than this just
+            // follows the ripple of the filtered hop.
+            timeConstants[i] = max(0.02, q / (PI * centers[i]))
+        }
+        filters = Array(centers.size) { i ->
+            BiquadFilter(BiquadFilter.Type.BAND_PASS, centers[i], q, sampleRate)
+        }
+    }
+
+    val bandCount: Int get() = centers.size
+
+    fun analyze(
+        samples: FloatArray,
+        offset: Int = 0,
+        length: Int = samples.size,
+        timestampMs: Long = System.currentTimeMillis(),
+    ): SpectrumFrame {
+        require(length > 0) { "length must be positive" }
+        require(offset >= 0 && offset + length <= samples.size) { "range is outside samples" }
+        val hopSeconds = length.toDouble() / sampleRate
+        val end = offset + length
+        val db = FloatArray(centers.size)
+        for (b in centers.indices) {
+            val filter = filters[b]
+            var sum = 0.0
+            for (i in offset until end) {
+                val y = filter.process(samples[i])
+                sum += y * y
+            }
+            val meanPower = sum / length
+            val alpha = 1.0 - exp(-hopSeconds / timeConstants[b])
+            val smoothed = if (primed[b]) powers[b] + alpha * (meanPower - powers[b]) else meanPower
+            powers[b] = smoothed
+            primed[b] = true
+            val amplitude = sqrt(2.0 * smoothed).coerceAtLeast(floorAmplitude)
+            db[b] = (20.0 * log10(amplitude)).toFloat()
+        }
+        return SpectrumFrame(
+            sampleRate = sampleRate,
+            fftSize = 0,
+            binsDb = db,
+            timestampMs = timestampMs,
+            binFrequenciesHz = centers,
+            analysisMode = analysisMode,
+        )
+    }
+
+    /** Clears filter histories and smoothing state (start a fresh analysis). */
+    fun reset() {
+        for (filter in filters) filter.reset()
+        powers.fill(0.0)
+        primed.fill(false)
+    }
+
+    override fun close() = reset()
+}
+
+/** Nominal base-ten (IEC 61260 style) 1/3-octave centre frequencies up to 20 kHz. */
+object ThirdOctave {
+    val NOMINAL_CENTERS_HZ: FloatArray = floatArrayOf(
+        20f, 25f, 31.5f, 40f, 50f, 63f, 80f, 100f, 125f, 160f, 200f, 250f,
+        315f, 400f, 500f, 630f, 800f, 1000f, 1250f, 1600f, 2000f, 2500f,
+        3150f, 4000f, 5000f, 6300f, 8000f, 10000f, 12500f, 16000f, 20000f,
+    )
+
+    /** Q so the -3 dB edges span one third of an octave. */
+    val Q: Float = (1.0 / (2.0.pow(1.0 / 6.0) - 2.0.pow(-1.0 / 6.0))).toFloat()
+
+    fun centerFrequencies(
+        sampleRate: Int,
+        maxHz: Float = minOf(20000f, 0.45f * sampleRate),
+    ): FloatArray = NOMINAL_CENTERS_HZ.filter { it <= maxHz }.toFloatArray()
+
+    fun create(
+        sampleRate: Int,
+        analysisMode: AnalysisMode = AnalysisMode.THIRD_OCTAVE,
+        floorDb: Float = -140f,
+    ): BandSpectrumAnalyzer = BandSpectrumAnalyzer(
+        sampleRate = sampleRate,
+        centerFrequenciesHz = centerFrequencies(sampleRate),
+        q = Q,
+        analysisMode = analysisMode,
+        floorDb = floorDb,
+    )
+}
+
+/** Constant-Q analysis with 24 geometric bins per octave starting at 20 Hz. */
+object ConstantQ {
+    const val BINS_PER_OCTAVE = 24
+
+    val Q: Float = (1.0 / (2.0.pow(1.0 / BINS_PER_OCTAVE) - 1.0)).toFloat()
+
+    fun centerFrequencies(
+        sampleRate: Int,
+        minHz: Float = 20f,
+        maxHz: Float = minOf(20000f, 0.45f * sampleRate),
+    ): FloatArray {
+        require(minHz > 0f && maxHz > minHz) { "maxHz must exceed minHz > 0" }
+        val count = kotlin.math.floor(
+            BINS_PER_OCTAVE * kotlin.math.ln((maxHz / minHz).toDouble()) / kotlin.math.ln(2.0),
+        ).toInt() + 1
+        val ratio = 2.0.pow(1.0 / BINS_PER_OCTAVE)
+        return FloatArray(count) { index -> (minHz * ratio.pow(index)).toFloat() }
+    }
+
+    fun create(
+        sampleRate: Int,
+        floorDb: Float = -140f,
+    ): BandSpectrumAnalyzer = BandSpectrumAnalyzer(
+        sampleRate = sampleRate,
+        centerFrequenciesHz = centerFrequencies(sampleRate),
+        q = Q,
+        analysisMode = AnalysisMode.CQT,
+        floorDb = floorDb,
+    )
+}

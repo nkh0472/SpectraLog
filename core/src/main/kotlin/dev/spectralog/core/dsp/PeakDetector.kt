@@ -14,8 +14,12 @@ object PeakDetector {
     ): List<SpectrumPeak> {
         val db = frame.binsDb
         val n = db.size
-        val lo = frame.binForFrequency(minHz.coerceAtLeast(0f))
-        val hi = frame.binForFrequency(maxHz.coerceAtMost(frame.sampleRate / 2f))
+        val range = frame.binsForRange(
+            minHz.coerceAtLeast(0f),
+            maxHz.coerceAtMost(frame.sampleRate / 2f),
+        ) ?: return emptyList()
+        val lo = range.first
+        val hi = range.last
         if (hi - lo < 2) return emptyList()
         val candidates = ArrayList<SpectrumPeak>()
         for (b in max(1, lo + 1)..minOf(hi - 1, n - 2)) {
@@ -31,6 +35,7 @@ object PeakDetector {
 
     /** Refine a bin peak with a parabolic interpolation over log magnitude. */
     fun refineFrequency(frame: SpectrumFrame, bin: Int): Float {
+        if (frame.binFrequenciesHz != null) return frame.frequencyOfBin(bin)
         val db = frame.binsDb
         if (bin <= 0 || bin >= db.size - 1) return bin * frame.sampleRate.toFloat() / frame.fftSize
         val a = db[bin - 1]
@@ -51,9 +56,11 @@ object PeakDetector {
 object SpectrumStatistics {
     /** 20th percentile of in-band bins is a cheap, robust noise-floor indicator. */
     fun noiseFloorDb(frame: SpectrumFrame, minHz: Float = 40f, maxHz: Float = frame.sampleRate / 2f): Float {
-        val lo = frame.binForFrequency(minHz)
-        val hi = frame.binForFrequency(maxHz)
-        if (hi <= lo) return frame.binsDb[0]
+        val range = frame.binsForRange(minHz, maxHz)
+            ?: return frame.binsDb[frame.binForFrequency(minHz)]
+        val lo = range.first
+        val hi = range.last
+        if (hi <= lo) return frame.binsDb[lo]
         val values = FloatArray(hi - lo + 1) { frame.binsDb[lo + it] }
         values.sort()
         return values[(values.size * 0.2f).toInt().coerceIn(0, values.size - 1)]

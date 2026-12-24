@@ -4,18 +4,105 @@ import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.pow
 
+/** How a [SpectrumFrame]'s bins were produced. */
+enum class AnalysisMode { FFT, THIRD_OCTAVE, CQT }
+
 data class SpectrumFrame(
     val sampleRate: Int,
+    /**
+     * FFT length for [AnalysisMode.FFT]; 0 for the band-based analyses whose
+     * resolution is described by [binFrequenciesHz] instead.
+     */
     val fftSize: Int,
     /** Power/amplitude values in dBFS for bins 0..fftSize/2 (inclusive). */
     val binsDb: FloatArray,
     val timestampMs: Long,
+    /**
+     * Ascending bin centre frequencies for non-uniform analyses such as
+     * 1/3-octave bands or a constant-Q transform. Null means the linear FFT
+     * layout 0..Nyquist with [binWidthHz] spacing.
+     */
+    val binFrequenciesHz: FloatArray? = null,
+    val analysisMode: AnalysisMode = AnalysisMode.FFT,
 ) {
-    val binCount: Int get() = binsDb.size
-    val binWidthHz: Float get() = sampleRate.toFloat() / fftSize
+    init {
+        require(binsDb.isNotEmpty()) { "binsDb must not be empty" }
+        if (binFrequenciesHz != null) {
+            require(binFrequenciesHz.size == binsDb.size) {
+                "binFrequenciesHz size ${binFrequenciesHz.size} != bin count ${binsDb.size}"
+            }
+            for (i in 1 until binFrequenciesHz.size) {
+                require(binFrequenciesHz[i] > binFrequenciesHz[i - 1]) {
+                    "binFrequenciesHz must be strictly ascending"
+                }
+            }
+        } else {
+            require(fftSize > 0) { "fftSize must be positive for a uniform FFT frame" }
+        }
+    }
 
-    fun binForFrequency(freqHz: Float): Int =
-        (freqHz * fftSize / sampleRate).toInt().coerceIn(0, binCount - 1)
+    val binCount: Int get() = binsDb.size
+    val isUniformFft: Boolean get() = binFrequenciesHz == null
+    val binWidthHz: Float get() = if (binFrequenciesHz == null) sampleRate.toFloat() / fftSize else 0f
+
+    /** Centre frequency of [bin] in hertz. */
+    fun frequencyOfBin(bin: Int): Float {
+        val index = bin.coerceIn(0, binCount - 1)
+        val freqs = binFrequenciesHz
+        return if (freqs == null) index * sampleRate.toFloat() / fftSize else freqs[index]
+    }
+
+    /**
+     * Nearest bin index for [freqHz]. FFT bins keep their historical
+     * floor(freq / binWidth) mapping; non-uniform frames use the closest
+     * band centre because there is no constant bin width to divide by.
+     */
+    fun binForFrequency(freqHz: Float): Int {
+        val freqs = binFrequenciesHz
+        if (freqs == null) {
+            return (freqHz * fftSize / sampleRate).toInt().coerceIn(0, binCount - 1)
+        }
+        val last = freqs.size - 1
+        if (freqHz <= freqs[0]) return 0
+        if (freqHz >= freqs[last]) return last
+        var lo = 0
+        var hi = last
+        while (lo + 1 < hi) {
+            val mid = (lo + hi) ushr 1
+            if (freqs[mid] <= freqHz) lo = mid else hi = mid
+        }
+        return if (freqHz - freqs[lo] <= freqs[hi] - freqHz) lo else hi
+    }
+
+    /**
+     * Inclusive bin range for the analysis band [minHz, maxHz], or null when
+     * no bin centre lies inside it. Uniform FFT frames retain their original
+     * truncated-bin bounds.
+     */
+    fun binsForRange(minHz: Float, maxHz: Float): IntRange? {
+        if (maxHz < minHz) return null
+        val freqs = binFrequenciesHz
+        if (freqs == null) {
+            val lo = binForFrequency(minHz).coerceIn(0, binCount - 1)
+            val hi = binForFrequency(maxHz).coerceIn(lo, binCount - 1)
+            return lo..hi
+        }
+        var lo = 0
+        var hi = freqs.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (freqs[mid] < minHz) lo = mid + 1 else hi = mid
+        }
+        val first = lo
+        lo = 0
+        hi = freqs.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (freqs[mid] <= maxHz) lo = mid + 1 else hi = mid
+        }
+        val last = lo - 1
+        return if (last >= first) first..last else null
+    }
 
     fun dbAtFrequency(freqHz: Float): Float = binsDb[binForFrequency(freqHz)]
 }
