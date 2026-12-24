@@ -3,7 +3,7 @@
 简体中文 | [English](../ARCHITECTURE.md)
 
 > 本文档描述 SpectraLog 的模块划分、核心 DSP 管线与应用层结构。  
-> **状态说明**：`:core` 模块已实现，JUnit 4 单元测试（`:core:test`）通过。`:app` 模块的源码位于 `app/src`（界面、采集服务、回放与解码缓存、原生库、渲染、SAF 导入导出、回放）；`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放与导入；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.1.0、versionCode 101000、APK Signature Scheme v2 与 v3），其中的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.1.0 已于 2026-12-24 发布（按 ABI 拆分的签名 APK、`LICENSE` 与 `NOTICE`）。GitHub Actions 的 “Test core” 任务（run 51537247946）与 `v1.1.0` 标签的 release 任务（run 51537281622）均已成功；CI 不发布调试 APK。尚未实现或尚未验证的工作以明确清单记录在 [TODO.md](TODO.md)。
+> **状态说明**：`:core` 模块已实现，JUnit 4 单元测试（`:core:test`）通过。`:app` 模块的源码位于 `app/src`（界面、采集服务、回放与解码缓存、原生库、渲染、SAF 导入导出、回放）；`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、真峰值显示与频谱平均；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.2.0、versionCode 102000、APK Signature Scheme v2 与 v3）。v1.1.0 的 x86_64 拆分 APK 已在 Android 15 / API 37 模拟器上安装，启动与实时监看正常。v1.2.0 已于 2026-12-24 发布（按 ABI 拆分的签名 APK、`LICENSE` 与 `NOTICE`）。GitHub Actions 的 “Test core” 任务（run 51550433824）与 `v1.2.0` 标签的 release 任务（run 51568325562）均已成功；CI 不发布调试 APK。尚未实现或尚未验证的工作以明确清单记录在 [TODO.md](TODO.md)。
 
 ## 1. 模块划分
 
@@ -172,7 +172,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 
 ## 4. 应用层结构（`:app`）
 
-> 下面按 v1.1.0 在 `app/src` 中实现的应用层描述。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）与界面实现；`:app:assembleDebug` 当前通过，调试 APK 已在模拟器上验证可用，签名的按 ABI 拆分的 release APK 已作为 v1.1.0 发布。
+> 下面按 v1.2.0 在 `app/src` 中实现的应用层描述。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）与界面实现；`:app:assembleDebug` 当前通过，调试 APK 已在模拟器上验证可用，签名的按 ABI 拆分的 release APK 已作为 v1.2.0 发布。
 
 ### 4.1 音频采集与前台服务
 

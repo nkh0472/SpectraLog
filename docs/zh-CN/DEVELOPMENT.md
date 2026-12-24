@@ -2,7 +2,7 @@
 
 简体中文 | [English](../DEVELOPMENT.md)
 
-面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。最新发布版本为 **v1.1.0**（2026-12-24）；`:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过。调试 APK 已在模拟器上验证；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.1.0、versionCode 101000、APK Signature Scheme v2 与 v3），其中的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。GitHub Actions 的 “Test core” 任务（run 51537247946）与 `v1.1.0` 标签的 release 任务（run 51537281622）均已成功。详见 [README](../../README.zh-CN.md)；尚未实现或尚未验证的工作见 [TODO.md](TODO.md)。
+面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。最新发布版本为 **v1.2.0**（2026-12-24）；`:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、真峰值显示与频谱平均；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.2.0、versionCode 102000、APK Signature Scheme v2 与 v3）。GitHub Actions 的 “Test core” 任务（run 51550433824）与 `v1.2.0` 标签的 release 任务（run 51568325562）均已成功。详见 [README](../../README.zh-CN.md)；尚未实现或尚未验证的工作见 [TODO.md](TODO.md)。
 
 ## 1. 工具链
 
@@ -153,7 +153,7 @@ $env:SPECTRALOG_KEY_PASSWORD = '...'
 
 （bash 用 `export SPECTRALOG_KEYSTORE=...`。也可以创建仓库根目录的 `keystore.properties`，包含 `storeFile`、`storePassword`、`keyAlias` 与 `keyPassword`；该文件已被 gitignore，`*.jks`、`*.keystore`、`*.p12`、`*.b64` 同样被忽略。不要把真实密钥/密码写进受版本控制的仓库文件。）
 
-已发布的 v1.1.0 release APK：包名 `dev.spectralog`、versionCode 101000、versionName 1.1.0、minSdk 26、targetSdk 36、按 ABI 拆分（`arm64-v8a` 与 `x86_64`），已在本地以 APK Signature Scheme v2 与 v3 验证；旧的 v1.0.0 单 APK 仅使用 v2。release 证书 SHA-256：`c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`。维护者本地的 release 密钥以 PKCS12 keystore 形式保存在仓库之外（别名 `spectralog`，RSA 4096），仓库内只有被忽略的 `keystore.properties` 指向它。
+已发布的 v1.2.0 release APK：包名 `dev.spectralog`、versionCode 102000、versionName 1.2.0、minSdk 26、targetSdk 36、按 ABI 拆分（`arm64-v8a` 与 `x86_64`），已在本地以 APK Signature Scheme v2 与 v3 验证；旧的 v1.0.0 单 APK 仅使用 v2。release 证书 SHA-256：`c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`。维护者本地的 release 密钥以 PKCS12 keystore 形式保存在仓库之外（别名 `spectralog`，RSA 4096），仓库内只有被忽略的 `keystore.properties` 指向它。
 
 ### 4.2 GitHub Actions secrets
 
@@ -190,7 +190,7 @@ base64 -w0 release.keystore > release.keystore.b64
 - 两个 job 都会检出完整历史与 tag（`fetch-depth: 0`），以便从被构建的标签推导应用版本。
 - 在 push、pull_request 与手动触发时，工作流不构建也不上传任何 APK 或 artifact（GitHub Actions artifact 数量为 0；两个旧的调试 artifact 已删除）。
 - 工作流显式安装的平台是 `platforms/android-37.0`；如果未来 Android SDK 仓库中该平台不可用或 AGP 要求不同的 build-tools，需要在工作流与本文档中同步更新。
-- `:app:assembleDebug`、`:app:assembleRelease`（通过 `SPECTRALOG_*` 环境变量或 `keystore.properties` 签名；完全无签名配置时未签名）与 `:app:lintDebug`（0 errors）已在本地验证通过。“Test core” 任务已在 GitHub Actions 上通过（run 51537247946）；release 任务已在 `v1.1.0` 标签上端到端通过（run 51537281622），发布了两个经 `apksigner` 验证（v2 与 v3）的签名拆分 APK。v1.1.0 发布（2026-12-24）包含 `SpectraLog-v1.1.0-arm64-v8a.apk`（464,280 字节）、`SpectraLog-v1.1.0-x86_64.apk`（475,413 字节）、`LICENSE` 与 `NOTICE`，非 prerelease。
+- `:app:assembleDebug`、`:app:assembleRelease`（通过 `SPECTRALOG_*` 环境变量或 `keystore.properties` 签名；完全无签名配置时未签名）与 `:app:lintDebug`（0 errors）已在本地验证通过。“Test core” 任务已在 GitHub Actions 上通过（run 51550433824）；release 任务已在 `v1.2.0` 标签上端到端通过（run 51568325562），发布了两个经 `apksigner` 验证（v2 与 v3）的签名拆分 APK。v1.2.0 发布（2026-12-24）包含 `SpectraLog-v1.2.0-arm64-v8a.apk`（479,644 字节）、`SpectraLog-v1.2.0-x86_64.apk`（490,777 字节）、`LICENSE` 与 `NOTICE`，非 prerelease。
 - 剩余的未实现与未验证工作见 [TODO.md](TODO.md)。
 
 ## 6. 测试

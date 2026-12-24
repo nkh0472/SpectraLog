@@ -3,7 +3,7 @@
 English | [简体中文](zh-CN/ARCHITECTURE.md)
 
 > This document describes SpectraLog's module breakdown, core DSP pipeline and app-layer structure.  
-> **Status:** `:core` is implemented and its JUnit 4 unit tests (`:core:test`) pass. The `:app` module sources live in `app/src` (UI, capture service, playback and decoding cache, native library, rendering, SAF import/export, replay); `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` pass locally. The debug APK has been validated on an emulator for capture, playback and import; the signed release APKs were verified locally (package `dev.spectralog`, version 1.1.0, versionCode 101000, APK Signature Scheme v2 and v3), and the x86_64 split was installed on an Android 15 / API 37 emulator, where launch and live monitoring worked. v1.1.0 is published (2026-12-24) as signed per-ABI release APKs with `LICENSE` and `NOTICE`. The GitHub Actions "Test core" job (run 51537247946) and the release job on tag `v1.1.0` (run 51537281622) both succeeded; CI publishes no debug APK. Remaining unimplemented and unverified work is tracked in [TODO.md](TODO.md).
+> **Status:** `:core` is implemented and its JUnit 4 unit tests (`:core:test`) pass. The `:app` module sources live in `app/src` (UI, capture service, playback and decoding cache, native library, rendering, SAF import/export, replay); `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` pass locally. The debug APK has been validated on an emulator for capture, playback, import, true-peak readout and spectrum averaging; the signed release APKs were verified locally (package `dev.spectralog`, version 1.2.0, versionCode 102000, APK Signature Scheme v2 and v3). The v1.1.0 x86_64 split was installed on an Android 15 / API 37 emulator, where launch and live monitoring worked. v1.2.0 is published (2026-12-24) as signed per-ABI release APKs with `LICENSE` and `NOTICE`. The GitHub Actions "Test core" job (run 51550433824) and the release job on tag `v1.2.0` (run 51568325562) both succeeded; CI publishes no debug APK. Remaining unimplemented and unverified work is tracked in [TODO.md](TODO.md).
 
 ## 1. Modules
 
@@ -172,7 +172,7 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 
 ## 4. App-layer structure (`:app`)
 
-> The following describes the app layer as implemented in `app/src` for v1.1.0. The app layer has a manifest, resources (English and 9 translated `values-*` string sets) and UI implementations; `:app:assembleDebug` passes, the debug APK has been validated on an emulator, and signed per-ABI release APKs have been published as v1.1.0.
+> The following describes the app layer as implemented in `app/src` for v1.2.0. The app layer has a manifest, resources (English and 9 translated `values-*` string sets) and UI implementations; `:app:assembleDebug` passes, the debug APK has been validated on an emulator, and signed per-ABI release APKs have been published as v1.2.0.
 
 ### 4.1 Audio capture and foreground service
 

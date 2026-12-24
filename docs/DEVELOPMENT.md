@@ -2,7 +2,7 @@
 
 English | [简体中文](zh-CN/DEVELOPMENT.md)
 
-For local developers and CI maintainers: toolchain requirements, common commands, environment variables, mirror switches and release signing configuration. The latest published release is **v1.1.0** (2026-12-24); `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` pass locally. The debug APK has been validated on an emulator; the signed release APKs were verified locally (package `dev.spectralog`, version 1.1.0, versionCode 101000, APK Signature Scheme v2 and v3), and the x86_64 split was installed on an Android 15 / API 37 emulator, where launch and live monitoring worked. GitHub Actions: the "Test core" job (run 51537247946) and the release job on tag `v1.1.0` (run 51537281622) both succeeded. See [README](../README.md) for details and [TODO.md](TODO.md) for remaining unimplemented and unverified work.
+For local developers and CI maintainers: toolchain requirements, common commands, environment variables, mirror switches and release signing configuration. The latest published release is **v1.2.0** (2026-12-24); `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` pass locally. The debug APK has been validated on an emulator for capture, playback, import, true-peak readout and spectrum averaging; the signed release APKs were verified locally (package `dev.spectralog`, version 1.2.0, versionCode 102000, APK Signature Scheme v2 and v3). GitHub Actions: the "Test core" job (run 51550433824) and the release job on tag `v1.2.0` (run 51568325562) both succeeded. See [README](../README.md) for details and [TODO.md](TODO.md) for remaining unimplemented and unverified work.
 
 ## 1. Toolchain
 
@@ -153,7 +153,7 @@ $env:SPECTRALOG_KEY_PASSWORD = '...'
 
 (For bash use `export SPECTRALOG_KEYSTORE=...`. Alternatively create a root `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`; it is gitignored, as are `*.jks`, `*.keystore`, `*.p12` and `*.b64`. Do not write real keys/passwords into tracked repository files.)
 
-The published v1.1.0 release APKs: package `dev.spectralog`, versionCode 101000, versionName 1.1.0, minSdk 26, targetSdk 36, split per ABI (`arm64-v8a` and `x86_64`), verified locally with APK Signature Scheme v2 and v3. The legacy v1.0.0 single APK used v2 only. Release certificate SHA-256: `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`. The maintainer's local release key is kept outside the repository as a PKCS12 keystore (alias `spectralog`, RSA 4096); only the ignored `keystore.properties` refers to it.
+The published v1.2.0 release APKs: package `dev.spectralog`, versionCode 102000, versionName 1.2.0, minSdk 26, targetSdk 36, split per ABI (`arm64-v8a` and `x86_64`), verified locally with APK Signature Scheme v2 and v3. The legacy v1.0.0 single APK used v2 only. Release certificate SHA-256: `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`. The maintainer's local release key is kept outside the repository as a PKCS12 keystore (alias `spectralog`, RSA 4096); only the ignored `keystore.properties` refers to it.
 
 ### 4.2 GitHub Actions secrets
 
@@ -190,7 +190,7 @@ Notes:
 - Both jobs check out full history and tags (`fetch-depth: 0`) so the app version is derived from the tag being built.
 - On push, pull_request and manual runs the workflow builds and uploads no APK or artifacts (GitHub Actions artifact count is 0; two old debug artifacts were deleted).
 - The platform explicitly installed by the workflow is `platforms/android-37.0`; if that platform is unavailable in the Android SDK repository in the future or AGP requires different build-tools, update both the workflow and this document.
-- `:app:assembleDebug`, `:app:assembleRelease` (signed via `SPECTRALOG_*` environment variables or `keystore.properties`; unsigned when no signing config is provided) and `:app:lintDebug` (0 errors) have been verified locally. The "Test core" job has passed on GitHub Actions (run 51537247946); the release job has passed end-to-end on tag `v1.1.0` (run 51537281622), publishing two signed split APKs verified with `apksigner` (v2 and v3). The v1.1.0 release (2026-12-24) contains `SpectraLog-v1.1.0-arm64-v8a.apk` (464,280 bytes), `SpectraLog-v1.1.0-x86_64.apk` (475,413 bytes), `LICENSE` and `NOTICE`; it is not a prerelease.
+- `:app:assembleDebug`, `:app:assembleRelease` (signed via `SPECTRALOG_*` environment variables or `keystore.properties`; unsigned when no signing config is provided) and `:app:lintDebug` (0 errors) have been verified locally. The "Test core" job has passed on GitHub Actions (run 51550433824); the release job has passed end-to-end on tag `v1.2.0` (run 51568325562), publishing two signed split APKs verified with `apksigner` (v2 and v3). The v1.2.0 release (2026-12-24) contains `SpectraLog-v1.2.0-arm64-v8a.apk` (479,644 bytes), `SpectraLog-v1.2.0-x86_64.apk` (490,777 bytes), `LICENSE` and `NOTICE`; it is not a prerelease.
 - Remaining unimplemented and unverified work is tracked in [TODO.md](TODO.md).
 
 ## 6. Testing
