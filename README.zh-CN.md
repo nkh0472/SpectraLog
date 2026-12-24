@@ -11,8 +11,9 @@ SpectraLog 是一款面向 Android 的实时麦克风频谱 + 瀑布图分析仪
 > **项目状态：开发中（in development）。**
 >
 > - `:core` 模块（DSP、SPLG / WAV / CSV 格式）及其 JUnit 4 单元测试已经就绪。
-> - `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（本地使用 debug keystore 回退签名）当前均在本地通过；调试与 release APK 均已在模拟器上安装，其中调试 APK 已验证采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩。应用仍在持续开发中。GitHub Actions push 工作流的 build 任务已经通过；使用正式 release keystore 的签名与 tag/release 任务尚未实际运行验证。
-> - 仓库目前不附带已验证可用的正式 APK 或发布版本。下文把“已实现”和“规划中”分开描述，请勿把设计目标当作现有功能。
+> - `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过；调试 APK 已在模拟器上验证采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩。
+> - **v1.0.0 已发布**（2026-12-24）：[GitHub Release](https://github.com/nkh0472/SpectraLog/releases/tag/v1.0.0) 附带签名的 release APK、`LICENSE` 与 `NOTICE`。该 APK 已在本地验证（包名 `dev.spectralog`、版本 1.0.0、APK Signature Scheme v2），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。`v1.0.0` 标签的 release 工作流（[run 51494959375](https://github.com/nkh0472/SpectraLog/actions/runs/51494959375)）与 main 的“Test core”工作流（[run 51494763460](https://github.com/nkh0472/SpectraLog/actions/runs/51494763460)）均已成功。
+> - 应用仍在持续开发中。仅发布签名的 release APK：不发布调试 APK；此前本地/CI 构建的 debug 签名 APK 无法直接覆盖升级到新的 release 签名（请先卸载，必要时先导出采集文件）。下文把“已实现”和“规划中”分开描述，请勿把设计目标当作现有功能。
 
 ## 功能特性
 
@@ -31,9 +32,9 @@ SpectraLog 是一款面向 Android 的实时麦克风频谱 + 瀑布图分析仪
 - **WAV / RF64**：解析 RIFF / RF64（PCM 8/16/24/32 位与 32 位 IEEE float，1–8 声道，支持 `WAVE_FORMAT_EXTENSIBLE`）；把 SPLG 流式导出为 PCM16 WAV（数据超过 4 GiB 时写 RF64）；把 WAV 导入为单声道 PCM16 SPLG（多声道取均值下混）。
 - **统计 CSV**：每秒一行的电平/峰值/底噪 CSV，逐行 flush，崩溃最多损失当前一秒。
 
-### 应用层（`:app`，调试构建已在模拟器上验证，开发中）
+### 应用层（`:app`，开发中）
 
-以下能力已在 `app/src` 中实现，`:app:assembleDebug` 可生成调试 APK；应用仍在持续开发中，尚未发布正式版本：
+以下能力已在 `app/src` 中实现；`:app:assembleDebug` 用于生成本地调试 APK（仅开发用，不发布），发布的 release APK 已签名。应用仍在持续开发中：
 
 - 基于 `AudioRecord` 的实时麦克风采集，以及用于熄屏采集的前台服务。
 - 频谱与瀑布图视图：OpenGL ES 2.0 着色器渲染路径，并保留 Canvas 回退路径。
@@ -107,10 +108,10 @@ SpectraLog 是一款面向 Android 的实时麦克风频谱 + 瀑布图分析仪
    # 运行 :core 单元测试（JUnit 4）
    ./gradlew :core:test
 
-   # 构建调试 APK（需要 :app 模块已完整实现）
+   # 构建调试 APK（仅本地开发用，不发布）
    ./gradlew :app:assembleDebug
 
-   # 构建发布 APK（需要签名环境变量或退回 debug 签名，见下）
+   # 构建发布 APK（配置签名后签名；否则未签名，见下）
    ./gradlew :app:assembleRelease
    ```
 
@@ -129,7 +130,7 @@ Windows 下请使用 `gradlew.bat`，或把示例中的 `./gradlew` 换成 `grad
 
 ### 发布签名
 
-`app/build.gradle.kts` 在以下环境变量指向的 keystore 文件存在时启用 release 签名配置：
+`app/build.gradle.kts` 从以下环境变量或本地构建用的仓库根目录 `keystore.properties`（已被 `.gitignore` 忽略，键为 `storeFile`、`storePassword`、`keyAlias`、`keyPassword`）中按值非空读取 release 签名配置（环境变量优先）：
 
 | 环境变量 | 含义 |
 | --- | --- |
@@ -138,7 +139,9 @@ Windows 下请使用 `gradlew.bat`，或把示例中的 `./gradlew` 换成 `grad
 | `SPECTRALOG_KEY_ALIAS` | 密钥别名 |
 | `SPECTRALOG_KEY_PASSWORD` | 密钥密码 |
 
-未设置 `SPECTRALOG_KEYSTORE`（或文件不存在）时，release 构建会**退回 debug 签名**，仅适合本地试验，不应用于发布。GitHub Actions 的 tag 构建会在签名 secret 缺失时直接失败，避免发布 debug 签名或未签名的产物。
+完全没有任何签名配置时，`assembleRelease` 生成**未签名** APK（不会回退到 debug 签名）。配置不完整或无效（四个值中任一已设置而其余缺失，或 keystore 文件不存在）会使 Gradle 构建失败。GitHub Actions 的 tag 构建会先校验四个仓库 secret，任一缺失即失败且不构建、不发布；release 任务在发布前还会用 `apksigner` 校验 APK 签名。维护者本地的 release 密钥以 PKCS12 keystore 形式保存在仓库之外（别名 `spectralog`，RSA 4096），仓库内只有被忽略的 `keystore.properties` 指向它。
+
+已发布的 v1.0.0 release APK：包名 `dev.spectralog`、versionCode 1、versionName 1.0.0、minSdk 26、targetSdk 36、原生 ABI `arm64-v8a` 与 `x86_64`，使用 APK Signature Scheme v2 签名。release 证书 SHA-256：`c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`。
 
 ## 测试
 
@@ -151,19 +154,19 @@ Windows 下请使用 `gradlew.bat`，或把示例中的 `./gradlew` 换成 `grad
   ./gradlew :core:test
   ```
 
-- `:app` 目前没有自动化测试用例；本地 `./gradlew :app:assembleDebug` 当前通过并生成调试 APK（含 `arm64-v8a` / `x86_64` 的 `libspectralog_fft.so`），调试 APK 已在模拟器上验证。CI 中的调试构建任务暂不包含 `:app:lint`，以免在应用层实现期间引入不稳定检查。
+- `:app` 目前没有自动化测试用例。`./gradlew :app:assembleDebug` 生成仅用于本地开发的调试 APK（含 `arm64-v8a` / `x86_64` 的 `libspectralog_fft.so`），不会发布；`./gradlew :app:assembleRelease` 生成发布 APK。CI 只运行 `:core:test`，不构建也不上传调试 APK；`:app:lintDebug` 不在 CI 中。
 
 ## 持续集成与发布（GitHub Actions）
 
 工作流位于 [.github/workflows/android.yml](.github/workflows/android.yml)：
 
-- **push / pull_request / 手动触发**：使用 JDK 21、安装 Android SDK 平台 37、NDK 30.0.16248370、CMake 4.4.5，运行
+- **push / pull_request / 手动触发**：任务 `Test core`。使用 JDK 21、安装 Android SDK 平台 37、NDK 30.0.16248370、CMake 4.4.5，运行
 
   ```bash
-  ./gradlew :core:test :app:assembleDebug
+  ./gradlew :core:test
   ```
 
-  并把调试 APK 作为 workflow artifact 上传（不作为 Release 发布）。同一工作流/分支的并发运行按 concurrency 组取消旧的 PR 运行。
+  不构建也不上传任何 APK：工作流不发布调试产物（GitHub Actions artifacts 数量为 0；两个旧的调试 artifact 已删除）。同一工作流/分支的并发运行按 concurrency 组取消旧的 PR 运行。
 - **推送 `v*` 标签**：要求仓库预先配置 4 个 secret：
 
   | Secret | 用途 |
@@ -173,9 +176,9 @@ Windows 下请使用 `gradlew.bat`，或把示例中的 `./gradlew` 换成 `grad
   | `KEY_ALIAS` | 密钥别名 |
   | `KEY_PASSWORD` | 密钥密码 |
 
-调试构建任务已经在 GitHub Actions 上成功运行（[run 51466722577](https://github.com/nkh0472/SpectraLog/actions/runs/51466722577)），包括 SDK/NDK/CMake 安装、wrapper 切换与 debug APK artifact 上传。release 任务仅由 `v*` 标签触发，尚未运行。
+  任务 `Sign and publish release APK`。工作流先校验四个 secret，把 keystore 解码到临时文件，并导出 `SPECTRALOG_KEYSTORE`、`SPECTRALOG_KEYSTORE_PASSWORD`、`SPECTRALOG_KEY_ALIAS`、`SPECTRALOG_KEY_PASSWORD` 供 Gradle 使用；运行 `./gradlew :core:test :app:assembleRelease`，收集 `dist/SpectraLog-<tag>.apk`，用 `apksigner` 校验 APK 签名，随后通过 `softprops/action-gh-release@v2` 把 APK 连同 `LICENSE`、`NOTICE` 发布到对应 GitHub Release（标签名含 `-` 时标为 prerelease），并删除临时 keystore。**任何 secret 缺失时该 job 会明确报错并终止，不会构建也不会发布**；工作流不会向任何镜像推送。
 
-  工作流把 keystore 解码到临时文件，并导出 `SPECTRALOG_KEYSTORE`、`SPECTRALOG_KEYSTORE_PASSWORD`、`SPECTRALOG_KEY_ALIAS`、`SPECTRALOG_KEY_PASSWORD` 供 Gradle 使用，执行 `./gradlew :core:test :app:assembleRelease`，随后用 `softprops/action-gh-release@v2` 把 APK 连同 `LICENSE` 和 `NOTICE` 发布到对应的 GitHub Release（标签名含 `-` 时标为 prerelease）。**任何 secret 缺失时该 job 会明确报错并终止，不会构建也不会发布**；工作流不会向任何镜像推送。
+当前工作流已端到端验证通过：main 上的 `Test core`（[run 51494763460](https://github.com/nkh0472/SpectraLog/actions/runs/51494763460)）与 `v1.0.0` 标签的 release（[run 51494959375](https://github.com/nkh0472/SpectraLog/actions/runs/51494959375)）均成功（secret 校验、keystore 生成、`:core:test` + `:app:assembleRelease`、APK 签名校验、发布）。[Release v1.0.0](https://github.com/nkh0472/SpectraLog/releases/tag/v1.0.0)（2026-12-24）包含 `SpectraLog-v1.0.0.apk`（459,937 字节）、`LICENSE` 与 `NOTICE`，不是 prerelease。
 
 ## 文件格式概览
 
@@ -192,7 +195,6 @@ Windows 下请使用 `gradlew.bat`，或把示例中的 `./gradlew` 换成 `grad
 - SDR 接收与示波器类工具；
 - 更长时间的连续采集与滚动存储；
 - 应用层回归测试与稳定性验证、多语言文案校对与完善、回放 / SAF 流程与长时间采集的完整验证；
-- 使用正式 release keystore 的签名与 GitHub Actions tag/release 发布流程的验证（push CI build 任务已通过，release 任务尚未运行）。
 
 ## 文档
 

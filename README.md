@@ -11,8 +11,9 @@ SpectraLog is a real-time microphone spectrum + waterfall analyzer for Android: 
 > **Project status: in development.**
 >
 > - The `:core` module (DSP, SPLG / WAV / CSV formats) and its JUnit 4 unit tests are ready.
-> - `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` (local debug-keystore fallback signing) currently pass locally; both the debug and release APKs have been installed on an emulator, and the debug APK has been validated there for capture, playback, WAV and compressed-audio import, loudness, record-only mode and the black-screen overlay. The app is still under active development. The GitHub Actions push workflow's build job has passed; signing with a real release keystore and the tag/release job have not yet been exercised.
-> - The repository does not currently ship a verified official APK or release. The sections below distinguish "implemented" from "planned"; do not treat design goals as existing features.
+> - `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` pass locally; the debug APK has been validated on an emulator for capture, playback, WAV and compressed-audio import, loudness, record-only mode and the black-screen overlay.
+> - **v1.0.0 is published** (2026-12-24) on the [GitHub Release](https://github.com/nkh0472/SpectraLog/releases/tag/v1.0.0) with a signed release APK, `LICENSE` and `NOTICE`. The signed release APK was verified locally (package `dev.spectralog`, version 1.0.0, APK Signature Scheme v2) and installed on an Android 15 / API 37 emulator, where live capture worked and `libspectralog_fft.so` loaded from the release APK. The release workflow on tag `v1.0.0` ([run 51494959375](https://github.com/nkh0472/SpectraLog/actions/runs/51494959375)) and the main "Test core" workflow ([run 51494763460](https://github.com/nkh0472/SpectraLog/actions/runs/51494763460)) both succeeded.
+> - The app is still under active development. Only signed release APKs are published: no debug APK is published, and debug-signed APKs from earlier local/CI builds cannot update in place to the release signature (uninstall them first, exporting any captures you need). The sections below distinguish "implemented" from "planned"; do not treat design goals as existing features.
 
 ## Features
 
@@ -31,9 +32,9 @@ SpectraLog is a real-time microphone spectrum + waterfall analyzer for Android: 
 - **WAV / RF64**: parse RIFF / RF64 (PCM 8/16/24/32-bit and 32-bit IEEE float, 1–8 channels, `WAVE_FORMAT_EXTENSIBLE` supported); stream-export SPLG as PCM16 WAV (RF64 when data exceeds 4 GiB); import WAV as mono PCM16 SPLG (multi-channel downmixed by averaging).
 - **Statistics CSV**: one line per second of level/peak/noise floor, flushed per line, so a crash loses at most the current second.
 
-### App layer (`:app`, debug build validated on an emulator, in development)
+### App layer (`:app`, in development)
 
-The following are implemented in `app/src`; `:app:assembleDebug` produces a debug APK. The app is still under active development and no official release has been made:
+The following are implemented in `app/src`; `:app:assembleDebug` produces a local debug APK for development (never published), and the published release APK is signed. The app is still under active development:
 
 - `AudioRecord`-based real-time microphone capture, plus a foreground service for screen-off capture.
 - Spectrum and waterfall views: OpenGL ES 2.0 shader rendering path with a Canvas fallback.
@@ -108,10 +109,10 @@ Android SDK components to install: `platforms/android-37.0`, `ndk/30.0.16248370`
    # Run :core unit tests (JUnit 4)
    ./gradlew :core:test
 
-   # Build the debug APK (requires the :app module sources)
+   # Build the debug APK (local development only; never published)
    ./gradlew :app:assembleDebug
 
-   # Build the release APK (requires signing env vars or falls back to debug signing, see below)
+   # Build the release APK (signed when signing is configured; otherwise unsigned, see below)
    ./gradlew :app:assembleRelease
    ```
 
@@ -130,7 +131,7 @@ With this enabled, `pluginManagement` queries Aliyun's gradle-plugin / google / 
 
 ### Release signing
 
-`app/build.gradle.kts` enables the release signing config when the keystore file pointed to by these environment variables exists:
+`app/build.gradle.kts` reads the release signing configuration from the first non-blank value of each of these environment variables or, for local builds, an ignored `keystore.properties` file in the repository root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`):
 
 | Environment variable | Meaning |
 | --- | --- |
@@ -139,7 +140,9 @@ With this enabled, `pluginManagement` queries Aliyun's gradle-plugin / google / 
 | `SPECTRALOG_KEY_ALIAS` | key alias |
 | `SPECTRALOG_KEY_PASSWORD` | key password |
 
-If `SPECTRALOG_KEYSTORE` is unset (or the file does not exist), the release build **falls back to debug signing**, suitable only for local experiments and not for distribution. The GitHub Actions tag build fails outright when any signing secret is missing, to avoid publishing debug-signed or unsigned artifacts.
+If no signing configuration is present at all, `assembleRelease` produces an **unsigned** APK (there is no debug-key fallback). A partial or invalid configuration (any of the four values set, or the keystore file missing) fails the Gradle build. The GitHub Actions tag build validates the four repository secrets first and fails without building or publishing when any is missing; the release job also verifies the APK signature with `apksigner` before publishing. The maintainer's local release key is kept outside the repository as a PKCS12 keystore (alias `spectralog`, RSA 4096); only the ignored `keystore.properties` refers to it.
+
+The published v1.0.0 release APK: package `dev.spectralog`, versionCode 1, versionName 1.0.0, minSdk 26, targetSdk 36, native ABIs `arm64-v8a` and `x86_64`, signed with APK Signature Scheme v2. Release certificate SHA-256: `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`.
 
 ## Testing
 
@@ -152,19 +155,19 @@ If `SPECTRALOG_KEYSTORE` is unset (or the file does not exist), the release buil
   ./gradlew :core:test
   ```
 
-- `:app` currently has no automated tests; local `./gradlew :app:assembleDebug` currently passes and produces a debug APK (with `arm64-v8a` / `x86_64` `libspectralog_fft.so`). The CI debug build job does not include `:app:lint` for now, to avoid unstable checks while the app layer is being implemented.
+- `:app` currently has no automated tests. `./gradlew :app:assembleDebug` builds a local debug APK for development (with `arm64-v8a` / `x86_64` `libspectralog_fft.so`) and is not published; `./gradlew :app:assembleRelease` builds the release APK. CI runs only `:core:test` and neither builds nor uploads a debug APK; `:app:lintDebug` is not part of CI.
 
 ## Continuous integration and releases (GitHub Actions)
 
 The workflow lives at [.github/workflows/android.yml](.github/workflows/android.yml):
 
-- **push / pull_request / manual trigger**: uses JDK 21, installs Android SDK platform 37, NDK 30.0.16248370, CMake 4.4.5, runs
+- **push / pull_request / manual trigger**: job `Test core`. Uses JDK 21, installs Android SDK platform 37, NDK 30.0.16248370, CMake 4.4.5, runs
 
   ```bash
-  ./gradlew :core:test :app:assembleDebug
+  ./gradlew :core:test
   ```
 
-  and uploads the debug APK as a workflow artifact (not a Release). Concurrent runs of the same workflow/branch cancel older PR runs via the concurrency group.
+  No APK is built or uploaded: the workflow publishes no debug artifacts (GitHub Actions artifacts count is 0; two old debug artifacts were deleted). Concurrent runs of the same workflow/branch cancel older PR runs via the concurrency group.
 - **Push `v*` tags**: requires 4 repository secrets to be configured in advance:
 
   | Secret | Purpose |
@@ -174,9 +177,9 @@ The workflow lives at [.github/workflows/android.yml](.github/workflows/android.
   | `KEY_ALIAS` | key alias |
   | `KEY_PASSWORD` | key password |
 
-  The workflow decodes the keystore to a temporary file and exports `SPECTRALOG_KEYSTORE`, `SPECTRALOG_KEYSTORE_PASSWORD`, `SPECTRALOG_KEY_ALIAS`, `SPECTRALOG_KEY_PASSWORD` for Gradle, runs `./gradlew :core:test :app:assembleRelease`, then publishes the APK together with `LICENSE` and `NOTICE` to the matching GitHub Release with `softprops/action-gh-release@v2` (marked prerelease when the tag name contains `-`). **When any secret is missing the job fails explicitly and terminates without building or publishing**; the workflow never pushes to any mirror.
+  Job `Sign and publish release APK`. The workflow validates all four secrets first, decodes the keystore to a temporary file, and exports `SPECTRALOG_KEYSTORE`, `SPECTRALOG_KEYSTORE_PASSWORD`, `SPECTRALOG_KEY_ALIAS`, `SPECTRALOG_KEY_PASSWORD` for Gradle. It runs `./gradlew :core:test :app:assembleRelease`, collects `dist/SpectraLog-<tag>.apk`, verifies the APK signature with `apksigner`, then publishes the APK together with `LICENSE` and `NOTICE` to the matching GitHub Release with `softprops/action-gh-release@v2` (marked prerelease when the tag name contains `-`), and removes the temporary keystore. **When any secret is missing the job fails explicitly and terminates without building or publishing**; the workflow never pushes to any mirror.
 
-The debug build job has been run successfully on GitHub Actions ([run 51466722577](https://github.com/nkh0472/SpectraLog/actions/runs/51466722577)), including SDK/NDK/CMake installation, the wrapper switch and the debug APK artifact. The release job is exercised only by `v*` tags and has not run yet.
+The current workflow has been exercised end-to-end: on main, "Test core" run [51494763460](https://github.com/nkh0472/SpectraLog/actions/runs/51494763460) succeeded, and tag `v1.0.0` release run [51494959375](https://github.com/nkh0472/SpectraLog/actions/runs/51494959375) succeeded (secret validation, keystore materialization, `:core:test` + `:app:assembleRelease`, APK signature verification, publish). [Release v1.0.0](https://github.com/nkh0472/SpectraLog/releases/tag/v1.0.0) (2026-12-24) carries `SpectraLog-v1.0.0.apk` (459,937 bytes), `LICENSE` and `NOTICE`; it is not a prerelease.
 
 ## File format overview
 
@@ -193,7 +196,6 @@ The following directions are not yet implemented and do not constitute a commitm
 - SDR reception and oscilloscope-like tools;
 - Longer continuous capture and rolling storage;
 - App-layer regression tests and stability validation, localization proofreading and improvement, full validation of replay / SAF flows and long captures;
-- Validation of signing with a real release keystore and of the GitHub Actions tag/release workflow (the push CI build job has passed; the release job has not run yet).
 
 ## Documentation
 

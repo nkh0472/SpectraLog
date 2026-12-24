@@ -2,7 +2,7 @@
 
 English | [简体中文](zh-CN/DEVELOPMENT.md)
 
-For local developers and CI maintainers: toolchain requirements, common commands, environment variables, mirror switches and release signing configuration. The project is currently **in development**; `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` (local debug-keystore fallback signing) pass locally. The debug APK has been validated on an emulator; the release APK has been installed and smoke-tested for capture. The GitHub Actions push workflow's build job has passed; signing with a real release keystore and the tag/release job have not yet been exercised. See [README](../README.md) for details.
+For local developers and CI maintainers: toolchain requirements, common commands, environment variables, mirror switches and release signing configuration. The project is currently **in development**; `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` pass locally. The debug APK has been validated on an emulator; the signed release APK was verified locally (package `dev.spectralog`, version 1.0.0, APK Signature Scheme v2) and installed on an Android 15 / API 37 emulator, where live capture worked and `libspectralog_fft.so` loaded from the release APK. v1.0.0 is published (2026-12-24). GitHub Actions: the "Test core" job (run 51494763460) and the release job on tag `v1.0.0` (run 51494959375) both succeeded. See [README](../README.md) for details.
 
 ## 1. Toolchain
 
@@ -48,7 +48,7 @@ Run from the repository root (on Windows use `gradlew.bat` instead of `./gradlew
 # :core unit tests (JUnit 4)
 ./gradlew :core:test
 
-# Debug APK (requires complete :app sources)
+# Debug APK (local development only; debug-signed and not published)
 ./gradlew :app:assembleDebug
 
 # Release APK (R8/resource shrinking enabled for release)
@@ -57,8 +57,8 @@ Run from the repository root (on Windows use `gradlew.bat` instead of `./gradlew
 # Android lint on the debug variant (passes locally with 0 errors)
 ./gradlew :app:lintDebug
 
-# Same check sequence as CI
-./gradlew :core:test :app:assembleDebug
+# Same check sequence as the CI "Test core" job
+./gradlew :core:test
 
 # Clean
 ./gradlew clean
@@ -100,22 +100,24 @@ Dependency versions are centralized in `gradle/libs.versions.toml`: `agp 9.5.3`,
 
 ### 4.1 Release signing environment variables
 
-`app/build.gradle.kts` reads release signing information from environment variables:
+`app/build.gradle.kts` reads release signing information from environment variables, or from an ignored `keystore.properties` file in the repository root (local builds). For each of the four values, an environment variable takes precedence over the matching property:
 
 | Environment variable | Description |
 | --- | --- |
-| `SPECTRALOG_KEYSTORE` | keystore file path. The `release` signing config is created only when this variable is non-blank and the file exists |
-| `SPECTRALOG_KEYSTORE_PASSWORD` | keystore password |
-| `SPECTRALOG_KEY_ALIAS` | key alias |
-| `SPECTRALOG_KEY_PASSWORD` | key password |
+| `SPECTRALOG_KEYSTORE` | keystore file path (`keystore.properties` property `storeFile`) |
+| `SPECTRALOG_KEYSTORE_PASSWORD` | keystore password (`storePassword`) |
+| `SPECTRALOG_KEY_ALIAS` | key alias (`keyAlias`) |
+| `SPECTRALOG_KEY_PASSWORD` | key password (`keyPassword`) |
 
 Behavior details:
 
-- If `SPECTRALOG_KEYSTORE` is unset, blank, or points to a nonexistent file, the release build **falls back to the debug signing config** (`signingConfig = signingConfigs.getByName("debug")`). This is only for local convenience; do not use for distribution.
-- If `SPECTRALOG_KEYSTORE` points to an existing file but the password/alias variables are empty, the signing task fails.
-- Debug builds use `applicationIdSuffix = ".debug"` and `versionNameSuffix = "-debug"`; `versionCode = 1` and `versionName = "1.0.0"` are currently hard-coded in `app/build.gradle.kts`.
+- If **none** of the four values is configured (no `SPECTRALOG_*` environment variables and no `keystore.properties`), the release APK is built **unsigned**: there is no debug-key fallback, and `signingConfig` is left unset.
+- If **any** of the four values is configured but the configuration is incomplete or invalid (missing password, alias or key password; missing keystore file), the Gradle build **fails** with `Incomplete release signing configuration: provide all four SPECTRALOG_* environment variables or a keystore.properties file with storeFile, storePassword, keyAlias and keyPassword, and make sure storeFile exists.`
+- The four values may be mixed between environment variables and `keystore.properties`; an environment variable overrides the corresponding property.
+- Debug builds use `applicationIdSuffix = ".debug"` and `versionNameSuffix = "-debug"`. The debug-signed APK is for local development only, no debug APK is published, and a debug-signed APK cannot update in place to the release signature (uninstall it first, exporting capture files first if needed).
+- `versionCode = 1` and `versionName = "1.0.0"` are currently hard-coded in `app/build.gradle.kts`.
 
-Local release build example (PowerShell):
+Local release build with environment variables (PowerShell):
 
 ```powershell
 $env:SPECTRALOG_KEYSTORE = 'C:\keys\spectralog-release.jks'
@@ -125,7 +127,7 @@ $env:SPECTRALOG_KEY_PASSWORD = '...'
 .\gradlew.bat :app:assembleRelease
 ```
 
-(For bash use `export SPECTRALOG_KEYSTORE=...`. Do not write real keys/passwords into repository files.)
+(For bash use `export SPECTRALOG_KEYSTORE=...`. Alternatively create a root `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`; it is gitignored, as are `*.jks`, `*.keystore`, `*.p12` and `*.b64`. Do not write real keys/passwords into tracked repository files.)
 
 ### 4.2 GitHub Actions secrets
 
@@ -151,17 +153,17 @@ base64 -w0 release.keystore > release.keystore.b64
 
 Triggers: push to any branch, push of `v*` tags, pull_request, workflow_dispatch. The concurrency group is `${{ github.workflow }}-${{ github.ref }}`, and pull_request runs cancel older runs in the same group.
 
-| Job | Condition | Step summary | Artifacts |
+| Job | Condition | Step summary | Output |
 | --- | --- | --- | --- |
-| `build` | push (non-tag) / PR / manual | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → install `platforms/android-37.0`, `ndk/30.0.16248370`, `cmake/4.4.5` (with semicolon fallback for older tools) → switch wrapper distribution source to official → `./gradlew :core:test :app:assembleDebug --stacktrace` | Debug APK uploaded as the `SpectralLog-debug-apk` artifact (kept 7 days), not published as a Release |
-| `release` | `v*` tags only | same environment setup → validate 4 secrets (fail immediately with an `::error::` message, **no build, no publish**, if missing) → decode keystore to `$RUNNER_TEMP/spectralog-release.keystore` and write `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → collect APK into `dist/SpectraLog-<tag>.apk` and copy `LICENSE` and `NOTICE` into `dist/` → publish with `softprops/action-gh-release@v2` (`contents: write`, `GITHUB_TOKEN`; marked prerelease when the tag name contains `-`) → clean up the temporary keystore | GitHub Release assets `SpectraLog-<tag>.apk`, `LICENSE`, `NOTICE` |
+| `build` (display name **Test core**) | push (non-tag) / PR / manual | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → install `platforms/android-37.0`, `ndk/30.0.16248370`, `cmake/4.4.5` (with semicolon/slash separator fallback) → switch wrapper distribution source to official → `./gradlew :core:test --stacktrace` | No APK and no artifacts are built or uploaded (GitHub Actions artifacts count is 0) |
+| `release` (display name **Sign and publish release APK**) | `v*` tags only | same environment setup → validate 4 secrets (fail immediately with an `::error::` message, **no build, no publish**, if missing) → decode keystore to `$RUNNER_TEMP/spectralog-release.keystore` and write `SPECTRALOG_*` variables to `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → collect APK into `dist/SpectraLog-<tag>.apk` and copy `LICENSE` and `NOTICE` into `dist/` → verify the APK signature with `apksigner verify --verbose --print-certs` → publish with `softprops/action-gh-release@v2` (`contents: write`, `GITHUB_TOKEN`; marked prerelease when the tag name contains `-`) → remove the temporary keystore | GitHub Release assets `SpectraLog-<tag>.apk`, `LICENSE`, `NOTICE` |
 
 Notes:
 
-- The workflow only reads repository secrets and does not push to any mirror or registry; it also configures no external publishing credentials. The release job copies `LICENSE` and `NOTICE` into `dist/` and publishes them together with the APK; `:app:lintDebug` is not part of CI.
+- The workflow only reads repository secrets and does not push to any mirror or registry; it also configures no external publishing credentials. The release job copies `LICENSE` and `NOTICE` into `dist/` and publishes them together with the APK; `:app:lintDebug` is not part of CI, and the push/PR job builds no debug APK (it only runs `:core:test`).
 - The platform explicitly installed by the workflow is `platforms/android-37.0`; if that platform is unavailable in the Android SDK repository in the future or AGP requires different build-tools, update both the workflow and this document.
-- `:app:assembleDebug`, `:app:assembleRelease` (local debug-keystore fallback signing) and `:app:lintDebug` (0 errors) have been verified locally. The push workflow's `build` job has passed on GitHub Actions (SDK/NDK/CMake installation, wrapper switch and debug APK artifact); the `release` job has not run yet.
-- Optional improvements (not yet added): verify APK signature (`apksigner verify --print-certs`), split release packages by ABI, generate a version override for tags (currently `versionName` is hard-coded).
+- `:app:assembleDebug`, `:app:assembleRelease` (signed via `SPECTRALOG_*` environment variables or `keystore.properties`; unsigned when no signing config is provided) and `:app:lintDebug` (0 errors) have been verified locally. The "Test core" job has passed on GitHub Actions (run 51494763460); the release job has passed end-to-end on tag `v1.0.0` (run 51494959375), publishing a signed APK verified with `apksigner`. The v1.0.0 release (2026-12-24) contains `SpectraLog-v1.0.0.apk` (459,937 bytes), `LICENSE` and `NOTICE`; it is not a prerelease.
+- Optional improvements (not yet added): split release packages by ABI, generate a version override for tags (currently `versionName` is hard-coded).
 
 ## 6. Testing
 
@@ -179,7 +181,7 @@ Test files:
 
 `ContainerTest` covers SPLG write/read, truncation and CRC corruption recovery, WAV/RF64 import/export, statistics CSV and other container behavior. `dsp` tests cover window functions, spectrum calibration, display mapping, peak detection, level statistics, filters and loudness metering; `TestSignalSpectrumTest` checks the test signal's harmonics and low-bin behavior.
 
-The debug APK has been validated on an emulator (microphone / test-signal capture, replay, WAV and compressed-audio import, loudness, record-only mode and the black-screen overlay); the release APK has been installed and smoke-tested for capture. `:app` currently has no automated tests. `:app:lintDebug` passes with 0 errors, and `:core:test`, `:app:assembleDebug` and `:app:assembleRelease` (debug-keystore fallback signing) pass locally.
+The debug APK has been validated on an emulator (microphone / test-signal capture, replay, WAV and compressed-audio import, loudness, record-only mode and the black-screen overlay). The signed release APK was verified locally (v2 signature, certificate SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`), installed on an Android 15 / API 37 emulator, and live capture worked with `libspectralog_fft.so` loaded from the release APK. `:app` currently has no automated tests. `:app:lintDebug` passes with 0 errors, and `:core:test`, `:app:assembleDebug` and `:app:assembleRelease` pass locally. CI runs only `:core:test` for push/PR/manual and publishes no debug APK.
 
 ## 7. Documentation and license conventions
 
@@ -198,5 +200,7 @@ The debug APK has been validated on an emulator (microphone / test-signal captur
 | `SDK location not found` | Set `ANDROID_HOME` or create `local.properties` |
 | Platform 37.0 / NDK / CMake not found | Install with `sdkmanager --install "platforms/android-37.0" "ndk/30.0.16248370" "cmake/4.4.5"` (older tools: use semicolons) and confirm `ANDROID_HOME` points to the same SDK |
 | Tag build fails at the "Validate release signing secrets" step | Configure all 4 secrets as described in section 4.2; Base64 must be single-line and be the keystore file content itself |
-| Release build comes out debug-signed | Local `SPECTRALOG_KEYSTORE` is unset or the path does not exist; this is the expected fallback behavior of `app/build.gradle.kts`. CI tag builds explicitly prevent this |
+| `Incomplete release signing configuration` when running `:app:assembleRelease` | All four signing values must be present and the keystore file must exist; provide the four `SPECTRALOG_*` environment variables or a complete `keystore.properties` |
+| Release APK is unsigned | This is expected when no signing configuration is present at all; the release build has no debug-key fallback. Provide all four signing values (or `keystore.properties`) to sign it |
+| Old debug-signed APK cannot install over the release APK | The signatures differ; uninstall the debug build first (export captures first if needed) and install the release APK |
 | Abnormal behavior related to configuration cache | Temporarily add `--no-configuration-cache` to see if it is related; once fixed, run again without the flag |

@@ -2,7 +2,7 @@
 
 简体中文 | [English](../DEVELOPMENT.md)
 
-面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。项目当前处于**开发中**状态，`:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（本地使用 debug keystore 回退签名）当前均在本地通过。调试 APK 已在模拟器上验证；release APK 已安装并完成采集冒烟测试。GitHub Actions push 工作流的 build 任务已经通过；使用正式 release keystore 的签名与 tag/release 任务尚未实际运行验证，详见 [README](../../README.zh-CN.md)。
+面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。项目当前处于**开发中**状态，`:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过。调试 APK 已在模拟器上验证；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.0.0、APK Signature Scheme v2），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。v1.0.0 已于 2026-12-24 发布。GitHub Actions 的 “Test core” 任务（run 51494763460）与 `v1.0.0` 标签的 release 任务（run 51494959375）均已成功。详见 [README](../../README.zh-CN.md)。
 
 ## 1. 工具链
 
@@ -48,7 +48,7 @@ sdk.dir=C\:\\Users\\you\\AppData\\Local\\Android\\Sdk
 # :core 单元测试（JUnit 4）
 ./gradlew :core:test
 
-# 调试 APK（需要 :app 源码完整）
+# 调试 APK（仅供本地开发；debug 签名，不发布）
 ./gradlew :app:assembleDebug
 
 # 发布 APK（release 开启 R8/资源收缩）
@@ -57,8 +57,8 @@ sdk.dir=C\:\\Users\\you\\AppData\\Local\\Android\\Sdk
 # 对调试变体运行 Android lint（本地通过，0 errors）
 ./gradlew :app:lintDebug
 
-# 与 CI 相同的检查序列
-./gradlew :core:test :app:assembleDebug
+# 与 CI “Test core” 任务相同的检查序列
+./gradlew :core:test
 
 # 清理
 ./gradlew clean
@@ -100,22 +100,24 @@ sdk.dir=C\:\\Users\\you\\AppData\\Local\\Android\\Sdk
 
 ### 4.1 release 签名环境变量
 
-`app/build.gradle.kts` 从环境变量读取 release 签名信息：
+`app/build.gradle.kts` 从环境变量读取 release 签名信息，或在本地构建时读取仓库根目录下被忽略的 `keystore.properties`。对每个值，环境变量优先于对应属性：
 
 | 环境变量 | 说明 |
 | --- | --- |
-| `SPECTRALOG_KEYSTORE` | keystore 文件路径。只有该变量非空且文件存在时，才创建 `release` 签名配置 |
-| `SPECTRALOG_KEYSTORE_PASSWORD` | keystore 密码 |
-| `SPECTRALOG_KEY_ALIAS` | 密钥别名 |
-| `SPECTRALOG_KEY_PASSWORD` | 密钥密码 |
+| `SPECTRALOG_KEYSTORE` | keystore 文件路径（`keystore.properties` 属性 `storeFile`） |
+| `SPECTRALOG_KEYSTORE_PASSWORD` | keystore 密码（`storePassword`） |
+| `SPECTRALOG_KEY_ALIAS` | 密钥别名（`keyAlias`） |
+| `SPECTRALOG_KEY_PASSWORD` | 密钥密码（`keyPassword`） |
 
 行为细节：
 
-- 若 `SPECTRALOG_KEYSTORE` 未设置、为空白，或指向的文件不存在，则 release 构建**退回使用 debug 签名配置**（`signingConfig = signingConfigs.getByName("debug")`）。这只是方便本地构建，不要用于分发。
-- 若 `SPECTRALOG_KEYSTORE` 指向的文件存在但密码/别名变量为空，构建会在签名任务失败。
-- debug 构建的 `applicationIdSuffix` 为 `.debug`、`versionNameSuffix` 为 `-debug`；`versionCode = 1`、`versionName = "1.0.0"` 目前硬编码在 `app/build.gradle.kts` 中。
+- 若四个值**全部**未配置（没有 `SPECTRALOG_*` 环境变量，也没有 `keystore.properties`），release APK 会以**未签名**方式构建：不存在 debug 签名回退，`signingConfig` 保持未设置。
+- 若四个值中**任一**已配置但配置不完整或无效（缺少密码、别名或密钥密码；keystore 文件不存在），Gradle 构建会**失败**并报告 `Incomplete release signing configuration: provide all four SPECTRALOG_* environment variables or a keystore.properties file with storeFile, storePassword, keyAlias and keyPassword, and make sure storeFile exists.`
+- 四个值可以混用环境变量和 `keystore.properties`；环境变量会覆盖对应的属性。
+- debug 构建的 `applicationIdSuffix` 为 `.debug`、`versionNameSuffix` 为 `-debug`。debug 签名的 APK 仅供本地开发，任何调试 APK 都不发布；debug 签名的 APK 无法直接覆盖升级到 release 签名（请先卸载，必要时先导出采集文件）。
+- `versionCode = 1`、`versionName = "1.0.0"` 目前硬编码在 `app/build.gradle.kts` 中。
 
-本地 release 构建示例（PowerShell）：
+使用环境变量的本地 release 构建示例（PowerShell）：
 
 ```powershell
 $env:SPECTRALOG_KEYSTORE = 'C:\keys\spectralog-release.jks'
@@ -125,7 +127,7 @@ $env:SPECTRALOG_KEY_PASSWORD = '...'
 .\gradlew.bat :app:assembleRelease
 ```
 
-（bash 用 `export SPECTRALOG_KEYSTORE=...`。不要把真实密钥/密码写进仓库文件。）
+（bash 用 `export SPECTRALOG_KEYSTORE=...`。也可以创建仓库根目录的 `keystore.properties`，包含 `storeFile`、`storePassword`、`keyAlias` 与 `keyPassword`；该文件已被 gitignore，`*.jks`、`*.keystore`、`*.p12`、`*.b64` 同样被忽略。不要把真实密钥/密码写进受版本控制的仓库文件。）
 
 ### 4.2 GitHub Actions secrets
 
@@ -153,15 +155,15 @@ base64 -w0 release.keystore > release.keystore.b64
 
 | Job | 条件 | 步骤概要 | 产物 |
 | --- | --- | --- | --- |
-| `build` | 非 tag 的 push / PR / 手动 | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → 安装 `platforms/android-37.0`、`ndk/30.0.16248370`、`cmake/4.4.5`（旧版工具自动回退分号写法）→ 切换 wrapper 分发源为官方 → `./gradlew :core:test :app:assembleDebug --stacktrace` | 调试 APK 作为 `SpectralLog-debug-apk` artifact 上传（保留 7 天），不发布 Release |
-| `release` | 仅 `v*` 标签 | 同上环境准备 → 校验 4 个 secret（缺失即失败并输出 `::error::` 说明，**不构建、不发布**）→ 解码 keystore 到 `$RUNNER_TEMP/spectralog-release.keystore` 并写入 `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → 收集 APK 到 `dist/SpectraLog-<tag>.apk`，并把 `LICENSE` 与 `NOTICE` 复制到 `dist/` → `softprops/action-gh-release@v2` 发布（`contents: write`，`GITHUB_TOKEN`；标签名含 `-` 时标为 prerelease）→ 清理临时 keystore | GitHub Release 附件 `SpectraLog-<tag>.apk`、`LICENSE`、`NOTICE` |
+| `build`（显示名称 **Test core**） | 非 tag 的 push / PR / 手动 | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → 安装 `platforms/android-37.0`、`ndk/30.0.16248370`、`cmake/4.4.5`（旧版工具自动回退分号/斜杠写法）→ 切换 wrapper 分发源为官方 → `./gradlew :core:test --stacktrace` | 不构建、不上传任何 APK 或 artifact（GitHub Actions artifacts 数量为 0） |
+| `release`（显示名称 **Sign and publish release APK**） | 仅 `v*` 标签 | 同上环境准备 → 校验 4 个 secret（缺失即失败并输出 `::error::` 说明，**不构建、不发布**）→ 解码 keystore 到 `$RUNNER_TEMP/spectralog-release.keystore` 并把 `SPECTRALOG_*` 变量写入 `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → 收集 APK 到 `dist/SpectraLog-<tag>.apk`，并把 `LICENSE` 与 `NOTICE` 复制到 `dist/` → 用 `apksigner verify --verbose --print-certs` 验证 APK 签名 → `softprops/action-gh-release@v2` 发布（`contents: write`，`GITHUB_TOKEN`；标签名含 `-` 时标为 prerelease）→ 删除临时 keystore | GitHub Release 附件 `SpectraLog-<tag>.apk`、`LICENSE`、`NOTICE` |
 
 注意：
 
-- 工作流只读取仓库 secrets，不向任何镜像或 Registry 推送；也没有配置任何外部发布凭证。release job 会把 `LICENSE` 与 `NOTICE` 复制到 `dist/` 并随 APK 一并发布；`:app:lintDebug` 不在 CI 中。
+- 工作流只读取仓库 secrets，不向任何镜像或 Registry 推送；也没有配置任何外部发布凭证。release job 会把 `LICENSE` 与 `NOTICE` 复制到 `dist/` 并随 APK 一并发布；`:app:lintDebug` 不在 CI 中，push/PR 任务不构建任何调试 APK（只运行 `:core:test`）。
 - 工作流显式安装的平台是 `platforms/android-37.0`；如果未来 Android SDK 仓库中该平台不可用或 AGP 要求不同的 build-tools，需要在工作流与本文档中同步更新。
-- `:app:assembleDebug`、`:app:assembleRelease`（本地使用 debug keystore 回退签名）与 `:app:lintDebug`（0 errors）已在本地验证通过。push 工作流的 `build` 任务已在 GitHub Actions 上通过（SDK/NDK/CMake 安装、wrapper 切换与 debug APK artifact）；`release` 任务尚未运行。
-- 可选改进（尚未加入）：验证 APK 签名（`apksigner verify --print-certs`）、按 ABI 拆分发布包、为 tag 生成版本号覆盖（目前 `versionName` 为硬编码）。
+- `:app:assembleDebug`、`:app:assembleRelease`（通过 `SPECTRALOG_*` 环境变量或 `keystore.properties` 签名；完全无签名配置时未签名）与 `:app:lintDebug`（0 errors）已在本地验证通过。“Test core” 任务已在 GitHub Actions 上通过（run 51494763460）；release 任务已在 `v1.0.0` 标签上端到端通过（run 51494959375），发布了经 `apksigner` 验证的签名 APK。v1.0.0 发布（2026-12-24）包含 `SpectraLog-v1.0.0.apk`（459,937 字节）、`LICENSE` 与 `NOTICE`，非 prerelease。
+- 可选改进（尚未加入）：按 ABI 拆分发布包、为 tag 生成版本号覆盖（目前 `versionName` 为硬编码）。
 
 ## 6. 测试
 
@@ -179,7 +181,7 @@ base64 -w0 release.keystore > release.keystore.b64
 
 `ContainerTest` 覆盖 SPLG 写入/读取、截断与 CRC 损坏恢复、WAV/RF64 导入导出、统计 CSV 等容器行为。`dsp` 测试覆盖窗函数、频谱校准、显示映射、峰值检测、电平统计、滤波与响度计量；`TestSignalSpectrumTest` 检查测试信号的谐波与低频 bin 行为。
 
-调试 APK 已在模拟器上验证（麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩）；release APK 已安装并完成采集冒烟测试。目前 `:app` 没有自动化测试用例。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:assembleDebug` 与 `:app:assembleRelease`（debug keystore 回退签名）均在本地通过。
+调试 APK 已在模拟器上验证（麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩）。签名的 release APK 已在本地验证（v2 签名，证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。目前 `:app` 没有自动化测试用例。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:assembleDebug` 与 `:app:assembleRelease` 均在本地通过。CI 在 push/PR/手动触发时只运行 `:core:test`，不发布调试 APK。
 
 ## 7. 文档与许可证约定
 
@@ -198,5 +200,7 @@ base64 -w0 release.keystore > release.keystore.b64
 | `SDK location not found` | 设置 `ANDROID_HOME` 或创建 `local.properties` |
 | 找不到平台 37.0 / NDK / CMake | 用 `sdkmanager --install "platforms/android-37.0" "ndk/30.0.16248370" "cmake/4.4.5"` 安装（旧版工具用分号），并确认 `ANDROID_HOME` 指向同一 SDK |
 | tag 构建在 “Validate release signing secrets” 步骤失败 | 按第 4.2 节配置全部 4 个 secret；Base64 必须是单行且为 keystore 文件本身的内容 |
-| release 构建出来是 debug 签名 | 本地未设置 `SPECTRALOG_KEYSTORE` 或路径不存在；这是 `app/build.gradle.kts` 的预期回退行为。CI tag 构建已显式阻止这种情况 |
+| 运行 `:app:assembleRelease` 报 `Incomplete release signing configuration` | 四个签名值必须全部提供且 keystore 文件存在；请提供四个 `SPECTRALOG_*` 环境变量或完整的 `keystore.properties` |
+| release APK 未签名 | 当完全没有签名配置时属预期行为；release 构建没有 debug 密钥回退。提供全部四个签名值（或 `keystore.properties`）即可签名 |
+| 旧的 debug 签名 APK 无法覆盖安装 release APK | 两者签名不同；请先卸载调试版本（必要时先导出采集文件），再安装 release APK |
 | 配置缓存导致异常 | 临时加 `--no-configuration-cache` 确认是否相关；修好后再不加该参数运行 |

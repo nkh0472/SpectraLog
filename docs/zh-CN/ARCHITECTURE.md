@@ -3,7 +3,7 @@
 简体中文 | [English](../ARCHITECTURE.md)
 
 > 本文档描述 SpectraLog 的模块划分、核心 DSP 管线与应用层结构。  
-> **状态说明**：`:core` 模块已实现，JUnit 4 单元测试（`:core:test`）通过。`:app` 模块的源码位于 `app/src`（界面、采集服务、回放与解码缓存、原生库、渲染、SAF 导入导出、回放）；`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（本地使用 debug keystore 回退签名）当前均在本地通过。调试 APK 已在模拟器上验证采集、回放与导入；release APK 已安装并完成采集冒烟测试。应用仍在开发中。GitHub Actions push 工作流的 build 任务已经通过；使用正式 release keystore 的签名与 tag/release 任务尚未实际运行验证。
+> **状态说明**：`:core` 模块已实现，JUnit 4 单元测试（`:core:test`）通过。`:app` 模块的源码位于 `app/src`（界面、采集服务、回放与解码缓存、原生库、渲染、SAF 导入导出、回放）；`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放与导入；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.0.0、APK Signature Scheme v2），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。v1.0.0 已于 2026-12-24 发布（签名 APK、`LICENSE` 与 `NOTICE`）。应用仍在开发中。GitHub Actions 的 “Test core” 任务（run 51494763460）与 `v1.0.0` 标签的 release 任务（run 51494959375）均已成功；CI 不发布调试 APK。
 
 ## 1. 模块划分
 
@@ -152,7 +152,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
 
 ## 4. 应用层结构（`:app`，开发中）
 
-> 下面按当前 `app/src` 中的源码描述应用层。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）与界面实现；`:app:assembleDebug` 当前通过，调试 APK 已在模拟器上验证可用。应用仍在开发中，组件名称与划分可能调整，请以仓库源码为准。
+> 下面按当前 `app/src` 中的源码描述应用层。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）与界面实现；`:app:assembleDebug` 当前通过，调试 APK 已在模拟器上验证可用，签名的 release APK 已作为 v1.0.0 发布。应用仍在开发中，组件名称与划分可能调整，请以仓库源码为准。
 
 ### 4.1 音频采集与前台服务（开发中）
 
@@ -166,7 +166,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
 - 可选的 `FilterPreset` 链（`SignalFilter`）仅作用于分析路径（FFT、电平统计、响度、波形条）；SPLG 采集写入的是未滤波 PCM16 输入。
 - 工作线程通过最新帧槽（`AtomicReference`）向界面发布帧；`AnalysisSession.Listener` 提供 `onFrame(frame, level)`、`onWaveform(samples)`、`onLoudness(loudness)` 与 `onStatus(state, message)`；仅在启用波形投递（`setWaveformEnabled`）时才发送波形条样本。
 - **仅采集模式**：启用 `AnalysisConfig.recordOnly` 时，工作线程跳过逐跳 FFT、响度、波形与界面发布；仅在到达新的一秒边界时（`ringSamples >= fftSize && now − lastCsvMs >= 1000`）做一次分析，并写入 SPLG 采集与每秒一行 CSV。界面隐藏频谱、分隔条、瀑布图与波形条，并在状态区显示仅采集提示。
-- **回放（重放）**：`AnalysisSession.playFile` 直接读取 SPLG 文件（`SplgReader`）。WAV/RF64 输入用 `WavCodec.import` 转成 SPLG；其余音频（MP3 / M4A / AAC / FLAC）由 `AudioDecode`（平台 `MediaExtractor` + `MediaCodec`，下混为单声道 PCM16）解码到临时 SPLG。得到的 PCM 送入与实时采集**相同**的分析管线（同一 `SpectrumAnalyzer`、`DisplayMap`、`LevelStats`、`LoudnessMeter` 与滤波器），并按配置的分析间隔回放。回放不写采集文件；`FilesActivity` 通过 `FilesActivity.EXTRA_PLAY_PATH` 传递所选路径。回放路径已包含在调试构建中，仍在验证，尚无自动化测试覆盖。
+- **回放（重放）**：`AnalysisSession.playFile` 直接读取 SPLG 文件（`SplgReader`）。WAV/RF64 输入用 `WavCodec.import` 转成 SPLG；其余音频（MP3 / M4A / AAC / FLAC）由 `AudioDecode`（平台 `MediaExtractor` + `MediaCodec`，下混为单声道 PCM16）解码到临时 SPLG。得到的 PCM 送入与实时采集**相同**的分析管线（同一 `SpectrumAnalyzer`、`DisplayMap`、`LevelStats`、`LoudnessMeter` 与滤波器），并按配置的分析间隔回放。回放不写采集文件；`FilesActivity` 通过 `FilesActivity.EXTRA_PLAY_PATH` 传递所选路径。回放路径属于应用功能（release 构建同样包含）；各格式的覆盖仍在验证，尚无自动化测试。
 - **回放解码缓存**（`ReplayCache`）：缓存键为 `SourceKey(identity, size, modifiedMs)`，其摘要是 `"v1|<identity>|<size>|<modifiedMs>"` 的 SHA-1；缓存位于应用的外部缓存目录（可用时，`externalCacheDir ?: cacheDir`）。条目先写临时文件再改名就位，播放期间标记为活动，并按路径、大小与修改时间复用。缓存最多保留 1 / 2 / 4 / 8 个文件（`cacheFileLimit`、`cacheFileOptions`），在启动与恢复时清理；活动条目不会被淘汰。
 - 线程模型：采集/写入与回放运行在专用工作线程；FFT 在工作线程计算，最新帧通过帧槽交给 UI 线程；音频读取不等待渲染。`SplgWriter` 按其自身节奏同步（见 [FORMAT.md](FORMAT.md)），不发生在 UI 线程。
 
@@ -198,20 +198,20 @@ SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
 
 ### 4.6 构建配置
 
-- `app/build.gradle.kts`：`compileSdk 37`、`targetSdk 36`、`minSdk 26`、JVM target 17；debug 构建带 `applicationIdSuffix = ".debug"` 与 `versionNameSuffix = "-debug"`；release 开启 R8 压缩与资源收缩（`isMinifyEnabled = true`、`isShrinkResources = true`），签名环境变量见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+- `app/build.gradle.kts`：`compileSdk 37`、`targetSdk 36`、`minSdk 26`、JVM target 17；debug 构建带 `applicationIdSuffix = ".debug"` 与 `versionNameSuffix = "-debug"`；release 开启 R8 压缩与资源收缩（`isMinifyEnabled = true`、`isShrinkResources = true`）。release 签名读取四个 `SPECTRALOG_KEYSTORE*` 环境变量或仓库根目录被忽略的 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`）；完全无签名配置时 release APK 未签名（不回退 debug 签名），配置不完整或无效会使构建失败。详情见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 - AGP 9.5.3、Gradle 9.9.4、Kotlin 2.4.21；`:app` 使用 AGP 内置 Kotlin，`:core` 使用 `kotlin.jvm` 插件。
 - 全局 Gradle 配置：`org.gradle.caching=true`、`org.gradle.configuration-cache=true`、`android.useAndroidX=true`、`android.nonTransitiveRClass=true`、`kotlin.code.style=official`。
 
 ## 5. 测试与验证策略
 
 - JVM 侧：`:core:test` 覆盖窗函数/分析仪校准、显示映射、峰值、电平统计、滤波、响度计量、SPLG 往返与损坏恢复、WAV/RF64 导入导出、CSV 输出与测试信号频谱。
-- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩；release APK 已安装并完成采集冒烟测试。目前 `:app` 尚无自动化测试用例，已验证的构建检查为 `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`（debug keystore 回退签名）。
+- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩；签名的 release APK 已在本地验证（v2 签名，SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。目前 `:app` 尚无自动化测试用例。已验证的构建检查为 `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`；CI 只运行 `:core:test`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
 
 ## 6. 已知限制与未决事项
 
 - 麦克风电平是相对于数字满刻度的 dBFS，不是校准声压级；若将来需要 dB SPL，需要加入外部校准系数。
 - SPLG 写入器当前固定单声道 16 位（读取器允许文件头声明 1–8 声道，但仅支持 16 位样本）。
 - SPLG 的 `PCM16_DEFLATE` 每个块使用独立的 zlib（RFC 1950）压缩流，由 Java `Deflater` 默认格式生成；压缩无收益时写入器自动退回原始块（`flags` 置 RAW 位）。
-- `:app` 模块处于开发中：调试构建与本地构建的 release APK 通过；调试 APK 已在模拟器上验证，release APK 已安装并完成采集冒烟测试。GitHub Actions 的 build 任务已通过。使用正式 release keystore 的签名、tag/release 任务、长时间运行稳定性与多语言文案校对仍未完成。
+- `:app` 模块处于开发中：v1.0.0 已作为签名 release APK 发布（`SpectraLog-v1.0.0.apk`，459,937 字节，另附 `LICENSE` 与 `NOTICE`），release 工作流已端到端通过；调试 APK 已在模拟器上验证。长时间运行稳定性、多语言文案校对与更广泛的设备验证仍未完成。此前 debug 签名的 APK 无法直接覆盖升级到 release 签名（请先卸载，必要时先导出采集文件）。
 - 响度计量为单声道且基于滤波后的分析路径；不包含多声道 BS.1770 加权或真峰值测量。底噪指标仅出现在统计 CSV（`noise_floor_dbfs`）中，页脚与设置界面不显示；统计 CSV 没有标签/来源列。
 - 黑屏遮罩不隐藏系统栏（以避免沉浸模式确认），也不是屏幕锁：任意点击即唤醒。
