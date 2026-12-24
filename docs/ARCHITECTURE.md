@@ -3,7 +3,7 @@
 English | [简体中文](zh-CN/ARCHITECTURE.md)
 
 > This document describes SpectraLog's module breakdown, core DSP pipeline and app-layer structure.  
-> **Status:** `:core` is implemented and its JUnit 4 unit tests (`:core:test`) pass. The `:app` module sources live in `app/src` (UI, capture service, playback and decoding cache, native library, rendering, SAF import/export, replay); `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` pass locally. The debug APK has been validated on an emulator for capture, playback and import; the signed release APK was verified locally (package `dev.spectralog`, version 1.0.0, APK Signature Scheme v2) and installed on an Android 15 / API 37 emulator, where live capture worked and `libspectralog_fft.so` loaded from the release APK. v1.0.0 is published (2026-12-24) as a signed release APK with `LICENSE` and `NOTICE`. The GitHub Actions "Test core" job (run 51494763460) and the release job on tag `v1.0.0` (run 51494959375) both succeeded; CI publishes no debug APK. Remaining unimplemented and unverified work is tracked in [TODO.md](TODO.md).
+> **Status:** `:core` is implemented and its JUnit 4 unit tests (`:core:test`) pass. The `:app` module sources live in `app/src` (UI, capture service, playback and decoding cache, native library, rendering, SAF import/export, replay); `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` pass locally. The debug APK has been validated on an emulator for capture, playback and import; the signed release APKs were verified locally (package `dev.spectralog`, version 1.1.0, versionCode 101000, APK Signature Scheme v2 and v3), and the x86_64 split was installed on an Android 15 / API 37 emulator, where launch and live monitoring worked. v1.1.0 is published (2026-12-24) as signed per-ABI release APKs with `LICENSE` and `NOTICE`. The GitHub Actions "Test core" job (run 51537247946) and the release job on tag `v1.1.0` (run 51537281622) both succeeded; CI publishes no debug APK. Remaining unimplemented and unverified work is tracked in [TODO.md](TODO.md).
 
 ## 1. Modules
 
@@ -163,7 +163,7 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 
 ## 4. App-layer structure (`:app`)
 
-> The following describes the app layer as implemented in `app/src` for v1.0.0. The app layer has a manifest, resources (English and 9 translated `values-*` string sets) and UI implementations; `:app:assembleDebug` passes, the debug APK has been validated on an emulator, and the signed release APK has been published as v1.0.0.
+> The following describes the app layer as implemented in `app/src` for v1.1.0. The app layer has a manifest, resources (English and 9 translated `values-*` string sets) and UI implementations; `:app:assembleDebug` passes, the debug APK has been validated on an emulator, and signed per-ABI release APKs have been published as v1.1.0.
 
 ### 4.1 Audio capture and foreground service
 
@@ -218,7 +218,7 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 ## 5. Testing and validation strategy
 
 - JVM side: `:core:test` covers window functions/analyzer calibration, 1/3-octave and Constant-Q band calibration (including non-uniform frame mapping, peaks and noise floor), display mapping, peaks, level statistics, filters, loudness metering, SPLG round-trip and corruption recovery, WAV/RF64 import/export, CSV output and the test-signal spectrum.
-- Device side: the debug APK has been validated on an emulator with microphone/test-signal capture, replay, WAV and compressed-audio import, loudness, record-only mode, the black-screen overlay, the performance benchmark and the overload warning (including an induced high-load case); the signed release APK was verified locally (v2 signature, SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`), installed on an Android 15 / API 37 emulator, and live capture worked with `libspectralog_fft.so` loaded from the release APK. `:app` currently has no automated tests. Verified build checks are `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease`; CI runs only `:core:test` and publishes no debug APK (GitHub Actions artifacts count is 0).
+- Device side: the debug APK has been validated on an emulator with microphone/test-signal capture, replay, WAV and compressed-audio import, loudness, record-only mode, the black-screen overlay, the performance benchmark and the overload warning (including an induced high-load case); the signed release APKs were independently verified locally (v2 and v3 signatures, SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`), and the x86_64 split was installed on an Android 15 / API 37 emulator, where launch and live monitoring worked. `:app` currently has no automated tests. Verified build checks are `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease`; CI runs only `:core:test` and publishes no debug APK (GitHub Actions artifacts count is 0).
 
 ## 6. Known limitations and open items
 

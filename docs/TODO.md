@@ -4,7 +4,7 @@ English | [简体中文](zh-CN/TODO.md)
 
 This is the explicit checklist of work that is **not yet implemented or not yet verified** for SpectraLog. Checked items are complete; unchecked items are not. Nothing here is a commitment to a specific feature or release.
 
-Current release: v1.0.0 (2026-12-24).
+Current release: v1.1.0 (2026-12-24).
 
 ## Verification and testing
 
