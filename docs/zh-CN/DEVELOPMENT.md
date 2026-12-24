@@ -40,6 +40,21 @@ sdk.dir=C\:\\Users\\you\\AppData\\Local\\Android\\Sdk
 
 未设置 `ANDROID_HOME` / `ANDROID_SDK_ROOT` 且没有 `local.properties` 时，Gradle 会报找不到 Android SDK。
 
+### Android CLI（可选）
+
+Google 的 `android` CLI 是 `adb` 的可选补充；Gradle 构建和 CI 都不依赖它。常用命令：
+
+```bash
+android layout --pretty                                  # 当前屏幕的 JSON UI 树
+android screen capture -o screen.png                     # 设备截图
+android analyze --analysis=optimization app/build/outputs/apk/debug/app-debug.apk
+android profiler leakcanary                              # 对可调试构建做泄漏检测
+android profiler heapdump                                # JVM 堆快照
+android docs search "AudioRecord"
+```
+
+`android analyze` 首次使用需要下载优化包；profiler 命令需要连接的设备，且可能仅支持特定 API 级别。对应的 agent 技能名为 `android-cli`。
+
 ## 2. 常用命令
 
 在仓库根目录执行（Windows 用 `gradlew.bat` 替代 `./gradlew`）：
@@ -187,7 +202,7 @@ base64 -w0 release.keystore > release.keystore.b64
 
 - 文档：`README.md`（默认英文，顶部含指向本中文版的链接）、`README.zh-CN.md`（简体中文）、`docs/ARCHITECTURE.md`、`docs/ALGORITHMS.md`、`docs/FORMAT.md`、`docs/DEVELOPMENT.md`（默认英文）、`docs/TODO.md`；中文版位于 `docs/zh-CN/`（`ARCHITECTURE.md`、`ALGORITHMS.md`、`FORMAT.md`、`DEVELOPMENT.md`、`TODO.md`）。
 - 应用层模块（已在 v1.0.0 中实现）：`AnalysisSession`（采集/回放工作线程，`onFrame` / `onWaveform` / `onLoudness` / `onStatus`，仅采集分支）、`CaptureService`、`MainActivity`、`SettingsActivity`、`FilesActivity`、`SpectrumView`、`ScopeView`、`Waterfall`（`WaterfallGlView` / `WaterfallCanvasView`，有界 12 级 × 512 行 × 512 列时间金字塔，时间跨度 5 s–1 h 可调）、`WaterfallOverlay`、`PreviewViews`、`AudioDecode`、`ReplayCache`、`Playback`、`AppPrefs`、`ColormapData`、`Palettes`、`Ui`、`UiLabels`、`fft/NativeFft`、`fft/PffftNative`；核心新增 `LoudnessMeter` 与 `SignalFilter`。详见 [ARCHITECTURE.md](ARCHITECTURE.md)。
-- 许可证：原项目代码采用 MIT + NO CLAUDE License（MITNC-1.0，`LICENSE`，版权 “nkh0472”，2026；SPDX 自定义标识符 `LicenseRef-MITNC-1.0`；source-available，非 OSI 开源许可）；第三方组件保留各自许可证并归入 `NOTICE`。新增第三方代码或依赖时，请同时更新 `NOTICE`，并把许可证原文放在对应目录（如 `vendor/pffft/LICENSE.txt`）。
+- 许可证：原项目代码采用 MIT + NO CLAUDE License（MITNC-1.0，`LICENSE`，版权 “nkh0472”，2026；SPDX 自定义标识符 `LicenseRef-MITNC-1.0`）；第三方组件保留各自许可证并归入 `NOTICE`。新增第三方代码或依赖时，请同时更新 `NOTICE`，并把许可证原文放在对应目录（如 `vendor/pffft/LICENSE.txt`）。
 - 色图：可用配色为 Viridis、Magma、Inferno、Plasma、Roseus、Roseus（reversed）、Grayscale；默认深色主题使用 Roseus，浅色主题使用 Roseus（reversed）。色图数据表位于 `app/src/main/kotlin/dev/spectralog/app/ColormapData.kt`，配色入口为 `Palettes`；第三方色图的许可（mpl-colormaps 为 CC0，Roseus 为 MIT，Copyright (c) 2021 Myungchul Keum）记录在 `NOTICE`，新增或替换色图数据时请同步维护。
 - 描述功能时请区分已实现的功能与 [TODO.md](TODO.md) 中列出的事项，不要把待办事项写成现有能力。
 

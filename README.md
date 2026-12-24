@@ -208,6 +208,6 @@ Remaining unimplemented and unverified items are tracked as an explicit checklis
 
 ## License
 
-Original project code is licensed under the **MIT + NO CLAUDE License (MITNC-1.0)**, SPDX identifier `LicenseRef-MITNC-1.0`, copyright nkh0472 (2026). It derives from MIT, granting MIT-style permissive rights to everyone except Anthropic, PBC and its affiliates, and expressly reserves text and data mining rights (including Article 4(3) of the EU DSM Directive); it is a source-available license and **not an OSI-approved open source license**. See [LICENSE](LICENSE) for the full terms.
+Original project code is licensed under the **MIT + NO CLAUDE License (MITNC-1.0)**, SPDX identifier `LicenseRef-MITNC-1.0`, copyright nkh0472 (2026). It derives from MIT, granting MIT-style permissive rights to everyone except Anthropic, PBC and its affiliates, and expressly reserves text and data mining rights (including Article 4(3) of the EU DSM Directive).
 
 Third-party components and data (PFFFT v1.3.2, sse2neon, JTransforms 3.1 and its dependencies, colormap data, etc.) remain under their respective licenses, unaffected by MITNC-1.0; see [NOTICE](NOTICE) for details. Viridis, Magma, Inferno and Plasma come from mpl-colormaps (CC0, Nathaniel J. Smith, Stefan van der Walt, with Eric Firing for Viridis); Roseus is MIT, Copyright (c) 2021 Myungchul Keum.

@@ -207,6 +207,6 @@ Windows 下请使用 `gradlew.bat`，或把示例中的 `./gradlew` 换成 `grad
 
 ## 许可证
 
-原始项目代码采用 **MIT + NO CLAUDE License (MITNC-1.0)**，SPDX 标识符 `LicenseRef-MITNC-1.0`，版权归 nkh0472（2026）。该许可源自 MIT，对除 Anthropic, PBC 及其关联方以外的任何人授予 MIT 风格的宽松权利，并明确保留文本与数据挖掘（含欧盟 DSM 指令第 4(3) 条）权利；它属于 source-available 许可，**不是 OSI 认可的开源许可证**。完整条款见 [LICENSE](LICENSE)。
+原始项目代码采用 **MIT + NO CLAUDE License (MITNC-1.0)**，SPDX 标识符 `LicenseRef-MITNC-1.0`，版权归 nkh0472（2026）。该许可源自 MIT，对除 Anthropic, PBC 及其关联方以外的任何人授予 MIT 风格的宽松权利，并明确保留文本与数据挖掘（含欧盟 DSM 指令第 4(3) 条）权利。
 
 第三方组件与数据（PFFFT v1.3.2、sse2neon、JTransforms 3.1 及其依赖、色图数据等）遵循各自的许可证，不受 MITNC-1.0 影响，详见 [NOTICE](NOTICE)。其中 Viridis、Magma、Inferno、Plasma 来自 mpl-colormaps（CC0，Nathaniel J. Smith、Stefan van der Walt，Viridis 另含 Eric Firing）；Roseus 为 MIT，Copyright (c) 2021 Myungchul Keum。

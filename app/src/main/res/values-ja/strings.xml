@@ -127,7 +127,7 @@
 
     <string name="about_title">SpectraLog について</string>
     <string name="about_button">バージョン情報とライセンス</string>
-    <string name="about_message">SpectraLog 1.0.0\n\nリアルタイムの音声スペクトルおよびウォーターフォール解析ツール。ウォーターフォール履歴は上限付きの 12 段階の時間ピラミッド（約 3 MiB）を使用するため、長時間キャプチャでもメモリが無限に増えません。\n\nライセンス: MIT + NO CLAUDE License (MITNC-1.0)、著作権 nkh0472。MITNC は source-available であり、OSI 承認のライセンスではありません。\n\nサードパーティ コンポーネント: PFFFT 1.3.2（BSD スタイル）、sse2neon（MIT）、JTransforms 3.1（BSD-2-Clause）、Apache Commons Math 3.5（Apache-2.0）、JLargeArrays 1.5（BSD-2-Clause）。JUnit はテスト専用です（EPL）。カラーマップのクレジット: Viridis、Magma、Inferno、Plasma は CC0（mpl-colormaps、Nathaniel J. Smith、Stefan van der Walt、Viridis は Eric Firing も担当）。Roseus は MIT、Copyright (c) 2021 Myungchul Keum。全文はソースリポジトリの LICENSE と NOTICE にあります。</string>
+    <string name="about_message">SpectraLog 1.0.0\n\nリアルタイムの音声スペクトルおよびウォーターフォール解析ツール。ウォーターフォール履歴は上限付きの 12 段階の時間ピラミッド（約 3 MiB）を使用するため、長時間キャプチャでもメモリが無限に増えません。\n\nライセンス: MIT + NO CLAUDE License (MITNC-1.0)、著作権 nkh0472。\n\nサードパーティ コンポーネント: PFFFT 1.3.2（BSD スタイル）、sse2neon（MIT）、JTransforms 3.1（BSD-2-Clause）、Apache Commons Math 3.5（Apache-2.0）、JLargeArrays 1.5（BSD-2-Clause）。JUnit はテスト専用です（EPL）。カラーマップのクレジット: Viridis、Magma、Inferno、Plasma は CC0（mpl-colormaps、Nathaniel J. Smith、Stefan van der Walt、Viridis は Eric Firing も担当）。Roseus は MIT、Copyright (c) 2021 Myungchul Keum。全文はソースリポジトリの LICENSE と NOTICE にあります。</string>
     <string name="action_black_screen">画面オフ</string>
     <string name="action_help">ヘルプ</string>
     <string name="footer_loudness_lufs">ラウドネス I %1$s · S %2$s · M %3$s LUFS</string>

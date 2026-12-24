@@ -2,11 +2,7 @@ SpectraLog
 Copyright (c) 2026 nkh0472
 
 This project is licensed under the MIT + NO CLAUDE License (MITNC-1.0,
-SPDX-License-Identifier: LicenseRef-MITNC-1.0; see the LICENSE file). MITNC-1.0
-is a source-available license derived from MIT: it grants MIT-style permissions
-to everyone except Anthropic, PBC and its affiliates, and includes an express
-opt-out from text and data mining (see Section 2 of LICENSE). It is not an
-OSI-approved open source license.
+SPDX-License-Identifier: LicenseRef-MITNC-1.0; see the LICENSE file).
 
 This project includes or depends on the third-party software listed below. Each
 component remains under its own license; the notices here are provided for

@@ -40,6 +40,21 @@ sdk.dir=C\:\\Users\\you\\AppData\\Local\\Android\\Sdk
 
 Without `ANDROID_HOME` / `ANDROID_SDK_ROOT` and with no `local.properties`, Gradle reports that the Android SDK cannot be found.
 
+### Android CLI (optional)
+
+Google's `android` CLI is an optional companion to `adb`; nothing in the Gradle build or CI depends on it. Useful commands:
+
+```bash
+android layout --pretty                                  # JSON UI tree of the current screen
+android screen capture -o screen.png                     # device screenshot
+android analyze --analysis=optimization app/build/outputs/apk/debug/app-debug.apk
+android profiler leakcanary                              # leak detection on a debuggable build
+android profiler heapdump                                # JVM heap snapshot
+android docs search "AudioRecord"
+```
+
+`android analyze` needs a downloaded optimization pack on first use; profiler commands require a connected device and may only support particular API levels. The matching agent skill is `android-cli`.
+
 ## 2. Common commands
 
 Run from the repository root (on Windows use `gradlew.bat` instead of `./gradlew`):
@@ -187,7 +202,7 @@ The debug APK has been validated on an emulator (microphone / test-signal captur
 
 - Documentation: `README.md` (English default; Chinese version `README.zh-CN.md`), `docs/ARCHITECTURE.md`, `docs/ALGORITHMS.md`, `docs/FORMAT.md`, `docs/DEVELOPMENT.md` (this document), `docs/TODO.md`; Chinese versions live under `docs/zh-CN/`.
 - App-layer modules (implemented in v1.0.0): `AnalysisSession` (capture/replay worker, `onFrame` / `onWaveform` / `onLoudness` / `onStatus`, record-only branch), `CaptureService`, `MainActivity`, `SettingsActivity`, `FilesActivity`, `SpectrumView`, `ScopeView`, `Waterfall` (`WaterfallGlView` / `WaterfallCanvasView`, bounded 12-level × 512-row × 512-column time pyramid, adjustable 5 s–1 h span), `WaterfallOverlay`, `PreviewViews`, `AudioDecode`, `ReplayCache`, `Playback`, `AppPrefs`, `ColormapData`, `Palettes`, `Ui`, `UiLabels`, `fft/NativeFft`, `fft/PffftNative`; core additions are `LoudnessMeter` and `SignalFilter`. See [ARCHITECTURE.md](ARCHITECTURE.md).
-- License: original project code uses the MIT + NO CLAUDE License (MITNC-1.0, `LICENSE`, copyright "nkh0472", 2026; SPDX custom identifier `LicenseRef-MITNC-1.0`; source-available, not an OSI open source license); third-party components keep their own licenses and are listed in `NOTICE`. When adding third-party code or dependencies, update `NOTICE` and place the license text in the corresponding directory (e.g. `vendor/pffft/LICENSE.txt`).
+- License: original project code uses the MIT + NO CLAUDE License (MITNC-1.0, `LICENSE`, copyright "nkh0472", 2026; SPDX custom identifier `LicenseRef-MITNC-1.0`); third-party components keep their own licenses and are listed in `NOTICE`. When adding third-party code or dependencies, update `NOTICE` and place the license text in the corresponding directory (e.g. `vendor/pffft/LICENSE.txt`).
 - Colormaps: available palettes are Viridis, Magma, Inferno, Plasma, Roseus, Roseus (reversed), Grayscale; the dark theme defaults to Roseus and the light theme to Roseus (reversed). Colormap tables live in `app/src/main/kotlin/dev/spectralog/app/ColormapData.kt`, and the palette entry point is `Palettes`; third-party colormap licenses (mpl-colormaps is CC0; Roseus is MIT, Copyright (c) 2021 Myungchul Keum) are recorded in `NOTICE` — keep them in sync when adding or replacing colormap data.
 - When describing features, distinguish implemented features from items listed in [TODO.md](TODO.md); do not present TODO items as existing capabilities.
 
