@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SpectraLog</string>
-    <string name="action_start">開始</string>
-    <string name="action_stop">停止</string>
+    <string name="action_start">開始錄製</string>
+    <string name="action_stop">停止錄製</string>
     <string name="action_settings">設定</string>
     <string name="action_files">檔案</string>
     <string name="action_done">完成</string>
@@ -13,14 +13,14 @@
     <string name="action_export">匯出</string>
     <string name="action_export_wav">匯出 WAV</string>
 
-    <string name="status_idle">閒置 — 按「開始」錄製</string>
+    <string name="status_idle">就緒 — 按「開始錄製」</string>
     <string name="status_starting">正在啟動…</string>
-    <string name="status_capturing">擷取中 · %1$s</string>
-    <string name="status_capturing_generic">擷取中</string>
+    <string name="status_capturing">錄製中 · %1$s</string>
+    <string name="status_capturing_generic">錄製中</string>
     <string name="status_replaying">正在分析錄製檔案</string>
     <string name="status_replay_done">分析完成</string>
     <string name="status_error">錯誤</string>
-    <string name="status_permission_required">擷取需要麥克風權限</string>
+    <string name="status_permission_required">即時音訊需要麥克風權限</string>
     <string name="status_source_fallback">%1$s 無法使用 — 改用預設麥克風</string>
     <string name="error_audio_start">音訊裝置未啟動</string>
     <string name="error_capture">擷取失敗：%1$s</string>
@@ -63,7 +63,7 @@
     <string name="pref_colormap">瀑布圖調色盤</string>
     <string name="pref_keep_screen_on">保持螢幕常亮</string>
     <string name="pref_codec">擷取編碼</string>
-    <string name="settings_restart_note">音訊、濾波、轉換與僅錄音模式的變更會在重新開始擷取後生效。返回分析介面時會自動重新開始進行中的擷取；顯示與手勢設定的變更立即生效。</string>
+    <string name="settings_restart_note">音訊、濾波、轉換與僅錄音模式的變更會在音訊服務重新啟動後生效；儲存擷取/統計選項在下次錄製時套用。返回分析介面會恢復監聽，同時保留進行中的錄製；顯示與手勢設定的變更立即生效。</string>
 
     <string name="source_default">預設</string>
     <string name="source_microphone">麥克風</string>
@@ -112,7 +112,7 @@
     <string name="time_hours">%1$.1f 小時</string>
 
     <string name="files_title">檔案</string>
-    <string name="files_empty">尚無擷取檔案。按「開始」錄製，或匯入 WAV/SPLG 檔案。</string>
+    <string name="files_empty">尚無擷取檔案。按「開始錄製」錄製，或匯入 WAV/SPLG 檔案。</string>
     <string name="files_delete_confirm">刪除 %1$s？</string>
     <string name="files_importing">正在匯入…</string>
     <string name="files_import_done">已匯入 %1$s</string>
@@ -127,13 +127,13 @@
 
     <string name="about_title">關於 SpectraLog</string>
     <string name="about_button">關於與授權</string>
-    <string name="about_message">SpectraLog 1.0.0\n\n即時音訊頻譜與瀑布圖分析儀。瀑布圖歷史採用有界的 12 級時間金字塔（約 3 MiB），因此長時間擷取不會讓記憶體無限成長。\n\n授權：MIT + NO CLAUDE License (MITNC-1.0)，版權歸 nkh0472。\n\n第三方元件：PFFFT 1.3.2（BSD 風格）、sse2neon（MIT）、JTransforms 3.1（BSD-2-Clause）、Apache Commons Math 3.5（Apache-2.0）、JLargeArrays 1.5（BSD-2-Clause）。JUnit 僅用於測試（EPL）。色圖致謝：Viridis、Magma、Inferno 與 Plasma 為 CC0（mpl-colormaps，作者 Nathaniel J. Smith、Stefan van der Walt，Viridis 另含 Eric Firing）；Roseus 為 MIT，Copyright (c) 2021 Myungchul Keum。完整文字見原始碼倉庫中的 LICENSE 與 NOTICE。</string>
+    <string name="about_message">SpectraLog %1$s\n\n即時音訊頻譜與瀑布圖分析儀。瀑布圖歷史採用有界的 12 級時間金字塔（約 3 MiB），因此長時間擷取不會讓記憶體無限成長。\n\n授權：MIT + NO CLAUDE License (MITNC-1.0)，版權歸 nkh0472。\n\n第三方元件：PFFFT 1.3.2（BSD 風格）、sse2neon（MIT）、JTransforms 3.1（BSD-2-Clause）、Apache Commons Math 3.5（Apache-2.0）、JLargeArrays 1.5（BSD-2-Clause）。JUnit 僅用於測試（EPL）。色圖致謝：Viridis、Magma、Inferno 與 Plasma 為 CC0（mpl-colormaps，作者 Nathaniel J. Smith、Stefan van der Walt，Viridis 另含 Eric Firing）；Roseus 為 MIT，Copyright (c) 2021 Myungchul Keum。完整文字見原始碼倉庫中的 LICENSE 與 NOTICE。</string>
     <string name="action_black_screen">黑畫面</string>
     <string name="action_help">說明</string>
     <string name="footer_loudness_lufs">響度 I %1$s · S %2$s · M %3$s LUFS</string>
     <string name="footer_loudness_rms">響度 I %1$s · S %2$s · M %3$s dBFS RMS</string>
     <string name="footer_loudness_none">響度 —</string>
-    <string name="record_only_note">僅錄音模式已開啟：為節省電量，頻譜、瀑布圖與示波器已隱藏。音訊與每秒一列的 CSV 統計仍會寫入。</string>
+    <string name="record_only_note">錄製時已開啟僅錄音模式：為節省電量，頻譜、瀑布圖與示波器已隱藏。只會寫入你已啟用的儲存選項（SPLG 擷取和/或 CSV 統計）。</string>
     <string name="pref_show_loudness">響度計（LUFS 或 RMS）</string>
     <string name="pref_loudness_method">響度演算法</string>
     <string name="pref_cache_files">快取的重播檔案數</string>
@@ -162,8 +162,8 @@
     <string name="help_waterfall_time">瀑布圖顯示多長的歷史時間（5 秒到 1 小時；不是視覺高度）。在瀑布圖上縱向捏合或使用此滑桿可變更時間跨度。歷史儲存在有界的 512 列時間金字塔中，較早的細節會被聚合，因此變更跨度無需重設。</string>
     <string name="help_colormap">瀑布圖的色彩映射。Roseus 與 Roseus（反轉）分別是淺色與深色的預設值；Viridis、Magma、Inferno 與 Plasma 是感知均勻的配色；灰階色彩中性。上方預覽顯示該映射。</string>
     <string name="help_keep_screen_on">應用程式可見時防止裝置休眠。錄製本身由前景服務繼續進行；關閉此項可降低螢幕耗電。</string>
-    <string name="help_record_only">略過頻譜、瀑布圖、示波器與逐幀 UI 更新，但仍寫入 SPLG 擷取檔案與每秒一列 CSV 統計。適合長時間、對電量敏感的錄製。</string>
-    <string name="help_codec">Raw 不做壓縮直接儲存 PCM16，速度最快。Deflate 無損儲存同樣的 PCM16，在訊號可壓縮時檔案更小；但它消耗 CPU，長時間錄製時需注意。</string>
+    <string name="help_record_only">錄製時略過頻譜、瀑布圖、示波器與逐幀 UI 更新，只寫入你啟用的儲存輸出（SPLG 擷取和/或 CSV 統計）。適合長時間、對電量敏感的錄製。按下錄製之前的即時監聽絕不會使用僅錄音模式。</string>
+    <string name="help_codec">Deflate 是預設選項：它無損儲存 PCM16，通常能大幅縮小檔案，但會消耗一些 CPU。Raw 以不壓縮方式儲存同樣的 PCM16，是速度最快的選項，在長時間擷取或較慢的裝置上可能很重要。</string>
     <string name="help_cache_files">解碼後的重播檔案（WAV、MP3、AAC 等）儲存在應用程式快取中，當來源的路徑、大小與修改時間相同時會被重用。保留 1 個檔案可最小化儲存佔用；較舊的項目會自動刪除。Android 的儲存空間設定可隨時清除快取。</string>
     <string name="loudness_lufs">LUFS（ITU-R BS.1770）</string>
     <string name="loudness_rms">RMS（未加權 dBFS）</string>
@@ -180,8 +180,19 @@
     <string name="benchmark_result_line">%1$s · %2$d ms：%3$.2f ms / %4$.2f ms 預算（%5$d%%）</string>
     <string name="benchmark_result_footer">在 %1$.0f kHz 下測得。超過 100%% 表示即時處理不穩定；請使用更長的間隔、較低的 FFT 大小、以 FFT 取代 Constant-Q，或使用僅錄音模式 + 離線分析。</string>
     <string name="benchmark_error">效能測試失敗：%1$s</string>
-    <string name="benchmark_stop_first">請先停止擷取或播放，再執行效能測試。</string>
+    <string name="benchmark_stop_first">請先停止錄製或播放，再執行效能測試。</string>
     <string name="section_performance">效能</string>
     <string name="pref_benchmark">效能基準測試</string>
-    <string name="help_benchmark" formatted="false">以合成音訊執行具代表性的高負載 FFT 與頻帶分析組態，並回報每次跳步的實測分析時間相對於時間預算的比例。超過 100% 表示即時擷取無法跟上；分析器中的警告會建議使用僅錄音模式與離線分析，或變更設定。請先停止擷取，測量才有意義。</string>
+    <string name="help_benchmark" formatted="false">以合成音訊執行具代表性的高負載 FFT 與頻帶分析組態，並回報每次跳步的實測分析時間相對於時間預算的比例。超過 100% 表示即時擷取無法跟上；分析器中的警告會建議使用僅錄音模式與離線分析，或變更設定。請先停止錄製，測量才有意義。</string>
+    <string name="action_stop_playback">停止播放</string>
+    <string name="status_listening">監聽中 · %1$s</string>
+    <string name="recording_outputs_disabled">錄製前請在設定中至少啟用一個儲存選項。</string>
+    <string name="pref_smooth_curve">平滑顯示曲線（僅視覺）</string>
+    <string name="pref_save_capture">儲存用於播放的 SPLG 擷取</string>
+    <string name="pref_save_stats">儲存 CSV 統計</string>
+    <string name="help_smooth_curve">在功率域對相鄰顯示欄取平均，讓曲線更易讀。它僅作用於顯示：峰值標記、檢視讀數與瀑布圖保持不平滑，也不會對音訊進行濾波。</string>
+    <string name="help_save_capture">錄製時寫入無損的 SPLG 音訊擷取，用於播放與後續分析。關閉後只保留統計。</string>
+    <string name="help_save_stats">錄製時約每秒寫入一列 CSV，包含 RMS、峰值、底噪與最強峰值。關閉後只保留音訊擷取。</string>
+    <string name="notification_listening">監聽中 — 未錄製</string>
+    <string name="notification_stop">停止</string>
 </resources>

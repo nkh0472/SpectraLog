@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SpectraLog</string>
-    <string name="action_start">開始</string>
-    <string name="action_stop">停止</string>
+    <string name="action_start">録音開始</string>
+    <string name="action_stop">録音停止</string>
     <string name="action_settings">設定</string>
     <string name="action_files">ファイル</string>
     <string name="action_done">完了</string>
@@ -13,14 +13,14 @@
     <string name="action_export">エクスポート</string>
     <string name="action_export_wav">WAV をエクスポート</string>
 
-    <string name="status_idle">待機中 —「開始」を押してください</string>
+    <string name="status_idle">準備完了 —「録音開始」を押してください</string>
     <string name="status_starting">開始中…</string>
-    <string name="status_capturing">キャプチャ中 · %1$s</string>
-    <string name="status_capturing_generic">キャプチャ中</string>
+    <string name="status_capturing">録音中 · %1$s</string>
+    <string name="status_capturing_generic">録音中</string>
     <string name="status_replaying">録音ファイルを解析中</string>
     <string name="status_replay_done">解析完了</string>
     <string name="status_error">エラー</string>
-    <string name="status_permission_required">キャプチャにはマイクの許可が必要です</string>
+    <string name="status_permission_required">ライブ音声にはマイクの許可が必要です</string>
     <string name="status_source_fallback">%1$s は使用できません — 既定のマイクを使用します</string>
     <string name="error_audio_start">オーディオデバイスが開始されませんでした</string>
     <string name="error_capture">キャプチャに失敗しました: %1$s</string>
@@ -63,7 +63,7 @@
     <string name="pref_colormap">ウォーターフォールの配色</string>
     <string name="pref_keep_screen_on">画面を常にオンにする</string>
     <string name="pref_codec">キャプチャのエンコード</string>
-    <string name="settings_restart_note">オーディオ、フィルター、変換、録音専用モードの変更はキャプチャを再開すると反映されます。アナライザーに戻ると、進行中のキャプチャは自動的に再開されます。表示とジェスチャーの変更はすぐに反映されます。</string>
+    <string name="settings_restart_note">オーディオ、フィルター、変換、録音専用モードの変更は音声サービスの再起動後に反映されます。キャプチャ/統計の保存オプションは次回の録音時に適用されます。アナライザーに戻ると、進行中の録音を維持したままモニターが再開されます。表示とジェスチャーの変更はすぐに反映されます。</string>
 
     <string name="source_default">既定</string>
     <string name="source_microphone">マイク</string>
@@ -112,7 +112,7 @@
     <string name="time_hours">%1$.1f 時間</string>
 
     <string name="files_title">ファイル</string>
-    <string name="files_empty">キャプチャはまだありません。「開始」で録音するか、WAV/SPLG ファイルをインポートしてください。</string>
+    <string name="files_empty">キャプチャはまだありません。「録音開始」で録音するか、WAV/SPLG ファイルをインポートしてください。</string>
     <string name="files_delete_confirm">%1$s を削除しますか？</string>
     <string name="files_importing">インポート中…</string>
     <string name="files_import_done">%1$s をインポートしました</string>
@@ -127,13 +127,13 @@
 
     <string name="about_title">SpectraLog について</string>
     <string name="about_button">バージョン情報とライセンス</string>
-    <string name="about_message">SpectraLog 1.0.0\n\nリアルタイムの音声スペクトルおよびウォーターフォール解析ツール。ウォーターフォール履歴は上限付きの 12 段階の時間ピラミッド（約 3 MiB）を使用するため、長時間キャプチャでもメモリが無限に増えません。\n\nライセンス: MIT + NO CLAUDE License (MITNC-1.0)、著作権 nkh0472。\n\nサードパーティ コンポーネント: PFFFT 1.3.2（BSD スタイル）、sse2neon（MIT）、JTransforms 3.1（BSD-2-Clause）、Apache Commons Math 3.5（Apache-2.0）、JLargeArrays 1.5（BSD-2-Clause）。JUnit はテスト専用です（EPL）。カラーマップのクレジット: Viridis、Magma、Inferno、Plasma は CC0（mpl-colormaps、Nathaniel J. Smith、Stefan van der Walt、Viridis は Eric Firing も担当）。Roseus は MIT、Copyright (c) 2021 Myungchul Keum。全文はソースリポジトリの LICENSE と NOTICE にあります。</string>
+    <string name="about_message">SpectraLog %1$s\n\nリアルタイムの音声スペクトルおよびウォーターフォール解析ツール。ウォーターフォール履歴は上限付きの 12 段階の時間ピラミッド（約 3 MiB）を使用するため、長時間キャプチャでもメモリが無限に増えません。\n\nライセンス: MIT + NO CLAUDE License (MITNC-1.0)、著作権 nkh0472。\n\nサードパーティ コンポーネント: PFFFT 1.3.2（BSD スタイル）、sse2neon（MIT）、JTransforms 3.1（BSD-2-Clause）、Apache Commons Math 3.5（Apache-2.0）、JLargeArrays 1.5（BSD-2-Clause）。JUnit はテスト専用です（EPL）。カラーマップのクレジット: Viridis、Magma、Inferno、Plasma は CC0（mpl-colormaps、Nathaniel J. Smith、Stefan van der Walt、Viridis は Eric Firing も担当）。Roseus は MIT、Copyright (c) 2021 Myungchul Keum。全文はソースリポジトリの LICENSE と NOTICE にあります。</string>
     <string name="action_black_screen">画面オフ</string>
     <string name="action_help">ヘルプ</string>
     <string name="footer_loudness_lufs">ラウドネス I %1$s · S %2$s · M %3$s LUFS</string>
     <string name="footer_loudness_rms">ラウドネス I %1$s · S %2$s · M %3$s dBFS RMS</string>
     <string name="footer_loudness_none">ラウドネス —</string>
-    <string name="record_only_note">録音専用モードが有効です。バッテリーを節約するため、スペクトル、ウォーターフォール、オシロスコープは非表示になります。音声と 1 秒ごとの CSV 統計 1 行は引き続き書き込まれます。</string>
+    <string name="record_only_note">録音中は録音専用モードが有効です。バッテリーを節約するため、スペクトル、ウォーターフォール、オシロスコープは非表示になります。有効にした保存オプション（SPLG キャプチャおよび/または CSV 統計）のみが書き込まれます。</string>
     <string name="pref_show_loudness">ラウドネスメーター（LUFS または RMS）</string>
     <string name="pref_loudness_method">ラウドネス方式</string>
     <string name="pref_cache_files">再生ファイルのキャッシュ数</string>
@@ -162,8 +162,8 @@
     <string name="help_waterfall_time">ウォーターフォールが表示する過去の時間範囲です（5 秒から 1 時間。表示の高さではありません）。ウォーターフォールを縦にピンチするか、このスライダーで時間幅を変更できます。履歴は上限付きの 512 行の時間ピラミッドに保持され、古い詳細は集約されるため、時間幅を変更してもリセットは不要です。</string>
     <string name="help_colormap">ウォーターフォールの配色です。Roseus と Roseus（反転）がそれぞれライトとダークの既定値です。Viridis、Magma、Inferno、Plasma は知覚的に均一な配色で、グレースケールは中立です。上部のプレビューにマッピングが表示されます。</string>
     <string name="help_keep_screen_on">アプリが表示されている間、デバイスがスリープするのを防ぎます。録音自体はフォアグラウンドサービスで継続します。画面の消費電力を減らすにはオフにしてください。</string>
-    <string name="help_record_only">スペクトル、ウォーターフォール、オシロスコープ、フレームごとの UI 更新をスキップしつつ、SPLG キャプチャと 1 秒ごとの CSV 統計 1 行は書き込みます。長時間でバッテリーを気にする録音に最適です。</string>
-    <string name="help_codec">Raw は圧縮せずに PCM16 を保存し、最も高速です。Deflate は同じ PCM16 を可逆圧縮して保存し、信号の圧縮率が高い場合にファイルを小さくします。ただし CPU を使用するため、長時間の録音では重要になります。</string>
+    <string name="help_record_only">録音中はスペクトル、ウォーターフォール、オシロスコープ、フレームごとの UI 更新をスキップし、有効にした保存出力（SPLG キャプチャおよび/または CSV 統計）のみを書き込みます。長時間でバッテリーを気にする録音に最適です。録音を押す前のライブモニタリングが録音専用になることはありません。</string>
+    <string name="help_codec">Deflate が既定です。PCM16 を可逆圧縮して保存し、通常はファイルを大幅に小さくしますが、CPU を多少使用します。Raw は同じ PCM16 を圧縮せずに保存する最速のオプションで、長時間のキャプチャや低速なデバイスでは重要になることがあります。</string>
     <string name="help_cache_files">デコードされた再生ファイル（WAV、MP3、AAC など）はアプリキャッシュに保存され、同じパス・サイズ・更新日時のソースでは再利用されます。保存容量を最小にするには 1 ファイルに設定してください。古いエントリは自動的に削除されます。Android のストレージ設定からいつでもキャッシュを消去できます。</string>
     <string name="loudness_lufs">LUFS（ITU-R BS.1770）</string>
     <string name="loudness_rms">RMS（重み付けなし dBFS）</string>
@@ -180,8 +180,19 @@
     <string name="benchmark_result_line">%1$s · %2$d ms：%3$.2f ms / %4$.2f ms 予算（%5$d%%）</string>
     <string name="benchmark_result_footer">%1$.0f kHz で測定。100%% を超える値はリアルタイムで不安定です。より長い間隔、低い FFT サイズ、Constant-Q の代わりに FFT、または録音専用モード + オフライン解析を使用してください。</string>
     <string name="benchmark_error">ベンチマークに失敗しました：%1$s</string>
-    <string name="benchmark_stop_first">ベンチマークを実行する前に、キャプチャまたは再生を停止してください。</string>
+    <string name="benchmark_stop_first">ベンチマークを実行する前に、録音または再生を停止してください。</string>
     <string name="section_performance">パフォーマンス</string>
     <string name="pref_benchmark">パフォーマンスベンチマーク</string>
-    <string name="help_benchmark" formatted="false">代表的な高負荷の FFT とバンド解析構成を合成音声で実行し、1 ホップあたりの実測解析時間とその時間予算に対する比率を報告します。100% を超えるとリアルタイムキャプチャが追従できません。アナライザーの警告では録音専用モードとオフライン解析、または設定の変更が提案されます。測定を意味のあるものにするため、先にキャプチャを停止してください。</string>
+    <string name="help_benchmark" formatted="false">代表的な高負荷の FFT とバンド解析構成を合成音声で実行し、1 ホップあたりの実測解析時間とその時間予算に対する比率を報告します。100% を超えるとリアルタイムキャプチャが追従できません。アナライザーの警告では録音専用モードとオフライン解析、または設定の変更が提案されます。測定を意味のあるものにするため、先に録音を停止してください。</string>
+    <string name="action_stop_playback">再生停止</string>
+    <string name="status_listening">モニター中 · %1$s</string>
+    <string name="recording_outputs_disabled">録音する前に、設定で保存オプションを少なくとも 1 つ有効にしてください。</string>
+    <string name="pref_smooth_curve">表示曲線を平滑化（表示のみ）</string>
+    <string name="pref_save_capture">再生用の SPLG キャプチャを保存</string>
+    <string name="pref_save_stats">CSV 統計を保存</string>
+    <string name="help_smooth_curve">隣接する表示列をパワー領域で平均し、トレースを読みやすくします。表示のみに作用し、ピークマーカー、インスペクト値、ウォーターフォールは平滑化されず、オーディオもフィルター処理されません。</string>
+    <string name="help_save_capture">録音時に、再生と後からの分析に使う可逆 SPLG 音声キャプチャを書き込みます。オフにすると統計のみが残ります。</string>
+    <string name="help_save_stats">録音時に約 1 秒ごとに 1 行の CSV を書き込み、RMS、ピーク、ノイズフロア、最強ピークを記録します。オフにすると音声キャプチャのみが残ります。</string>
+    <string name="notification_listening">モニター中 — 録音していません</string>
+    <string name="notification_stop">停止</string>
 </resources>

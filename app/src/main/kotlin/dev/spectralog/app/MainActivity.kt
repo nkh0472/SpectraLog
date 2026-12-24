@@ -71,6 +71,11 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     private var timeGestureActive = false
     private var pendingTimeSpanSeconds = 30f
     private var backCallback: Any? = null
+    private var recordingUi = false
+    private var pendingRecording = false
+    private var autoPermissionRequested = false
+    private var permissionRequestInFlight = false
+    private var resumeMonitorAfterReplay = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -417,16 +422,33 @@ class MainActivity : Activity(), AnalysisSession.Listener {
 
     private fun toggleRun() {
         when (AnalysisSession.state) {
-            AnalysisSession.State.CAPTURING -> stopEverything()
             AnalysisSession.State.REPLAYING -> {
                 AnalysisSession.stop()
                 updateRunState()
             }
-            else -> startCaptureWithPermission()
+            AnalysisSession.State.CAPTURING -> {
+                if (AnalysisSession.recording) {
+                    // Stop saving but keep the live monitor running in the same
+                    // foreground service.
+                    beginCapture(recording = false)
+                } else {
+                    startRecordingWithPermission()
+                }
+            }
+            else -> startRecordingWithPermission()
         }
     }
 
-    private fun startCaptureWithPermission() {
+    private fun startRecordingWithPermission() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingRecording = true
+            requestCapturePermissions()
+            return
+        }
+        beginCapture(recording = true)
+    }
+
+    private fun requestCapturePermissions() {
         val needed = ArrayList<String>()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             needed += Manifest.permission.RECORD_AUDIO
@@ -437,21 +459,27 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             needed += Manifest.permission.POST_NOTIFICATIONS
         }
         if (needed.isNotEmpty()) {
+            permissionRequestInFlight = true
             requestPermissions(needed.toTypedArray(), REQ_PERMISSIONS)
             return
         }
-        beginCapture()
+        val recording = pendingRecording
+        pendingRecording = false
+        beginCapture(recording)
     }
 
-    private fun beginCapture() {
+    private fun beginCapture(recording: Boolean) {
         if (AnalysisSession.state == AnalysisSession.State.REPLAYING) AnalysisSession.stop()
+        resumeMonitorAfterReplay = false
         resetRangeOnNextFrame = true
         lastLevel = null
         lastLoudness = null
         lastPerformance = null
         inspectDb = Float.NaN
+        recordingUi = recording
         waterfall.clear()
-        CaptureService.start(this)
+        applyConfig()
+        CaptureService.start(this, recording)
         statusText.text = getString(R.string.status_starting)
         updateRunState()
         updateFooter()
@@ -460,7 +488,10 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     private fun stopEverything() {
         AnalysisSession.stopCapture()
         stopService(Intent(this, CaptureService::class.java))
+        recordingUi = false
+        applyConfig()
         updateRunState()
+        updateFooter()
     }
 
     override fun onRequestPermissionsResult(
@@ -470,11 +501,18 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQ_PERMISSIONS) return
+        permissionRequestInFlight = false
         val audioIndex = permissions.indexOf(Manifest.permission.RECORD_AUDIO)
-        val granted = audioIndex >= 0 && grantResults.getOrElse(audioIndex) { PackageManager.PERMISSION_DENIED } ==
+        // When only the notification permission was requested, the audio
+        // permission is already granted; don't make notification access block
+        // live monitoring or recording.
+        val granted = audioIndex < 0 ||
+            grantResults.getOrElse(audioIndex) { PackageManager.PERMISSION_DENIED } ==
             PackageManager.PERMISSION_GRANTED
+        val recording = pendingRecording
+        pendingRecording = false
         if (granted) {
-            beginCapture()
+            beginCapture(recording)
         } else {
             Toast.makeText(this, R.string.status_permission_required, Toast.LENGTH_LONG).show()
             updateRunState()
@@ -493,6 +531,9 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         if (oldConfig != null && oldConfig.sampleRate != newConfig.sampleRate) {
             viewMap = viewMap.copy(maxHz = minOf(24000f, newConfig.sampleRate / 2f))
         }
+        val recording = AnalysisSession.state == AnalysisSession.State.CAPTURING &&
+            AnalysisSession.recording
+        recordingUi = recording
         applyConfig()
         if (oldConfig != null && oldConfig.requiresRestart(newConfig) &&
             AnalysisSession.state == AnalysisSession.State.CAPTURING
@@ -500,9 +541,21 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             AnalysisSession.stopCapture()
             resetRangeOnNextFrame = true
             waterfall.clear()
-            CaptureService.start(this)
+            CaptureService.start(this, recording)
         }
         appliedConfig = newConfig
+        // Live monitoring starts automatically whenever the analyzer is in the
+        // foreground. A permission prompt is shown once; recording is still
+        // explicit through the toolbar button.
+        if (AnalysisSession.state == AnalysisSession.State.IDLE && !permissionRequestInFlight) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                beginCapture(recording = false)
+            } else if (!autoPermissionRequested) {
+                autoPermissionRequested = true
+                pendingRecording = false
+                requestCapturePermissions()
+            }
+        }
         updateRunState()
         updateFooter()
         updatePerformanceWarning()
@@ -510,7 +563,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
 
     private fun applyConfig() {
         val limit = minOf(24000f, config.sampleRate / 2f)
-        val recordOnly = config.recordOnly
+        val recordOnly = config.recordOnly && recordingUi
         spectrum.visibility = if (recordOnly) View.GONE else View.VISIBLE
         divider.visibility = if (recordOnly) View.GONE else View.VISIBLE
         waterfallHolder.visibility = if (recordOnly) View.GONE else View.VISIBLE
@@ -519,6 +572,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         spectrum.showPeaks = config.showPeaks
         spectrum.maxPeaks = config.maxPeaks
         spectrum.showHarmonics = config.showHarmonics
+        spectrum.smoothCurve = config.smoothCurve
         scope.visibility = if (!recordOnly && config.showScope) View.VISIBLE else View.GONE
         if (recordOnly || !config.showScope) scope.clear()
         AnalysisSession.setWaveformEnabled(!recordOnly && config.showScope)
@@ -619,6 +673,15 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         super.onPause()
     }
 
+    override fun onStop() {
+        // Live monitoring is a foreground-only convenience. A recording is
+        // owned by the foreground service and keeps running in the background.
+        if (AnalysisSession.state == AnalysisSession.State.CAPTURING && !AnalysisSession.recording) {
+            stopEverything()
+        }
+        super.onStop()
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_FILES && resultCode == RESULT_OK) {
@@ -626,6 +689,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             val file = File(path)
             if (!file.exists()) return
             if (AnalysisSession.state == AnalysisSession.State.CAPTURING) stopEverything()
+            resumeMonitorAfterReplay = true
             resetRangeOnNextFrame = true
             waterfall.clear()
             AnalysisSession.playFile(this, file, config)
@@ -635,10 +699,16 @@ class MainActivity : Activity(), AnalysisSession.Listener {
 
     private fun updateRunState() {
         val capturing = AnalysisSession.state == AnalysisSession.State.CAPTURING
-        blackoutButton.visibility = if (capturing) View.VISIBLE else View.GONE
-        if (!capturing && blackoutActive) exitBlackout()
+        val recording = capturing && recordingUi
+        blackoutButton.visibility = if (recording) View.VISIBLE else View.GONE
+        if (!recording && blackoutActive) exitBlackout()
         startButton.text = when (AnalysisSession.state) {
-            AnalysisSession.State.CAPTURING, AnalysisSession.State.REPLAYING -> getString(R.string.action_stop)
+            AnalysisSession.State.REPLAYING -> getString(R.string.action_stop_playback)
+            AnalysisSession.State.CAPTURING -> if (recording) {
+                getString(R.string.action_stop)
+            } else {
+                getString(R.string.action_start)
+            }
             else -> getString(R.string.action_start)
         }
         updatePerformanceWarning()
@@ -665,11 +735,25 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     }
 
     override fun onStatus(state: AnalysisSession.State, message: String?) {
+        // Status callbacks are posted to the main queue, so a newer state may
+        // already be active when an older one is delivered.
+        val current = AnalysisSession.state
+        val wasRecording = recordingUi
+        recordingUi = current == AnalysisSession.State.CAPTURING && AnalysisSession.recording
         if (!AnalysisSession.isActive()) {
             lastLevel = null
             lastLoudness = null
             lastPerformance = null
             inspectDb = Float.NaN
+        }
+        if (wasRecording != recordingUi) applyConfig()
+        if (resumeMonitorAfterReplay && current != AnalysisSession.State.REPLAYING) {
+            resumeMonitorAfterReplay = false
+            if (current == AnalysisSession.State.IDLE &&
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            ) {
+                beginCapture(recording = false)
+            }
         }
         updateRunState()
         updateFooter()
@@ -724,7 +808,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         val show = perf != null &&
             perf.overloaded &&
             AnalysisSession.state == AnalysisSession.State.CAPTURING &&
-            !config.recordOnly
+            !(config.recordOnly && recordingUi)
         if (!show) {
             perfWarning.visibility = View.GONE
             return
@@ -783,7 +867,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             AnalysisSession.State.REPLAYING -> getString(R.string.status_replaying)
             else -> getString(R.string.status_idle)
         }
-        statusText.text = if (config.recordOnly) {
+        statusText.text = if (config.recordOnly && recordingUi) {
             "$message\n${getString(R.string.record_only_note)}"
         } else {
             val loudnessLine = if (config.showLoudness) loudnessLine(lastLoudness) else ""

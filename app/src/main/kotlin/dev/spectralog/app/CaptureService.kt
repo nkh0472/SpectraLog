@@ -38,7 +38,8 @@ class CaptureService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(1, buildNotification())
+        val recording = intent?.getBooleanExtra(EXTRA_RECORDING, false) ?: false
+        startForeground(1, buildNotification(recording))
         if (wakeLock == null) {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SpectraLog:capture").apply {
@@ -46,7 +47,7 @@ class CaptureService : Service() {
                 acquire()
             }
         }
-        AnalysisSession.startCapture(this, AppPrefs.load(this))
+        AnalysisSession.startCapture(this, AppPrefs.load(this), recording)
         return START_NOT_STICKY
     }
 
@@ -75,7 +76,7 @@ class CaptureService : Service() {
         }
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(recording: Boolean): Notification {
         val open = PendingIntent.getActivity(
             this,
             0,
@@ -91,14 +92,18 @@ class CaptureService : Service() {
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_spectrum)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.notification_capturing))
+            .setContentText(
+                getString(
+                    if (recording) R.string.notification_capturing else R.string.notification_listening,
+                ),
+            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
             .addAction(
                 Notification.Action.Builder(
                     Icon.createWithResource(this, R.drawable.ic_stat_spectrum),
-                    getString(R.string.action_stop),
+                    getString(R.string.notification_stop),
                     stop,
                 ).build(),
             )
@@ -111,10 +116,13 @@ class CaptureService : Service() {
     companion object {
         const val ACTION_START = "dev.spectralog.action.START"
         const val ACTION_STOP = "dev.spectralog.action.STOP"
+        const val EXTRA_RECORDING = "dev.spectralog.extra.RECORDING"
         const val CHANNEL_ID = "capture"
 
-        fun start(context: Context) {
-            val intent = Intent(context, CaptureService::class.java).setAction(ACTION_START)
+        fun start(context: Context, recording: Boolean = false) {
+            val intent = Intent(context, CaptureService::class.java)
+                .setAction(ACTION_START)
+                .putExtra(EXTRA_RECORDING, recording)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {

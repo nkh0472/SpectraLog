@@ -34,10 +34,13 @@ data class AnalysisConfig(
     val waterfallTimeSeconds: Int = 30,
     val colormap: Int = Colormap.ROSEUS,
     val showScope: Boolean = false,
-    val codec: SplgFormat.Codec = SplgFormat.Codec.PCM16_RAW,
+    val codec: SplgFormat.Codec = SplgFormat.Codec.PCM16_DEFLATE,
     val keepScreenOn: Boolean = true,
     val cacheFileLimit: Int = 1,
     val recordOnly: Boolean = false,
+    val saveCapture: Boolean = true,
+    val saveStats: Boolean = true,
+    val smoothCurve: Boolean = false,
 ) {
     /**
      * Audio/FFT/recording settings require a new worker. Display-only settings
@@ -132,6 +135,9 @@ object AppPrefs {
             keepScreenOn = p.getBoolean("keepScreenOn", defaults.keepScreenOn),
             cacheFileLimit = p.getInt("cacheFileLimit", defaults.cacheFileLimit),
             recordOnly = p.getBoolean("recordOnly", defaults.recordOnly),
+            saveCapture = p.getBoolean("saveCapture", defaults.saveCapture),
+            saveStats = p.getBoolean("saveStats", defaults.saveStats),
+            smoothCurve = p.getBoolean("smoothCurve", defaults.smoothCurve),
         ).let { cfg ->
             cfg.copy(
                 sampleRate = cfg.sampleRate.coerceIn(8000, 192000),
@@ -172,6 +178,12 @@ object AppPrefs {
             .putBoolean("keepScreenOn", cfg.keepScreenOn)
             .putInt("cacheFileLimit", cfg.cacheFileLimit)
             .putBoolean("recordOnly", cfg.recordOnly)
+            .putBoolean("saveCapture", cfg.saveCapture)
+            .putBoolean("saveStats", cfg.saveStats)
+            .putBoolean("smoothCurve", cfg.smoothCurve)
             .apply()
     }
+
+    /** True when a recording would produce at least one file. */
+    fun hasRecordingOutput(cfg: AnalysisConfig): Boolean = cfg.saveCapture || cfg.saveStats
 }

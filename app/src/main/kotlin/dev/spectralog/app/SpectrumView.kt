@@ -18,6 +18,7 @@ import dev.spectralog.core.dsp.SpectrumFrame
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.ln
+import kotlin.math.log10
 import kotlin.math.pow
 
 /**
@@ -35,6 +36,8 @@ class SpectrumView @JvmOverloads constructor(
     var showPeaks = true
     var maxPeaks = 6
     var showHarmonics = false
+    /** Display-only smoothing of the instantaneous trace; measurements stay raw. */
+    var smoothCurve = false
     var onMapChanged: ((DisplayMap) -> Unit)? = null
     var onInspect: ((Float, Float) -> Unit)? = null
 
@@ -46,6 +49,8 @@ class SpectrumView @JvmOverloads constructor(
 
     private var frame: SpectrumFrame? = null
     private var maxHold = FloatArray(0)
+    private var traceDb = FloatArray(0)
+    private var smoothDb = FloatArray(0)
     private var holdMap: DisplayMap? = null
     private var pixelStep = 2
     private var inspectFrequency = 1000f
@@ -225,14 +230,41 @@ class SpectrumView @JvmOverloads constructor(
         if (maxHold.size != cols) {
             maxHold = FloatArray(cols) { Float.NEGATIVE_INFINITY }
         }
+        if (traceDb.size != cols) {
+            traceDb = FloatArray(cols)
+            smoothDb = FloatArray(cols)
+        }
         for (i in 0 until cols) {
             val db = map.dbForColumn(f, i, cols)
-            val x = (i * pixelStep).toFloat()
-            val y = map.dbToY(db) * h
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            traceDb[i] = db
             if (maxHold[i] == Float.NEGATIVE_INFINITY || db > maxHold[i]) maxHold[i] = db
             val holdY = map.dbToY(maxHold[i]) * h
+            val x = (i * pixelStep).toFloat()
             if (i == 0) holdPath.moveTo(x, holdY) else holdPath.lineTo(x, holdY)
+        }
+        val shown = if (smoothCurve) {
+            // Smooth in power, not dB, so a single strong bin is not dragged
+            // down disproportionately; edges use the available neighbours.
+            for (i in 0 until cols) {
+                var sum = 0.0
+                var count = 0
+                for (k in -2..2) {
+                    val j = i + k
+                    if (j in 0 until cols) {
+                        sum += 10.0.pow(traceDb[j] / 10.0)
+                        count++
+                    }
+                }
+                smoothDb[i] = (10.0 * log10(sum / count.coerceAtLeast(1))).toFloat()
+            }
+            smoothDb
+        } else {
+            traceDb
+        }
+        for (i in 0 until cols) {
+            val x = (i * pixelStep).toFloat()
+            val y = map.dbToY(shown[i]) * h
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         canvas.drawPath(path, tracePaint)
         if (maxHoldEnabled) canvas.drawPath(holdPath, holdPaint)

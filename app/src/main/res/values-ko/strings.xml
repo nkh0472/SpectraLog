@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SpectraLog</string>
-    <string name="action_start">시작</string>
-    <string name="action_stop">중지</string>
+    <string name="action_start">녹음 시작</string>
+    <string name="action_stop">녹음 중지</string>
     <string name="action_settings">설정</string>
     <string name="action_files">파일</string>
     <string name="action_done">완료</string>
@@ -13,14 +13,14 @@
     <string name="action_export">내보내기</string>
     <string name="action_export_wav">WAV 내보내기</string>
 
-    <string name="status_idle">대기 중 — 시작을 누르세요</string>
+    <string name="status_idle">준비됨 — 녹음 시작을 누르세요</string>
     <string name="status_starting">시작 중…</string>
-    <string name="status_capturing">캡처 중 · %1$s</string>
-    <string name="status_capturing_generic">캡처 중</string>
+    <string name="status_capturing">녹음 중 · %1$s</string>
+    <string name="status_capturing_generic">녹음 중</string>
     <string name="status_replaying">녹음 파일 분석 중</string>
     <string name="status_replay_done">분석 완료</string>
     <string name="status_error">오류</string>
-    <string name="status_permission_required">캡처하려면 마이크 권한이 필요합니다</string>
+    <string name="status_permission_required">실시간 오디오에는 마이크 권한이 필요합니다</string>
     <string name="status_source_fallback">%1$s을(를) 사용할 수 없음 — 기본 마이크 사용</string>
     <string name="error_audio_start">오디오 장치가 시작되지 않았습니다</string>
     <string name="error_capture">캡처 실패: %1$s</string>
@@ -63,7 +63,7 @@
     <string name="pref_colormap">워터폴 팔레트</string>
     <string name="pref_keep_screen_on">화면 켜짐 유지</string>
     <string name="pref_codec">캡처 인코딩</string>
-    <string name="settings_restart_note">오디오, 필터, 변환 및 녹음 전용 모드 변경 사항은 캡처를 다시 시작하면 적용됩니다. 분석기로 돌아가면 진행 중인 캡처가 자동으로 다시 시작됩니다. 표시 및 제스처 변경 사항은 즉시 적용됩니다.</string>
+    <string name="settings_restart_note">오디오, 필터, 변환 및 녹음 전용 모드 변경 사항은 오디오 서비스가 다시 시작될 때 적용됩니다. 캡처/통계 저장 옵션은 다음 녹음에 적용됩니다. 분석기로 돌아가면 진행 중인 녹음을 유지하면서 모니터링이 복원됩니다. 표시 및 제스처 변경 사항은 즉시 적용됩니다.</string>
 
     <string name="source_default">기본값</string>
     <string name="source_microphone">마이크</string>
@@ -112,7 +112,7 @@
     <string name="time_hours">%1$.1f시간</string>
 
     <string name="files_title">파일</string>
-    <string name="files_empty">캡처가 아직 없습니다. 시작을 눌러 녹음하거나 WAV/SPLG 파일을 가져오세요.</string>
+    <string name="files_empty">캡처가 아직 없습니다. 녹음 시작을 눌러 녹음하거나 WAV/SPLG 파일을 가져오세요.</string>
     <string name="files_delete_confirm">%1$s을(를) 삭제할까요?</string>
     <string name="files_importing">가져오는 중…</string>
     <string name="files_import_done">%1$s을(를) 가져왔습니다</string>
@@ -127,13 +127,13 @@
 
     <string name="about_title">SpectraLog 정보</string>
     <string name="about_button">정보 및 라이선스</string>
-    <string name="about_message">SpectraLog 1.0.0\n\n실시간 오디오 스펙트럼 및 워터폴 분석기입니다. 워터폴 기록은 상한이 있는 12단계 시간 피라미드(약 3 MiB)를 사용하므로 장시간 캡처에서도 메모리가 무한히 늘어나지 않습니다.\n\n라이선스: MIT + NO CLAUDE License (MITNC-1.0), 저작권 nkh0472. \n\n타사 구성 요소: PFFFT 1.3.2(BSD 스타일), sse2neon(MIT), JTransforms 3.1(BSD-2-Clause), Apache Commons Math 3.5(Apache-2.0), JLargeArrays 1.5(BSD-2-Clause). JUnit은 테스트 전용(EPL)입니다. 색상표 크레딧: Viridis, Magma, Inferno, Plasma는 CC0(mpl-colormaps, Nathaniel J. Smith, Stefan van der Walt, Viridis는 Eric Firing 공동 제작)입니다. Roseus는 MIT, Copyright (c) 2021 Myungchul Keum입니다. 전체 텍스트는 소스 저장소의 LICENSE 및 NOTICE에 있습니다.</string>
+    <string name="about_message">SpectraLog %1$s\n\n실시간 오디오 스펙트럼 및 워터폴 분석기입니다. 워터폴 기록은 상한이 있는 12단계 시간 피라미드(약 3 MiB)를 사용하므로 장시간 캡처에서도 메모리가 무한히 늘어나지 않습니다.\n\n라이선스: MIT + NO CLAUDE License (MITNC-1.0), 저작권 nkh0472. \n\n타사 구성 요소: PFFFT 1.3.2(BSD 스타일), sse2neon(MIT), JTransforms 3.1(BSD-2-Clause), Apache Commons Math 3.5(Apache-2.0), JLargeArrays 1.5(BSD-2-Clause). JUnit은 테스트 전용(EPL)입니다. 색상표 크레딧: Viridis, Magma, Inferno, Plasma는 CC0(mpl-colormaps, Nathaniel J. Smith, Stefan van der Walt, Viridis는 Eric Firing 공동 제작)입니다. Roseus는 MIT, Copyright (c) 2021 Myungchul Keum입니다. 전체 텍스트는 소스 저장소의 LICENSE 및 NOTICE에 있습니다.</string>
     <string name="action_black_screen">화면 끄기</string>
     <string name="action_help">도움말</string>
     <string name="footer_loudness_lufs">라우드니스 I %1$s · S %2$s · M %3$s LUFS</string>
     <string name="footer_loudness_rms">라우드니스 I %1$s · S %2$s · M %3$s dBFS RMS</string>
     <string name="footer_loudness_none">라우드니스 —</string>
-    <string name="record_only_note">녹음 전용 모드가 켜져 있습니다. 배터리를 절약하기 위해 스펙트럼, 워터폴, 오실로스코프가 숨겨집니다. 오디오와 초당 한 줄의 CSV 통계는 계속 기록됩니다.</string>
+    <string name="record_only_note">녹음 중에는 녹음 전용 모드가 켜져 있습니다. 배터리를 절약하기 위해 스펙트럼, 워터폴, 오실로스코프가 숨겨집니다. 사용 설정한 저장 옵션(SPLG 캡처 및/또는 CSV 통계)만 기록됩니다.</string>
     <string name="pref_show_loudness">라우드니스 미터 (LUFS 또는 RMS)</string>
     <string name="pref_loudness_method">라우드니스 방식</string>
     <string name="pref_cache_files">재생 파일 캐시 개수</string>
@@ -162,8 +162,8 @@
     <string name="help_waterfall_time">워터폴에 표시할 과거 시간 범위입니다(5초~1시간, 표시 높이 아님). 워터폴에서 세로 방향 핀치나 이 슬라이더로 시간 범위를 변경할 수 있습니다. 기록은 상한이 있는 512행 시간 피라미드에 보관되고 오래된 세부 정보는 집계되므로 범위를 바꾸는 데 초기화가 필요 없습니다.</string>
     <string name="help_colormap">워터폴의 색상 매핑입니다. Roseus와 Roseus(반전)가 각각 라이트와 다크의 기본값이며, Viridis, Magma, Inferno, Plasma는 지각 균일 배색이고 그레이스케일은 중립입니다. 위의 미리보기가 매핑을 보여 줍니다.</string>
     <string name="help_keep_screen_on">앱이 화면에 표시되는 동안 기기가 잠들지 않게 합니다. 녹음 자체는 포그라운드 서비스에서 계속됩니다. 화면 전력을 줄이려면 끄세요.</string>
-    <string name="help_record_only">스펙트럼, 워터폴, 오실로스코프, 프레임별 UI 업데이트를 건너뛰면서 SPLG 캡처와 초당 한 줄의 CSV 통계는 계속 기록합니다. 길고 배터리가 중요한 녹음에 적합합니다.</string>
-    <string name="help_codec">Raw는 압축 없이 PCM16을 저장하여 가장 빠릅니다. Deflate는 동일한 PCM16을 무손실로 압축하여 신호가 잘 압축될 때 파일 크기를 줄이지만, CPU를 사용하므로 긴 녹음에서 중요합니다.</string>
+    <string name="help_record_only">녹음 중에는 스펙트럼, 워터폴, 오실로스코프, 프레임별 UI 업데이트를 건너뛰고 사용 설정한 저장 출력(SPLG 캡처 및/또는 CSV 통계)만 기록합니다. 길고 배터리가 중요한 녹음에 적합합니다. 녹음을 누르기 전의 실시간 모니터링은 절대 녹음 전용 모드가 되지 않습니다.</string>
+    <string name="help_codec">Deflate가 기본값입니다. PCM16을 무손실로 저장하며 보통 파일 크기를 크게 줄이지만 CPU를 조금 사용합니다. Raw는 같은 PCM16을 압축 없이 저장하는 가장 빠른 옵션으로, 긴 캡처나 느린 기기에서 중요할 수 있습니다.</string>
     <string name="help_cache_files">디코딩된 재생 파일(WAV, MP3, AAC 등)은 앱 캐시에 저장되며, 소스의 경로, 크기, 수정 시간이 같으면 재사용됩니다. 저장 공간을 최소화하려면 1개로 설정하세요. 오래된 항목은 자동으로 제거됩니다. Android의 저장 공간 설정에서 언제든 캐시를 지울 수 있습니다.</string>
     <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
     <string name="loudness_rms">RMS (비가중 dBFS)</string>
@@ -180,8 +180,19 @@
     <string name="benchmark_result_line">%1$s · %2$d ms: %3$.2f ms / %4$.2f ms 예산 (%5$d%%)</string>
     <string name="benchmark_result_footer">%1$.0f kHz에서 측정했습니다. 100%%를 넘는 값은 실시간으로 불안정합니다. 더 긴 간격, 더 낮은 FFT 크기, Constant-Q 대신 FFT, 또는 녹음 전용 모드 + 오프라인 분석을 사용하세요.</string>
     <string name="benchmark_error">벤치마크 실패: %1$s</string>
-    <string name="benchmark_stop_first">벤치마크를 실행하기 전에 캡처 또는 재생을 중지하세요.</string>
+    <string name="benchmark_stop_first">벤치마크를 실행하기 전에 녹음 또는 재생을 중지하세요.</string>
     <string name="section_performance">성능</string>
     <string name="pref_benchmark">성능 벤치마크</string>
-    <string name="help_benchmark" formatted="false">합성 오디오에서 대표적인 고부하 FFT 및 밴드 분석 구성을 실행하고, 홉당 측정된 분석 시간을 시간 예산과 비교해 보고합니다. 100%를 넘으면 실시간 캡처가 따라가지 못한다는 뜻입니다. 분석기의 경고는 녹음 전용 모드와 오프라인 분석 또는 설정 변경을 제안합니다. 측정이 의미 있으려면 먼저 캡처를 중지하세요.</string>
+    <string name="help_benchmark" formatted="false">합성 오디오에서 대표적인 고부하 FFT 및 밴드 분석 구성을 실행하고, 홉당 측정된 분석 시간을 시간 예산과 비교해 보고합니다. 100%를 넘으면 실시간 캡처가 따라가지 못한다는 뜻입니다. 분석기의 경고는 녹음 전용 모드와 오프라인 분석 또는 설정 변경을 제안합니다. 측정이 의미 있으려면 먼저 녹음을 중지하세요.</string>
+    <string name="action_stop_playback">재생 중지</string>
+    <string name="status_listening">모니터링 중 · %1$s</string>
+    <string name="recording_outputs_disabled">녹음하기 전에 설정에서 저장 옵션을 하나 이상 사용 설정하세요.</string>
+    <string name="pref_smooth_curve">표시 곡선 평활화(화면 표시만)</string>
+    <string name="pref_save_capture">재생용 SPLG 캡처 저장</string>
+    <string name="pref_save_stats">CSV 통계 저장</string>
+    <string name="help_smooth_curve">인접한 표시 열을 전력 영역에서 평균 내어 곡선을 읽기 쉽게 만듭니다. 표시에만 적용되며, 피크 마커, 검사 값, 워터폴은 평활화되지 않고 오디오도 필터링되지 않습니다.</string>
+    <string name="help_save_capture">녹음 시 재생과 추후 분석에 사용하는 무손실 SPLG 오디오 캡처를 기록합니다. 끄면 통계만 남습니다.</string>
+    <string name="help_save_stats">녹음 시 약 1초마다 RMS, 피크, 노이즈 플로어, 가장 강한 피크를 담은 CSV 행을 기록합니다. 끄면 오디오 캡처만 남습니다.</string>
+    <string name="notification_listening">모니터링 중 — 녹음 안 함</string>
+    <string name="notification_stop">중지</string>
 </resources>

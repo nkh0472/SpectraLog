@@ -77,9 +77,31 @@ data class DisplayMap(
                 }
                 return best
             }
-            // A narrow column can fall between two band centres; show the
-            // nearest band instead of leaving a hole in the trace/waterfall.
-            return frame.binsDb[frame.binForFrequency(xToFrequency((x0 + x1) / 2f))]
+            // A narrow column between two band centres is interpolated in
+            // screen-x space. Band analysers have one value per 1/3-octave or
+            // semitone band; repeating the nearest centre produced a staircase
+            // spectrum. Interpolating keeps a continuous polyline and is also
+            // correct for both linear and logarithmic frequency axes.
+            val midX = (x0 + x1) / 2f
+            val midF = xToFrequency(midX)
+            var lower = first - 1
+            var upper = first
+            if (lower < 0) {
+                lower = 0
+                upper = 1
+            }
+            if (upper >= freqs.size) {
+                lower = freqs.size - 2
+                upper = freqs.size - 1
+            }
+            val xLower = frequencyToX(freqs[lower])
+            val xUpper = frequencyToX(freqs[upper])
+            val t = if (xUpper > xLower) {
+                ((midX - xLower) / (xUpper - xLower)).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            return frame.binsDb[lower] + (frame.binsDb[upper] - frame.binsDb[lower]) * t
         }
         val scale = frame.fftSize.toFloat() / frame.sampleRate
         var b0 = floor(f0 * scale).toInt()

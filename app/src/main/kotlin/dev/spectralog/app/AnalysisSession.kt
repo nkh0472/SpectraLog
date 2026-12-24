@@ -72,6 +72,11 @@ object AnalysisSession {
     var state: State = State.IDLE
         private set
 
+    /** True while the current microphone worker is writing a recording. */
+    @Volatile
+    var recording: Boolean = false
+        private set
+
     @Volatile
     var statusMessage: String? = null
         private set
@@ -130,14 +135,15 @@ object AnalysisSession {
 
     /** Starts microphone (or test signal) capture on a worker thread. */
     @Synchronized
-    fun startCapture(context: Context, cfg: AnalysisConfig) {
+    fun startCapture(context: Context, cfg: AnalysisConfig, recording: Boolean = false) {
         stopWorker()
         resetPerformance()
         val cancel = AtomicBoolean(false)
         cancelFlag = cancel
         val app = context.applicationContext
+        this.recording = recording
         setState(State.CAPTURING, null)
-        val thread = Thread({ runCapture(app, cfg, cancel) }, "spectralog-capture")
+        val thread = Thread({ runCapture(app, cfg, cancel, recording) }, "spectralog-capture")
         worker = thread
         thread.start()
     }
@@ -170,6 +176,7 @@ object AnalysisSession {
     private fun stopWorker() {
         cancelFlag?.set(true)
         cancelFlag = null
+        recording = false
         pendingPerformance.set(null)
         val thread = worker
         worker = null
@@ -257,7 +264,12 @@ object AnalysisSession {
     }
 
     @SuppressLint("MissingPermission")
-    private fun runCapture(app: Context, cfg: AnalysisConfig, cancel: AtomicBoolean) {
+    private fun runCapture(
+        app: Context,
+        cfg: AnalysisConfig,
+        cancel: AtomicBoolean,
+        recording: Boolean,
+    ) {
         val rate = cfg.sampleRate
         val fftSize = cfg.fftSize
         val hop = (rate.toLong() * cfg.intervalMs / 1000L).toInt().coerceIn(64, fftSize)
@@ -267,13 +279,13 @@ object AnalysisSession {
         val floatBuf = FloatArray(hop)
         val level = LevelStats()
         val secondStats = LevelStats()
-        val recordOnly = cfg.recordOnly
+        // Record-only only applies while a recording is actually being saved;
+        // the automatic live monitor keeps rendering the spectrum.
+        val recordOnly = cfg.recordOnly && recording
+        val saveCapture = recording && cfg.saveCapture
+        val saveStats = recording && cfg.saveStats
         val loudness = if (recordOnly) null else LoudnessMeter(rate)
         var record: AudioRecord? = null
-        val dir = AppPrefs.capturesDir(app)
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val base = Imports.uniqueFile(dir, "capture-$stamp.splg")
-        val csvFile = File(base.parentFile, base.nameWithoutExtension + ".csv")
         var writer: SplgWriter? = null
         var csv: StatsCsvWriter? = null
         var lastCsvMs = 0L
@@ -285,6 +297,9 @@ object AnalysisSession {
         var perfEwmaNs = 0.0
         var perfWindowStartNs = 0L
         try {
+            if (recording && !saveCapture && !saveStats) {
+                throw IllegalStateException(app.getString(R.string.recording_outputs_disabled))
+            }
             val filter = cfg.filter.create(rate)
             val spectrumAnalyzer = if (cfg.analysisMode == AnalysisMode.FFT || recordOnly) {
                 createAnalyzer(cfg)
@@ -303,15 +318,29 @@ object AnalysisSession {
             } else {
                 AppPrefs.sourceLabel(app, cfg.source)
             }
-            setState(State.CAPTURING, app.getString(R.string.status_capturing, sourceName))
-            writer = SplgWriter(
-                file = base,
-                sampleRate = rate,
-                codec = cfg.codec,
-                blockFrames = 4096,
-            )
-            csv = StatsCsvWriter(csvFile)
-            startWallMs = System.currentTimeMillis()
+            val statusRes = if (recording) R.string.status_capturing else R.string.status_listening
+            setState(State.CAPTURING, app.getString(statusRes, sourceName))
+            if (saveCapture || saveStats) {
+                val dir = AppPrefs.capturesDir(app)
+                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                var stem = "capture-$stamp"
+                var suffix = 1
+                while (File(dir, "$stem.splg").exists() || File(dir, "$stem.csv").exists()) {
+                    stem = "capture-$stamp-${suffix++}"
+                }
+                if (saveCapture) {
+                    writer = SplgWriter(
+                        file = File(dir, "$stem.splg"),
+                        sampleRate = rate,
+                        codec = cfg.codec,
+                        blockFrames = 4096,
+                    )
+                }
+                if (saveStats) {
+                    csv = StatsCsvWriter(File(dir, "$stem.csv"))
+                    startWallMs = System.currentTimeMillis()
+                }
+            }
             val generator = if (cfg.useTestSignal) TestSignalGenerator(rate) else null
             if (generator == null) {
                 val array = openAudioRecord(app, cfg)
@@ -355,7 +384,7 @@ object AnalysisSession {
                 // The file keeps the unfiltered PCM. Filters shape only the
                 // analysis path (spectrum, waterfall, levels and CSV stats).
                 filter.process(floatBuf)
-                writer.writePcm16(shortBuf)
+                writer?.writePcm16(shortBuf)
                 secondStats.addNormalized(floatBuf)
                 level.addNormalized(floatBuf)
                 ringSamples += hop
@@ -363,12 +392,14 @@ object AnalysisSession {
                 if (recordOnly) {
                     // One spectrum per second keeps the CSV statistics honest while
                     // skipping the per-hop FFT, waterfall, scope and UI redraws.
-                    val now = SystemClock.elapsedRealtime()
-                    if (ringSamples >= fftSize && now - lastCsvMs >= 1000L) {
-                        lastCsvMs = now
-                        val frame = spectrumAnalyzer!!.analyze(ring, now)
-                        val sec = secondStats.takeSnapshot()
-                        writeCsvRow(csv, frame, sec, rate, startWallMs)
+                    if (saveStats) {
+                        val now = SystemClock.elapsedRealtime()
+                        if (ringSamples >= fftSize && now - lastCsvMs >= 1000L) {
+                            lastCsvMs = now
+                            val frame = spectrumAnalyzer!!.analyze(ring, now)
+                            val sec = secondStats.takeSnapshot()
+                            writeCsvRow(csv!!, frame, sec, rate, startWallMs)
+                        }
                     }
                     continue
                 }
@@ -383,10 +414,10 @@ object AnalysisSession {
                     val levelSnap = level.takeSnapshot()
                     val waveform = if (waveformEnabled) tailOf(ring) else null
                     publish(frame, levelSnap, waveform, loudness?.snapshot())
-                    if (now - lastCsvMs >= 1000L) {
+                    if (saveStats && now - lastCsvMs >= 1000L) {
                         lastCsvMs = now
                         val sec = secondStats.takeSnapshot()
-                        writeCsvRow(csv, frame, sec, rate, startWallMs)
+                        writeCsvRow(csv!!, frame, sec, rate, startWallMs)
                     }
                 }
                 val workEndNs = SystemClock.elapsedRealtimeNanos()
@@ -416,6 +447,7 @@ object AnalysisSession {
             runCatching { writer?.close() }
             runCatching { csv?.close() }
             if (!cancel.get() && state == State.CAPTURING) setState(State.IDLE, null)
+            if (worker === Thread.currentThread()) this.recording = false
         }
     }
 

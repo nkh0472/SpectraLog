@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SpectraLog</string>
-    <string name="action_start">Démarrer</string>
-    <string name="action_stop">Arrêter</string>
+    <string name="action_start">Démarrer l’enregistrement</string>
+    <string name="action_stop">Arrêter l’enregistrement</string>
     <string name="action_settings">Paramètres</string>
     <string name="action_files">Fichiers</string>
     <string name="action_done">Terminé</string>
@@ -13,14 +13,14 @@
     <string name="action_export">Exporter</string>
     <string name="action_export_wav">Exporter en WAV</string>
 
-    <string name="status_idle">Inactif — appuyez sur Démarrer</string>
+    <string name="status_idle">Prêt — appuyez sur Démarrer l’enregistrement</string>
     <string name="status_starting">Démarrage…</string>
-    <string name="status_capturing">Capture · %1$s</string>
-    <string name="status_capturing_generic">Capture</string>
+    <string name="status_capturing">Enregistrement · %1$s</string>
+    <string name="status_capturing_generic">Enregistrement</string>
     <string name="status_replaying">Analyse du fichier enregistré</string>
     <string name="status_replay_done">Analyse terminée</string>
     <string name="status_error">Erreur</string>
-    <string name="status_permission_required">L’autorisation du microphone est requise pour la capture</string>
+    <string name="status_permission_required">L’autorisation du microphone est requise pour l’audio en direct</string>
     <string name="status_source_fallback">%1$s indisponible — utilisation du microphone par défaut</string>
     <string name="error_audio_start">Le périphérique audio n’a pas démarré</string>
     <string name="error_capture">Échec de la capture : %1$s</string>
@@ -63,7 +63,7 @@
     <string name="pref_colormap">Palette du waterfall</string>
     <string name="pref_keep_screen_on">Garder l’écran allumé</string>
     <string name="pref_codec">Encodage de capture</string>
-    <string name="settings_restart_note">Les modifications audio, de filtre, de transformée et de mode enregistrement seul prennent effet au redémarrage de la capture. Le retour à l’analyseur redémarre automatiquement une capture active ; les modifications d’affichage et de gestes s’appliquent immédiatement.</string>
+    <string name="settings_restart_note">Les modifications audio, de filtre, de transformée et de mode enregistrement seul prennent effet au redémarrage du service audio ; les options de sauvegarde de capture/statistiques s’appliquent à l’enregistrement suivant. Le retour à l’analyseur rétablit la surveillance tout en conservant un enregistrement actif ; les modifications d’affichage et de gestes s’appliquent immédiatement.</string>
 
     <string name="source_default">Par défaut</string>
     <string name="source_microphone">Microphone</string>
@@ -112,7 +112,7 @@
     <string name="time_hours">%1$.1f h</string>
 
     <string name="files_title">Fichiers</string>
-    <string name="files_empty">Aucune capture pour l’instant. Appuyez sur Démarrer pour enregistrer ou importez un fichier WAV/SPLG.</string>
+    <string name="files_empty">Aucune capture pour l’instant. Appuyez sur Démarrer l’enregistrement pour enregistrer ou importez un fichier WAV/SPLG.</string>
     <string name="files_delete_confirm">Supprimer %1$s ?</string>
     <string name="files_importing">Importation…</string>
     <string name="files_import_done">%1$s importé</string>
@@ -127,13 +127,13 @@
 
     <string name="about_title">À propos de SpectraLog</string>
     <string name="about_button">À propos et licences</string>
-    <string name="about_message">SpectraLog 1.0.0\n\nAnalyseur en temps réel de spectre audio et de waterfall. L’historique du waterfall utilise une pyramide temporelle bornée à 12 niveaux (environ 3 MiB), de sorte que les longues captures ne font jamais croître la mémoire sans limite.\n\nLicence : MIT + NO CLAUDE License (MITNC-1.0), copyright nkh0472.\n\nComposants tiers : PFFFT 1.3.2 (style BSD), sse2neon (MIT), JTransforms 3.1 (BSD-2-Clause), Apache Commons Math 3.5 (Apache-2.0), JLargeArrays 1.5 (BSD-2-Clause). JUnit sert uniquement aux tests (EPL). Crédits des palettes : Viridis, Magma, Inferno et Plasma sont CC0 (mpl-colormaps, par Nathaniel J. Smith et Stefan van der Walt, avec Eric Firing pour Viridis) ; Roseus est MIT, Copyright (c) 2021 Myungchul Keum. Les textes complets se trouvent dans LICENSE et NOTICE du dépôt source.</string>
+    <string name="about_message">SpectraLog %1$s\n\nAnalyseur en temps réel de spectre audio et de waterfall. L’historique du waterfall utilise une pyramide temporelle bornée à 12 niveaux (environ 3 MiB), de sorte que les longues captures ne font jamais croître la mémoire sans limite.\n\nLicence : MIT + NO CLAUDE License (MITNC-1.0), copyright nkh0472.\n\nComposants tiers : PFFFT 1.3.2 (style BSD), sse2neon (MIT), JTransforms 3.1 (BSD-2-Clause), Apache Commons Math 3.5 (Apache-2.0), JLargeArrays 1.5 (BSD-2-Clause). JUnit sert uniquement aux tests (EPL). Crédits des palettes : Viridis, Magma, Inferno et Plasma sont CC0 (mpl-colormaps, par Nathaniel J. Smith et Stefan van der Walt, avec Eric Firing pour Viridis) ; Roseus est MIT, Copyright (c) 2021 Myungchul Keum. Les textes complets se trouvent dans LICENSE et NOTICE du dépôt source.</string>
     <string name="action_black_screen">Écran noir</string>
     <string name="action_help">Aide</string>
     <string name="footer_loudness_lufs">Sonie I %1$s · S %2$s · M %3$s LUFS</string>
     <string name="footer_loudness_rms">Sonie I %1$s · S %2$s · M %3$s dBFS RMS</string>
     <string name="footer_loudness_none">Sonie —</string>
-    <string name="record_only_note">Le mode enregistrement seul est activé : le spectre, le waterfall et l’oscilloscope sont masqués pour économiser la batterie. L’audio et une ligne de statistiques CSV par seconde sont toujours écrits.</string>
+    <string name="record_only_note">Le mode enregistrement seul est activé pendant l’enregistrement : le spectre, le waterfall et l’oscilloscope sont masqués pour économiser la batterie. Seules les options de sauvegarde que vous avez activées (capture SPLG et/ou statistiques CSV) sont écrites.</string>
     <string name="pref_show_loudness">Vumètre de sonie (LUFS ou RMS)</string>
     <string name="pref_loudness_method">Méthode de sonie</string>
     <string name="pref_cache_files">Fichiers de relecture en cache</string>
@@ -162,8 +162,8 @@
     <string name="help_waterfall_time">Combien de temps passé le waterfall affiche (5 s à 1 h ; pas la hauteur visuelle). Pincez verticalement sur le waterfall pour changer la plage temporelle, ou utilisez ce curseur. L’historique est conservé dans une pyramide temporelle bornée de 512 lignes et les détails anciens sont agrégés, donc changer la plage ne nécessite jamais de réinitialisation.</string>
     <string name="help_colormap">Mappage de couleurs du waterfall. Roseus et Roseus inversée sont les valeurs par défaut en thème clair et sombre ; Viridis, Magma, Inferno et Plasma sont perceptuellement uniformes ; le gris est neutre. L’aperçu ci-dessus montre le mappage.</string>
     <string name="help_keep_screen_on">Empêche l’appareil de s’endormir lorsque l’application est visible. L’enregistrement se poursuit dans un service de premier plan ; désactivez cette option pour réduire la consommation de l’écran.</string>
-    <string name="help_record_only">Ignore le spectre, le waterfall, l’oscilloscope et les mises à jour d’interface par trame tout en écrivant la capture SPLG et une ligne de statistiques CSV par seconde. Idéal pour les enregistrements longs et sobres en énergie.</string>
-    <string name="help_codec">Raw stocke le PCM16 sans compression et est le plus rapide. Deflate stocke le même PCM16 sans perte avec un fichier plus petit lorsque le signal se comprime bien ; il coûte du CPU, ce qui compte pour les captures longues.</string>
+    <string name="help_record_only">Ignore le spectre, le waterfall, l’oscilloscope et les mises à jour d’interface par trame pendant l’enregistrement, en n’écrivant que les sorties de sauvegarde que vous avez activées (capture SPLG et/ou statistiques CSV). Idéal pour les enregistrements longs et sobres en énergie. La surveillance en direct avant d’appuyer sur enregistrer n’est jamais en mode enregistrement seul.</string>
+    <string name="help_codec">Deflate est l’option par défaut : elle stocke le PCM16 sans perte et réduit généralement beaucoup la taille du fichier, au prix d’un peu de CPU. Raw stocke le même PCM16 sans compression et est l’option la plus rapide, ce qui peut compter pour les captures longues ou les appareils lents.</string>
     <string name="help_cache_files">Les fichiers de relecture décodés (WAV, MP3, AAC, etc.) résident dans le cache de l’application et sont réutilisés lorsqu’une source a le même chemin, la même taille et la même date de modification. Gardez un fichier pour minimiser le stockage ; les entrées plus anciennes sont supprimées automatiquement. Les paramètres de stockage d’Android peuvent vider le cache à tout moment.</string>
     <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
     <string name="loudness_rms">RMS (dBFS non pondéré)</string>
@@ -180,8 +180,19 @@
     <string name="benchmark_result_line">%1$s · %2$d ms : %3$.2f ms / %4$.2f ms de budget (%5$d%%)</string>
     <string name="benchmark_result_footer">Mesuré à %1$.0f kHz. Les valeurs supérieures à 100%% sont instables en temps réel ; utilisez un intervalle plus long, une taille FFT plus petite, la FFT à la place de Constant-Q, ou le mode enregistrement seul + analyse hors ligne.</string>
     <string name="benchmark_error">Échec du benchmark : %1$s</string>
-    <string name="benchmark_stop_first">Arrêtez la capture ou la lecture avant de lancer le benchmark.</string>
+    <string name="benchmark_stop_first">Arrêtez l’enregistrement ou la lecture avant de lancer le benchmark.</string>
     <string name="section_performance">Performances</string>
     <string name="pref_benchmark">Benchmark de performances</string>
-    <string name="help_benchmark" formatted="false">Exécute des configurations représentatives à forte charge d’analyse FFT et par bandes sur de l’audio synthétique et indique le temps d’analyse mesuré par pas par rapport à son budget de temps. Au-delà de 100 %, la capture en temps réel ne peut pas suivre ; l’avertissement de l’analyseur suggère le mode enregistrement seul et une analyse hors ligne, ou de modifier les réglages. Arrêtez d’abord la capture pour que la mesure soit pertinente.</string>
+    <string name="help_benchmark" formatted="false">Exécute des configurations représentatives à forte charge d’analyse FFT et par bandes sur de l’audio synthétique et indique le temps d’analyse mesuré par pas par rapport à son budget de temps. Au-delà de 100 %, la capture en temps réel ne peut pas suivre ; l’avertissement de l’analyseur suggère le mode enregistrement seul et une analyse hors ligne, ou de modifier les réglages. Arrêtez d’abord l’enregistrement pour que la mesure soit pertinente.</string>
+    <string name="action_stop_playback">Arrêter la lecture</string>
+    <string name="status_listening">Écoute · %1$s</string>
+    <string name="recording_outputs_disabled">Activez au moins une option de sauvegarde dans les Paramètres avant d’enregistrer.</string>
+    <string name="pref_smooth_curve">Lisser la courbe d’affichage (visuel uniquement)</string>
+    <string name="pref_save_capture">Enregistrer la capture SPLG pour la lecture</string>
+    <string name="pref_save_stats">Enregistrer les statistiques CSV</string>
+    <string name="help_smooth_curve">Moyenne les colonnes d’affichage voisines dans le domaine de puissance pour rendre la trace plus lisible. C’est uniquement visuel : les marqueurs de crête, les valeurs d’inspection et le waterfall ne sont pas lissés, et aucun audio n’est filtré.</string>
+    <string name="help_save_capture">Lors de l’enregistrement, écrit la capture audio SPLG sans perte utilisée pour la lecture et les analyses ultérieures. Désactivez-la pour ne conserver que les statistiques.</string>
+    <string name="help_save_stats">Lors de l’enregistrement, écrit une ligne CSV environ une fois par seconde avec RMS, crête, plancher de bruit et la crête la plus forte. Désactivez-la pour ne conserver que la capture audio.</string>
+    <string name="notification_listening">Écoute — pas d’enregistrement</string>
+    <string name="notification_stop">Arrêter</string>
 </resources>

@@ -21,6 +21,7 @@ import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
+import dev.spectralog.BuildConfig
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.WindowFunction
@@ -54,6 +55,7 @@ class SettingsActivity : Activity() {
         R.string.pref_filter to R.string.help_filter,
         R.string.pref_log_scale to R.string.help_log_scale,
         R.string.pref_max_hold to R.string.help_max_hold,
+        R.string.pref_smooth_curve to R.string.help_smooth_curve,
         R.string.pref_show_peaks to R.string.help_show_peaks,
         R.string.pref_show_harmonics to R.string.help_show_harmonics,
         R.string.pref_show_loudness to R.string.help_show_loudness,
@@ -64,6 +66,8 @@ class SettingsActivity : Activity() {
         R.string.pref_waterfall_time to R.string.help_waterfall_time,
         R.string.pref_colormap to R.string.help_colormap,
         R.string.pref_keep_screen_on to R.string.help_keep_screen_on,
+        R.string.pref_save_capture to R.string.help_save_capture,
+        R.string.pref_save_stats to R.string.help_save_stats,
         R.string.pref_record_only to R.string.help_record_only,
         R.string.pref_codec to R.string.help_codec,
         R.string.pref_cache_files to R.string.help_cache_files,
@@ -200,6 +204,9 @@ class SettingsActivity : Activity() {
         section(list, R.string.section_display)
         toggle(list, R.string.pref_log_scale, cfg.logScale) { v -> update { it.copy(logScale = v) } }
         toggle(list, R.string.pref_max_hold, cfg.maxHold) { v -> update { it.copy(maxHold = v) } }
+        toggle(list, R.string.pref_smooth_curve, cfg.smoothCurve) { v ->
+            update { it.copy(smoothCurve = v) }
+        }
         toggle(list, R.string.pref_show_peaks, cfg.showPeaks) { v -> update { it.copy(showPeaks = v) } }
         toggle(list, R.string.pref_show_harmonics, cfg.showHarmonics) { v ->
             update { it.copy(showHarmonics = v) }
@@ -251,6 +258,12 @@ class SettingsActivity : Activity() {
         }
 
         section(list, R.string.section_recording)
+        toggle(list, R.string.pref_save_capture, cfg.saveCapture) { v ->
+            update { it.copy(saveCapture = v) }
+        }
+        toggle(list, R.string.pref_save_stats, cfg.saveStats) { v ->
+            update { it.copy(saveStats = v) }
+        }
         toggle(list, R.string.pref_record_only, cfg.recordOnly) { v ->
             update { it.copy(recordOnly = v) }
         }
@@ -332,7 +345,7 @@ class SettingsActivity : Activity() {
             setOnClickListener {
                 AlertDialog.Builder(this@SettingsActivity)
                     .setTitle(R.string.about_title)
-                    .setMessage(R.string.about_message)
+                    .setMessage(getString(R.string.about_message, BuildConfig.VERSION_NAME))
                     .setPositiveButton(android.R.string.ok, null)
                     .show()
             }
