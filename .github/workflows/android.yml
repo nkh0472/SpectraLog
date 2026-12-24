@@ -7,13 +7,19 @@
 #
 # Tag v*:
 #   - requires repository secrets ANDROID_KEYSTORE_BASE64, KEYSTORE_PASSWORD,
-#     KEY_ALIAS, KEY_PASSWORD; the job fails fast and publishes nothing if any
-#     of them is missing, so an unsigned or debug-signed APK is never released
-#   - writes the decoded keystore to a temp file and exports the environment
+#     KEY_ALIAS, KEY_PASSWORD, ANDROID_HYBRID_BUNDLE_BASE64; the job fails fast
+#     and publishes nothing if any of them is missing, so an unsigned or
+#     debug-signed APK is never released
+#   - writes the decoded K0 keystore to a temp file and exports the environment
 #     variables expected by app/build.gradle.kts:
 #       SPECTRALOG_KEYSTORE, SPECTRALOG_KEYSTORE_PASSWORD,
 #       SPECTRALOG_KEY_ALIAS, SPECTRALOG_KEY_PASSWORD
-#   - ./gradlew :core:test :app:testDebugUnitTest :app:assembleRelease
+#   - decodes the hybrid signing bundle (v3.1 C1, hybrid classical C2, hybrid
+#     PQC1 and their K0-rooted lineages) into $RUNNER_TEMP and exports
+#     SPECTRALOG_HYBRID_BUNDLE_DIR
+#   - ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:signReleaseV31V32
+#     (the post-sign task keeps K0 for v2/v3 and API 24-32 and adds v3.1 for
+#     API 33+ and v3.2 hybrid for Android 17+)
 #   - publishes the APK together with LICENSE and NOTICE via
 #     softprops/action-gh-release (GITHUB_TOKEN)
 #
@@ -169,15 +175,16 @@ jobs:
       - name: Validate release signing secrets
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_HYBRID_BUNDLE_BASE64: ${{ secrets.ANDROID_HYBRID_BUNDLE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -u
           missing=0
-          for name in ANDROID_KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_HYBRID_BUNDLE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [ -z "${!name}" ]; then
-              echo "::error::Missing repository secret '$name'. Tag builds require all four signing secrets; refusing to build or publish an unsigned/debug-signed APK."
+              echo "::error::Missing repository secret '$name'. Tag builds require all five signing secrets; refusing to build or publish an unsigned/debug-signed APK."
               missing=1
             fi
           done
@@ -204,14 +211,32 @@ jobs:
             echo "SPECTRALOG_KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Test and assemble signed release APK
-        run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleRelease --stacktrace
+      - name: Materialize hybrid signing bundle (v3.1/v3.2)
+        env:
+          ANDROID_HYBRID_BUNDLE_BASE64: ${{ secrets.ANDROID_HYBRID_BUNDLE_BASE64 }}
+        run: |
+          set -euo pipefail
+          BUNDLE_ZIP="$RUNNER_TEMP/spectralog-hybrid-bundle.zip"
+          BUNDLE_DIR="$RUNNER_TEMP/spectralog-hybrid-bundle"
+          printf '%s' "$ANDROID_HYBRID_BUNDLE_BASE64" | base64 --decode > "$BUNDLE_ZIP"
+          if [ ! -s "$BUNDLE_ZIP" ]; then
+            echo "::error::ANDROID_HYBRID_BUNDLE_BASE64 did not decode to a non-empty zip."
+            exit 1
+          fi
+          rm -rf "$BUNDLE_DIR"
+          mkdir -p "$BUNDLE_DIR"
+          unzip -q "$BUNDLE_ZIP" -d "$BUNDLE_DIR"
+          test -s "$BUNDLE_DIR/hybrid-signing.properties"
+          echo "SPECTRALOG_HYBRID_BUNDLE_DIR=$BUNDLE_DIR" >> "$GITHUB_ENV"
+
+      - name: Test, lint and build v3.1/v3.2 signed release APK
+        run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:signReleaseV31V32 --stacktrace
 
       - name: Collect release APK
         run: |
           set -euo pipefail
           mkdir -p dist
-          APK="app/build/outputs/apk/release/app-release.apk"
+          APK="app/build/outputs/apk/release/app-release-v31-v32.apk"
           if [ ! -f "$APK" ]; then
             echo "::error::Missing release APK: $APK"
             exit 1
@@ -230,9 +255,9 @@ jobs:
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          if [ -z "$APKSIGNER" ]; then
-            echo "::error::apksigner was not found under $SDK_ROOT/build-tools"
+          APKSIGNER="$SDK_ROOT/build-tools/37.0.0/apksigner"
+          if [ ! -x "$APKSIGNER" ]; then
+            echo "::error::apksigner 37.0.0 was not found at $APKSIGNER"
             exit 1
           fi
           APK="dist/SpectraLog-${GITHUB_REF_NAME}.apk"
@@ -240,6 +265,14 @@ jobs:
           echo "$OUTPUT"
           echo "$OUTPUT" | grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true'
           echo "$OUTPUT" | grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true'
+          echo "$OUTPUT" | grep -q 'Verified using v3.1 scheme (APK Signature Scheme v3.1): true'
+          echo "$OUTPUT" | grep -q 'Verified using v3.2 scheme (APK Signature Scheme v3.2): true'
+          echo "$OUTPUT" | grep -q 'V3.2 Hybrid Classical Signer:'
+          echo "$OUTPUT" | grep -q 'V3.2 Hybrid PQC Signer:'
+          echo "$OUTPUT" | grep -q 'V3.1 Signer:'
+          # The original K0 certificate must remain the v2/v3 signer so existing
+          # installs keep their upgrade path.
+          echo "$OUTPUT" | grep -q 'certificate SHA-256 digest: c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0'
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -255,4 +288,4 @@ jobs:
 
       - name: Remove temporary keystore
         if: always()
-        run: rm -f "$RUNNER_TEMP/spectralog-release.keystore"
+        run: rm -rf "$RUNNER_TEMP/spectralog-release.keystore" "$RUNNER_TEMP/spectralog-hybrid-bundle" "$RUNNER_TEMP/spectralog-hybrid-bundle.zip"

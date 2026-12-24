@@ -220,14 +220,14 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 
 ### 4.6 构建配置
 
-- `app/build.gradle.kts`：`compileSdk 37`、`targetSdk 36`、`minSdk 26`、JVM target 17；debug 构建带 `applicationIdSuffix = ".debug"` 与 `versionNameSuffix = "-debug"`；release 开启 R8 压缩与资源收缩（`isMinifyEnabled = true`、`isShrinkResources = true`）。release 签名读取四个 `SPECTRALOG_KEYSTORE*` 环境变量或仓库根目录被忽略的 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`）；完全无签名配置时 release APK 未签名（不回退 debug 签名），配置不完整或无效会使构建失败。详情见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+- `app/build.gradle.kts`：`compileSdk 37`、`targetSdk 36`、`minSdk 26`、JVM target 17；debug 构建带 `applicationIdSuffix = ".debug"` 与 `versionNameSuffix = "-debug"`；release 开启 R8 压缩与资源收缩（`isMinifyEnabled = true`、`isShrinkResources = true`）。release 签名读取四个 `SPECTRALOG_KEYSTORE*` 环境变量或仓库根目录被忽略的 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`）；完全无签名配置时 release APK 未签名（不回退 debug 签名），配置不完整或无效会使构建失败。`:app:signReleaseV31V32` 使用 Build-Tools 37.0.0 的 `apksigner` 对 K0 输出追加 APK Signature Scheme v3.1（C1 lineage）与 v3.2（C2 + ML-DSA PQC1 混合 lineage）签名，写出 `app-release-v31-v32.apk`；它通过 `SPECTRALOG_HYBRID_BUNDLE_DIR` 或 `keystore.properties` 的 `hybridBundleDir` 指向混合密钥包。详情见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 - AGP 9.5.3、Gradle 9.9.4、Kotlin 2.4.21；`:app` 使用 AGP 内置 Kotlin，`:core` 使用 `kotlin.jvm` 插件。
 - 全局 Gradle 配置：`org.gradle.caching=true`、`org.gradle.configuration-cache=true`、`android.useAndroidX=true`、`android.nonTransitiveRClass=true`、`kotlin.code.style=official`。
 
 ## 5. 测试与验证策略
 
 - JVM 侧：`:core:test` 覆盖窗函数/分析仪校准、频谱功率/指数平均、1/3 倍频程与 Constant-Q 频带校准（含非均匀帧的映射、峰值与底噪）、显示映射、峰值、电平统计、滤波、响度计量与真峰值（含间采样峰值与多声道权重）、SPLG 往返与损坏恢复、WAV/RF64 导入导出、CSV 输出与测试信号频谱。
-- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、真峰值、频谱平均、仅记录模式、黑屏遮罩、性能基准与过载警告（包括人为高负载场景）；签名的 release APK 已在本地独立验证（v2 与 v3 签名，SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），其中的 v1.1.0 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1 universal release APK 已在本地验证，但未在模拟器上安装（没有设备连接），`armeabi-v7a` 的运行时行为也尚未验证。目前 `:app` 尚无自动化测试用例。已验证的构建检查为 `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`；CI 只运行 `:core:test`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
+- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、真峰值、频谱平均、仅记录模式、黑屏遮罩、性能基准与过载警告（包括人为高负载场景）；签名的 release APK 已在本地独立验证（v2 与 v3 签名，SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），其中的 v1.1.0 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1 universal release APK 已在本地验证，但未在模拟器上安装（没有设备连接），`armeabi-v7a` 的运行时行为也尚未验证。v3.1/v3.2 混合开发版 APK（从 K0 基线覆盖升级）已在本地经 `apksigner` 验证，并在 API 37 模拟器上启动成功。目前 `:app` 尚无自动化测试用例。已验证的构建检查为 `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32`；CI 只运行 `:core:test`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
 
 ## 6. 已知限制与未决事项
 
