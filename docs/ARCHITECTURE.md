@@ -207,7 +207,7 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 ### 4.4 Native FFT
 
 - Bundled **PFFFT v1.3.2** (`vendor/pffft`, see `NOTICE` and its `LICENSE.txt`), exposed through JNI with an interface equivalent to `FftEngine` (packed output layout in 2.3).
-- Build: CMake 4.4.5 / NDK 30.0.16248370, ABIs `arm64-v8a` and `x86_64` (`abiFilters` in `app/build.gradle.kts`), C++ static STL (`-DANDROID_STL=c++_static`), optimization flags: `-O3 -ffast-math` via `cppFlags` in `app/build.gradle.kts`, and the target also sets `-O3` in `app/src/main/cpp/CMakeLists.txt`.
+- Build: CMake 4.4.5 / NDK 30.0.16248370, ABIs `arm64-v8a`, `armeabi-v7a` and `x86_64` (`ndk.abiFilters` in `app/build.gradle.kts`, packaged into one universal APK), C++ static STL (`-DANDROID_STL=c++_static`), optimization flags: `-O3 -ffast-math` via `cppFlags` in `app/build.gradle.kts`, and the target also sets `-O3` in `app/src/main/cpp/CMakeLists.txt`.
 - Native sources are in `app/src/main/cpp/`: `CMakeLists.txt` builds the `spectralog_fft` shared library (`pffft_jni.c` + `vendor/pffft/src/pffft.c`, `pffft_common.c`), referenced by `externalNativeBuild.cmake` in `app/build.gradle.kts`; the Kotlin side is `fft/NativeFft` (implements `FftEngine`, `AutoCloseable`) and `fft/PffftNative`.
 - At runtime, if loading the native library fails or the engine size is unsupported, it falls back to `JTransformsFft`, keeping JVM tests and device behavior consistent.
 

@@ -16,7 +16,7 @@ For local developers and CI maintainers: toolchain requirements, common commands
 | JVM target | 17 (same for `:core` and `:app`) |
 | NDK | 30.0.16248370 (`ndkVersion` in `app/build.gradle.kts`) |
 | CMake | 4.4.5 (`externalNativeBuild.cmake.version` in `app/build.gradle.kts`) |
-| ABI | `arm64-v8a`, `x86_64` |
+| ABI | `arm64-v8a`, `armeabi-v7a`, `x86_64` |
 
 AGP 9.x requires JDK 17 or newer; if local `JAVA_HOME` points to an older JDK, the build fails at configuration time. CI and local JDK versions may differ, but both must be ≥ 17.
 
@@ -139,7 +139,7 @@ Behavior details:
 - Debug builds use `applicationIdSuffix = ".debug"` and `versionNameSuffix = "-debug"`. The debug-signed APK is for local development only, no debug APK is published, and a debug-signed APK cannot update in place to the release signature (uninstall it first, exporting capture files first if needed).
 - `versionName` and `versionCode` are derived from git tags at configuration time (`providers.exec` `git describe`, compatible with the configuration cache): an exact `vX.Y.Z` tag gives `versionName = X.Y.Z` and `versionCode = major*100000 + minor*1000 + patch*10`; commits after a tag get `<tag>-dev.<distance>+g<sha7>` and code `base + min(distance, 9)` (1–9 are reserved for untagged builds; the next patch tag adds 10); with no reachable tag the version is `0.0.0-dev` / `1`. CI checks out full history and tags (`fetch-depth: 0`). Use `-PspectralogVersionName=...` and `-PspectralogVersionCode=...` together to override both locally (for example in an exported tree without `.git`).
 - Release signing enables APK Signature Scheme v2 and v3.
-- `splits.abi` builds one APK per ABI (`arm64-v8a` and `x86_64`) for debug and release; outputs are `app-<abi>-debug.apk` and `app-<abi>-release.apk` (or `app-<abi>-release-unsigned.apk` without release signing). No universal APK is built. Do not also set `ndk.abiFilters`; AGP rejects that combination.
+- `ndk.abiFilters` in `defaultConfig` builds the native library for `arm64-v8a`, `armeabi-v7a` and `x86_64`, and each debug/release build produces one universal APK: `app-debug.apk` / `app-release.apk` (or `app-release-unsigned.apk` without release signing). No ABI splits are configured, so there are no per-ABI APK outputs. The `armeabi-v7a` build uses the NDK's default NEON target without VFPv4 runtime dispatch. Do not also configure `splits.abi`; it conflicts with `ndk.abiFilters`.
 
 Local release build with environment variables (PowerShell):
 
@@ -182,7 +182,7 @@ Triggers: push to any branch, push of `v*` tags, pull_request, workflow_dispatch
 | Job | Condition | Step summary | Output |
 | --- | --- | --- | --- |
 | `build` (display name **Test core**) | push (non-tag) / PR / manual | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → install `platforms/android-37.0`, `ndk/30.0.16248370`, `cmake/4.4.5` (with semicolon/slash separator fallback) → switch wrapper distribution source to official → `./gradlew :core:test --stacktrace` | No APK and no artifacts are built or uploaded (GitHub Actions artifacts count is 0) |
-| `release` (display name **Sign and publish release APK**) | `v*` tags only | same environment setup → validate 4 secrets (fail immediately with an `::error::` message, **no build, no publish**, if missing) → decode keystore to `$RUNNER_TEMP/spectralog-release.keystore` and write `SPECTRALOG_*` variables to `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → collect both `app-<abi>-release.apk` files into `dist/SpectraLog-<tag>-<abi>.apk` for `arm64-v8a` and `x86_64` and copy `LICENSE` and `NOTICE` into `dist/` → verify each APK with `apksigner verify --verbose --print-certs` and require the v2 and v3 scheme checks to be true → publish with `softprops/action-gh-release@v2` (`contents: write`, `GITHUB_TOKEN`; marked prerelease when the tag name contains `-`) → remove the temporary keystore | GitHub Release assets `SpectraLog-<tag>-arm64-v8a.apk`, `SpectraLog-<tag>-x86_64.apk`, `LICENSE`, `NOTICE` |
+| `release` (display name **Sign and publish release APK**) | `v*` tags only | same environment setup → validate 4 secrets (fail immediately with an `::error::` message, **no build, no publish**, if missing) → decode keystore to `$RUNNER_TEMP/spectralog-release.keystore` and write `SPECTRALOG_*` variables to `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → copy `app/build/outputs/apk/release/app-release.apk` to `dist/SpectraLog-<tag>.apk`, verify that it contains `lib/<abi>/libspectralog_fft.so` for `arm64-v8a`, `armeabi-v7a` and `x86_64`, and copy `LICENSE` and `NOTICE` into `dist/` → verify the APK with `apksigner verify --verbose --print-certs` and require the v2 and v3 scheme checks to be true → publish with `softprops/action-gh-release@v2` (`contents: write`, `GITHUB_TOKEN`; marked prerelease when the tag name contains `-`) → remove the temporary keystore | GitHub Release assets `SpectraLog-<tag>.apk`, `LICENSE`, `NOTICE` |
 
 Notes:
 
@@ -223,7 +223,7 @@ The debug APK has been validated on an emulator (microphone permission and autom
 │                                    ├──► SPLG writer (capture)          │
 │                                    └──► per-second stats CSV           │
 │  foreground service (screen-off capture) · SAF · GLES 2.0 / Canvas     │
-│  JNI ──► libpffft (arm64-v8a, x86_64)                                   │
+│  JNI ──► libpffft (arm64-v8a, armeabi-v7a, x86_64)                      │
 └─────────────────────────────────────────────────────────────────────────┘
                                   │ depends on
 ┌──────────────────────────── :core (pure JVM) ──────────────────────────┐

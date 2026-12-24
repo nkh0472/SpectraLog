@@ -47,7 +47,7 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 
 - Download the APK from [GitHub Releases](https://github.com/nkh0472/SpectraLog/releases). Only signed release APKs are published.
 - Requires **Android 8.0 or newer** (API 26).
-- Pick the ABI that matches your device: **`arm64-v8a`** for modern phones, **`x86_64`** for emulators. Release assets are split per ABI as `SpectraLog-<version>-arm64-v8a.apk` and `SpectraLog-<version>-x86_64.apk`; the legacy v1.0.0 APK contains both ABIs in a single file.
+- Download the universal APK `SpectraLog-<version>.apk`; it contains native code for **`arm64-v8a`** (modern phones), **`armeabi-v7a`** (older 32-bit ARM devices) and **`x86_64`** (emulators). Earlier releases (v1.1.0 and v1.2.0) were split per ABI; the legacy v1.0.0 APK contained `arm64-v8a` and `x86_64`.
 - Release APKs from v1.1.0 onward are signed with APK Signature Scheme v2 and v3 (v1.0.0 was signed with v2 only). If you have an old debug-signed build installed, uninstall it first (export any captures you want to keep before uninstalling), because it cannot be updated in place to the release signature.
 
 ## Quick start

@@ -16,7 +16,7 @@
 | JVM target | 17（`:core` 与 `:app` 一致） |
 | NDK | 30.0.16248370（`app/build.gradle.kts` 的 `ndkVersion`） |
 | CMake | 4.4.5（`app/build.gradle.kts` 的 `externalNativeBuild.cmake.version`） |
-| ABI | `arm64-v8a`、`x86_64` |
+| ABI | `arm64-v8a`、`armeabi-v7a`、`x86_64` |
 
 AGP 9.x 要求 JDK 17 或更高；如果本地 `JAVA_HOME` 指向旧 JDK，构建会在配置阶段失败。CI 与本地使用的 JDK 版本可以不同，但都应 ≥ 17。
 
@@ -139,7 +139,7 @@ android docs search "AudioRecord"
 - debug 构建的 `applicationIdSuffix` 为 `.debug`、`versionNameSuffix` 为 `-debug`。debug 签名的 APK 仅供本地开发，任何调试 APK 都不发布；debug 签名的 APK 无法直接覆盖升级到 release 签名（请先卸载，必要时先导出采集文件）。
 - `versionName` 与 `versionCode` 在配置阶段从 git tag 推导（通过 `providers.exec` 调用 `git describe`，兼容配置缓存）：精确匹配 `vX.Y.Z` tag 时 `versionName = X.Y.Z`、`versionCode = major*100000 + minor*1000 + patch*10`；tag 之后的提交为 `<tag>-dev.<distance>+g<sha7>`，版本码为 `base + min(distance, 9)`（1–9 预留给未打 tag 的构建，下一个补丁 tag 增加 10）；没有任何可达 tag 时为 `0.0.0-dev` / `1`。CI 会检出完整历史与 tag（`fetch-depth: 0`）。本地如需覆盖，同时传入 `-PspectralogVersionName=...` 与 `-PspectralogVersionCode=...`（例如在缺少 `.git` 的导出目录中）。
 - release 签名启用 APK Signature Scheme v2 与 v3。
-- `splits.abi` 为 debug 与 release 分别按 ABI（`arm64-v8a`、`x86_64`）生成单个 APK；产物为 `app-<abi>-debug.apk` 与 `app-<abi>-release.apk`（没有 release 签名配置时为 `app-<abi>-release-unsigned.apk`）。不生成 universal APK。不要再同时设置 `ndk.abiFilters`；AGP 会拒绝这种组合。
+- `defaultConfig` 中的 `ndk.abiFilters` 为 `arm64-v8a`、`armeabi-v7a` 与 `x86_64` 构建原生库，debug 与 release 各生成一个 universal APK：`app-debug.apk` / `app-release.apk`（没有 release 签名配置时为 `app-release-unsigned.apk`）。不再配置 ABI 拆分，因此没有按 ABI 拆分的 APK 产物。`armeabi-v7a` 构建使用 NDK 默认的 NEON 目标，不做 VFPv4 运行时 dispatch。不要再同时配置 `splits.abi`；它与 `ndk.abiFilters` 冲突。
 
 使用环境变量的本地 release 构建示例（PowerShell）：
 
@@ -182,7 +182,7 @@ base64 -w0 release.keystore > release.keystore.b64
 | Job | 条件 | 步骤概要 | 产物 |
 | --- | --- | --- | --- |
 | `build`（显示名称 **Test core**） | 非 tag 的 push / PR / 手动 | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → 安装 `platforms/android-37.0`、`ndk/30.0.16248370`、`cmake/4.4.5`（旧版工具自动回退分号/斜杠写法）→ 切换 wrapper 分发源为官方 → `./gradlew :core:test --stacktrace` | 不构建、不上传任何 APK 或 artifact（GitHub Actions artifacts 数量为 0） |
-| `release`（显示名称 **Sign and publish release APK**） | 仅 `v*` 标签 | 同上环境准备 → 校验 4 个 secret（缺失即失败并输出 `::error::` 说明，**不构建、不发布**）→ 解码 keystore 到 `$RUNNER_TEMP/spectralog-release.keystore` 并把 `SPECTRALOG_*` 变量写入 `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → 把 `arm64-v8a` 与 `x86_64` 的 `app-<abi>-release.apk` 收集为 `dist/SpectraLog-<tag>-<abi>.apk`，并把 `LICENSE` 与 `NOTICE` 复制到 `dist/` → 用 `apksigner verify --verbose --print-certs` 验证每个 APK 的签名，要求 v2 与 v3 校验结果均为 true → `softprops/action-gh-release@v2` 发布（`contents: write`，`GITHUB_TOKEN`；标签名含 `-` 时标为 prerelease）→ 删除临时 keystore | GitHub Release 附件 `SpectraLog-<tag>-arm64-v8a.apk`、`SpectraLog-<tag>-x86_64.apk`、`LICENSE`、`NOTICE` |
+| `release`（显示名称 **Sign and publish release APK**） | 仅 `v*` 标签 | 同上环境准备 → 校验 4 个 secret（缺失即失败并输出 `::error::` 说明，**不构建、不发布**）→ 解码 keystore 到 `$RUNNER_TEMP/spectralog-release.keystore` 并把 `SPECTRALOG_*` 变量写入 `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → 把 `app/build/outputs/apk/release/app-release.apk` 复制为 `dist/SpectraLog-<tag>.apk`，确认其中包含 `arm64-v8a`、`armeabi-v7a` 与 `x86_64` 的 `lib/<abi>/libspectralog_fft.so`，并把 `LICENSE` 与 `NOTICE` 复制到 `dist/` → 用 `apksigner verify --verbose --print-certs` 验证 APK 的签名，要求 v2 与 v3 校验结果均为 true → `softprops/action-gh-release@v2` 发布（`contents: write`，`GITHUB_TOKEN`；标签名含 `-` 时标为 prerelease）→ 删除临时 keystore | GitHub Release 附件 `SpectraLog-<tag>.apk`、`LICENSE`、`NOTICE` |
 
 注意：
 
@@ -223,7 +223,7 @@ base64 -w0 release.keystore > release.keystore.b64
 │                                  ├──► SPLG 写入 (捕获)                  │
 │                                  └──► 每秒统计 CSV                     │
 │  前台服务（熄屏采集） · SAF 导入导出 · OpenGL ES 2.0 / Canvas 渲染     │
-│  JNI ──► libpffft (arm64-v8a, x86_64)                                   │
+│  JNI ──► libpffft (arm64-v8a, armeabi-v7a, x86_64)                      │
 └─────────────────────────────────────────────────────────────────────────┘
                                   │ 依赖
 ┌──────────────────────────── :core (纯 JVM) ────────────────────────────┐

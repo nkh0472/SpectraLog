@@ -207,7 +207,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 ### 4.4 原生 FFT
 
 - 内置 **PFFFT v1.3.2**（`vendor/pffft`，见 `NOTICE` 与其 `LICENSE.txt`），通过 JNI 暴露与 `FftEngine` 等价的接口（打包输出布局见 2.3）。
-- 构建：CMake 4.4.5 / NDK 30.0.16248370，ABI 为 `arm64-v8a` 与 `x86_64`（`app/build.gradle.kts` 的 `abiFilters`），C++ 静态 STL（`-DANDROID_STL=c++_static`），优化参数：`app/build.gradle.kts` 的 `cppFlags` 传入 `-O3 -ffast-math`，`app/src/main/cpp/CMakeLists.txt` 亦对目标设置 `-O3`。
+- 构建：CMake 4.4.5 / NDK 30.0.16248370，ABI 为 `arm64-v8a`、`armeabi-v7a` 与 `x86_64`（`app/build.gradle.kts` 的 `ndk.abiFilters`，打包为单个 universal APK），C++ 静态 STL（`-DANDROID_STL=c++_static`），优化参数：`app/build.gradle.kts` 的 `cppFlags` 传入 `-O3 -ffast-math`，`app/src/main/cpp/CMakeLists.txt` 亦对目标设置 `-O3`。
 - 原生库源码位于 `app/src/main/cpp/`：`CMakeLists.txt` 构建 `spectralog_fft` 共享库（`pffft_jni.c` + `vendor/pffft/src/pffft.c`、`pffft_common.c`），由 `app/build.gradle.kts` 中的 `externalNativeBuild.cmake` 指向；Kotlin 侧为 `fft/NativeFft`（实现 `FftEngine`、`AutoCloseable`）与 `fft/PffftNative`。
 - 运行时若原生库加载失败或引擎尺寸不支持，回退到 `JTransformsFft`，保证 JVM 测试与设备行为一致。
 

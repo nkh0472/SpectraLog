@@ -47,7 +47,7 @@ SpectraLog 是一款面向 Android 的实时麦克风频谱与瀑布图分析仪
 
 - 从 [GitHub Releases](https://github.com/nkh0472/SpectraLog/releases) 下载 APK。仅发布已签名的 release APK。
 - 需要 **Android 8.0 或更高版本**（API 26）。
-- 按设备选择 ABI：现代手机选 **`arm64-v8a`**，模拟器选 **`x86_64`**。发布文件按 ABI 拆分，命名为 `SpectraLog-<version>-arm64-v8a.apk` 与 `SpectraLog-<version>-x86_64.apk`；旧的 v1.0.0 APK 在单个文件中同时包含两种 ABI。
+- 下载 universal APK `SpectraLog-<version>.apk`，其中包含 **`arm64-v8a`**（现代手机）、**`armeabi-v7a`**（较旧的 32 位 ARM 设备）与 **`x86_64`**（模拟器）的原生代码。v1.1.0 与 v1.2.0 曾按 ABI 拆分发布；旧的 v1.0.0 APK 在单个文件中包含 `arm64-v8a` 与 `x86_64`。
 - 从 v1.1.0 起，release APK 同时使用 APK Signature Scheme v2 与 v3 签名（v1.0.0 仅使用 v2）。如果此前安装过 debug 签名的构建版本，请先卸载（卸载前先导出需要保留的采集文件），因为它无法原地升级到 release 签名。
 
 ## 快速开始
