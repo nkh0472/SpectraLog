@@ -2,8 +2,8 @@
 #
 # Push / pull request:
 #   - JDK 21, Android SDK platform 37, NDK 30.0.16248370, CMake 4.4.5
-#   - ./gradlew :core:test :app:assembleDebug
-#   - debug APK uploaded as a workflow artifact (never published as a release)
+#   - ./gradlew :core:test
+#   - no debug APK is built or uploaded
 #
 # Tag v*:
 #   - requires repository secrets ANDROID_KEYSTORE_BASE64, KEYSTORE_PASSWORD,
@@ -48,7 +48,7 @@ env:
 
 jobs:
   build:
-    name: Test core and assemble debug APK
+    name: Test core
     # Tag pushes are handled by the release job only.
     if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
@@ -100,16 +100,8 @@ jobs:
           grep '^distributionUrl=' gradle/wrapper/gradle-wrapper.properties
           chmod +x ./gradlew
 
-      - name: Test :core and assemble debug APK
-        run: ./gradlew :core:test :app:assembleDebug --stacktrace
-
-      - name: Upload debug APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: SpectralLog-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: warn
-          retention-days: 7
+      - name: Test :core
+        run: ./gradlew :core:test --stacktrace
 
   release:
     name: Sign and publish release APK
@@ -216,6 +208,17 @@ jobs:
           cp "$APK" "dist/SpectraLog-${GITHUB_REF_NAME}.apk"
           cp LICENSE NOTICE dist/
           ls -l dist
+
+      - name: Verify release APK signature
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner was not found under $SDK_ROOT/build-tools"
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "dist/SpectraLog-${GITHUB_REF_NAME}.apk"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

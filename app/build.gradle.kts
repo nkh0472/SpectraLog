@@ -1,11 +1,46 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.StringReader
+import java.util.Properties
+import org.gradle.api.GradleException
 
 plugins {
     alias(libs.plugins.android.application)
 }
 
-val releaseKeystore = System.getenv("SPECTRALOG_KEYSTORE")
-val hasReleaseKeystore = !releaseKeystore.isNullOrBlank() && file(releaseKeystore).exists()
+// Release signing comes from environment variables (used by GitHub Actions)
+// or from an ignored keystore.properties in the repository root (local builds).
+// The properties file uses storeFile/storePassword/keyAlias/keyPassword.
+val signingProperties = providers.fileContents(
+    rootProject.layout.projectDirectory.file("keystore.properties"),
+).asText.orNull?.takeIf { it.isNotBlank() }?.let { text ->
+    Properties().apply { load(StringReader(text)) }
+}
+
+fun signingValue(envName: String, propertyName: String): String? =
+    providers.environmentVariable(envName).orNull?.takeIf { it.isNotBlank() }
+        ?: signingProperties?.getProperty(propertyName)?.takeIf { it.isNotBlank() }
+
+val releaseKeystorePath = signingValue("SPECTRALOG_KEYSTORE", "storeFile")
+val releaseKeystorePassword = signingValue("SPECTRALOG_KEYSTORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingValue("SPECTRALOG_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingValue("SPECTRALOG_KEY_PASSWORD", "keyPassword")
+val releaseKeystoreFile = releaseKeystorePath?.let { rootProject.file(it) }
+val hasReleaseSigning = releaseKeystoreFile?.isFile == true &&
+    releaseKeystorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+val releaseSigningRequested = releaseKeystorePath != null ||
+    releaseKeystorePassword != null ||
+    releaseKeyAlias != null ||
+    releaseKeyPassword != null
+
+if (releaseSigningRequested && !hasReleaseSigning) {
+    throw GradleException(
+        "Incomplete release signing configuration: provide all four SPECTRALOG_* " +
+            "environment variables or a keystore.properties file with storeFile, " +
+            "storePassword, keyAlias and keyPassword, and make sure storeFile exists.",
+    )
+}
 
 android {
     namespace = "dev.spectralog"
@@ -30,12 +65,12 @@ android {
     }
 
     signingConfigs {
-        if (hasReleaseKeystore) {
+        if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(releaseKeystore!!)
-                storePassword = System.getenv("SPECTRALOG_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("SPECTRALOG_KEY_ALIAS")
-                keyPassword = System.getenv("SPECTRALOG_KEY_PASSWORD")
+                storeFile = releaseKeystoreFile
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -52,11 +87,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // Never fall back to the debug key for a release build. Without a
+            // release keystore this produces an unsigned APK, which CI refuses
+            // to publish; local release builds use keystore.properties.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
