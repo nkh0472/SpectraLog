@@ -1,5 +1,6 @@
 package dev.spectralog.app
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.os.Build
 import android.os.Looper
@@ -18,10 +19,13 @@ object MemoryBudgetCompat {
 
     fun installIfSupported(application: Application) {
         if (Build.VERSION.SDK_INT < 36) return
+        // Lint tracks SDK_INT but not SDK_INT_FULL here; the inner object is
+        // only entered after this API 37.2 check.
         if (Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.CINNAMON_BUN_2) return
         Api37.install(application)
     }
 
+    @SuppressLint("NewApi")
     private object Api37 {
         @Suppress("DEPRECATION")
         private val listener = android.app.MemoryBudgetManager.OnOverBudgetListener {
