@@ -16,3 +16,4 @@ captures/
 *.wav
 *.apk
 .smoke/
+local-ci.properties
