@@ -55,6 +55,13 @@ android docs search "AudioRecord"
 
 `android analyze` needs a downloaded optimization pack on first use; profiler commands require a connected device and may only support particular API levels. The matching agent skill is `android-cli`.
 
+### Local build, step by step
+
+1. Install JDK 17 or newer and set `JAVA_HOME`.
+2. Install the Android SDK components listed above with Android Studio or `sdkmanager`.
+3. Create `local.properties` in the repository root (ignored by Git, see above) with `sdk.dir` pointing at your SDK.
+4. Run `./gradlew :core:test` and `./gradlew :app:assembleDebug` from the repository root (other commands are listed in section 2).
+
 ## 2. Common commands
 
 Run from the repository root (on Windows use `gradlew.bat` instead of `./gradlew`):
@@ -130,7 +137,9 @@ Behavior details:
 - If **any** of the four values is configured but the configuration is incomplete or invalid (missing password, alias or key password; missing keystore file), the Gradle build **fails** with `Incomplete release signing configuration: provide all four SPECTRALOG_* environment variables or a keystore.properties file with storeFile, storePassword, keyAlias and keyPassword, and make sure storeFile exists.`
 - The four values may be mixed between environment variables and `keystore.properties`; an environment variable overrides the corresponding property.
 - Debug builds use `applicationIdSuffix = ".debug"` and `versionNameSuffix = "-debug"`. The debug-signed APK is for local development only, no debug APK is published, and a debug-signed APK cannot update in place to the release signature (uninstall it first, exporting capture files first if needed).
-- `versionCode = 1` and `versionName = "1.0.0"` are currently hard-coded in `app/build.gradle.kts`.
+- `versionName` and `versionCode` are derived from git tags at configuration time (`providers.exec` `git describe`, compatible with the configuration cache): an exact `vX.Y.Z` tag gives `versionName = X.Y.Z` and `versionCode = major*100000 + minor*1000 + patch*10`; commits after a tag get `<tag>-dev.<distance>+g<sha7>` and code `base + min(distance, 9)` (1–9 are reserved for untagged builds; the next patch tag adds 10); with no reachable tag the version is `0.0.0-dev` / `1`. CI checks out full history and tags (`fetch-depth: 0`). Use `-PspectralogVersionName=...` and `-PspectralogVersionCode=...` together to override both locally (for example in an exported tree without `.git`).
+- Release signing enables APK Signature Scheme v2 and v3.
+- `splits.abi` builds one APK per ABI (`arm64-v8a` and `x86_64`) for debug and release; outputs are `app-<abi>-debug.apk` and `app-<abi>-release.apk` (or `app-<abi>-release-unsigned.apk` without release signing). No universal APK is built. Do not also set `ndk.abiFilters`; AGP rejects that combination.
 
 Local release build with environment variables (PowerShell):
 
@@ -143,6 +152,8 @@ $env:SPECTRALOG_KEY_PASSWORD = '...'
 ```
 
 (For bash use `export SPECTRALOG_KEYSTORE=...`. Alternatively create a root `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`; it is gitignored, as are `*.jks`, `*.keystore`, `*.p12` and `*.b64`. Do not write real keys/passwords into tracked repository files.)
+
+The published v1.0.0 release APK: package `dev.spectralog`, versionCode 1, versionName 1.0.0, minSdk 26, targetSdk 36, native ABIs `arm64-v8a` and `x86_64`, verified locally with APK Signature Scheme v2. Release certificate SHA-256: `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`. The maintainer's local release key is kept outside the repository as a PKCS12 keystore (alias `spectralog`, RSA 4096); only the ignored `keystore.properties` refers to it.
 
 ### 4.2 GitHub Actions secrets
 
@@ -171,11 +182,13 @@ Triggers: push to any branch, push of `v*` tags, pull_request, workflow_dispatch
 | Job | Condition | Step summary | Output |
 | --- | --- | --- | --- |
 | `build` (display name **Test core**) | push (non-tag) / PR / manual | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → install `platforms/android-37.0`, `ndk/30.0.16248370`, `cmake/4.4.5` (with semicolon/slash separator fallback) → switch wrapper distribution source to official → `./gradlew :core:test --stacktrace` | No APK and no artifacts are built or uploaded (GitHub Actions artifacts count is 0) |
-| `release` (display name **Sign and publish release APK**) | `v*` tags only | same environment setup → validate 4 secrets (fail immediately with an `::error::` message, **no build, no publish**, if missing) → decode keystore to `$RUNNER_TEMP/spectralog-release.keystore` and write `SPECTRALOG_*` variables to `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → collect APK into `dist/SpectraLog-<tag>.apk` and copy `LICENSE` and `NOTICE` into `dist/` → verify the APK signature with `apksigner verify --verbose --print-certs` → publish with `softprops/action-gh-release@v2` (`contents: write`, `GITHUB_TOKEN`; marked prerelease when the tag name contains `-`) → remove the temporary keystore | GitHub Release assets `SpectraLog-<tag>.apk`, `LICENSE`, `NOTICE` |
+| `release` (display name **Sign and publish release APK**) | `v*` tags only | same environment setup → validate 4 secrets (fail immediately with an `::error::` message, **no build, no publish**, if missing) → decode keystore to `$RUNNER_TEMP/spectralog-release.keystore` and write `SPECTRALOG_*` variables to `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → collect both `app-<abi>-release.apk` files into `dist/SpectraLog-<tag>-<abi>.apk` for `arm64-v8a` and `x86_64` and copy `LICENSE` and `NOTICE` into `dist/` → verify each APK with `apksigner verify --verbose --print-certs` and require the v2 and v3 scheme checks to be true → publish with `softprops/action-gh-release@v2` (`contents: write`, `GITHUB_TOKEN`; marked prerelease when the tag name contains `-`) → remove the temporary keystore | GitHub Release assets `SpectraLog-<tag>-arm64-v8a.apk`, `SpectraLog-<tag>-x86_64.apk`, `LICENSE`, `NOTICE` |
 
 Notes:
 
 - The workflow only reads repository secrets and does not push to any mirror or registry; it also configures no external publishing credentials. The release job copies `LICENSE` and `NOTICE` into `dist/` and publishes them together with the APK; `:app:lintDebug` is not part of CI, and the push/PR job builds no debug APK (it only runs `:core:test`).
+- Both jobs check out full history and tags (`fetch-depth: 0`) so the app version is derived from the tag being built.
+- On push, pull_request and manual runs the workflow builds and uploads no APK or artifacts (GitHub Actions artifact count is 0; two old debug artifacts were deleted).
 - The platform explicitly installed by the workflow is `platforms/android-37.0`; if that platform is unavailable in the Android SDK repository in the future or AGP requires different build-tools, update both the workflow and this document.
 - `:app:assembleDebug`, `:app:assembleRelease` (signed via `SPECTRALOG_*` environment variables or `keystore.properties`; unsigned when no signing config is provided) and `:app:lintDebug` (0 errors) have been verified locally. The "Test core" job has passed on GitHub Actions (run 51494763460); the release job has passed end-to-end on tag `v1.0.0` (run 51494959375), publishing a signed APK verified with `apksigner`. The v1.0.0 release (2026-12-24) contains `SpectraLog-v1.0.0.apk` (459,937 bytes), `LICENSE` and `NOTICE`; it is not a prerelease.
 - Remaining build and release work is tracked in [TODO.md](TODO.md).
@@ -189,24 +202,59 @@ Notes:
 Test files:
 
 - `core/src/test/kotlin/dev/spectralog/core/dsp/SpectrumAnalyzerTest.kt`
+- `core/src/test/kotlin/dev/spectralog/core/dsp/BandSpectrumAnalyzerTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/format/ContainerTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/dsp/SignalFilterTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/dsp/LoudnessMeterTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/signal/TestSignalSpectrumTest.kt`
 
-`ContainerTest` covers SPLG write/read, truncation and CRC corruption recovery, WAV/RF64 import/export, statistics CSV and other container behavior. `dsp` tests cover window functions, spectrum calibration, display mapping, peak detection, level statistics, filters and loudness metering; `TestSignalSpectrumTest` checks the test signal's harmonics and low-bin behavior.
+`SpectrumAnalyzerTest` covers window functions, spectrum calibration, display mapping, peak detection and level statistics. `BandSpectrumAnalyzerTest` covers 1/3-octave band levels, Constant-Q calibration, and non-uniform frame lookup, peak and noise-floor behavior. `LoudnessMeterTest`, `SignalFilterTest` and `TestSignalSpectrumTest` cover loudness, filters and the built-in test signal. `ContainerTest` covers SPLG write/read, truncation and CRC corruption recovery, WAV/RF64 import/export, statistics CSV and other container behavior.
 
-The debug APK has been validated on an emulator (microphone / test-signal capture, replay, WAV and compressed-audio import, loudness, record-only mode and the black-screen overlay). The signed release APK was verified locally (v2 signature, certificate SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`), installed on an Android 15 / API 37 emulator, and live capture worked with `libspectralog_fft.so` loaded from the release APK. `:app` currently has no automated tests. `:app:lintDebug` passes with 0 errors, and `:core:test`, `:app:assembleDebug` and `:app:assembleRelease` pass locally. CI runs only `:core:test` for push/PR/manual and publishes no debug APK.
+The Settings performance benchmark and the real-time overload warning have been validated on an emulator only; they are not covered by automated tests.
 
-## 7. Documentation and license conventions
+The debug APK has been validated on an emulator (microphone permission and automatic monitoring, test-signal capture, Start/Stop recording, separate SPLG and CSV outputs, replay, WAV and compressed-audio import, loudness, display smoothing, record-only mode and the black-screen overlay). The signed release APK was verified locally (v2 signature, certificate SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`), installed on an Android 15 / API 37 emulator, and live capture worked with `libspectralog_fft.so` loaded from the release APK. `:app` currently has no automated tests. `:app:lintDebug` passes with 0 errors, and `:core:test`, `:app:assembleDebug` and `:app:assembleRelease` pass locally. CI runs only `:core:test` for push/PR/manual and publishes no debug APK.
+
+## 7. Architecture overview
+
+```
+┌──────────────────────────── :app (Android) ────────────────────────────┐
+│  AudioRecord ──► ring buffer ──► analysis pipeline ──► SpectrumFrame   │
+│  (or WAV/SPLG/MP3/M4A/AAC/FLAC)    │                      │            │
+│                                    ├──► SPLG writer (capture)          │
+│                                    └──► per-second stats CSV           │
+│  foreground service (screen-off capture) · SAF · GLES 2.0 / Canvas     │
+│  JNI ──► libpffft (arm64-v8a, x86_64)                                   │
+└─────────────────────────────────────────────────────────────────────────┘
+                                  │ depends on
+┌──────────────────────────── :core (pure JVM) ──────────────────────────┐
+│  dsp: FftEngine / JTransformsFft · WindowFunction · SpectrumAnalyzer    │
+│       DisplayMap · PeakDetector · LevelStats · TestSignal               │
+│  format: SplgFormat / SplgWriter / SplgReader · WavCodec · StatsCsvWriter│
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+- `:core` is a pure JVM Kotlin library with no Android API dependency; `:app` depends on `:core`.
+- Native FFT on Android calls the bundled PFFFT through JNI; JVM tests and the fallback use JTransforms.
+- `:core` components: 9 FFT window functions (`WindowFunction`), `FftEngine` / `JTransformsFft`, `SpectrumAnalyzer` (FFT, 1/3-octave and Constant-Q analysis modes), `DisplayMap`, `PeakDetector`, `LevelStats`, `LoudnessMeter`, `SignalFilter` / `FilterPreset`, `TestSignalGenerator`, `SplgFormat` / `SplgWriter` / `SplgReader`, `WavCodec` and `StatsCsvWriter`.
+- `:app` components: `AnalysisSession` (monitor/record and replay worker, `onFrame` / `onWaveform` / `onLoudness` / `onStatus`, record-only branch), `Benchmark`, `CaptureService`, `MainActivity`, `SettingsActivity`, `FilesActivity`, `SpectrumView`, `ScopeView`, `Waterfall` (`WaterfallGlView` / `WaterfallCanvasView`, bounded 12-level × 512-row × 512-column time pyramid, adjustable 5 s–1 h span), `WaterfallOverlay`, `PreviewViews`, `AudioDecode`, `ReplayCache`, `Playback`, `AppPrefs`, `ColormapData`, `Palettes`, `Ui`, `UiLabels`, `fft/NativeFft`, `fft/PffftNative`.
+- See [ARCHITECTURE.md](ARCHITECTURE.md) for capture, service lifecycle, threading and rendering pipeline details; see [ALGORITHMS.md](ALGORITHMS.md) for algorithm details.
+
+## 8. File formats and data
+
+- **SPLG v1**: little-endian append-only capture container. 32-byte file header (`"SPLG"`, version, codec, sample rate, channels, bits per sample, block frames, start time, CRC32) + data blocks (`"BLK1"`, payload length, frames, flags, block timestamp, payload CRC32) + a 12-byte end marker (`"END1"` + total frames) written on normal close. Payload is raw PCM16 bytes; in `PCM16_DEFLATE` mode, if zlib (RFC 1950) compression strictly reduces the size, the block uses a compressed payload (otherwise raw payload is still written). See [FORMAT.md](FORMAT.md) for full field offsets and recovery rules.
+- **WAV / RF64**: export as PCM16 mono WAV; write RF64 (with a `ds64` chunk) when data exceeds 4 GiB (`0xffffffff`). Import supports PCM 8/16/24/32-bit and 32-bit float, 1–8 channels, with multi-channel downmixed by averaging to mono PCM16.
+- **Statistics CSV**: UTF-8, header `timestamp_ms,rms_dbfs,peak_dbfs,noise_floor_dbfs,peak_hz,peak_db`, values formatted with `Locale.US`, flushed per line.
+- Detailed field-level format, CRC32, codecs and crash recovery are documented in [FORMAT.md](FORMAT.md).
+
+## 9. Documentation and license conventions
 
 - Documentation: `README.md` (English default; Chinese version `README.zh-CN.md`), `docs/ARCHITECTURE.md`, `docs/ALGORITHMS.md`, `docs/FORMAT.md`, `docs/DEVELOPMENT.md` (this document), `docs/TODO.md`; Chinese versions live under `docs/zh-CN/`.
-- App-layer modules (implemented in v1.0.0): `AnalysisSession` (capture/replay worker, `onFrame` / `onWaveform` / `onLoudness` / `onStatus`, record-only branch), `CaptureService`, `MainActivity`, `SettingsActivity`, `FilesActivity`, `SpectrumView`, `ScopeView`, `Waterfall` (`WaterfallGlView` / `WaterfallCanvasView`, bounded 12-level × 512-row × 512-column time pyramid, adjustable 5 s–1 h span), `WaterfallOverlay`, `PreviewViews`, `AudioDecode`, `ReplayCache`, `Playback`, `AppPrefs`, `ColormapData`, `Palettes`, `Ui`, `UiLabels`, `fft/NativeFft`, `fft/PffftNative`; core additions are `LoudnessMeter` and `SignalFilter`. See [ARCHITECTURE.md](ARCHITECTURE.md).
+- Architecture and module overview: see section 7 and [ARCHITECTURE.md](ARCHITECTURE.md).
 - License: original project code uses the MIT + NO CLAUDE License (MITNC-1.0, `LICENSE`, copyright "nkh0472", 2026; SPDX custom identifier `LicenseRef-MITNC-1.0`); third-party components keep their own licenses and are listed in `NOTICE`. When adding third-party code or dependencies, update `NOTICE` and place the license text in the corresponding directory (e.g. `vendor/pffft/LICENSE.txt`).
 - Colormaps: available palettes are Viridis, Magma, Inferno, Plasma, Roseus, Roseus (reversed), Grayscale; the dark theme defaults to Roseus and the light theme to Roseus (reversed). Colormap tables live in `app/src/main/kotlin/dev/spectralog/app/ColormapData.kt`, and the palette entry point is `Palettes`; third-party colormap licenses (mpl-colormaps is CC0; Roseus is MIT, Copyright (c) 2021 Myungchul Keum) are recorded in `NOTICE` — keep them in sync when adding or replacing colormap data.
 - When describing features, distinguish implemented features from items listed in [TODO.md](TODO.md); do not present TODO items as existing capabilities.
 
-## 8. FAQ
+## 10. FAQ
 
 | Symptom | Things to check |
 | --- | --- |

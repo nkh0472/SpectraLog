@@ -55,6 +55,13 @@ android docs search "AudioRecord"
 
 `android analyze` 首次使用需要下载优化包；profiler 命令需要连接的设备，且可能仅支持特定 API 级别。对应的 agent 技能名为 `android-cli`。
 
+### 本地构建步骤
+
+1. 安装 JDK 17 或更高版本并设置 `JAVA_HOME`。
+2. 用 Android Studio 或 `sdkmanager` 安装上文列出的 Android SDK 组件。
+3. 在仓库根目录创建 `local.properties`（已被 Git 忽略，见上文），用 `sdk.dir` 指向 SDK。
+4. 在仓库根目录运行 `./gradlew :core:test` 与 `./gradlew :app:assembleDebug`（其他命令见第 2 节）。
+
 ## 2. 常用命令
 
 在仓库根目录执行（Windows 用 `gradlew.bat` 替代 `./gradlew`）：
@@ -130,7 +137,9 @@ android docs search "AudioRecord"
 - 若四个值中**任一**已配置但配置不完整或无效（缺少密码、别名或密钥密码；keystore 文件不存在），Gradle 构建会**失败**并报告 `Incomplete release signing configuration: provide all four SPECTRALOG_* environment variables or a keystore.properties file with storeFile, storePassword, keyAlias and keyPassword, and make sure storeFile exists.`
 - 四个值可以混用环境变量和 `keystore.properties`；环境变量会覆盖对应的属性。
 - debug 构建的 `applicationIdSuffix` 为 `.debug`、`versionNameSuffix` 为 `-debug`。debug 签名的 APK 仅供本地开发，任何调试 APK 都不发布；debug 签名的 APK 无法直接覆盖升级到 release 签名（请先卸载，必要时先导出采集文件）。
-- `versionCode = 1`、`versionName = "1.0.0"` 目前硬编码在 `app/build.gradle.kts` 中。
+- `versionName` 与 `versionCode` 在配置阶段从 git tag 推导（通过 `providers.exec` 调用 `git describe`，兼容配置缓存）：精确匹配 `vX.Y.Z` tag 时 `versionName = X.Y.Z`、`versionCode = major*100000 + minor*1000 + patch*10`；tag 之后的提交为 `<tag>-dev.<distance>+g<sha7>`，版本码为 `base + min(distance, 9)`（1–9 预留给未打 tag 的构建，下一个补丁 tag 增加 10）；没有任何可达 tag 时为 `0.0.0-dev` / `1`。CI 会检出完整历史与 tag（`fetch-depth: 0`）。本地如需覆盖，同时传入 `-PspectralogVersionName=...` 与 `-PspectralogVersionCode=...`（例如在缺少 `.git` 的导出目录中）。
+- release 签名启用 APK Signature Scheme v2 与 v3。
+- `splits.abi` 为 debug 与 release 分别按 ABI（`arm64-v8a`、`x86_64`）生成单个 APK；产物为 `app-<abi>-debug.apk` 与 `app-<abi>-release.apk`（没有 release 签名配置时为 `app-<abi>-release-unsigned.apk`）。不生成 universal APK。不要再同时设置 `ndk.abiFilters`；AGP 会拒绝这种组合。
 
 使用环境变量的本地 release 构建示例（PowerShell）：
 
@@ -143,6 +152,8 @@ $env:SPECTRALOG_KEY_PASSWORD = '...'
 ```
 
 （bash 用 `export SPECTRALOG_KEYSTORE=...`。也可以创建仓库根目录的 `keystore.properties`，包含 `storeFile`、`storePassword`、`keyAlias` 与 `keyPassword`；该文件已被 gitignore，`*.jks`、`*.keystore`、`*.p12`、`*.b64` 同样被忽略。不要把真实密钥/密码写进受版本控制的仓库文件。）
+
+已发布的 v1.0.0 release APK：包名 `dev.spectralog`、versionCode 1、versionName 1.0.0、minSdk 26、targetSdk 36、原生 ABI `arm64-v8a` 与 `x86_64`，已在本地以 APK Signature Scheme v2 验证。release 证书 SHA-256：`c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`。维护者本地的 release 密钥以 PKCS12 keystore 形式保存在仓库之外（别名 `spectralog`，RSA 4096），仓库内只有被忽略的 `keystore.properties` 指向它。
 
 ### 4.2 GitHub Actions secrets
 
@@ -171,11 +182,13 @@ base64 -w0 release.keystore > release.keystore.b64
 | Job | 条件 | 步骤概要 | 产物 |
 | --- | --- | --- | --- |
 | `build`（显示名称 **Test core**） | 非 tag 的 push / PR / 手动 | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → 安装 `platforms/android-37.0`、`ndk/30.0.16248370`、`cmake/4.4.5`（旧版工具自动回退分号/斜杠写法）→ 切换 wrapper 分发源为官方 → `./gradlew :core:test --stacktrace` | 不构建、不上传任何 APK 或 artifact（GitHub Actions artifacts 数量为 0） |
-| `release`（显示名称 **Sign and publish release APK**） | 仅 `v*` 标签 | 同上环境准备 → 校验 4 个 secret（缺失即失败并输出 `::error::` 说明，**不构建、不发布**）→ 解码 keystore 到 `$RUNNER_TEMP/spectralog-release.keystore` 并把 `SPECTRALOG_*` 变量写入 `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → 收集 APK 到 `dist/SpectraLog-<tag>.apk`，并把 `LICENSE` 与 `NOTICE` 复制到 `dist/` → 用 `apksigner verify --verbose --print-certs` 验证 APK 签名 → `softprops/action-gh-release@v2` 发布（`contents: write`，`GITHUB_TOKEN`；标签名含 `-` 时标为 prerelease）→ 删除临时 keystore | GitHub Release 附件 `SpectraLog-<tag>.apk`、`LICENSE`、`NOTICE` |
+| `release`（显示名称 **Sign and publish release APK**） | 仅 `v*` 标签 | 同上环境准备 → 校验 4 个 secret（缺失即失败并输出 `::error::` 说明，**不构建、不发布**）→ 解码 keystore 到 `$RUNNER_TEMP/spectralog-release.keystore` 并把 `SPECTRALOG_*` 变量写入 `$GITHUB_ENV` → `./gradlew :core:test :app:assembleRelease --stacktrace` → 把 `arm64-v8a` 与 `x86_64` 的 `app-<abi>-release.apk` 收集为 `dist/SpectraLog-<tag>-<abi>.apk`，并把 `LICENSE` 与 `NOTICE` 复制到 `dist/` → 用 `apksigner verify --verbose --print-certs` 验证每个 APK 的签名，要求 v2 与 v3 校验结果均为 true → `softprops/action-gh-release@v2` 发布（`contents: write`，`GITHUB_TOKEN`；标签名含 `-` 时标为 prerelease）→ 删除临时 keystore | GitHub Release 附件 `SpectraLog-<tag>-arm64-v8a.apk`、`SpectraLog-<tag>-x86_64.apk`、`LICENSE`、`NOTICE` |
 
 注意：
 
 - 工作流只读取仓库 secrets，不向任何镜像或 Registry 推送；也没有配置任何外部发布凭证。release job 会把 `LICENSE` 与 `NOTICE` 复制到 `dist/` 并随 APK 一并发布；`:app:lintDebug` 不在 CI 中，push/PR 任务不构建任何调试 APK（只运行 `:core:test`）。
+- 两个 job 都会检出完整历史与 tag（`fetch-depth: 0`），以便从被构建的标签推导应用版本。
+- 在 push、pull_request 与手动触发时，工作流不构建也不上传任何 APK 或 artifact（GitHub Actions artifact 数量为 0；两个旧的调试 artifact 已删除）。
 - 工作流显式安装的平台是 `platforms/android-37.0`；如果未来 Android SDK 仓库中该平台不可用或 AGP 要求不同的 build-tools，需要在工作流与本文档中同步更新。
 - `:app:assembleDebug`、`:app:assembleRelease`（通过 `SPECTRALOG_*` 环境变量或 `keystore.properties` 签名；完全无签名配置时未签名）与 `:app:lintDebug`（0 errors）已在本地验证通过。“Test core” 任务已在 GitHub Actions 上通过（run 51494763460）；release 任务已在 `v1.0.0` 标签上端到端通过（run 51494959375），发布了经 `apksigner` 验证的签名 APK。v1.0.0 发布（2026-12-24）包含 `SpectraLog-v1.0.0.apk`（459,937 字节）、`LICENSE` 与 `NOTICE`，非 prerelease。
 - 剩余的构建与发布工作见 [TODO.md](TODO.md)。
@@ -189,24 +202,59 @@ base64 -w0 release.keystore > release.keystore.b64
 测试文件：
 
 - `core/src/test/kotlin/dev/spectralog/core/dsp/SpectrumAnalyzerTest.kt`
+- `core/src/test/kotlin/dev/spectralog/core/dsp/BandSpectrumAnalyzerTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/format/ContainerTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/dsp/SignalFilterTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/dsp/LoudnessMeterTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/signal/TestSignalSpectrumTest.kt`
 
-`ContainerTest` 覆盖 SPLG 写入/读取、截断与 CRC 损坏恢复、WAV/RF64 导入导出、统计 CSV 等容器行为。`dsp` 测试覆盖窗函数、频谱校准、显示映射、峰值检测、电平统计、滤波与响度计量；`TestSignalSpectrumTest` 检查测试信号的谐波与低频 bin 行为。
+`SpectrumAnalyzerTest` 覆盖窗函数、频谱校准、显示映射、峰值检测与电平统计。`BandSpectrumAnalyzerTest` 覆盖 1/3 倍频程频带电平、Constant-Q 校准，以及非均匀帧的频率查找、峰值与底噪行为。`LoudnessMeterTest`、`SignalFilterTest` 与 `TestSignalSpectrumTest` 覆盖响度、滤波器与内置测试信号。`ContainerTest` 覆盖 SPLG 写入/读取、截断与 CRC 损坏恢复、WAV/RF64 导入导出、统计 CSV 等容器行为。
 
-调试 APK 已在模拟器上验证（麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩）。签名的 release APK 已在本地验证（v2 签名，证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。目前 `:app` 没有自动化测试用例。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:assembleDebug` 与 `:app:assembleRelease` 均在本地通过。CI 在 push/PR/手动触发时只运行 `:core:test`，不发布调试 APK。
+设置中的性能基准与实时过载警告目前只在模拟器上验证过，尚无自动化测试。
 
-## 7. 文档与许可证约定
+调试 APK 已在模拟器上验证（麦克风权限与自动监看、测试信号采集、开始/停止录制、SPLG 与 CSV 输出分离、回放、WAV 与压缩音频导入、响度、显示平滑、仅采集模式以及黑屏遮罩）。签名的 release APK 已在本地验证（v2 签名，证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。目前 `:app` 没有自动化测试用例。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:assembleDebug` 与 `:app:assembleRelease` 均在本地通过。CI 在 push/PR/手动触发时只运行 `:core:test`，不发布调试 APK。
+
+## 7. 架构概览
+
+```
+┌──────────────────────────── :app (Android) ────────────────────────────┐
+│  AudioRecord ──► 环形缓冲 ──► 分析管线 ──► SpectrumFrame ──► 频谱视图   │
+│  (或 WAV/SPLG/MP3/M4A/AAC/FLAC)  │                     └──► 瀑布图     │
+│                                  ├──► SPLG 写入 (捕获)                  │
+│                                  └──► 每秒统计 CSV                     │
+│  前台服务（熄屏采集） · SAF 导入导出 · OpenGL ES 2.0 / Canvas 渲染     │
+│  JNI ──► libpffft (arm64-v8a, x86_64)                                   │
+└─────────────────────────────────────────────────────────────────────────┘
+                                  │ 依赖
+┌──────────────────────────── :core (纯 JVM) ────────────────────────────┐
+│  dsp: FftEngine / JTransformsFft · WindowFunction · SpectrumAnalyzer    │
+│       DisplayMap · PeakDetector · LevelStats · TestSignal               │
+│  format: SplgFormat / SplgWriter / SplgReader · WavCodec · StatsCsvWriter│
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+- `:core` 是纯 JVM Kotlin 库，不依赖 Android API；`:app` 依赖 `:core`。
+- Android 侧的原生 FFT 通过 JNI 调用内置的 PFFFT；JVM 测试与原生不可用时使用 JTransforms。
+- `:core` 组件：9 种 FFT 窗函数（`WindowFunction`）、`FftEngine` / `JTransformsFft`、`SpectrumAnalyzer`（FFT、1/3 倍频程与 Constant-Q 分析模式）、`DisplayMap`、`PeakDetector`、`LevelStats`、`LoudnessMeter`、`SignalFilter` / `FilterPreset`、`TestSignalGenerator`、`SplgFormat` / `SplgWriter` / `SplgReader`、`WavCodec` 与 `StatsCsvWriter`。
+- `:app` 组件：`AnalysisSession`（监看/录制与回放工作线程，`onFrame` / `onWaveform` / `onLoudness` / `onStatus`，仅采集分支）、`Benchmark`、`CaptureService`、`MainActivity`、`SettingsActivity`、`FilesActivity`、`SpectrumView`、`ScopeView`、`Waterfall`（`WaterfallGlView` / `WaterfallCanvasView`，有界 12 级 × 512 行 × 512 列时间金字塔，时间跨度 5 s–1 h 可调）、`WaterfallOverlay`、`PreviewViews`、`AudioDecode`、`ReplayCache`、`Playback`、`AppPrefs`、`ColormapData`、`Palettes`、`Ui`、`UiLabels`、`fft/NativeFft`、`fft/PffftNative`。
+- 采集、服务生命周期、线程模型与渲染管线细节见 [ARCHITECTURE.md](ARCHITECTURE.md)；算法细节见 [ALGORITHMS.md](ALGORITHMS.md)。
+
+## 8. 文件格式与数据
+
+- **SPLG v1**：小端的只追加采集容器。32 字节文件头（`"SPLG"`、版本、编码、采样率、声道数、位深、每块帧数、起始时间、CRC32）+ 若干数据块（`"BLK1"`、payload 长度、帧数、flags、块时间戳、payload CRC32）+ 正常关闭时写入的 12 字节结束标记（`"END1"` + 总帧数）。payload 为 PCM16 原始字节；在 `PCM16_DEFLATE` 模式下若 zlib（RFC 1950）压缩能严格缩小体积，则该块改用压缩 payload（否则仍写原始 payload）。完整字段偏移与恢复规则见 [FORMAT.md](FORMAT.md)。
+- **WAV / RF64**：导出为 PCM16 单声道 WAV；数据量超过 4 GiB（`0xffffffff`）时写 RF64（含 `ds64` 块）。导入支持 PCM 8/16/24/32 位与 32 位 float、1–8 声道，多声道取均值下混为单声道 PCM16。
+- **统计 CSV**：UTF-8，表头为 `timestamp_ms,rms_dbfs,peak_dbfs,noise_floor_dbfs,peak_hz,peak_db`，数值使用 `Locale.US` 格式化并逐行 flush。
+- 字段级格式、CRC32、编码与崩溃恢复详见 [FORMAT.md](FORMAT.md)。
+
+## 9. 文档与许可证约定
 
 - 文档：`README.md`（默认英文，顶部含指向本中文版的链接）、`README.zh-CN.md`（简体中文）、`docs/ARCHITECTURE.md`、`docs/ALGORITHMS.md`、`docs/FORMAT.md`、`docs/DEVELOPMENT.md`（默认英文）、`docs/TODO.md`；中文版位于 `docs/zh-CN/`（`ARCHITECTURE.md`、`ALGORITHMS.md`、`FORMAT.md`、`DEVELOPMENT.md`、`TODO.md`）。
-- 应用层模块（已在 v1.0.0 中实现）：`AnalysisSession`（采集/回放工作线程，`onFrame` / `onWaveform` / `onLoudness` / `onStatus`，仅采集分支）、`CaptureService`、`MainActivity`、`SettingsActivity`、`FilesActivity`、`SpectrumView`、`ScopeView`、`Waterfall`（`WaterfallGlView` / `WaterfallCanvasView`，有界 12 级 × 512 行 × 512 列时间金字塔，时间跨度 5 s–1 h 可调）、`WaterfallOverlay`、`PreviewViews`、`AudioDecode`、`ReplayCache`、`Playback`、`AppPrefs`、`ColormapData`、`Palettes`、`Ui`、`UiLabels`、`fft/NativeFft`、`fft/PffftNative`；核心新增 `LoudnessMeter` 与 `SignalFilter`。详见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+- 架构与模块概览：见第 7 节与 [ARCHITECTURE.md](ARCHITECTURE.md)。
 - 许可证：原项目代码采用 MIT + NO CLAUDE License（MITNC-1.0，`LICENSE`，版权 “nkh0472”，2026；SPDX 自定义标识符 `LicenseRef-MITNC-1.0`）；第三方组件保留各自许可证并归入 `NOTICE`。新增第三方代码或依赖时，请同时更新 `NOTICE`，并把许可证原文放在对应目录（如 `vendor/pffft/LICENSE.txt`）。
 - 色图：可用配色为 Viridis、Magma、Inferno、Plasma、Roseus、Roseus（reversed）、Grayscale；默认深色主题使用 Roseus，浅色主题使用 Roseus（reversed）。色图数据表位于 `app/src/main/kotlin/dev/spectralog/app/ColormapData.kt`，配色入口为 `Palettes`；第三方色图的许可（mpl-colormaps 为 CC0，Roseus 为 MIT，Copyright (c) 2021 Myungchul Keum）记录在 `NOTICE`，新增或替换色图数据时请同步维护。
 - 描述功能时请区分已实现的功能与 [TODO.md](TODO.md) 中列出的事项，不要把待办事项写成现有能力。
 
-## 8. 常见问题
+## 10. 常见问题
 
 | 现象 | 排查方向 |
 | --- | --- |

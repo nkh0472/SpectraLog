@@ -25,10 +25,15 @@ Current release: v1.0.0 (2026-12-24).
 - [ ] Add Opus / FLAC codecs to SPLG (v1 currently supports `PCM16_RAW` and `PCM16_DEFLATE` only).
 - [ ] Add multi-channel SPLG writing and capture (the writer currently writes mono 16-bit only; the reader accepts 1–8 channels, 16-bit samples only).
 - [ ] Add true-peak measurement and multi-channel BS.1770 loudness weighting (loudness metering is currently single-channel and uses the filtered analysis path).
-- [ ] Add power averaging and exponential smoothing for the displayed spectrum (currently only max-hold and the waterfall's per-bucket maximum exist).
-- [ ] Add SDR reception and oscilloscope-like tools.
-
-## Build and release
-
-- [ ] Split release APKs by ABI (currently one APK contains `arm64-v8a` and `x86_64`).
-- [ ] Derive `versionName` / `versionCode` from the git tag (currently hard-coded to `1.0.0` / `1`).
+- [ ] Add spectrum power averaging and exponential smoothing (multi-frame analyzer averaging; currently only max-hold, a display-only moving-average trace, and the waterfall's per-bucket maximum exist).
+- [ ] **USB SDR receiver mode** — a separate mode, not part of the microphone analyzer; requires an external USB RTL-SDR dongle (RTL2832U + R820T2) connected through Android USB host.
+  - [ ] USB access: enumerate and claim common RTL-SDR dongles via Android USB host (libusb/JNI), with clear messages when no dongle or USB permission is available.
+  - [ ] RF tuning: set centre frequency and offset correction; control RF gain (automatic and manual) and sample rate.
+  - [ ] RF spectrum and waterfall: compute an IQ-based RF spectrum and waterfall, with the frequency axis in Hz/kHz/MHz and the same display options as the microphone analyzer where applicable.
+  - [ ] Demodulation: AM, FM and SSB (LSB/USB) demodulation to audio output, with selectable bandwidth where useful.
+  - [ ] IQ recording and replay: record complex IQ samples to a file and replay them through the RF spectrum, waterfall and demodulation path.
+- [ ] **Oscilloscope mode** — extend the existing basic triggered waveform strip (already implemented as the optional time-domain scope strip) into a full time-domain view; audio-frequency only (microphone input, no voltage probes or RF).
+  - [ ] Adjustable time per division (time/div) and vertical gain, with a gridded display.
+  - [ ] Trigger controls: trigger level, trigger slope (rising/falling), and run/hold (freeze) of the trace.
+  - [ ] Time and amplitude cursors, plus Vpp, RMS and frequency measurements.
+  - [ ] An audio-frequency-only scope: input comes from the microphone/analysis path, never from voltage probes or RF.
