@@ -63,7 +63,7 @@
     <string name="pref_colormap">Paleta del waterfall</string>
     <string name="pref_keep_screen_on">Mantener pantalla encendida</string>
     <string name="pref_codec">Codificación de captura</string>
-    <string name="settings_restart_note">Los cambios de audio, filtro, transformada y modo solo grabación se aplican al reiniciar el servicio de audio; las opciones de guardado de captura/estadísticas se aplican a la próxima grabación. Al volver al analizador se restaura el monitoreo y se mantiene la grabación activa; los cambios de visualización y gestos se aplican de inmediato.</string>
+    <string name="settings_restart_note">Los cambios de audio, filtro, transformada, promediado del espectro y modo solo grabación se aplican al reiniciar el servicio de audio; las opciones de guardado de captura/estadísticas se aplican a la próxima grabación. Al volver al analizador se restaura el monitoreo y se mantiene la grabación activa; los cambios de visualización y gestos se aplican de inmediato.</string>
 
     <string name="source_default">Predeterminado</string>
     <string name="source_microphone">Micrófono</string>
@@ -149,12 +149,12 @@
     <string name="help_window">Ventana aplicada antes de la FFT. von Hann es el mejor valor general (poco derrame, ENBW de 1,5 bins). Flat-top es para amplitud precisa, Blackman–Harris para espurios débiles y Rectangular para la vista temporal más nítida a costa de un alto derrame.</string>
     <string name="help_interval">Con qué frecuencia se genera una nueva FFT y una fila del waterfall. 25 ms da 40 filas por segundo y es fluido. Intervalos más cortos gastan CPU y batería sin mejorar la resolución de frecuencia; intervalos más largos ahorran energía y amplían el historial visible.</string>
     <string name="help_subtract_dc">Resta la media de cada trama antes del ventaneo, suprimiendo el bin de CC y la deriva de muy baja frecuencia. Déjalo activado para audio; desactívalo solo cuando el propio desplazamiento de CC sea la señal a medir.</string>
-    <string name="help_filter">Filtro solo de análisis aplicado antes del espectro y las lecturas de nivel; el PCM grabado no se filtra. Desactivado para uso general. Los preajustes de red eliminan la fundamental y sus armónicos con notch, mientras que la banda de voz y el paso bajo reducen la energía fuera de banda para picos más limpios.</string>
+    <string name="help_filter">Filtro solo de análisis aplicado antes del espectro y las lecturas de nivel; el PCM grabado y las mediciones de sonoridad y pico real no se filtran. Desactivado para uso general. Los preajustes de red eliminan la fundamental y sus armónicos con notch, mientras que la banda de voz y el paso bajo reducen la energía fuera de banda para picos más limpios.</string>
     <string name="help_log_scale">La frecuencia logarítmica da el mismo ancho por octava, ideal para audio y música. La lineal muestra igual Hz por píxel, útil para trabajo en baja frecuencia o para comprobar tonos equiespaciados.</string>
     <string name="help_max_hold">Conserva el nivel más alto visto en cada columna de la pantalla. Encuentra tonos y espurios intermitentes, pero aumenta estadísticamente con el tiempo (unos 7 dB tras 100 tramas de ruido). Toca dos veces el espectro para restablecerlo.</string>
     <string name="help_show_peaks">Marca los máximos locales más fuertes con frecuencias refinadas por parábola. El refinamiento es preciso para picos limpios con ventanas tipo Hann; Flat-top es mejor para medir amplitud.</string>
     <string name="help_show_harmonics">Dibuja marcadores discontinuos en 2×–8× de la frecuencia inspeccionada (toca el espectro para fijarla). Útil para identificar distorsión armónica, recorte y familias de zumbido.</string>
-    <string name="help_show_loudness">Muestra un medidor de sonoridad en el pie usando la señal de análisis filtrada. LUFS sigue ITU-R BS.1770-4 (ponderación K y compuerta); RMS es dBFS sin ponderación. Para una senoide mono de 1 kHz ambos dan la misma lectura.</string>
+    <string name="help_show_loudness">Muestra en el pie la sonoridad y el pico real, medidos en la entrada sin filtrar antes del filtro de análisis. LUFS sigue ITU-R BS.1770-4 (ponderación K y compuerta); RMS es dBFS sin ponderación; el pico real usa sobremuestreo de 4×. Para una senoide mono de 1 kHz, LUFS y RMS dan la misma lectura.</string>
     <string name="help_loudness_method">LUFS es el estándar de sonoridad de radiodifusión (ponderación K más compuertas absoluta y relativa) y sirve para mezcla y cumplimiento de niveles. RMS es una lectura simple de dBFS sin ponderación, útil para comprobaciones y comparaciones rápidas de nivel de señal.</string>
     <string name="help_show_scope">Añade una franja de forma de onda en dominio del tiempo disparada. Revela el recorte, el desplazamiento de CC y la forma de la envolvente que la pantalla de frecuencia oculta, a costa de dibujo adicional.</string>
     <string name="help_peak_count">Número máximo de etiquetas de pico. Más etiquetas muestran más detalle pero pueden saturar el gráfico; 0 las oculta.</string>
@@ -195,4 +195,15 @@
     <string name="help_save_stats">Al grabar, escribe una fila CSV aproximadamente una vez por segundo con RMS, pico, piso de ruido y el pico más fuerte. Desactívala para conservar solo la captura de audio.</string>
     <string name="notification_listening">Escuchando — sin grabar</string>
     <string name="notification_stop">Detener</string>
+
+    <string name="footer_loudness_true_peak">TP %1$s dBTP</string>
+    <string name="pref_spectrum_averaging">Promediado del espectro</string>
+    <string name="pref_average_frames">Tramas para el promedio de potencia</string>
+    <string name="pref_average_tau">Constante de tiempo exponencial</string>
+    <string name="help_spectrum_averaging">Desactivado muestra cada trama tal como se calcula. El promedio de potencia mantiene una ventana deslizante de tramas recientes y promedia la potencia lineal, reduciendo la varianza del ruido en unos 10 log10(N) dB. Exponencial es un promedio de potencia basado en el tiempo con la constante de tiempo seleccionada, útil cuando las tramas llegan de forma irregular. El promediado afecta al espectro mostrado, a las filas CSV y a la detección de picos; el waterfall también usa las filas promediadas.</string>
+    <string name="help_average_frames">Número de tramas recientes en el promedio lineal de potencia deslizante (2–32). Más tramas hacen la curva más estable pero responden más lento; el tiempo de respuesta es aproximadamente (tramas − 1) × intervalo de transformada.</string>
+    <string name="help_average_tau" formatted="false">Constante de tiempo del promedio exponencial de potencia. Tras una constante de tiempo se muestra aproximadamente el 63% de un cambio; valores más largos suavizan más y retrasan más. Se aplica cuando el promediado del espectro es «Exponencial».</string>
+    <string name="spectrum_averaging_none">Desactivado</string>
+    <string name="spectrum_averaging_power">Promedio de potencia</string>
+    <string name="spectrum_averaging_exponential">Exponencial</string>
 </resources>

@@ -45,6 +45,7 @@
     <string name="footer_loudness_lufs">Loudness I %1$s · S %2$s · M %3$s LUFS</string>
     <string name="footer_loudness_rms">Loudness I %1$s · S %2$s · M %3$s dBFS RMS</string>
     <string name="footer_loudness_none">Loudness —</string>
+    <string name="footer_loudness_true_peak">TP %1$s dBTP</string>
     <string name="record_only_note">Record-only mode is on while recording: spectrum, waterfall and scope are hidden to save battery. Only the save options you enabled (SPLG capture and/or CSV statistics) are written.</string>
     <string name="perf_warning_fft">Cannot keep up (analysis %1$d%% · display %2$.0f fps). Tap for Settings: raise the transform interval or lower the FFT size, or use Record-only and analyze the capture later.</string>
     <string name="perf_warning_band">Cannot keep up (analysis %1$d%% · display %2$.0f fps). Tap for Settings: raise the transform interval or switch to FFT, or use Record-only and analyze the capture later.</string>
@@ -76,6 +77,9 @@
     <string name="pref_interval">Transform interval</string>
     <string name="pref_subtract_dc">Subtract DC (per-frame mean)</string>
     <string name="pref_filter">Signal filter</string>
+    <string name="pref_spectrum_averaging">Spectrum averaging</string>
+    <string name="pref_average_frames">Power-average frames</string>
+    <string name="pref_average_tau">Exponential time constant</string>
     <string name="pref_log_scale">Logarithmic frequency axis</string>
     <string name="pref_max_hold">Max hold trace</string>
     <string name="pref_smooth_curve">Smooth display curve (visual only)</string>
@@ -97,7 +101,7 @@
     <string name="pref_record_only">Record-only mode (skip rendering)</string>
     <string name="cache_files_note">Decoded replay files live in the system-managed app cache. Only this many are kept; stale temporary files are removed on launch.</string>
     <string name="window_metrics">Coherent gain %1$.3f · ENBW %2$.2f bins</string>
-    <string name="settings_restart_note">Audio, filter, transform and record-only changes take effect when the audio service restarts; save capture/statistics options apply to the next recording. Returning to the analyzer restores monitoring while keeping an active recording; display and gesture changes apply immediately.</string>
+    <string name="settings_restart_note">Audio, filter, transform, spectrum averaging and record-only changes take effect when the audio service restarts; save capture/statistics options apply to the next recording. Returning to the analyzer restores monitoring while keeping an active recording; display and gesture changes apply immediately.</string>
     <string name="settings_help_note">Tap ? next to a setting for a short explanation.</string>
 
     <string name="help_source">Microphone source preset. DEFAULT follows the system; UNPROCESSED avoids voice processing and is best for measurements when supported; VOICE_RECOGNITION is often the least processed practical fallback. If a source fails, the app falls back to DEFAULT.</string>
@@ -108,13 +112,16 @@
     <string name="help_window">Taper applied before the FFT. von Hann is the best general default (low leakage, 1.5-bin ENBW). Flat-top is for accurate amplitude, Blackman–Harris for weak spurs, and Rectangular for the sharpest time view at the cost of high leakage.</string>
     <string name="help_interval">How often a new FFT and waterfall row is produced. 25 ms gives 40 rows per second and is smooth. Shorter intervals cost CPU and battery without improving frequency resolution; longer intervals save power and extend the visible history.</string>
     <string name="help_subtract_dc">Removes each frame’s average before windowing, suppressing the DC bin and very-low-frequency drift. Keep it on for audio; turn it off only when the DC offset itself is the signal to measure.</string>
-    <string name="help_filter">Analysis-only filter applied before the spectrum and level readouts; the recorded PCM stays unfiltered. Off for general work. Mains presets notch the fundamental and harmonics, while speech band and low-pass reduce out-of-band energy for cleaner peaks.</string>
+    <string name="help_filter">Analysis-only filter applied before the spectrum and level readouts; the recorded PCM, loudness and true-peak measurements stay unfiltered. Off for general work. Mains presets notch the fundamental and harmonics, while speech band and low-pass reduce out-of-band energy for cleaner peaks.</string>
+    <string name="help_spectrum_averaging">Off shows each frame as computed. Power average keeps a sliding window of recent frames and averages linear power, reducing noise variance by about 10 log10(N) dB. Exponential is a time-based power average with the selected time constant, useful when frames arrive irregularly. Averaging affects the displayed spectrum, CSV rows and peak detection; the waterfall uses the averaged rows too.</string>
+    <string name="help_average_frames">Number of recent frames in the sliding linear-power average (2–32). More frames make the trace steadier but respond more slowly; the response time is roughly (frames − 1) × the transform interval.</string>
+    <string name="help_average_tau" formatted="false">Time constant of the exponential power average. About 63% of a change is shown after one time constant; longer values smooth more and lag more. Applies when spectrum averaging is Exponential.</string>
     <string name="help_log_scale">Logarithmic frequency gives equal width per octave, which suits audio and music. Linear shows equal Hz per pixel, useful for low-frequency work or checking evenly spaced tones.</string>
     <string name="help_max_hold">Keeps the highest level seen at each display column. It finds intermittent tones and spurs, but rises statistically over time (about 7 dB after 100 frames of noise). Double-tap the spectrum to reset it.</string>
     <string name="help_smooth_curve">Averages neighbouring display columns in the power domain to make the trace easier to read. It is display-only: peak markers, inspection values and the waterfall stay unsmoothed, and no audio is filtered.</string>
     <string name="help_show_peaks">Marks the strongest local maxima with parabolically refined frequencies. Refinement is accurate for clean peaks with Hann-like windows; Flat-top is better for amplitude measurement.</string>
     <string name="help_show_harmonics">Draws dashed markers at 2×–8× the inspected frequency (touch the spectrum to set it). Useful for identifying harmonic distortion, clipping, and hum families.</string>
-    <string name="help_show_loudness">Shows a loudness meter in the footer using the filtered analysis signal. LUFS follows ITU-R BS.1770-4 (K-weighted and gated); RMS is unweighted dBFS. For a mono 1 kHz sine both read the same.</string>
+    <string name="help_show_loudness">Shows loudness and true peak in the footer, measured on the unfiltered input before the analysis filter. LUFS follows ITU-R BS.1770-4 (K-weighted and gated); RMS is unweighted dBFS; true peak uses 4× oversampling. For a mono 1 kHz sine LUFS and RMS read the same.</string>
     <string name="help_loudness_method">LUFS is the broadcast loudness standard (K-weighting plus absolute and relative gating) and suits mixing and level compliance. RMS is a plain unweighted dBFS reading, useful for quick signal-level checks and comparisons.</string>
     <string name="help_show_scope">Adds a triggered time-domain waveform strip. It reveals clipping, DC offset, and envelope shape that the frequency display hides, at the cost of extra drawing.</string>
     <string name="help_peak_count">Maximum number of peak labels. More labels show more detail but can crowd the plot; 0 hides them.</string>
@@ -150,6 +157,9 @@
     <string name="analysis_mode_fft">FFT</string>
     <string name="analysis_mode_third_octave">1/3 octave</string>
     <string name="analysis_mode_cqt">Constant-Q (beta)</string>
+    <string name="spectrum_averaging_none">Off</string>
+    <string name="spectrum_averaging_power">Power average</string>
+    <string name="spectrum_averaging_exponential">Exponential</string>
 
     <string name="colormap_inferno">Inferno</string>
     <string name="colormap_viridis">Viridis</string>

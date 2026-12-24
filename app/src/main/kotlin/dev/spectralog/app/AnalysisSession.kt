@@ -22,6 +22,7 @@ import dev.spectralog.core.dsp.LoudnessMeter
 import dev.spectralog.core.dsp.LoudnessSnapshot
 import dev.spectralog.core.dsp.PeakDetector
 import dev.spectralog.core.dsp.SpectrumAnalyzer
+import dev.spectralog.core.dsp.SpectrumAverager
 import dev.spectralog.core.dsp.SpectrumFrame
 import dev.spectralog.core.dsp.SpectrumStatistics
 import dev.spectralog.core.dsp.ThirdOctave
@@ -52,7 +53,7 @@ object AnalysisSession {
         fun onFrame(frame: SpectrumFrame, level: LevelSnapshot)
         /** Latest time-domain samples (only sent while a scope wants them). */
         fun onWaveform(samples: FloatArray) {}
-        /** Latest loudness and RMS readings (filtered analysis path). */
+        /** Latest loudness, RMS and true-peak readings (unfiltered input). */
         fun onLoudness(loudness: LoudnessSnapshot) {}
         /** Smoothed analysis load and delivered display rate. */
         fun onPerformance(performance: PerformanceSnapshot) {}
@@ -285,6 +286,11 @@ object AnalysisSession {
         val saveCapture = recording && cfg.saveCapture
         val saveStats = recording && cfg.saveStats
         val loudness = if (recordOnly) null else LoudnessMeter(rate)
+        val spectrumAverager = SpectrumAverager(
+            mode = cfg.spectrumAveraging,
+            frames = cfg.spectrumAverageFrames,
+            timeConstantMs = cfg.spectrumAverageTauMs.toFloat(),
+        )
         var record: AudioRecord? = null
         var writer: SplgWriter? = null
         var csv: StatsCsvWriter? = null
@@ -382,7 +388,9 @@ object AnalysisSession {
                 }
                 val workStartNs = SystemClock.elapsedRealtimeNanos()
                 // The file keeps the unfiltered PCM. Filters shape only the
-                // analysis path (spectrum, waterfall, levels and CSV stats).
+                // analysis path (spectrum, waterfall, levels and CSV stats);
+                // loudness and true peak always see the unfiltered input.
+                loudness?.add(floatBuf)
                 filter.process(floatBuf)
                 writer?.writePcm16(shortBuf)
                 secondStats.addNormalized(floatBuf)
@@ -396,14 +404,15 @@ object AnalysisSession {
                         val now = SystemClock.elapsedRealtime()
                         if (ringSamples >= fftSize && now - lastCsvMs >= 1000L) {
                             lastCsvMs = now
-                            val frame = spectrumAnalyzer!!.analyze(ring, now)
+                            val frame = spectrumAverager.process(
+                                spectrumAnalyzer!!.analyze(ring, now),
+                            )
                             val sec = secondStats.takeSnapshot()
                             writeCsvRow(csv!!, frame, sec, rate, startWallMs)
                         }
                     }
                     continue
                 }
-                loudness?.add(floatBuf)
                 val now = SystemClock.elapsedRealtime()
                 val frame: SpectrumFrame? = if (cfg.analysisMode == AnalysisMode.FFT) {
                     if (ringSamples >= fftSize) spectrumAnalyzer!!.analyze(ring, now) else null
@@ -411,13 +420,14 @@ object AnalysisSession {
                     bandAnalyzerLocal!!.analyze(floatBuf, 0, hop, now)
                 }
                 if (frame != null) {
+                    val averaged = spectrumAverager.process(frame)
                     val levelSnap = level.takeSnapshot()
                     val waveform = if (waveformEnabled) tailOf(ring) else null
-                    publish(frame, levelSnap, waveform, loudness?.snapshot())
+                    publish(averaged, levelSnap, waveform, loudness?.snapshot())
                     if (saveStats && now - lastCsvMs >= 1000L) {
                         lastCsvMs = now
                         val sec = secondStats.takeSnapshot()
-                        writeCsvRow(csv!!, frame, sec, rate, startWallMs)
+                        writeCsvRow(csv!!, averaged, sec, rate, startWallMs)
                     }
                 }
                 val workEndNs = SystemClock.elapsedRealtimeNanos()
@@ -535,6 +545,11 @@ object AnalysisSession {
             var ringSamples = 0L
             val level = LevelStats()
             val loudness = LoudnessMeter(rate)
+            val spectrumAverager = SpectrumAverager(
+                mode = cfg.spectrumAveraging,
+                frames = cfg.spectrumAverageFrames,
+                timeConstantMs = cfg.spectrumAverageTauMs.toFloat(),
+            )
             var pendingIndex = 0
             var total = 0
             setState(State.REPLAYING, app.getString(R.string.status_replaying))
@@ -551,12 +566,12 @@ object AnalysisSession {
                     off += n
                     if (pendingIndex == hop) {
                         pendingIndex = 0
+                        loudness.add(floatBuf)
                         filter.process(floatBuf)
                         ring.shiftAppend(floatBuf, hop)
                         ringSamples += hop
                         level.addNormalized(floatBuf)
-                        loudness.add(floatBuf)
-                        val frame: SpectrumFrame? = if (cfg.analysisMode == AnalysisMode.FFT) {
+                        val rawFrame: SpectrumFrame? = if (cfg.analysisMode == AnalysisMode.FFT) {
                             if (ringSamples >= fftSize) {
                                 replayAnalyzer!!.analyze(ring, ringSamples * 1000L / rate)
                             } else {
@@ -565,6 +580,7 @@ object AnalysisSession {
                         } else {
                             bandAnalyzer!!.analyze(floatBuf, 0, hop, ringSamples * 1000L / rate)
                         }
+                        val frame = rawFrame?.let { spectrumAverager.process(it) }
                         if (frame != null) {
                             publish(
                                 frame,

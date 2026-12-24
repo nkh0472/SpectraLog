@@ -7,6 +7,7 @@ import android.media.MediaRecorder
 import android.os.Environment
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
+import dev.spectralog.core.dsp.SpectrumAveraging
 import dev.spectralog.core.dsp.WindowFunction
 import dev.spectralog.core.format.SplgFormat
 import java.io.File
@@ -41,6 +42,9 @@ data class AnalysisConfig(
     val saveCapture: Boolean = true,
     val saveStats: Boolean = true,
     val smoothCurve: Boolean = false,
+    val spectrumAveraging: SpectrumAveraging = SpectrumAveraging.NONE,
+    val spectrumAverageFrames: Int = 8,
+    val spectrumAverageTauMs: Int = 500,
 ) {
     /**
      * Audio/FFT/recording settings require a new worker. Display-only settings
@@ -58,7 +62,10 @@ data class AnalysisConfig(
             filter != other.filter ||
             useTestSignal != other.useTestSignal ||
             codec != other.codec ||
-            recordOnly != other.recordOnly
+            recordOnly != other.recordOnly ||
+            spectrumAveraging != other.spectrumAveraging ||
+            spectrumAverageFrames != other.spectrumAverageFrames ||
+            spectrumAverageTauMs != other.spectrumAverageTauMs
 }
 
 object AppPrefs {
@@ -109,6 +116,11 @@ object AppPrefs {
         val loudnessMethod = runCatching {
             LoudnessMethod.valueOf(p.getString("loudnessMethod", defaults.loudnessMethod.name)!!)
         }.getOrDefault(defaults.loudnessMethod)
+        val spectrumAveraging = runCatching {
+            SpectrumAveraging.valueOf(
+                p.getString("spectrumAveraging", defaults.spectrumAveraging.name)!!,
+            )
+        }.getOrDefault(defaults.spectrumAveraging)
         val defaultColormap = if (UiTheme.isNight(context)) Colormap.ROSEUS else Colormap.ROSEUS_REVERSED
         return AnalysisConfig(
             sampleRate = p.getInt("sampleRate", defaults.sampleRate),
@@ -138,6 +150,12 @@ object AppPrefs {
             saveCapture = p.getBoolean("saveCapture", defaults.saveCapture),
             saveStats = p.getBoolean("saveStats", defaults.saveStats),
             smoothCurve = p.getBoolean("smoothCurve", defaults.smoothCurve),
+            spectrumAveraging = spectrumAveraging,
+            spectrumAverageFrames = p.getInt(
+                "spectrumAverageFrames",
+                defaults.spectrumAverageFrames,
+            ),
+            spectrumAverageTauMs = p.getInt("spectrumAverageTauMs", defaults.spectrumAverageTauMs),
         ).let { cfg ->
             cfg.copy(
                 sampleRate = cfg.sampleRate.coerceIn(8000, 192000),
@@ -148,6 +166,8 @@ object AppPrefs {
                 waterfallTimeSeconds = cfg.waterfallTimeSeconds.coerceIn(5, 3600),
                 colormap = if (cfg.colormap in Colormap.all) cfg.colormap else defaultColormap,
                 cacheFileLimit = if (cfg.cacheFileLimit in cacheFileOptions) cfg.cacheFileLimit else 1,
+                spectrumAverageFrames = cfg.spectrumAverageFrames.coerceIn(2, 32),
+                spectrumAverageTauMs = cfg.spectrumAverageTauMs.coerceIn(50, 10000),
             )
         }
     }
@@ -181,6 +201,9 @@ object AppPrefs {
             .putBoolean("saveCapture", cfg.saveCapture)
             .putBoolean("saveStats", cfg.saveStats)
             .putBoolean("smoothCurve", cfg.smoothCurve)
+            .putString("spectrumAveraging", cfg.spectrumAveraging.name)
+            .putInt("spectrumAverageFrames", cfg.spectrumAverageFrames)
+            .putInt("spectrumAverageTauMs", cfg.spectrumAverageTauMs)
             .apply()
     }
 

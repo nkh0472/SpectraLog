@@ -63,7 +63,7 @@
     <string name="pref_colormap">ウォーターフォールの配色</string>
     <string name="pref_keep_screen_on">画面を常にオンにする</string>
     <string name="pref_codec">キャプチャのエンコード</string>
-    <string name="settings_restart_note">オーディオ、フィルター、変換、録音専用モードの変更は音声サービスの再起動後に反映されます。キャプチャ/統計の保存オプションは次回の録音時に適用されます。アナライザーに戻ると、進行中の録音を維持したままモニターが再開されます。表示とジェスチャーの変更はすぐに反映されます。</string>
+    <string name="settings_restart_note">オーディオ、フィルター、変換、スペクトル平均、録音専用モードの変更は音声サービスの再起動後に反映されます。キャプチャ/統計の保存オプションは次回の録音時に適用されます。アナライザーに戻ると、進行中の録音を維持したままモニターが再開されます。表示とジェスチャーの変更はすぐに反映されます。</string>
 
     <string name="source_default">既定</string>
     <string name="source_microphone">マイク</string>
@@ -149,12 +149,12 @@
     <string name="help_window">FFT の前に適用する窓関数です。von Hann は漏れが少なく ENBW 1.5 bin で、汎用的な既定値として最適です。振幅の正確な測定には Flat-top、弱いスプリアスには Blackman–Harris、鋭い時間表示が必要な場合は漏れの増加を許容して Rectangular を使用します。</string>
     <string name="help_interval">新しい FFT とウォーターフォールの行を生成する間隔。25 ms なら毎秒 40 行で滑らかな表示になります。短くしても周波数分解能は上がらず CPU と電池を消費します。長くすると省電力になり、表示できる履歴が伸びます。</string>
     <string name="help_subtract_dc">窓関数を適用する前に各フレームの平均値を差し引き、DC ビンとごく低い周波数のドリフトを抑えます。音声ではオンのままにし、DC オフセット自体を測定対象とする場合にのみオフにしてください。</string>
-    <string name="help_filter">スペクトルとレベル表示の前に適用される解析専用のフィルターです。録音される PCM はフィルターされません。通常の用途ではオフにします。電源ハムのプリセットは基波と高調波をノッチし、音声帯域とローパスのプリセットは帯域外のエネルギーを減らしてピークを明確にします。</string>
+    <string name="help_filter">スペクトルとレベル表示の前に適用される解析専用のフィルターです。録音される PCM、ラウドネス、トゥルーピークの測定はフィルターされません。通常の用途ではオフにします。商用電源ハムのプリセットは基波と高調波をノッチし、音声帯域とローパスのプリセットは帯域外のエネルギーを減らしてピークを明確にします。</string>
     <string name="help_log_scale">対数周波数では 1 オクターブが等しい幅になり、音声や音楽に適しています。線形では 1 ピクセルあたりの Hz が一定になり、低周波の確認や等間隔のトーンの確認に便利です。</string>
     <string name="help_max_hold">各表示列で観測した最大レベルを保持します。断続的なトーンやスプリアスの発見に役立ちますが、時間とともに統計的に上昇します（100 フレームのノイズで約 7 dB）。スペクトルをダブルタップするとリセットされます。</string>
     <string name="help_show_peaks">最も強い極大値を放物線補間で周波数を精製してマークします。Hann 系の窓で清潔なピークは正確に精製されます。振幅の測定には Flat-top がより適しています。</string>
     <string name="help_show_harmonics">検査周波数の 2×–8× の位置に破線のマーカーを描画します（スペクトルをタッチして検査周波数を設定します）。高調波歪み、クリッピング、ハムのファミリーの識別に役立ちます。</string>
-    <string name="help_show_loudness">フィルター後の解析信号を使ってフッターにラウドネスメーターを表示します。LUFS は ITU-R BS.1770-4 に準拠し（K 特性とゲーティング）、RMS は重み付けなしの dBFS です。モノラルの 1 kHz サイン波では両者は同じ値を示します。</string>
+    <string name="help_show_loudness">フッターにラウドネスとトゥルーピークを表示します。解析フィルター前の未フィルターの入力で測定します。LUFS は ITU-R BS.1770-4 に準拠し（K 特性とゲーティング）、RMS は重み付けなしの dBFS、トゥルーピークは 4 倍オーバーサンプリングを使用します。モノラルの 1 kHz サイン波では LUFS と RMS は同じ値を示します。</string>
     <string name="help_loudness_method">LUFS は放送用のラウドネス標準（K 特性と絶対・相対ゲーティング）で、ミックスやレベル基準の確認に適しています。RMS は重み付けなしの単純な dBFS の値で、信号レベルの簡単な確認や比較に便利です。</string>
     <string name="help_show_scope">トリガー付きの時間軸波形ストリップを追加します。周波数表示では見えないクリッピング、DC オフセット、包絡の形状を確認できますが、描画の負荷が増えます。</string>
     <string name="help_peak_count">ピークラベルの最大数です。増やすと詳細が表示されますが、グラフが混雑することがあります。0 で非表示になります。</string>
@@ -195,4 +195,15 @@
     <string name="help_save_stats">録音時に約 1 秒ごとに 1 行の CSV を書き込み、RMS、ピーク、ノイズフロア、最強ピークを記録します。オフにすると音声キャプチャのみが残ります。</string>
     <string name="notification_listening">モニター中 — 録音していません</string>
     <string name="notification_stop">停止</string>
+
+    <string name="footer_loudness_true_peak">TP %1$s dBTP</string>
+    <string name="pref_spectrum_averaging">スペクトル平均</string>
+    <string name="pref_average_frames">パワー平均フレーム数</string>
+    <string name="pref_average_tau">指数時間定数</string>
+    <string name="help_spectrum_averaging">オフ：各フレームを計算結果のまま表示します。パワー平均は直近のフレームのスライディングウィンドウを保持して線形パワーを平均し、ノイズ分散を約 10 log10(N) dB 低減します。指数は選択した時定数を使う時間ベースのパワー平均で、フレームが不規則な間隔で届く場合に便利です。平均は表示されるスペクトル、CSV 行、ピーク検出に影響し、ウォーターフォールも平均後の行を使用します。</string>
+    <string name="help_average_frames">スライディング線形パワー平均に含まれる直近のフレーム数（2–32）。フレームを増やすとトレースは安定しますが応答は遅くなります。応答時間はおよそ（フレーム数 − 1）× 変換間隔です。</string>
+    <string name="help_average_tau" formatted="false">指数パワー平均の時定数です。1 時定数後に変化の約 63% が反映されます。値を長くするほど平滑化が強くなり、遅れも大きくなります。スペクトル平均が「指数」のときに適用されます。</string>
+    <string name="spectrum_averaging_none">オフ</string>
+    <string name="spectrum_averaging_power">パワー平均</string>
+    <string name="spectrum_averaging_exponential">指数</string>
 </resources>

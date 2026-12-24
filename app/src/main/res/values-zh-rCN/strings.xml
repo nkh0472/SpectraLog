@@ -63,7 +63,7 @@
     <string name="pref_colormap">瀑布图配色</string>
     <string name="pref_keep_screen_on">保持屏幕常亮</string>
     <string name="pref_codec">采集编码</string>
-    <string name="settings_restart_note">音频、滤波、变换和仅录制模式的更改在音频服务重启后生效；保存采集/统计选项在下次录制时生效。返回分析界面会恢复监听，同时保留正在进行的录制；显示与手势设置的更改立即生效。</string>
+    <string name="settings_restart_note">音频、滤波、变换、频谱平均和仅录制模式的更改在音频服务重启后生效；保存采集/统计选项在下次录制时生效。返回分析界面会恢复监听，同时保留正在进行的录制；显示与手势设置的更改立即生效。</string>
 
     <string name="source_default">默认</string>
     <string name="source_microphone">麦克风</string>
@@ -149,12 +149,12 @@
     <string name="help_window">在 FFT 之前施加的窗函数。von Hann 是最佳通用默认值（泄漏低，ENBW 1.5 bin）。Flat-top 用于精确幅度测量，Blackman–Harris 用于微弱杂散，Rectangular 提供最锐利的时间视图但有较高泄漏。</string>
     <string name="help_interval">生成新 FFT 和瀑布图行的时间间隔。25 ms 即每秒 40 行，显示流畅。更短的间隔只会增加 CPU 与电量消耗，并不提升频率分辨率；更长的间隔省电且延长可见历史。</string>
     <string name="help_subtract_dc">在加窗前减去每帧的平均值，抑制直流分量和极低频漂移。处理音频时请保持开启；仅当直流偏移本身就是待测信号时才关闭。</string>
-    <string name="help_filter">仅在分析端应用的滤波器，位于频谱和电平读数之前；录制的 PCM 数据不做滤波。一般用途请关闭。工频预设可陷波基波及其谐波，语音频带和低通则减少带外能量，使峰值更清晰。</string>
+    <string name="help_filter">仅在分析端应用的滤波器，位于频谱和电平读数之前；录制的 PCM、响度和真峰值测量不做滤波。一般用途请关闭。工频预设可陷波基波及其谐波，语音频带和低通则减少带外能量，使峰值更清晰。</string>
     <string name="help_log_scale">对数频率轴每倍频程等宽，适合音频与音乐。线性轴每像素表示相同 Hz 数，便于低频分析或检查等间隔音调。</string>
     <string name="help_max_hold">保持每个显示列出现过的最高电平。它有助于发现间歇性音调和杂散，但会随时间统计性上升（100 帧噪声后约 7 dB）。双击频谱可重置。</string>
     <string name="help_show_peaks">用抛物线插值细化频率后标出最强的局部极大值。对于 Hann 类窗函数的干净峰值，细化结果准确；幅度测量更适合用 Flat-top。</string>
     <string name="help_show_harmonics">在检查频率的 2×–8× 处绘制虚线标记（触摸频谱可设置检查频率）。有助于识别谐波失真、削波和哼声谐波族。</string>
-    <string name="help_show_loudness">在底部栏显示响度表，使用经过滤波的分析信号。LUFS 遵循 ITU-R BS.1770-4（K 计权并门限）；RMS 为不加权的 dBFS。对单声道 1 kHz 正弦波两者读数相同。</string>
+    <string name="help_show_loudness">在底部栏显示响度和真峰值，基于分析滤波器之前的未滤波输入测量。LUFS 遵循 ITU-R BS.1770-4（K 计权并门限）；RMS 为不加权的 dBFS；真峰值采用 4 倍过采样。对单声道 1 kHz 正弦波，LUFS 和 RMS 读数相同。</string>
     <string name="help_loudness_method">LUFS 是广播响度标准（K 计权加绝对与相对门限），适合混音与电平合规性检查。RMS 是普通的未加权 dBFS 读数，适合快速检查与比较信号电平。</string>
     <string name="help_show_scope">增加一条触发式时域波形条。它能显示频率显示中看不到的削波、直流偏移和包络形状，代价是额外的绘制开销。</string>
     <string name="help_peak_count">峰值标签的最大数量。标签越多细节越多，但可能使图面拥挤；0 表示隐藏。</string>
@@ -195,4 +195,15 @@
     <string name="help_save_stats">录制时约每秒写入一行 CSV，包含 RMS、峰值、底噪和最强峰值。关闭后只保留音频采集。</string>
     <string name="notification_listening">监听中 — 未录制</string>
     <string name="notification_stop">停止</string>
+
+    <string name="footer_loudness_true_peak">TP %1$s dBTP</string>
+    <string name="pref_spectrum_averaging">频谱平均</string>
+    <string name="pref_average_frames">功率平均帧数</string>
+    <string name="pref_average_tau">指数时间常数</string>
+    <string name="help_spectrum_averaging">关闭：每帧按计算结果直接显示。功率平均保留最近若干帧的滑动窗口，对线性功率取平均，可将噪声方差降低约 10 log10(N) dB。指数是以时间为基准的功率平均，使用所选时间常数，适合帧到达时间不规律的情况。平均会影响显示的频谱、CSV 行和峰值检测；瀑布图也使用平均后的行。</string>
+    <string name="help_average_frames">滑动线性功率平均中的最近帧数（2–32）。帧数越多，曲线越平稳但响应越慢；响应时间约为（帧数 − 1）× 变换间隔。</string>
+    <string name="help_average_tau" formatted="false">指数功率平均的时间常数。经过一个时间常数后，约 63% 的变化会显示出来；数值越长，平滑越强、滞后越大。当频谱平均设为“指数”时生效。</string>
+    <string name="spectrum_averaging_none">关闭</string>
+    <string name="spectrum_averaging_power">功率平均</string>
+    <string name="spectrum_averaging_exponential">指数</string>
 </resources>

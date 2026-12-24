@@ -882,7 +882,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
 
     private fun loudnessLine(loudness: LoudnessSnapshot?): String {
         if (loudness == null) return getString(R.string.footer_loudness_none)
-        return when (config.loudnessMethod) {
+        val level = when (config.loudnessMethod) {
             LoudnessMethod.LUFS -> getString(
                 R.string.footer_loudness_lufs,
                 formatDecimal(loudness.integratedLufs),
@@ -896,6 +896,10 @@ class MainActivity : Activity(), AnalysisSession.Listener {
                 formatDecimal(loudness.rmsMomentaryDb),
             )
         }
+        return "$level · " + getString(
+            R.string.footer_loudness_true_peak,
+            formatDecimal(loudness.truePeakDb),
+        )
     }
 
     private fun formatDecimal(value: Float): String =

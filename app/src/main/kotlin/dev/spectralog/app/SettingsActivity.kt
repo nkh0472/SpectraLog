@@ -24,6 +24,7 @@ import android.widget.TextView
 import dev.spectralog.BuildConfig
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
+import dev.spectralog.core.dsp.SpectrumAveraging
 import dev.spectralog.core.dsp.WindowFunction
 import dev.spectralog.core.format.SplgFormat
 import kotlin.math.exp
@@ -53,6 +54,9 @@ class SettingsActivity : Activity() {
         R.string.pref_interval to R.string.help_interval,
         R.string.pref_subtract_dc to R.string.help_subtract_dc,
         R.string.pref_filter to R.string.help_filter,
+        R.string.pref_spectrum_averaging to R.string.help_spectrum_averaging,
+        R.string.pref_average_frames to R.string.help_average_frames,
+        R.string.pref_average_tau to R.string.help_average_tau,
         R.string.pref_log_scale to R.string.help_log_scale,
         R.string.pref_max_hold to R.string.help_max_hold,
         R.string.pref_smooth_curve to R.string.help_smooth_curve,
@@ -200,6 +204,27 @@ class SettingsActivity : Activity() {
             filters.map { UiLabels.filter(this, it) },
             filters.indexOf(cfg.filter).coerceAtLeast(0),
         ) { index -> update { it.copy(filter = filters[index]) } }
+        val averagingModes = SpectrumAveraging.entries
+        spinner(
+            list,
+            R.string.pref_spectrum_averaging,
+            averagingModes.map { UiLabels.spectrumAveraging(this, it) },
+            averagingModes.indexOf(cfg.spectrumAveraging).coerceAtLeast(0),
+        ) { index -> update { it.copy(spectrumAveraging = averagingModes[index]) } }
+        val averageFrames = listOf(2, 4, 8, 16, 32)
+        spinner(
+            list,
+            R.string.pref_average_frames,
+            averageFrames.map { it.toString() },
+            averageFrames.indexOf(cfg.spectrumAverageFrames).coerceAtLeast(0),
+        ) { index -> update { it.copy(spectrumAverageFrames = averageFrames[index]) } }
+        val averageTaus = listOf(50, 100, 250, 500, 1000, 2000, 5000, 10000)
+        spinner(
+            list,
+            R.string.pref_average_tau,
+            averageTaus.map { "$it ms" },
+            averageTaus.indexOf(cfg.spectrumAverageTauMs).coerceAtLeast(0),
+        ) { index -> update { it.copy(spectrumAverageTauMs = averageTaus[index]) } }
 
         section(list, R.string.section_display)
         toggle(list, R.string.pref_log_scale, cfg.logScale) { v -> update { it.copy(logScale = v) } }

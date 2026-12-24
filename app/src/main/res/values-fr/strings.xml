@@ -63,7 +63,7 @@
     <string name="pref_colormap">Palette du waterfall</string>
     <string name="pref_keep_screen_on">Garder l’écran allumé</string>
     <string name="pref_codec">Encodage de capture</string>
-    <string name="settings_restart_note">Les modifications audio, de filtre, de transformée et de mode enregistrement seul prennent effet au redémarrage du service audio ; les options de sauvegarde de capture/statistiques s’appliquent à l’enregistrement suivant. Le retour à l’analyseur rétablit la surveillance tout en conservant un enregistrement actif ; les modifications d’affichage et de gestes s’appliquent immédiatement.</string>
+    <string name="settings_restart_note">Les modifications audio, de filtre, de transformée, de moyenne du spectre et de mode enregistrement seul prennent effet au redémarrage du service audio ; les options de sauvegarde de capture/statistiques s’appliquent à l’enregistrement suivant. Le retour à l’analyseur rétablit la surveillance tout en conservant un enregistrement actif ; les modifications d’affichage et de gestes s’appliquent immédiatement.</string>
 
     <string name="source_default">Par défaut</string>
     <string name="source_microphone">Microphone</string>
@@ -149,12 +149,12 @@
     <string name="help_window">Fenêtre appliquée avant la FFT. von Hann est le meilleur choix général (faible fuite, ENBW de 1,5 bin). Flat-top sert à l’amplitude précise, Blackman–Harris aux perturbations faibles, et Rectangular à la vue temporelle la plus nette au prix d’une forte fuite.</string>
     <string name="help_interval">Fréquence de production d’une nouvelle FFT et d’une ligne de waterfall. 25 ms donne 40 lignes par seconde et un rendu fluide. Des intervalles plus courts consomment CPU et batterie sans améliorer la résolution fréquentielle ; des intervalles plus longs économisent l’énergie et prolongent l’historique visible.</string>
     <string name="help_subtract_dc">Retire la moyenne de chaque trame avant le fenêtrage, ce qui supprime le bin DC et la dérive très basse fréquence. Laissez-le activé pour l’audio ; désactivez-le uniquement lorsque le décalage DC est lui-même le signal à mesurer.</string>
-    <string name="help_filter">Filtre réservé à l’analyse, appliqué avant le spectre et les lectures de niveau ; le PCM enregistré reste non filtré. Désactivé pour un usage général. Les préréglages secteur coupent la fondamentale et ses harmoniques par notch, tandis que la bande parole et le passe-bas réduisent l’énergie hors bande pour des pics plus propres.</string>
+    <string name="help_filter">Filtre réservé à l’analyse, appliqué avant le spectre et les lectures de niveau ; le PCM enregistré ainsi que les mesures de sonie et de crête réelle restent non filtrés. Désactivé pour un usage général. Les préréglages secteur coupent la fondamentale et ses harmoniques par notch, tandis que la bande parole et le passe-bas réduisent l’énergie hors bande pour des pics plus propres.</string>
     <string name="help_log_scale">La fréquence logarithmique donne une largeur égale par octave, adaptée à l’audio et à la musique. La linéaire affiche le même nombre de Hz par pixel, utile pour les basses fréquences ou la vérification de tonalités régulièrement espacées.</string>
     <string name="help_max_hold">Conserve le niveau le plus élevé observé dans chaque colonne d’affichage. Il détecte les tonalités et perturbations intermittentes, mais augmente statistiquement avec le temps (environ 7 dB après 100 trames de bruit). Double-touchez le spectre pour le réinitialiser.</string>
     <string name="help_show_peaks">Marque les maxima locaux les plus forts avec des fréquences affinées par parabole. L’affinage est précis pour les pics propres avec des fenêtres de type Hann ; Flat-top est préférable pour la mesure d’amplitude.</string>
     <string name="help_show_harmonics">Trace des marqueurs en pointillés à 2×–8× la fréquence inspectée (touchez le spectre pour la régler). Utile pour identifier la distorsion harmonique, l’écrêtage et les familles de ronflement.</string>
-    <string name="help_show_loudness">Affiche un vumètre de sonie dans le pied de page avec le signal d’analyse filtré. LUFS suit l’ITU-R BS.1770-4 (pondération K et portes) ; RMS est un dBFS non pondéré. Pour une sinusoïde mono de 1 kHz, les deux affichent la même valeur.</string>
+    <string name="help_show_loudness">Affiche la sonie et la crête réelle dans le pied de page, mesurées sur l’entrée non filtrée, avant le filtre d’analyse. LUFS suit l’ITU-R BS.1770-4 (pondération K et portes) ; RMS est un dBFS non pondéré ; la crête réelle utilise un suréchantillonnage 4×. Pour une sinusoïde mono de 1 kHz, LUFS et RMS affichent la même valeur.</string>
     <string name="help_loudness_method">LUFS est la norme de sonie de diffusion (pondération K avec portes absolue et relative) et convient au mixage et à la conformité des niveaux. RMS est une lecture dBFS simple non pondérée, utile pour des contrôles et comparaisons rapides de niveau de signal.</string>
     <string name="help_show_scope">Ajoute une bande de forme d’onde temporelle déclenchée. Elle révèle l’écrêtage, le décalage DC et la forme d’enveloppe que l’affichage fréquentiel masque, au prix d’un dessin supplémentaire.</string>
     <string name="help_peak_count">Nombre maximal d’étiquettes de pic. Plus d’étiquettes montrent plus de détails mais peuvent encombrer le graphique ; 0 les masque.</string>
@@ -195,4 +195,15 @@
     <string name="help_save_stats">Lors de l’enregistrement, écrit une ligne CSV environ une fois par seconde avec RMS, crête, plancher de bruit et la crête la plus forte. Désactivez-la pour ne conserver que la capture audio.</string>
     <string name="notification_listening">Écoute — pas d’enregistrement</string>
     <string name="notification_stop">Arrêter</string>
+
+    <string name="footer_loudness_true_peak">TP %1$s dBTP</string>
+    <string name="pref_spectrum_averaging">Moyenne du spectre</string>
+    <string name="pref_average_frames">Trames de la moyenne de puissance</string>
+    <string name="pref_average_tau">Constante de temps exponentielle</string>
+    <string name="help_spectrum_averaging">Désactivée affiche chaque trame telle que calculée. La moyenne de puissance conserve une fenêtre glissante des trames récentes et moyenne la puissance linéaire, réduisant la variance du bruit d’environ 10 log10(N) dB. Exponentielle est une moyenne de puissance temporelle avec la constante de temps choisie, utile lorsque les trames arrivent irrégulièrement. La moyenne agit sur le spectre affiché, les lignes CSV et la détection des crêtes ; le waterfall utilise aussi les lignes moyennées.</string>
+    <string name="help_average_frames">Nombre de trames récentes dans la moyenne glissante de puissance linéaire (2–32). Plus de trames rendent la trace plus stable mais réagissent plus lentement ; le temps de réponse est d’environ (trames − 1) × intervalle de transformée.</string>
+    <string name="help_average_tau" formatted="false">Constante de temps de la moyenne exponentielle de puissance. Environ 63 % d’une variation est affichée après une constante de temps ; des valeurs plus longues lissent davantage et retardent davantage. S’applique lorsque la moyenne du spectre est réglée sur « Exponentielle ».</string>
+    <string name="spectrum_averaging_none">Désactivée</string>
+    <string name="spectrum_averaging_power">Moyenne de puissance</string>
+    <string name="spectrum_averaging_exponential">Exponentielle</string>
 </resources>

@@ -63,7 +63,7 @@
     <string name="pref_colormap">Wasserfall-Farbpalette</string>
     <string name="pref_keep_screen_on">Bildschirm eingeschaltet lassen</string>
     <string name="pref_codec">Aufnahmeformat</string>
-    <string name="settings_restart_note">Änderungen an Audio, Filter, Transformation und Nur-Aufnahme-Modus werden beim Neustart des Audiodienstes wirksam; Speicheroptionen für Aufzeichnung/Statistik gelten für die nächste Aufnahme. Bei Rückkehr zum Analysator wird die Überwachung wiederhergestellt und eine laufende Aufnahme beibehalten; Änderungen an Anzeige und Gesten gelten sofort.</string>
+    <string name="settings_restart_note">Änderungen an Audio, Filter, Transformation, Spektrum-Mittelung und Nur-Aufnahme-Modus werden beim Neustart des Audiodienstes wirksam; Speicheroptionen für Aufzeichnung/Statistik gelten für die nächste Aufnahme. Bei Rückkehr zum Analysator wird die Überwachung wiederhergestellt und eine laufende Aufnahme beibehalten; Änderungen an Anzeige und Gesten gelten sofort.</string>
 
     <string name="source_default">Standard</string>
     <string name="source_microphone">Mikrofon</string>
@@ -149,12 +149,12 @@
     <string name="help_window">Vor der FFT angewendetes Zeitfenster. von Hann ist der beste allgemeine Standard (geringes Leck, ENBW 1,5 Bins). Flat-top dient der genauen Amplitude, Blackman–Harris schwachen Störlinien, und Rectangular der schärfsten Zeitdarstellung auf Kosten hohen Lecks.</string>
     <string name="help_interval">Wie oft ein neues FFT und eine Wasserfallzeile erzeugt werden. 25 ms ergibt 40 Zeilen pro Sekunde und einen flüssigen Verlauf. Kürzere Intervalle kosten CPU und Akku, ohne die Frequenzauflösung zu verbessern; längere Intervalle sparen Strom und verlängern den sichtbaren Verlauf.</string>
     <string name="help_subtract_dc">Entfernt vor dem Fenstern den Mittelwert jedes Rahmens und unterdrückt so den DC-Bin und niederfrequente Drift. Für Audio eingeschaltet lassen; nur ausschalten, wenn der DC-Offset selbst die zu messende Größe ist.</string>
-    <string name="help_filter">Nur für die Analyse geltender Filter vor Spektrum und Pegelanzeige; das aufgezeichnete PCM bleibt ungefiltert. Für allgemeine Arbeiten aus. Netz-Voreinstellungen kerben die Grundfrequenz und ihre Oberwellen, Sprachband und Tiefpass reduzieren die Energie außerhalb des Bandes für sauberere Spitzen.</string>
+    <string name="help_filter">Nur für die Analyse geltender Filter vor Spektrum und Pegelanzeige; das aufgezeichnete PCM sowie Lautheits- und True-Peak-Messungen bleiben ungefiltert. Für allgemeine Arbeiten aus. Netz-Voreinstellungen kerben die Grundfrequenz und ihre Oberwellen, Sprachband und Tiefpass reduzieren die Energie außerhalb des Bandes für sauberere Spitzen.</string>
     <string name="help_log_scale">Logarithmische Frequenz ergibt gleiche Breite pro Oktave, passend für Audio und Musik. Linear zeigt gleiche Hz pro Pixel, nützlich für Tieftonarbeit oder die Prüfung gleichmäßig verteilter Töne.</string>
     <string name="help_max_hold">Behält den höchsten Pegel jeder Anzeigespalte. Er findet sporadische Töne und Störlinien, steigt aber statistisch mit der Zeit an (etwa 7 dB nach 100 Rauschrahmen). Zum Zurücksetzen das Spektrum doppelt antippen.</string>
     <string name="help_show_peaks">Markiert die stärksten lokalen Maxima mit parabolisch verfeinerten Frequenzen. Die Verfeinerung ist bei sauberen Spitzen mit Hann-artigen Fenstern genau; für die Amplitudenmessung eignet sich Flat-top besser.</string>
     <string name="help_show_harmonics">Zeichnet gestrichelte Markierungen bei 2×–8× der untersuchten Frequenz (Spektrum antippen, um sie zu setzen). Nützlich zur Identifizierung von harmonischer Verzerrung, Übersteuerung und Brumm-Familien.</string>
-    <string name="help_show_loudness">Zeigt in der Fußzeile einen Lautheitsmesser mit dem gefilterten Analysesignal. LUFS folgt ITU-R BS.1770-4 (K-Bewertung und Gating); RMS ist ein unbewertetes dBFS. Bei einem Mono-1-kHz-Sinus zeigen beide denselben Wert.</string>
+    <string name="help_show_loudness">Zeigt in der Fußzeile Lautheit und True Peak an, gemessen am ungefilterten Eingang vor dem Analysefilter. LUFS folgt ITU-R BS.1770-4 (K-Bewertung und Gating); RMS ist ein unbewertetes dBFS; True Peak verwendet 4-fache Überabtastung. Bei einem Mono-1-kHz-Sinus lesen LUFS und RMS denselben Wert.</string>
     <string name="help_loudness_method">LUFS ist der Rundfunk-Lautheitsstandard (K-Bewertung mit absoluter und relativer Torung) und eignet sich für Mischung und Pegelkonformität. RMS ist ein einfacher unbewerteter dBFS-Wert, nützlich für schnelle Signalpegelprüfungen und Vergleiche.</string>
     <string name="help_show_scope">Fügt einen getriggerten Zeitbereichs-Wellenformstreifen hinzu. Er zeigt Übersteuerung, DC-Offset und Hüllkurvenform, die die Frequenzanzeige verschweigt, auf Kosten zusätzlicher Darstellung.</string>
     <string name="help_peak_count">Maximale Anzahl von Spitzenbeschriftungen. Mehr Beschriftungen zeigen mehr Details, können aber die Darstellung überfüllen; 0 blendet sie aus.</string>
@@ -195,4 +195,15 @@
     <string name="help_save_stats">Schreibt bei der Aufnahme etwa einmal pro Sekunde eine CSV-Zeile mit RMS, Spitzenwert, Grundrauschen und stärkstem Peak. Deaktivieren Sie die Option, um nur die Audioaufzeichnung zu behalten.</string>
     <string name="notification_listening">Überwachung — keine Aufnahme</string>
     <string name="notification_stop">Stopp</string>
+
+    <string name="footer_loudness_true_peak">TP %1$s dBTP</string>
+    <string name="pref_spectrum_averaging">Spektrum-Mittelung</string>
+    <string name="pref_average_frames">Frames der Leistungsmittelung</string>
+    <string name="pref_average_tau">Exponentielle Zeitkonstante</string>
+    <string name="help_spectrum_averaging">Aus zeigt jeden Frame wie berechnet. Leistungsmittelung hält ein gleitendes Fenster der letzten Frames und mittelt die lineare Leistung, wodurch die Rauschvarianz um etwa 10 log10(N) dB sinkt. Exponentiell ist eine zeitbasierte Leistungsmittelung mit der gewählten Zeitkonstante, nützlich, wenn Frames unregelmäßig eintreffen. Die Mittelung wirkt sich auf das angezeigte Spektrum, CSV-Zeilen und die Spitzenerkennung aus; der Wasserfall verwendet ebenfalls die gemittelten Zeilen.</string>
+    <string name="help_average_frames">Anzahl der letzten Frames in der gleitenden linearen Leistungsmittelung (2–32). Mehr Frames machen die Kurve ruhiger, reagieren aber langsamer; die Reaktionszeit beträgt ungefähr (Frames − 1) × Transformationsintervall.</string>
+    <string name="help_average_tau" formatted="false">Zeitkonstante der exponentiellen Leistungsmittelung. Nach einer Zeitkonstante werden etwa 63 % einer Änderung angezeigt; längere Werte glätten stärker und verzögern stärker. Gilt, wenn Spektrum-Mittelung auf „Exponentiell“ steht.</string>
+    <string name="spectrum_averaging_none">Aus</string>
+    <string name="spectrum_averaging_power">Leistungsmittelung</string>
+    <string name="spectrum_averaging_exponential">Exponentiell</string>
 </resources>

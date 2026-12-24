@@ -63,7 +63,7 @@
     <string name="pref_colormap">Paleta do waterfall</string>
     <string name="pref_keep_screen_on">Manter tela ligada</string>
     <string name="pref_codec">Codificação da captura</string>
-    <string name="settings_restart_note">Alterações de áudio, filtro, transformada e modo somente gravação entram em vigor quando o serviço de áudio reinicia; as opções de salvamento de captura/estatísticas valem para a próxima gravação. Ao voltar ao analisador, o monitoramento é retomado mantendo uma gravação ativa; alterações de exibição e gestos são aplicadas imediatamente.</string>
+    <string name="settings_restart_note">Alterações de áudio, filtro, transformada, média do espectro e modo somente gravação entram em vigor quando o serviço de áudio reinicia; as opções de salvamento de captura/estatísticas valem para a próxima gravação. Ao voltar ao analisador, o monitoramento é retomado mantendo uma gravação ativa; alterações de exibição e gestos são aplicadas imediatamente.</string>
 
     <string name="source_default">Padrão</string>
     <string name="source_microphone">Microfone</string>
@@ -149,12 +149,12 @@
     <string name="help_window">Janela aplicada antes da FFT. von Hann é o melhor padrão geral (baixo vazamento, ENBW de 1,5 bins). Flat-top é para amplitude precisa, Blackman–Harris para espúrios fracos e Rectangular para a visão temporal mais nítida ao custo de alto vazamento.</string>
     <string name="help_interval">Com que frequência uma nova FFT e uma linha do waterfall são produzidas. 25 ms dá 40 linhas por segundo e fica suave. Intervalos mais curtos gastam CPU e bateria sem melhorar a resolução de frequência; intervalos mais longos economizam energia e ampliam o histórico visível.</string>
     <string name="help_subtract_dc">Remove a média de cada quadro antes do janelamento, suprimindo o bin DC e a deriva de frequência muito baixa. Mantenha ligado para áudio; desligue apenas quando o próprio deslocamento DC for o sinal a medir.</string>
-    <string name="help_filter">Filtro somente de análise aplicado antes do espectro e das leituras de nível; o PCM gravado não é filtrado. Desligado para uso geral. As predefinições de rede cortam a fundamental e harmônicos com notch, enquanto a banda de fala e o passa-baixas reduzem a energia fora da banda para picos mais limpos.</string>
+    <string name="help_filter">Filtro somente de análise aplicado antes do espectro e das leituras de nível; o PCM gravado e as medições de loudness e pico real não são filtrados. Desligado para uso geral. As predefinições de rede cortam a fundamental e harmônicos com notch, enquanto a banda de fala e o passa-baixas reduzem a energia fora da banda para picos mais limpos.</string>
     <string name="help_log_scale">A frequência logarítmica dá largura igual por oitava, adequada para áudio e música. A linear mostra o mesmo Hz por pixel, útil para trabalho em baixa frequência ou para verificar tons igualmente espaçados.</string>
     <string name="help_max_hold">Mantém o maior nível visto em cada coluna da tela. Encontra tons e espúrios intermitentes, mas sobe estatisticamente com o tempo (cerca de 7 dB após 100 quadros de ruído). Toque duas vezes no espectro para redefinir.</string>
     <string name="help_show_peaks">Marca os máximos locais mais fortes com frequências refinadas por parábola. O refinamento é preciso para picos limpos com janelas tipo Hann; Flat-top é melhor para medir amplitude.</string>
     <string name="help_show_harmonics">Desenha marcadores tracejados em 2×–8× a frequência inspecionada (toque no espectro para defini-la). Útil para identificar distorção harmônica, clipping e famílias de zumbido.</string>
-    <string name="help_show_loudness">Mostra um medidor de loudness no rodapé usando o sinal de análise filtrado. LUFS segue a ITU-R BS.1770-4 (ponderação K e gating); RMS é dBFS sem ponderação. Para uma senoide mono de 1 kHz, ambos leem o mesmo valor.</string>
+    <string name="help_show_loudness">Mostra loudness e pico real no rodapé, medidos na entrada não filtrada antes do filtro de análise. LUFS segue a ITU-R BS.1770-4 (ponderação K e gating); RMS é dBFS sem ponderação; o pico real usa sobremostragem de 4×. Para uma senoide mono de 1 kHz, LUFS e RMS leem o mesmo valor.</string>
     <string name="help_loudness_method">LUFS é o padrão de loudness de radiodifusão (ponderação K mais gating absoluto e relativo) e serve para mixagem e conformidade de níveis. RMS é uma leitura simples de dBFS sem ponderação, útil para verificações e comparações rápidas de nível de sinal.</string>
     <string name="help_show_scope">Adiciona uma faixa de forma de onda no domínio do tempo com disparo. Revela clipping, deslocamento DC e forma do envelope que a tela de frequência esconde, ao custo de desenho extra.</string>
     <string name="help_peak_count">Número máximo de rótulos de pico. Mais rótulos mostram mais detalhes, mas podem lotar o gráfico; 0 os oculta.</string>
@@ -195,4 +195,15 @@
     <string name="help_save_stats">Ao gravar, grava uma linha CSV aproximadamente uma vez por segundo com RMS, pico, piso de ruído e o pico mais forte. Desative para manter apenas a captura de áudio.</string>
     <string name="notification_listening">Ouvindo — sem gravação</string>
     <string name="notification_stop">Parar</string>
+
+    <string name="footer_loudness_true_peak">TP %1$s dBTP</string>
+    <string name="pref_spectrum_averaging">Média do espectro</string>
+    <string name="pref_average_frames">Quadros para média de potência</string>
+    <string name="pref_average_tau">Constante de tempo exponencial</string>
+    <string name="help_spectrum_averaging">Desligada mostra cada quadro conforme calculado. A média de potência mantém uma janela deslizante dos quadros recentes e faz a média da potência linear, reduzindo a variância do ruído em cerca de 10 log10(N) dB. Exponencial é uma média de potência baseada em tempo com a constante de tempo selecionada, útil quando os quadros chegam de forma irregular. A média afeta o espectro exibido, as linhas CSV e a detecção de picos; o waterfall também usa as linhas com média.</string>
+    <string name="help_average_frames">Número de quadros recentes na média deslizante de potência linear (2–32). Mais quadros deixam a curva mais estável, mas respondem mais lentamente; o tempo de resposta é aproximadamente (quadros − 1) × intervalo da transformada.</string>
+    <string name="help_average_tau" formatted="false">Constante de tempo da média exponencial de potência. Cerca de 63% de uma mudança é exibido após uma constante de tempo; valores mais longos suavizam mais e atrasam mais. Aplica-se quando a média do espectro está em “Exponencial”.</string>
+    <string name="spectrum_averaging_none">Desligada</string>
+    <string name="spectrum_averaging_power">Média de potência</string>
+    <string name="spectrum_averaging_exponential">Exponencial</string>
 </resources>

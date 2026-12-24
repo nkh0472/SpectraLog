@@ -5,6 +5,7 @@ import dev.spectralog.R
 import android.content.Context
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
+import dev.spectralog.core.dsp.SpectrumAveraging
 import dev.spectralog.core.dsp.WindowFunction
 
 object UiLabels {
@@ -67,6 +68,14 @@ object UiLabels {
         when (method) {
             LoudnessMethod.LUFS -> R.string.loudness_lufs
             LoudnessMethod.RMS -> R.string.loudness_rms
+        },
+    )
+
+    fun spectrumAveraging(context: Context, mode: SpectrumAveraging): String = context.getString(
+        when (mode) {
+            SpectrumAveraging.NONE -> R.string.spectrum_averaging_none
+            SpectrumAveraging.POWER_AVERAGE -> R.string.spectrum_averaging_power
+            SpectrumAveraging.EXPONENTIAL -> R.string.spectrum_averaging_exponential
         },
     )
 }
