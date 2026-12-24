@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Headroom above the measured ~65 MB foreground PSS. Release only;
+             debug builds do not declare or register memory budgets. -->
+        <memory-budget
+            android:maxMb="256"
+            android:state="foreground" />
+        <memory-budget
+            android:maxMb="192"
+            android:state="perceptible" />
+        <memory-budget
+            android:maxMb="128"
+            android:state="background" />
+    </application>
+</manifest>

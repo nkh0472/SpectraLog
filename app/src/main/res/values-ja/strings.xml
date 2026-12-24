@@ -156,7 +156,7 @@
     <string name="help_show_harmonics">検査周波数の 2×–8× の位置に破線のマーカーを描画します（スペクトルをタッチして検査周波数を設定します）。高調波歪み、クリッピング、ハムのファミリーの識別に役立ちます。</string>
     <string name="help_show_loudness">フッターにラウドネスとトゥルーピークを表示します。解析フィルター前の未フィルターの入力で測定します。LUFS は ITU-R BS.1770-4 に準拠し（K 特性とゲーティング）、RMS は重み付けなしの dBFS、トゥルーピークは 4 倍オーバーサンプリングを使用します。モノラルの 1 kHz サイン波では LUFS と RMS は同じ値を示します。</string>
     <string name="help_loudness_method">LUFS は放送用のラウドネス標準（K 特性と絶対・相対ゲーティング）で、ミックスやレベル基準の確認に適しています。RMS は重み付けなしの単純な dBFS の値で、信号レベルの簡単な確認や比較に便利です。</string>
-    <string name="help_show_scope">トリガー付きの時間軸波形ストリップを追加します。周波数表示では見えないクリッピング、DC オフセット、包絡の形状を確認できますが、描画の負荷が増えます。</string>
+    <string name="help_show_scope">8 つの水平目盛と 4 つの垂直目盛を持つ音声周波数オシロスコープのストリップを追加します。エッジトリガー（レベルと立ち上がり/立ち下がりのスロープ）、1 目盛あたりの時間、自動または手動の垂直レンジ、実行/ホールド、および ΔT と 1/ΔT の読み取り値を表示する 2 つのドラッグ可能な時間カーソルをサポートします。周波数表示では見えないクリッピング、DC オフセット、包絡の形状を確認できますが、描画の負荷が増えます。</string>
     <string name="help_peak_count">ピークラベルの最大数です。増やすと詳細が表示されますが、グラフが混雑することがあります。0 で非表示になります。</string>
     <string name="help_waterfall_size">ウォーターフォールが表示領域に占める割合です。スペクトルとウォーターフォールの間の仕切りをドラッグしても変更できます。設定値とドラッグ結果は両方とも保存されます。</string>
     <string name="help_waterfall_time">ウォーターフォールが表示する過去の時間範囲です（5 秒から 1 時間。表示の高さではありません）。ウォーターフォールを縦にピンチするか、このスライダーで時間幅を変更できます。履歴は上限付きの 512 行の時間ピラミッドに保持され、古い詳細は集約されるため、時間幅を変更してもリセットは不要です。</string>
@@ -206,4 +206,29 @@
     <string name="spectrum_averaging_none">オフ</string>
     <string name="spectrum_averaging_power">パワー平均</string>
     <string name="spectrum_averaging_exponential">指数</string>
+
+    <string name="scope_settings">オシロスコープ設定</string>
+    <string name="scope_time_per_div">1 目盛あたりの時間</string>
+    <string name="scope_vertical_range">垂直レンジ</string>
+    <string name="scope_trigger_level">トリガーレベル</string>
+    <string name="scope_trigger_slope">トリガースロープ</string>
+    <string name="scope_slope_rising">立ち上がり</string>
+    <string name="scope_slope_falling">立ち下がり</string>
+    <string name="scope_run">実行</string>
+    <string name="scope_hold">ホールド</string>
+    <string name="scope_cursors">カーソル</string>
+    <string name="scope_auto">自動</string>
+    <string name="scope_reset">リセット</string>
+    <string name="scope_close">閉じる</string>
+    <string name="scope_ms">%1$s ms</string>
+    <string name="scope_us">%1$s µs</string>
+    <string name="scope_hz">%1$s Hz</string>
+    <string name="scope_khz">%1$s kHz</string>
+    <string name="scope_time_value">%1$s/div</string>
+    <string name="scope_range_value">±%1$s</string>
+    <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
+    <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
+    <string name="gesture_guide_title">タッチ操作</string>
+    <string name="gesture_guide_message">スペクトル：1 本指でドラッグして周波数を確認します。2 本指のピンチまたはパンで周波数軸とレベル軸を拡大縮小できます。ダブルタップで表示をリセットします。\n\nウォーターフォール：2 本指で縦方向にピンチすると、表示する時間範囲を変更できます。仕切りをドラッグするとペインのサイズを変更できます。\n\nオシロスコープ（有効時）：ストリップの下のボタンで、タイムベース、レンジ、トリガー、ホールド、カーソルを操作します。カーソル表示中は A/B の線をドラッグできます。\n\n録音：上部バーの「録音開始」「録音停止」ボタンを使用します。ライブモニターは自動的に開始されます。</string>
+    <string name="gesture_guide_ok">了解</string>
 </resources>

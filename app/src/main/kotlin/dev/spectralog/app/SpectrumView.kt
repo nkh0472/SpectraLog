@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -102,12 +103,17 @@ class SpectrumView @JvmOverloads constructor(
         color = context.getColor(R.color.inspect)
         style = Paint.Style.FILL
     }
-    private val harmonicPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val harmonicLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.harmonic)
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
         pathEffect = android.graphics.DashPathEffect(floatArrayOf(5f * density, 4f * density), 0f)
-        textSize = 9f * scaledDensity
+    }
+    private val harmonicTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.harmonic)
+        textSize = 10f * scaledDensity
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        isSubpixelText = true
     }
     private val path = Path()
     private val holdPath = Path()
@@ -325,13 +331,13 @@ class SpectrumView @JvmOverloads constructor(
             val freq = f0 * order
             if (freq > map.maxHz || freq > maxHzLimit) break
             val x = map.frequencyToX(freq).coerceIn(0f, 1f) * w
-            canvas.drawLine(x, 0f, x, h.toFloat(), harmonicPaint)
+            canvas.drawLine(x, 0f, x, h.toFloat(), harmonicLinePaint)
             val label = "×$order"
-            val tw = harmonicPaint.measureText(label)
+            val tw = harmonicTextPaint.measureText(label)
             val lx = (x + 2f * density).coerceAtMost((w - tw - 2f * density).coerceAtLeast(2f * density))
             if (lx >= rowRight[row] + 3f * density) {
                 val ly = h - (if (row == 0) 4f else 15f) * density
-                canvas.drawText(label, lx, ly, harmonicPaint)
+                canvas.drawText(label, lx, ly, harmonicTextPaint)
                 rowRight[row] = lx + tw
             }
             row = 1 - row

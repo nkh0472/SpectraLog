@@ -35,6 +35,11 @@ data class AnalysisConfig(
     val waterfallTimeSeconds: Int = 30,
     val colormap: Int = Colormap.ROSEUS,
     val showScope: Boolean = false,
+    val scopeTimePerDivMs: Float = 2f,
+    val scopeRange: ScopeRange = ScopeRange.AUTO,
+    val scopeTriggerLevel: Float = 0f,
+    val scopeTriggerRising: Boolean = true,
+    val scopeCursors: Boolean = false,
     val codec: SplgFormat.Codec = SplgFormat.Codec.PCM16_DEFLATE,
     val keepScreenOn: Boolean = true,
     val cacheFileLimit: Int = 1,
@@ -70,6 +75,7 @@ data class AnalysisConfig(
 
 object AppPrefs {
     private const val FILE = "analysis_prefs"
+    private const val KEY_GESTURE_GUIDE_SEEN = "gestureGuideSeen"
 
     fun capturesDir(context: Context): File {
         val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
@@ -121,6 +127,9 @@ object AppPrefs {
                 p.getString("spectrumAveraging", defaults.spectrumAveraging.name)!!,
             )
         }.getOrDefault(defaults.spectrumAveraging)
+        val scopeRange = runCatching {
+            ScopeRange.valueOf(p.getString("scopeRange", defaults.scopeRange.name)!!)
+        }.getOrDefault(defaults.scopeRange)
         val defaultColormap = if (UiTheme.isNight(context)) Colormap.ROSEUS else Colormap.ROSEUS_REVERSED
         return AnalysisConfig(
             sampleRate = p.getInt("sampleRate", defaults.sampleRate),
@@ -143,6 +152,11 @@ object AppPrefs {
             waterfallTimeSeconds = p.getInt("waterfallTimeSeconds", defaults.waterfallTimeSeconds),
             colormap = p.getInt("colormap", defaultColormap),
             showScope = p.getBoolean("showScope", defaults.showScope),
+            scopeTimePerDivMs = p.getFloat("scopeTimePerDivMs", defaults.scopeTimePerDivMs),
+            scopeRange = scopeRange,
+            scopeTriggerLevel = p.getFloat("scopeTriggerLevel", defaults.scopeTriggerLevel),
+            scopeTriggerRising = p.getBoolean("scopeTriggerRising", defaults.scopeTriggerRising),
+            scopeCursors = p.getBoolean("scopeCursors", defaults.scopeCursors),
             codec = codec,
             keepScreenOn = p.getBoolean("keepScreenOn", defaults.keepScreenOn),
             cacheFileLimit = p.getInt("cacheFileLimit", defaults.cacheFileLimit),
@@ -166,6 +180,8 @@ object AppPrefs {
                 waterfallTimeSeconds = cfg.waterfallTimeSeconds.coerceIn(5, 3600),
                 colormap = if (cfg.colormap in Colormap.all) cfg.colormap else defaultColormap,
                 cacheFileLimit = if (cfg.cacheFileLimit in cacheFileOptions) cfg.cacheFileLimit else 1,
+                scopeTimePerDivMs = cfg.scopeTimePerDivMs.coerceIn(0.2f, 10f),
+                scopeTriggerLevel = cfg.scopeTriggerLevel.coerceIn(-1f, 1f),
                 spectrumAverageFrames = cfg.spectrumAverageFrames.coerceIn(2, 32),
                 spectrumAverageTauMs = cfg.spectrumAverageTauMs.coerceIn(50, 10000),
             )
@@ -194,6 +210,11 @@ object AppPrefs {
             .putInt("waterfallTimeSeconds", cfg.waterfallTimeSeconds)
             .putInt("colormap", cfg.colormap)
             .putBoolean("showScope", cfg.showScope)
+            .putFloat("scopeTimePerDivMs", cfg.scopeTimePerDivMs)
+            .putString("scopeRange", cfg.scopeRange.name)
+            .putFloat("scopeTriggerLevel", cfg.scopeTriggerLevel)
+            .putBoolean("scopeTriggerRising", cfg.scopeTriggerRising)
+            .putBoolean("scopeCursors", cfg.scopeCursors)
             .putString("codec", cfg.codec.name)
             .putBoolean("keepScreenOn", cfg.keepScreenOn)
             .putInt("cacheFileLimit", cfg.cacheFileLimit)
@@ -209,4 +230,14 @@ object AppPrefs {
 
     /** True when a recording would produce at least one file. */
     fun hasRecordingOutput(cfg: AnalysisConfig): Boolean = cfg.saveCapture || cfg.saveStats
+
+    fun gestureGuideSeen(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_GESTURE_GUIDE_SEEN, false)
+
+    fun markGestureGuideSeen(context: Context) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_GESTURE_GUIDE_SEEN, true)
+            .apply()
+    }
 }

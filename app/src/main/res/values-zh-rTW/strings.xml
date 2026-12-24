@@ -156,7 +156,7 @@
     <string name="help_show_harmonics">在檢查頻率的 2×–8× 處繪製虛線標記（觸碰頻譜可設定檢查頻率）。有助於識別諧波失真、削波與哼聲諧波族。</string>
     <string name="help_show_loudness">在底部列顯示響度與真峰值，以前置於分析濾波器的未濾波輸入進行測量。LUFS 遵循 ITU-R BS.1770-4（K 加權並門檻）；RMS 為不加權的 dBFS；真峰值採用 4 倍超取樣。對單聲道 1 kHz 正弦波，LUFS 與 RMS 讀數相同。</string>
     <string name="help_loudness_method">LUFS 是廣播響度標準（K 加權加絕對與相對門檻），適合混音與電平合規性檢查。RMS 是普通的未加權 dBFS 讀數，適合快速檢查與比較訊號電平。</string>
-    <string name="help_show_scope">增加一條觸發式時域波形條。它能顯示頻率顯示中看不到的削波、直流偏移與包絡形狀，代價是額外的繪製開銷。</string>
+    <string name="help_show_scope">增加一條音訊頻率示波器列，包含 8 個水平格與 4 個垂直格。它支援邊緣觸發（電平與上升/下降斜率）、每格時間、自動或手動垂直範圍、執行/保持，以及兩個可拖曳的時間游標，並顯示 ΔT 與 1/ΔT 讀數。它能顯示頻率顯示中看不到的削波、直流偏移與包絡形狀，代價是額外的繪製開銷。</string>
     <string name="help_peak_count">峰值標籤的最大數量。標籤越多細節越多，但可能使圖面擁擠；0 表示隱藏。</string>
     <string name="help_waterfall_size">瀑布圖佔顯示區域的比例。也可以拖曳頻譜與瀑布圖之間的分隔條；設定與拖曳結果都會被儲存。</string>
     <string name="help_waterfall_time">瀑布圖顯示多長的歷史時間（5 秒到 1 小時；不是視覺高度）。在瀑布圖上縱向捏合或使用此滑桿可變更時間跨度。歷史儲存在有界的 512 列時間金字塔中，較早的細節會被聚合，因此變更跨度無需重設。</string>
@@ -206,4 +206,29 @@
     <string name="spectrum_averaging_none">關閉</string>
     <string name="spectrum_averaging_power">功率平均</string>
     <string name="spectrum_averaging_exponential">指數</string>
+
+    <string name="scope_settings">示波器設定</string>
+    <string name="scope_time_per_div">每格時間</string>
+    <string name="scope_vertical_range">垂直範圍</string>
+    <string name="scope_trigger_level">觸發電平</string>
+    <string name="scope_trigger_slope">觸發斜率</string>
+    <string name="scope_slope_rising">上升沿</string>
+    <string name="scope_slope_falling">下降沿</string>
+    <string name="scope_run">執行</string>
+    <string name="scope_hold">保持</string>
+    <string name="scope_cursors">游標</string>
+    <string name="scope_auto">自動</string>
+    <string name="scope_reset">重設</string>
+    <string name="scope_close">關閉</string>
+    <string name="scope_ms">%1$s ms</string>
+    <string name="scope_us">%1$s µs</string>
+    <string name="scope_hz">%1$s Hz</string>
+    <string name="scope_khz">%1$s kHz</string>
+    <string name="scope_time_value">%1$s/格</string>
+    <string name="scope_range_value">±%1$s</string>
+    <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
+    <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
+    <string name="gesture_guide_title">觸控手勢</string>
+    <string name="gesture_guide_message">頻譜：單指拖曳以檢視頻率；雙指捏合或平移可縮放頻率軸與電平軸；連點兩下可重設檢視。\n\n瀑布圖：雙指縱向捏合可變更可見時間跨度；拖曳分隔條可調整窗格大小。\n\n示波器（啟用時）：使用條帶下方的按鈕調整時基、範圍、觸發、保持與游標；顯示游標時拖曳 A/B 線。\n\n錄製：使用頂部列上的「開始錄製」與「停止錄製」按鈕；即時監聽會自動開始。</string>
+    <string name="gesture_guide_ok">知道了</string>
 </resources>

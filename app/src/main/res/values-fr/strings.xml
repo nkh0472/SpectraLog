@@ -156,7 +156,7 @@
     <string name="help_show_harmonics">Trace des marqueurs en pointillés à 2×–8× la fréquence inspectée (touchez le spectre pour la régler). Utile pour identifier la distorsion harmonique, l’écrêtage et les familles de ronflement.</string>
     <string name="help_show_loudness">Affiche la sonie et la crête réelle dans le pied de page, mesurées sur l’entrée non filtrée, avant le filtre d’analyse. LUFS suit l’ITU-R BS.1770-4 (pondération K et portes) ; RMS est un dBFS non pondéré ; la crête réelle utilise un suréchantillonnage 4×. Pour une sinusoïde mono de 1 kHz, LUFS et RMS affichent la même valeur.</string>
     <string name="help_loudness_method">LUFS est la norme de sonie de diffusion (pondération K avec portes absolue et relative) et convient au mixage et à la conformité des niveaux. RMS est une lecture dBFS simple non pondérée, utile pour des contrôles et comparaisons rapides de niveau de signal.</string>
-    <string name="help_show_scope">Ajoute une bande de forme d’onde temporelle déclenchée. Elle révèle l’écrêtage, le décalage DC et la forme d’enveloppe que l’affichage fréquentiel masque, au prix d’un dessin supplémentaire.</string>
+    <string name="help_show_scope">Ajoute une bande d’oscilloscope de fréquence audio avec huit divisions horizontales et quatre divisions verticales. Elle prend en charge le déclenchement par front (niveau et front montant/descendant), le temps par division, la plage verticale automatique ou manuelle, exécuter/figer, et deux curseurs temporels déplaçables avec lectures ΔT et 1/ΔT. Elle révèle l’écrêtage, le décalage DC et la forme d’enveloppe que l’affichage fréquentiel masque, au prix d’un dessin supplémentaire.</string>
     <string name="help_peak_count">Nombre maximal d’étiquettes de pic. Plus d’étiquettes montrent plus de détails mais peuvent encombrer le graphique ; 0 les masque.</string>
     <string name="help_waterfall_size">Part de l’affichage occupée par le waterfall. Vous pouvez aussi faire glisser le séparateur entre spectre et waterfall ; le réglage et le glissement sont tous deux enregistrés.</string>
     <string name="help_waterfall_time">Combien de temps passé le waterfall affiche (5 s à 1 h ; pas la hauteur visuelle). Pincez verticalement sur le waterfall pour changer la plage temporelle, ou utilisez ce curseur. L’historique est conservé dans une pyramide temporelle bornée de 512 lignes et les détails anciens sont agrégés, donc changer la plage ne nécessite jamais de réinitialisation.</string>
@@ -206,4 +206,29 @@
     <string name="spectrum_averaging_none">Désactivée</string>
     <string name="spectrum_averaging_power">Moyenne de puissance</string>
     <string name="spectrum_averaging_exponential">Exponentielle</string>
+
+    <string name="scope_settings">Paramètres de l’oscilloscope</string>
+    <string name="scope_time_per_div">Temps par division</string>
+    <string name="scope_vertical_range">Plage verticale</string>
+    <string name="scope_trigger_level">Niveau de déclenchement</string>
+    <string name="scope_trigger_slope">Front de déclenchement</string>
+    <string name="scope_slope_rising">Montant</string>
+    <string name="scope_slope_falling">Descendant</string>
+    <string name="scope_run">Exécuter</string>
+    <string name="scope_hold">Figer</string>
+    <string name="scope_cursors">Curseurs</string>
+    <string name="scope_auto">Auto</string>
+    <string name="scope_reset">Réinitialiser</string>
+    <string name="scope_close">Fermer</string>
+    <string name="scope_ms">%1$s ms</string>
+    <string name="scope_us">%1$s µs</string>
+    <string name="scope_hz">%1$s Hz</string>
+    <string name="scope_khz">%1$s kHz</string>
+    <string name="scope_time_value">%1$s/div</string>
+    <string name="scope_range_value">±%1$s</string>
+    <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
+    <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
+    <string name="gesture_guide_title">Gestes tactiles</string>
+    <string name="gesture_guide_message">Spectre : faites glisser avec un doigt pour examiner une fréquence ; pincez ou faites glisser avec deux doigts pour zoomer sur les axes de fréquence et de niveau ; double-touchez pour réinitialiser l’affichage.\n\nWaterfall : pincez verticalement avec deux doigts pour modifier la plage temporelle visible ; faites glisser le séparateur pour redimensionner les volets.\n\nOscilloscope (si activé) : utilisez les boutons sous la bande pour la base de temps, la plage, le déclenchement, le maintien et les curseurs ; faites glisser les lignes A/B lorsque les curseurs sont affichés.\n\nEnregistrement : utilisez les boutons Démarrer l’enregistrement et Arrêter l’enregistrement de la barre supérieure ; la surveillance en direct démarre d’elle-même.</string>
+    <string name="gesture_guide_ok">J’ai compris</string>
 </resources>

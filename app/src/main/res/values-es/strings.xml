@@ -156,7 +156,7 @@
     <string name="help_show_harmonics">Dibuja marcadores discontinuos en 2×–8× de la frecuencia inspeccionada (toca el espectro para fijarla). Útil para identificar distorsión armónica, recorte y familias de zumbido.</string>
     <string name="help_show_loudness">Muestra en el pie la sonoridad y el pico real, medidos en la entrada sin filtrar antes del filtro de análisis. LUFS sigue ITU-R BS.1770-4 (ponderación K y compuerta); RMS es dBFS sin ponderación; el pico real usa sobremuestreo de 4×. Para una senoide mono de 1 kHz, LUFS y RMS dan la misma lectura.</string>
     <string name="help_loudness_method">LUFS es el estándar de sonoridad de radiodifusión (ponderación K más compuertas absoluta y relativa) y sirve para mezcla y cumplimiento de niveles. RMS es una lectura simple de dBFS sin ponderación, útil para comprobaciones y comparaciones rápidas de nivel de señal.</string>
-    <string name="help_show_scope">Añade una franja de forma de onda en dominio del tiempo disparada. Revela el recorte, el desplazamiento de CC y la forma de la envolvente que la pantalla de frecuencia oculta, a costa de dibujo adicional.</string>
+    <string name="help_show_scope">Añade una franja de osciloscopio de frecuencia de audio con ocho divisiones horizontales y cuatro verticales. Admite disparo por flanco (nivel y pendiente de subida/bajada), tiempo por división, rango vertical automático o manual, ejecutar/retener y dos cursores de tiempo arrastrables con lecturas ΔT y 1/ΔT. Revela el recorte, el desplazamiento de CC y la forma de la envolvente que la pantalla de frecuencia oculta, a costa de dibujo adicional.</string>
     <string name="help_peak_count">Número máximo de etiquetas de pico. Más etiquetas muestran más detalle pero pueden saturar el gráfico; 0 las oculta.</string>
     <string name="help_waterfall_size">Porción de la pantalla que usa el waterfall. También puedes arrastrar el divisor entre espectro y waterfall; tanto el ajuste como el arrastre se guardan.</string>
     <string name="help_waterfall_time">Cuánto tiempo pasado muestra el waterfall (de 5 s a 1 h; no la altura visual). Pellizca verticalmente en el waterfall para cambiar el intervalo, o usa este control deslizante. El historial se guarda en una pirámide temporal acotada de 512 filas y el detalle antiguo se agrega, así que cambiar el intervalo nunca requiere reiniciar.</string>
@@ -206,4 +206,29 @@
     <string name="spectrum_averaging_none">Desactivado</string>
     <string name="spectrum_averaging_power">Promedio de potencia</string>
     <string name="spectrum_averaging_exponential">Exponencial</string>
+
+    <string name="scope_settings">Ajustes del osciloscopio</string>
+    <string name="scope_time_per_div">Tiempo por división</string>
+    <string name="scope_vertical_range">Rango vertical</string>
+    <string name="scope_trigger_level">Nivel de disparo</string>
+    <string name="scope_trigger_slope">Pendiente de disparo</string>
+    <string name="scope_slope_rising">Ascendente</string>
+    <string name="scope_slope_falling">Descendente</string>
+    <string name="scope_run">Ejecutar</string>
+    <string name="scope_hold">Retener</string>
+    <string name="scope_cursors">Cursores</string>
+    <string name="scope_auto">Automático</string>
+    <string name="scope_reset">Restablecer</string>
+    <string name="scope_close">Cerrar</string>
+    <string name="scope_ms">%1$s ms</string>
+    <string name="scope_us">%1$s µs</string>
+    <string name="scope_hz">%1$s Hz</string>
+    <string name="scope_khz">%1$s kHz</string>
+    <string name="scope_time_value">%1$s/div</string>
+    <string name="scope_range_value">±%1$s</string>
+    <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
+    <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
+    <string name="gesture_guide_title">Gestos táctiles</string>
+    <string name="gesture_guide_message">Espectro: arrastra con un dedo para inspeccionar una frecuencia; pellizca o desplaza con dos dedos para ampliar los ejes de frecuencia y nivel; toca dos veces para restablecer la vista.\n\nWaterfall: pellizca verticalmente con dos dedos para cambiar el intervalo de tiempo visible; arrastra el divisor para cambiar el tamaño de los paneles.\n\nOsciloscopio (cuando está activado): usa los botones debajo de la franja para la base de tiempo, el rango, el disparo, la retención y los cursores; arrastra las líneas A/B cuando se muestren los cursores.\n\nGrabación: usa los botones Iniciar grabación y Detener grabación de la barra superior; la monitorización en directo se inicia sola.</string>
+    <string name="gesture_guide_ok">Entendido</string>
 </resources>

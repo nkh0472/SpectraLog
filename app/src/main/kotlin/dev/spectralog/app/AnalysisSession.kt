@@ -21,6 +21,7 @@ import dev.spectralog.core.dsp.LevelStats
 import dev.spectralog.core.dsp.LoudnessMeter
 import dev.spectralog.core.dsp.LoudnessSnapshot
 import dev.spectralog.core.dsp.PeakDetector
+import dev.spectralog.core.dsp.ScopeMath
 import dev.spectralog.core.dsp.SpectrumAnalyzer
 import dev.spectralog.core.dsp.SpectrumAverager
 import dev.spectralog.core.dsp.SpectrumFrame
@@ -275,6 +276,7 @@ object AnalysisSession {
         val fftSize = cfg.fftSize
         val hop = (rate.toLong() * cfg.intervalMs / 1000L).toInt().coerceIn(64, fftSize)
         val ring = FloatArray(fftSize)
+        val waveformRing = FloatArray(ScopeMath.WAVEFORM_SAMPLES)
         var ringSamples = 0L
         val shortBuf = ShortArray(hop)
         val floatBuf = FloatArray(hop)
@@ -392,6 +394,7 @@ object AnalysisSession {
                 // loudness and true peak always see the unfiltered input.
                 loudness?.add(floatBuf)
                 filter.process(floatBuf)
+                if (waveformEnabled) appendWaveform(waveformRing, floatBuf, hop)
                 writer?.writePcm16(shortBuf)
                 secondStats.addNormalized(floatBuf)
                 level.addNormalized(floatBuf)
@@ -422,7 +425,7 @@ object AnalysisSession {
                 if (frame != null) {
                     val averaged = spectrumAverager.process(frame)
                     val levelSnap = level.takeSnapshot()
-                    val waveform = if (waveformEnabled) tailOf(ring) else null
+                    val waveform = if (waveformEnabled) waveformRing.copyOf() else null
                     publish(averaged, levelSnap, waveform, loudness?.snapshot())
                     if (saveStats && now - lastCsvMs >= 1000L) {
                         lastCsvMs = now
@@ -541,6 +544,7 @@ object AnalysisSession {
             val fftSize = cfg.fftSize
             val hop = (rate.toLong() * cfg.intervalMs / 1000L).toInt().coerceIn(64, fftSize)
             val ring = FloatArray(fftSize)
+            val waveformRing = FloatArray(ScopeMath.WAVEFORM_SAMPLES)
             val floatBuf = FloatArray(hop)
             var ringSamples = 0L
             val level = LevelStats()
@@ -568,6 +572,7 @@ object AnalysisSession {
                         pendingIndex = 0
                         loudness.add(floatBuf)
                         filter.process(floatBuf)
+                        if (waveformEnabled) appendWaveform(waveformRing, floatBuf, hop)
                         ring.shiftAppend(floatBuf, hop)
                         ringSamples += hop
                         level.addNormalized(floatBuf)
@@ -585,7 +590,7 @@ object AnalysisSession {
                             publish(
                                 frame,
                                 level.takeSnapshot(),
-                                if (waveformEnabled) tailOf(ring) else null,
+                                if (waveformEnabled) waveformRing.copyOf() else null,
                                 loudness.snapshot(),
                             )
                         }
@@ -654,12 +659,13 @@ object AnalysisSession {
         )
     }
 
-    private fun tailOf(samples: FloatArray): FloatArray {
-        val keep = minOf(samples.size, WAVEFORM_SAMPLES)
-        return samples.copyOfRange(samples.size - keep, samples.size)
+    private fun appendWaveform(ring: FloatArray, samples: FloatArray, count: Int) {
+        if (count >= ring.size) {
+            System.arraycopy(samples, count - ring.size, ring, 0, ring.size)
+        } else {
+            ring.shiftAppend(samples, count)
+        }
     }
-
-    private const val WAVEFORM_SAMPLES = 2048
 }
 
 /** Shifts [ring] left by [count] and appends the new samples. */

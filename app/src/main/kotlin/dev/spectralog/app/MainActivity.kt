@@ -6,6 +6,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
@@ -20,6 +21,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedCallback
@@ -29,10 +31,12 @@ import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.LevelSnapshot
 import dev.spectralog.core.dsp.LoudnessSnapshot
+import dev.spectralog.core.dsp.ScopeMath
 import dev.spectralog.core.dsp.SpectrumFrame
 import dev.spectralog.core.dsp.ThirdOctave
 import java.io.File
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -54,6 +58,10 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     private lateinit var startButton: Button
     private lateinit var settingsButton: Button
     private lateinit var filesButton: Button
+    private lateinit var scopeControls: LinearLayout
+    private lateinit var scopeSettingsButton: Button
+    private lateinit var scopeHoldButton: Button
+    private lateinit var scopeCursorButton: Button
     private var config = AnalysisConfig()
     private var appliedConfig: AnalysisConfig? = null
     private var viewMap = DisplayMap()
@@ -76,6 +84,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     private var autoPermissionRequested = false
     private var permissionRequestInFlight = false
     private var resumeMonitorAfterReplay = false
+    private var gestureGuideShowing = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -148,7 +157,25 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         scope = ScopeView(this).apply { visibility = View.GONE }
         root.addView(
             scope,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(110)),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)),
+        )
+        scopeControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(4), dp(2), dp(4), dp(2))
+            visibility = View.GONE
+        }
+        scopeSettingsButton = scopeBarButton(R.string.scope_settings) { openScopeSettings() }
+        scopeHoldButton = scopeBarButton(R.string.scope_hold) { toggleScopeHold() }
+        scopeCursorButton = scopeBarButton(R.string.scope_cursors) { toggleScopeCursors() }
+        scopeControls.addView(scopeSettingsButton)
+        scopeControls.addView(scopeHoldButton)
+        scopeControls.addView(scopeCursorButton)
+        root.addView(
+            scopeControls,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
         )
 
         divider = FrameLayout(this).apply {
@@ -346,6 +373,247 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             ).apply { marginStart = dp(6) }
         }
 
+    private fun scopeBarButton(labelRes: Int, onClick: () -> Unit): Button =
+        toolButton(labelRes, onClick = onClick).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            isSingleLine = false
+            maxLines = 2
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(3)
+                marginEnd = dp(3)
+            }
+        }
+
+    private fun updateScopeButtons() {
+        if (!::scopeHoldButton.isInitialized) return
+        scopeHoldButton.text = getString(
+            if (scope.isHeld()) R.string.scope_run else R.string.scope_hold,
+        )
+        scopeHoldButton.setTextColor(
+            color(if (scope.isHeld()) R.color.accent else R.color.text_primary),
+        )
+        scopeCursorButton.setTextColor(
+            color(if (config.scopeCursors) R.color.accent else R.color.text_primary),
+        )
+    }
+
+    private fun toggleScopeHold() {
+        scope.setHold(!scope.isHeld())
+        updateScopeButtons()
+    }
+
+    private fun toggleScopeCursors() {
+        config = config.copy(scopeCursors = !config.scopeCursors)
+        AppPrefs.save(this, config)
+        applyScopeConfig()
+    }
+
+    private fun applyScopeConfig() {
+        scope.configure(
+            sampleRate = config.sampleRate,
+            timePerDivisionMs = config.scopeTimePerDivMs,
+            range = config.scopeRange,
+            triggerLevel = config.scopeTriggerLevel,
+            triggerRising = config.scopeTriggerRising,
+            cursorsEnabled = config.scopeCursors,
+        )
+        updateScopeButtons()
+    }
+
+    private fun openScopeSettings() {
+        val available = ScopeMath.availableTimePerDivisionMs(config.sampleRate)
+        var timeIndex = if (available.isEmpty()) {
+            0
+        } else {
+            available.indices.minByOrNull { abs(available[it] - config.scopeTimePerDivMs) } ?: 0
+        }
+        val ranges = ScopeRange.entries
+        var rangeIndex = config.scopeRange.ordinal.coerceIn(ranges.indices)
+        var triggerLevel = config.scopeTriggerLevel.coerceIn(-1f, 1f)
+        var triggerRising = config.scopeTriggerRising
+        var suppress = false
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        fun addLabel(text: String): TextView = TextView(this@MainActivity).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            this.text = text
+            setPadding(0, dp(10), 0, dp(2))
+        }
+        fun dialogButton(text: String): Button = Button(this@MainActivity).apply {
+            this.text = text
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+        }
+
+        val timeLabel = addLabel("")
+        val rangeLabel = addLabel("")
+        val triggerLabel = addLabel("")
+        fun updateTimeLabel() {
+            val time = if (available.isNotEmpty()) {
+                available[timeIndex.coerceIn(available.indices)]
+            } else {
+                config.scopeTimePerDivMs
+            }
+            timeLabel.text = getString(R.string.scope_time_per_div) + ": " +
+                getString(R.string.scope_time_value, formatScopeTime(this@MainActivity, time))
+        }
+        fun updateRangeLabel() {
+            rangeLabel.text = getString(R.string.scope_vertical_range) + ": " +
+                scopeRangeLabel(this@MainActivity, ranges[rangeIndex])
+        }
+        fun updateTriggerLabel() {
+            triggerLabel.text = getString(R.string.scope_trigger_level) + ": " +
+                formatScopeNumber(triggerLevel)
+        }
+
+        container.addView(timeLabel)
+        val timeBar = SeekBar(this).apply {
+            max = (available.size - 1).coerceAtLeast(0)
+            progress = timeIndex.coerceAtLeast(0)
+        }
+        timeBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (suppress || available.isEmpty()) return
+                timeIndex = progress.coerceIn(available.indices)
+                config = config.copy(scopeTimePerDivMs = available[timeIndex])
+                updateTimeLabel()
+                applyScopeConfig()
+                AppPrefs.save(this@MainActivity, config)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        container.addView(timeBar)
+        updateTimeLabel()
+
+        container.addView(rangeLabel)
+        val rangeBar = SeekBar(this).apply {
+            max = ranges.lastIndex
+            progress = rangeIndex
+        }
+        rangeBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (suppress) return
+                rangeIndex = progress.coerceIn(ranges.indices)
+                config = config.copy(scopeRange = ranges[rangeIndex])
+                updateRangeLabel()
+                applyScopeConfig()
+                AppPrefs.save(this@MainActivity, config)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        container.addView(rangeBar)
+        updateRangeLabel()
+
+        container.addView(triggerLabel)
+        val triggerBar = SeekBar(this).apply {
+            max = 200
+            progress = ((triggerLevel + 1f) * 100f).roundToInt().coerceIn(0, 200)
+        }
+        triggerBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (suppress) return
+                triggerLevel = progress / 100f - 1f
+                config = config.copy(scopeTriggerLevel = triggerLevel)
+                updateTriggerLabel()
+                applyScopeConfig()
+                AppPrefs.save(this@MainActivity, config)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        container.addView(triggerBar)
+        updateTriggerLabel()
+
+        container.addView(addLabel(getString(R.string.scope_trigger_slope)))
+        val slopeButton = dialogButton(
+            getString(
+                if (triggerRising) R.string.scope_slope_rising else R.string.scope_slope_falling,
+            ),
+        )
+        slopeButton.setOnClickListener {
+            triggerRising = !triggerRising
+            slopeButton.text = getString(
+                if (triggerRising) R.string.scope_slope_rising else R.string.scope_slope_falling,
+            )
+            config = config.copy(scopeTriggerRising = triggerRising)
+            applyScopeConfig()
+            AppPrefs.save(this@MainActivity, config)
+        }
+        container.addView(
+            slopeButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4) },
+        )
+
+        val resetButton = dialogButton(getString(R.string.scope_reset))
+        resetButton.setOnClickListener {
+            val defaultIndex = available.indices.minByOrNull { abs(available[it] - 2f) } ?: 0
+            timeIndex = defaultIndex
+            rangeIndex = ScopeRange.AUTO.ordinal
+            triggerLevel = 0f
+            triggerRising = true
+            suppress = true
+            timeBar.progress = timeIndex
+            rangeBar.progress = rangeIndex
+            triggerBar.progress = 100
+            suppress = false
+            config = config.copy(
+                scopeTimePerDivMs = if (available.isNotEmpty()) {
+                    available.getOrElse(timeIndex) { 2f }
+                } else {
+                    2f
+                },
+                scopeRange = ScopeRange.AUTO,
+                scopeTriggerLevel = 0f,
+                scopeTriggerRising = true,
+            )
+            updateTimeLabel()
+            updateRangeLabel()
+            updateTriggerLabel()
+            slopeButton.text = getString(R.string.scope_slope_rising)
+            applyScopeConfig()
+            AppPrefs.save(this@MainActivity, config)
+        }
+        container.addView(
+            resetButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) },
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.scope_settings)
+            .setView(container)
+            .setPositiveButton(R.string.scope_close, null)
+            .show()
+    }
+
     private fun wireDivider() {
         var startY = 0f
         var startFraction = config.waterfallFraction
@@ -513,6 +781,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         pendingRecording = false
         if (granted) {
             beginCapture(recording)
+            maybeShowGestureGuide()
         } else {
             Toast.makeText(this, R.string.status_permission_required, Toast.LENGTH_LONG).show()
             updateRunState()
@@ -559,6 +828,24 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         updateRunState()
         updateFooter()
         updatePerformanceWarning()
+        maybeShowGestureGuide()
+    }
+
+    private fun maybeShowGestureGuide() {
+        if (gestureGuideShowing || blackoutActive || AppPrefs.gestureGuideSeen(this)) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        gestureGuideShowing = true
+        AlertDialog.Builder(this)
+            .setTitle(R.string.gesture_guide_title)
+            .setMessage(R.string.gesture_guide_message)
+            .setPositiveButton(R.string.gesture_guide_ok) { _, _ ->
+                AppPrefs.markGestureGuideSeen(this)
+            }
+            .setCancelable(false)
+            .setOnDismissListener {
+                gestureGuideShowing = false
+            }
+            .show()
     }
 
     private fun applyConfig() {
@@ -573,9 +860,22 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         spectrum.maxPeaks = config.maxPeaks
         spectrum.showHarmonics = config.showHarmonics
         spectrum.smoothCurve = config.smoothCurve
-        scope.visibility = if (!recordOnly && config.showScope) View.VISIBLE else View.GONE
-        if (recordOnly || !config.showScope) scope.clear()
-        AnalysisSession.setWaveformEnabled(!recordOnly && config.showScope)
+        val scopeVisible = !recordOnly && config.showScope
+        scope.visibility = if (scopeVisible) View.VISIBLE else View.GONE
+        scopeControls.visibility = if (scopeVisible) View.VISIBLE else View.GONE
+        if (!scopeVisible) {
+            scope.setHold(false)
+            scope.clear()
+        }
+        scope.configure(
+            sampleRate = config.sampleRate,
+            timePerDivisionMs = config.scopeTimePerDivMs,
+            range = config.scopeRange,
+            triggerLevel = config.scopeTriggerLevel,
+            triggerRising = config.scopeTriggerRising,
+            cursorsEnabled = config.scopeCursors,
+        )
+        AnalysisSession.setWaveformEnabled(scopeVisible)
         waterfall.colormap = config.colormap
         waterfall.intervalMs = config.intervalMs
         waterfall.timeSpanSeconds = config.waterfallTimeSeconds.toFloat()
@@ -589,6 +889,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         applyWeights(config.waterfallFraction)
         updateWaterfallTimeLabel()
         rootKeepScreenOn(config.keepScreenOn)
+        updateScopeButtons()
         updateFooter()
         updatePerformanceWarning()
     }

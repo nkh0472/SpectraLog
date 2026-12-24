@@ -156,7 +156,7 @@
     <string name="help_show_harmonics">Zeichnet gestrichelte Markierungen bei 2×–8× der untersuchten Frequenz (Spektrum antippen, um sie zu setzen). Nützlich zur Identifizierung von harmonischer Verzerrung, Übersteuerung und Brumm-Familien.</string>
     <string name="help_show_loudness">Zeigt in der Fußzeile Lautheit und True Peak an, gemessen am ungefilterten Eingang vor dem Analysefilter. LUFS folgt ITU-R BS.1770-4 (K-Bewertung und Gating); RMS ist ein unbewertetes dBFS; True Peak verwendet 4-fache Überabtastung. Bei einem Mono-1-kHz-Sinus lesen LUFS und RMS denselben Wert.</string>
     <string name="help_loudness_method">LUFS ist der Rundfunk-Lautheitsstandard (K-Bewertung mit absoluter und relativer Torung) und eignet sich für Mischung und Pegelkonformität. RMS ist ein einfacher unbewerteter dBFS-Wert, nützlich für schnelle Signalpegelprüfungen und Vergleiche.</string>
-    <string name="help_show_scope">Fügt einen getriggerten Zeitbereichs-Wellenformstreifen hinzu. Er zeigt Übersteuerung, DC-Offset und Hüllkurvenform, die die Frequenzanzeige verschweigt, auf Kosten zusätzlicher Darstellung.</string>
+    <string name="help_show_scope">Fügt einen Oszilloskopstreifen für Audiofrequenzen mit acht horizontalen und vier vertikalen Teilungen hinzu. Er unterstützt Flankentriggerung (Pegel und Anstiegs-/Abfallflanke), Zeit pro Division, automatischen oder manuellen vertikalen Bereich, Ausführen/Anhalten sowie zwei verschiebbare Zeitcursor mit ΔT- und 1/ΔT-Anzeigen. Er zeigt Übersteuerung, DC-Offset und Hüllkurvenform, die die Frequenzanzeige verschweigt, auf Kosten zusätzlicher Darstellung.</string>
     <string name="help_peak_count">Maximale Anzahl von Spitzenbeschriftungen. Mehr Beschriftungen zeigen mehr Details, können aber die Darstellung überfüllen; 0 blendet sie aus.</string>
     <string name="help_waterfall_size">Anteil der Anzeige, den der Wasserfall nutzt. Sie können auch den Trenner zwischen Spektrum und Wasserfall ziehen; Einstellung und Ziehen werden gespeichert.</string>
     <string name="help_waterfall_time">Wie viel vergangene Zeit der Wasserfall zeigt (5 s bis 1 h; nicht die sichtbare Höhe). Ziehen Sie den Wasserfall vertikal zusammen, um den Zeitraum zu ändern, oder verwenden Sie diesen Schieberegler. Der Verlauf liegt in einer begrenzten Zeitpyramide mit 512 Zeilen, ältere Details werden aggregiert, daher erfordert eine Änderung des Zeitraums nie einen Neustart.</string>
@@ -206,4 +206,29 @@
     <string name="spectrum_averaging_none">Aus</string>
     <string name="spectrum_averaging_power">Leistungsmittelung</string>
     <string name="spectrum_averaging_exponential">Exponentiell</string>
+
+    <string name="scope_settings">Oszilloskop-Einstellungen</string>
+    <string name="scope_time_per_div">Zeit pro Division</string>
+    <string name="scope_vertical_range">Vertikaler Bereich</string>
+    <string name="scope_trigger_level">Triggerpegel</string>
+    <string name="scope_trigger_slope">Triggerflanke</string>
+    <string name="scope_slope_rising">Steigend</string>
+    <string name="scope_slope_falling">Fallend</string>
+    <string name="scope_run">Ausführen</string>
+    <string name="scope_hold">Anhalten</string>
+    <string name="scope_cursors">Cursor</string>
+    <string name="scope_auto">Auto</string>
+    <string name="scope_reset">Zurücksetzen</string>
+    <string name="scope_close">Schließen</string>
+    <string name="scope_ms">%1$s ms</string>
+    <string name="scope_us">%1$s µs</string>
+    <string name="scope_hz">%1$s Hz</string>
+    <string name="scope_khz">%1$s kHz</string>
+    <string name="scope_time_value">%1$s/Div.</string>
+    <string name="scope_range_value">±%1$s</string>
+    <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
+    <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
+    <string name="gesture_guide_title">Berührungsgesten</string>
+    <string name="gesture_guide_message">Spektrum: Mit einem Finger ziehen, um eine Frequenz zu prüfen; mit zwei Fingern zusammenziehen oder verschieben, um die Frequenz- und Pegelachse zu zoomen; doppelt tippen, um die Ansicht zurückzusetzen.\n\nWasserfall: Mit zwei Fingern vertikal zusammenziehen, um den sichtbaren Zeitraum zu ändern; den Trenner ziehen, um die Bereiche zu vergrößern oder zu verkleinern.\n\nOszilloskop (falls aktiviert): Die Schaltflächen unter dem Streifen für Zeitbasis, Bereich, Trigger, Anhalten und Cursor verwenden; die A/B-Linien ziehen, wenn Cursor angezeigt werden.\n\nAufzeichnung: Die Schaltflächen Aufnahme starten und Aufnahme stoppen in der oberen Leiste verwenden; die Live-Überwachung startet von selbst.</string>
+    <string name="gesture_guide_ok">Verstanden</string>
 </resources>

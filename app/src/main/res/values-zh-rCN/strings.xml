@@ -156,7 +156,7 @@
     <string name="help_show_harmonics">在检查频率的 2×–8× 处绘制虚线标记（触摸频谱可设置检查频率）。有助于识别谐波失真、削波和哼声谐波族。</string>
     <string name="help_show_loudness">在底部栏显示响度和真峰值，基于分析滤波器之前的未滤波输入测量。LUFS 遵循 ITU-R BS.1770-4（K 计权并门限）；RMS 为不加权的 dBFS；真峰值采用 4 倍过采样。对单声道 1 kHz 正弦波，LUFS 和 RMS 读数相同。</string>
     <string name="help_loudness_method">LUFS 是广播响度标准（K 计权加绝对与相对门限），适合混音与电平合规性检查。RMS 是普通的未加权 dBFS 读数，适合快速检查与比较信号电平。</string>
-    <string name="help_show_scope">增加一条触发式时域波形条。它能显示频率显示中看不到的削波、直流偏移和包络形状，代价是额外的绘制开销。</string>
+    <string name="help_show_scope">添加一条音频频率示波器条，包含 8 个水平格和 4 个垂直格。它支持边沿触发（电平和上升/下降斜率）、每格时间、自动或手动垂直范围、运行/保持，以及两个可拖动的时间光标，并显示 ΔT 和 1/ΔT 读数。它能显示频率显示中看不到的削波、直流偏移和包络形状，代价是额外的绘制开销。</string>
     <string name="help_peak_count">峰值标签的最大数量。标签越多细节越多，但可能使图面拥挤；0 表示隐藏。</string>
     <string name="help_waterfall_size">瀑布图占显示区域的比例。也可以拖动频谱与瀑布图之间的分隔条；设置和拖动结果都会被保存。</string>
     <string name="help_waterfall_time">瀑布图显示多长的历史时间（5 秒到 1 小时；不是视觉高度）。在瀑布图上纵向捏合或使用此滑块可更改时间跨度。历史保存在有界的 512 行时间金字塔中，较早的细节会被聚合，因此更改跨度无需重置。</string>
@@ -206,4 +206,29 @@
     <string name="spectrum_averaging_none">关闭</string>
     <string name="spectrum_averaging_power">功率平均</string>
     <string name="spectrum_averaging_exponential">指数</string>
+
+    <string name="scope_settings">示波器设置</string>
+    <string name="scope_time_per_div">每格时间</string>
+    <string name="scope_vertical_range">垂直范围</string>
+    <string name="scope_trigger_level">触发电平</string>
+    <string name="scope_trigger_slope">触发斜率</string>
+    <string name="scope_slope_rising">上升沿</string>
+    <string name="scope_slope_falling">下降沿</string>
+    <string name="scope_run">运行</string>
+    <string name="scope_hold">保持</string>
+    <string name="scope_cursors">光标</string>
+    <string name="scope_auto">自动</string>
+    <string name="scope_reset">复位</string>
+    <string name="scope_close">关闭</string>
+    <string name="scope_ms">%1$s ms</string>
+    <string name="scope_us">%1$s µs</string>
+    <string name="scope_hz">%1$s Hz</string>
+    <string name="scope_khz">%1$s kHz</string>
+    <string name="scope_time_value">%1$s/格</string>
+    <string name="scope_range_value">±%1$s</string>
+    <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
+    <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
+    <string name="gesture_guide_title">触摸手势</string>
+    <string name="gesture_guide_message">频谱：单指拖动以查看频率；双指捏合或平移可缩放频率轴和电平轴；双击可重置视图。\n\n瀑布图：双指纵向捏合可更改可见时间跨度；拖动分隔条可调整窗格大小。\n\n示波器（启用时）：使用波形条下方的按钮调整时基、量程、触发、保持和光标；显示光标时拖动 A/B 线。\n\n录制：使用顶栏的开始录制和停止录制按钮；实时监听会自动开始。</string>
+    <string name="gesture_guide_ok">明白了</string>
 </resources>
