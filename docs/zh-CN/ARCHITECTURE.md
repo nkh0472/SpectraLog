@@ -24,6 +24,7 @@ core/src/main/kotlin/dev/spectralog/core/
 │   ├── WindowFunction.kt      # 9 种窗函数 + 相干增益
 │   ├── FftEngine.kt           # FftEngine 接口 + JTransformsFft
 │   ├── SpectrumAnalyzer.kt    # SpectrumFrame + SpectrumAnalyzer
+│   ├── BandSpectrumAnalyzer.kt# 1/3 倍频程 + Constant-Q 频带分析器、频带中心
 │   ├── DisplayMap.kt          # 频率/dB ↔ 屏幕坐标，列降采样
 │   ├── PeakDetector.kt        # PeakDetector + SpectrumStatistics
 │   ├── LevelStats.kt          # LevelSnapshot + LevelStats
@@ -37,7 +38,7 @@ core/src/main/kotlin/dev/spectralog/core/
     └── StatsCsvWriter.kt      # 每秒统计 CSV
 ```
 
-测试位于 `core/src/test/kotlin/dev/spectralog/core/`（`dsp/SpectrumAnalyzerTest.kt`、`format/ContainerTest.kt`），使用 JUnit 4。
+测试位于 `core/src/test/kotlin/dev/spectralog/core/`（`dsp/SpectrumAnalyzerTest.kt`、`dsp/BandSpectrumAnalyzerTest.kt`、`dsp/LoudnessMeterTest.kt`、`dsp/SignalFilterTest.kt`、`signal/TestSignalSpectrumTest.kt`、`format/ContainerTest.kt`），使用 JUnit 4。
 
 ## 2. DSP 管线（`:core`，已实现）
 
@@ -46,17 +47,19 @@ core/src/main/kotlin/dev/spectralog/core/
 ### 2.1 分析流程
 
 ```
-归一化 PCM (FloatArray, [-1, 1], 长度 == fftSize)
+归一化 PCM (FloatArray, [-1, 1])
+        │
+        ├─ FFT 模式：长度为 fftSize 的帧 ─► SpectrumAnalyzer.analyze(input, timestampMs)
+        │     1. subtractDc = true 时减去帧均值
+        │     2. 逐点乘窗函数
+        │     3. FftEngine.forward(work)  → 打包的实数 FFT 输出
+        │     4. 幅度 → dBFS（底噪下限 floorDb = -140 dB）
+        │
+        └─ 1/3 倍频程 / Constant-Q：一个分析跳步 ─► BandSpectrumAnalyzer.analyze(hop)
+               RBJ 带通滤波器组 → 各频带均方 → dBFS 频带电平
         │
         ▼
-SpectrumAnalyzer.analyze(input, timestampMs)
-  1. subtractDc = true 时减去帧均值
-  2. 逐点乘窗函数
-  3. FftEngine.forward(work)  → 打包的实数 FFT 输出
-  4. 幅度 → dBFS（底噪下限 floorDb = -140 dB）
-        │
-        ▼
-SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
+SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analysisMode)
         │
         ├──► DisplayMap.dbForColumn / normalizedLevel → 频谱列、瀑布图列
         ├──► PeakDetector.findPeaks / refineFrequency / harmonicFrequencies
@@ -93,6 +96,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
 - 输入必须是长度等于 `fftSize` 的归一化样本（`[-1, 1]`）。
 - 幅度校准：每 bin 幅度为 `|X[k]| / Σw[n]`，内部 bin 乘 2；DC 与 Nyquist 不乘 2。**满幅度正弦在任意窗下读 0 dBFS**。
 - 输出 `SpectrumFrame.binsDb` 长度为 `fftSize/2 + 1`，索引即 bin；`binWidthHz = sampleRate / fftSize`；`binForFrequency` / `dbAtFrequency` 提供按频率查询。
+- **非均匀频带帧**（`analysisMode = THIRD_OCTAVE` 或 `CQT`）的 `fftSize = 0`，并携带与 `binsDb` 等长的递增 `binFrequenciesHz` 数组；`binWidthHz` 返回 0，`binForFrequency` 查找最近的频带中心，`frequencyOfBin` 返回中心频率，`binsForRange` 选择请求范围内的中心。均匀 FFT 帧保持原有 bin 映射。`DisplayMap.dbForColumn`、`PeakDetector` 与 `SpectrumStatistics` 使用这些辅助方法，因此同一套渲染/峰值逻辑同时适用两种帧；频带帧跳过抛物线峰值细化并直接返回频带中心。
 - 由于幅度低于底噪下限时会被钳位，`binsDb` 中的值不会低于 `floorDb`。
 
 ### 2.5 `DisplayMap`
@@ -138,6 +142,13 @@ SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
 - `FilterChain` 依次执行一组滤波器；`FilterPreset.create(sampleRate)` 构建所选滤波器链，截止频率钳位到 Nyquist 以下（`sampleRate * 0.49f`）。
 - 滤波器仅作用于分析路径（FFT、电平统计、响度、波形条）；写入 SPLG 采集的 PCM 为未滤波输入。
 
+### 2.11 频带分析模式（1/3 倍频程与 Constant-Q beta）
+
+- `BandSpectrumAnalyzer`（`core/src/main/kotlin/dev/spectralog/core/dsp/BandSpectrumAnalyzer.kt`）是流式频带分析器：每个频带运行一个 RBJ 带通 `BiquadFilter`（带通，中心频率 `f`，品质因数 `Q`），在一个跳步内累加输出平方，再用 `alpha = 1 − exp(−hopSeconds / max(0.02, Q/(π f)))` 平滑平均功率（首个跳步直接以平均功率初始化），最后按 `20·log10(sqrt(2·power))` 转为 dBFS 并钳位到 `floorDb`。正好位于频带中心的满幅度正弦读 0 dBFS。
+- **1/3 倍频程**（`ThirdOctave`）：20 Hz–20 kHz 的 31 个 IEC 风格标称中心（`NOMINAL_CENTERS_HZ`），由 `centerFrequencies(sampleRate)` 限制在 `min(20000 Hz, 0.45·sampleRate)` 以内；`Q = 1/(2^(1/6) − 2^(−1/6))` ≈ 4.32。48 kHz 默认有 31 个频带，覆盖 20 Hz–20 kHz。
+- **Constant-Q（beta）**（`ConstantQ`）：从 20 Hz 起每倍频程 24 个几何间隔频带（`BINS_PER_OCTAVE = 24`），`Q = 1/(2^(1/24) − 1)` ≈ 34.1；48 kHz 下在 `0.45·sampleRate` 以下共有 240 个频带。低频间距更细，但 CPU 开销更高，界面中标记为 beta。
+- 频带帧使用 `fftSize = 0` 与 `binFrequenciesHz = centres`；FFT 大小、窗函数与去直流不适用于它们，但变换间隔（跳步）、可选输入滤波、峰值检测、显示映射与瀑布图仍然适用。仅采集模式下工作线程仍用 FFT 路径生成每秒 CSV 行。改变 `AnalysisConfig.analysisMode` 会重启当前采集。
+
 ## 3. 格式层（`:core`，已实现）
 
 字段级定义见 [FORMAT.md](FORMAT.md)，这里只列 API 与职责：
@@ -162,7 +173,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
 
 ### 4.2 分析管线与回放
 
-- 实时路径：环形缓冲区 → 滑动窗口（长度为 `fftSize`）→ 可选分析滤波 → `SpectrumAnalyzer.analyze` → `SpectrumFrame` →（1）界面频谱/瀑布图；（2）`SplgWriter` 落盘（未滤波 PCM16）；（3）`LevelStats` 与 `LoudnessMeter` 更新，配合峰值检测写 `StatsCsvWriter`。
+- 实时路径：环形缓冲区 → 滑动窗口（长度为 `fftSize`）→ 可选分析滤波 → `SpectrumAnalyzer.analyze` → `SpectrumFrame` →（1）界面频谱/瀑布图；（2）`SplgWriter` 落盘（未滤波 PCM16）；（3）`LevelStats` 与 `LoudnessMeter` 更新，配合峰值检测写 `StatsCsvWriter`。当 `analysisMode` 为 `THIRD_OCTAVE` 或 `CQT` 时，滤波后的跳步交给 `BandSpectrumAnalyzer` 而不是 FFT 分析器；仅采集模式仍用 FFT 路径生成 CSV 统计。
 - 可选的 `FilterPreset` 链（`SignalFilter`）仅作用于分析路径（FFT、电平统计、响度、波形条）；SPLG 采集写入的是未滤波 PCM16 输入。
 - 工作线程通过最新帧槽（`AtomicReference`）向界面发布帧；`AnalysisSession.Listener` 提供 `onFrame(frame, level)`、`onWaveform(samples)`、`onLoudness(loudness)` 与 `onStatus(state, message)`；仅在启用波形投递（`setWaveformEnabled`）时才发送波形条样本。
 - **仅采集模式**：启用 `AnalysisConfig.recordOnly` 时，工作线程跳过逐跳 FFT、响度、波形与界面发布；仅在到达新的一秒边界时（`ringSamples >= fftSize && now − lastCsvMs >= 1000`）做一次分析，并写入 SPLG 采集与每秒一行 CSV。界面隐藏频谱、分隔条、瀑布图与波形条，并在状态区显示仅采集提示。
@@ -178,7 +189,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
 - 瀑布图历史：显示的时间跨度可在 5 s 至 1 h 之间调整（在瀑布图上双指垂直捏合 `WaterfallGestureOverlay`、拖动分隔条或使用设置滑块），与可见高度无关。`Waterfall` 维护有界的 12 级 × 512 行 × 512 列金字塔（`WF_WIDTH = 512`、`WF_ROWS = 512`、`LEVELS = 12`）；每级以 `baseIntervalMs << level` 为桶间隔保存在字节环形缓冲中，0 表示无数据/背景哨兵，1..255 为桶内最大值派生的数据。给定时间跨度时选择满足 `bucketMs * 512 >= spanMs` 的最细一级；间隔处插入空行，长时间中断会重置该级，改变时间跨度不会清空历史。`WaterfallSink` 接口提供 `colormap`、`timeSpanSeconds`、`intervalMs`、`setDisplayMap`、`pushFrame`、`clear`、`onHostPause` 与 `onHostResume`。
 - 波形条：`ScopeView` 为 Canvas 时域条，居中显示最近最多 2048 个样本，自动增益 `0.42 / peak`；仅在启用 `show_scope`（默认关闭）且非仅采集模式时可见。工作线程通过 `onWaveform` 发布环形缓冲尾部样本。
 - 设置预览（`PreviewViews`）：`WindowPreviewView` 绘制所选窗函数的 1024 点曲线，设置界面同时显示相干增益（`Σw/N`）与 ENBW（`N·Σw²/(Σw)²`，单位 bin）；`ColormapPreviewView` 绘制配色渐变与二维演示网格。
-- 主题与帮助：`UiTheme` 负责浅色/深色判定与系统栏样式。`SettingsActivity` 为 23 个选项（`helpMap`）各提供一个“?”帮助按钮和帮助说明；`UiLabels` 把枚举值映射为本地化名称。`AppPrefs` 持久化全部选项（音源、采样率、测试信号、FFT 大小、窗函数、间隔、去直流、滤波器预设、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）；`cacheFileLimit` 取 1 / 2 / 4 / 8。
+- 主题与帮助：`UiTheme` 负责浅色/深色判定与系统栏样式。`SettingsActivity` 为 24 个选项（`helpMap`）各提供一个“?”帮助按钮和帮助说明；`UiLabels` 把枚举值映射为本地化名称。`AppPrefs` 持久化全部选项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）；`cacheFileLimit` 取 1 / 2 / 4 / 8。
 - 黑屏按钮：`MainActivity.enterBlackout()` 显示全屏遮罩并把 `screenBrightness` 设为 0（保持 `FLAG_KEEP_SCREEN_ON`）；点击遮罩、返回键或暂停/停止都会退出黑屏，采集继续进行。API 30+ 仅通过 `insetsController` 调整系统栏图标外观（不隐藏系统栏，因此不会出现沉浸模式确认）；旧版本把系统栏设为黑色。退出时恢复之前保存的亮度与系统栏状态。
 - 调色板定义集中在 `ColormapData`（256 级 RGB 表）与 `Palettes`（配色索引与共用入口），供两条渲染路径共用。可用配色：Viridis、Magma、Inferno、Plasma、Roseus、Roseus（reversed）、Grayscale；**默认深色主题使用 Roseus，浅色主题使用 Roseus（reversed）**。Viridis、Magma、Inferno、Plasma 来自 mpl-colormaps（CC0，Nathaniel J. Smith、Stefan van der Walt，Viridis 另含 Eric Firing）；Roseus 为 MIT，Copyright (c) 2021 Myungchul Keum；许可详情见 `NOTICE`。
 
@@ -194,7 +205,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
 - 导入 / 回放：通过 `FilesActivity` 的 SAF 选择器选取文件；`Imports.importDocument` 把文件复制到采集目录（文件名经清理并保证唯一）后交给回放。回放输入：SPLG、WAV / RF64（`WavCodec.import`），以及 MP3 / M4A / AAC / FLAC（`AudioDecode` 经 `MediaExtractor` + `MediaCodec` 解码）；WAV 与解码输入先转为单声道 PCM16 SPLG，转换得到的输入会经过 `ReplayCache`。
 - 导出：把 SPLG 捕获经 `WavCodec.export` 导出为 WAV，或直接把 SPLG 文件复制到用户选择的位置。
 - 所有 SAF 操作在后台线程执行；`WavCodec` 提供 `onProgress` 回调。
-- 设置项（音源、采样率、测试信号、FFT 大小、窗函数、间隔、去直流、滤波器预设、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）由 `AppPrefs` 持久化，`SettingsActivity` 提供界面；设置界面还显示窗函数与配色预览以及窗函数指标（相干增益、ENBW）。
+- 设置项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）由 `AppPrefs` 持久化，`SettingsActivity` 提供界面；设置界面还显示窗函数与配色预览以及窗函数指标（相干增益、ENBW）。
 
 ### 4.6 构建配置
 
@@ -204,7 +215,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb[0..fftSize/2], timestampMs)
 
 ## 5. 测试与验证策略
 
-- JVM 侧：`:core:test` 覆盖窗函数/分析仪校准、显示映射、峰值、电平统计、滤波、响度计量、SPLG 往返与损坏恢复、WAV/RF64 导入导出、CSV 输出与测试信号频谱。
+- JVM 侧：`:core:test` 覆盖窗函数/分析仪校准、1/3 倍频程与 Constant-Q 频带校准（含非均匀帧的映射、峰值与底噪）、显示映射、峰值、电平统计、滤波、响度计量、SPLG 往返与损坏恢复、WAV/RF64 导入导出、CSV 输出与测试信号频谱。
 - 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩；签名的 release APK 已在本地验证（v2 签名，SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。目前 `:app` 尚无自动化测试用例。已验证的构建检查为 `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`；CI 只运行 `:core:test`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
 
 ## 6. 已知限制与未决事项

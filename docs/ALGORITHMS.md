@@ -99,6 +99,17 @@ The interval setting is the **hop**, not a hard display refresh limit. The sessi
 - **Interval guidance:** 10–15 ms for clicks, sweeps and fast response (higher CPU, battery, heat); 25 ms default; 50–100 ms for slow, steady noise, hum studies and long sessions on battery. Since frames are shown, not averaged, overlap mostly affects visual smoothness and waterfall density.
 - For waterfall time span, `interval × 512` is the base history capacity per pyramid level. 25 ms gives 12.8 s at the finest level; the waterfall switches to coarser levels automatically (see §6).
 
+### 1/3-octave and Constant-Q band analysis
+
+The FFT modes above divide the spectrum into equal-width bins. For noise, hum and tonal-balance work, a logarithmic filter-bank view is often easier to read. **Settings → Analysis mode** offers two band modes in addition to FFT:
+
+- **1/3 octave** (`THIRD_OCTAVE`): the 31 nominal IEC-style band centres from 20 Hz to 20 kHz, clamped below `0.45·fs` (at 48 kHz all 31 bands are present; at 8 kHz the highest is 3.15 kHz). Each band is an RBJ band-pass with `Q ≈ 4.32`.
+- **Constant-Q (beta)** (`CQT`): 24 logarithmically spaced bands per octave from 20 Hz up to `min(20 kHz, 0.45·fs)` — 240 bands at 48 kHz — with `Q ≈ 34.1`. Low frequencies are resolved more finely, at a higher CPU cost.
+
+Both modes run one band-pass filter per band on every analysis hop, average the squared filter output over the hop, smooth it with a per-band time constant (`max(20 ms, Q/(π f))`), and show the result in dBFS. A full-scale sine exactly at a band centre reads 0 dBFS; a tone halfway between two CQT centres reads lower (for example about −14.6 dB for 1 kHz at 48 kHz), which is a bin-centre effect rather than a level error.
+
+Use FFT for transient timing, precise peak frequencies and Flat-top amplitude work. Use 1/3 octave for general noise comparison and familiar acoustic bands; use Constant-Q when low-frequency harmonic detail matters. FFT size, window function and DC subtraction do not apply in band modes; the transform interval, analysis filter, max-hold, peaks, harmonic markers and waterfall still do. Changing the mode restarts an active capture, and record-only mode keeps using FFT for the per-second CSV statistics.
+
 ---
 
 ## 3. Sample rate, Nyquist and the microphone path

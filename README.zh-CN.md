@@ -21,6 +21,7 @@ SpectraLog 是一款面向 Android 的实时麦克风频谱 + 瀑布图分析仪
 
 - **9 种 FFT 窗函数**：Von Hann、Hamming、Blackman、Blackman–Harris、Flat Top、Rectangular、Triangular、Welch、Cosine；系数对称（分母 `N-1`），并提供相干增益计算。
 - **频谱分析** `SpectrumAnalyzer`：实数 FFT 得到幅度谱（dBFS）；按窗函数相干增益补偿，满幅度正弦在任意窗下读取 0 dBFS；DC 与 Nyquist bin 不乘 2；默认去除直流分量，底噪下限 -140 dBFS。
+- **分析模式**：线性 **FFT** 幅度谱、**1/3 倍频程**频带电平（20 Hz 至 20 kHz 的 31 个标称频带，并限制在奈奎斯特频率以下），以及每倍频程 24 个对数间隔频带的 **Constant-Q（beta）**。频带帧携带显式的频带中心频率，因此显示映射、峰值检测、底噪统计和瀑布图列同样适用于均匀 FFT 与非均匀频带数据。
 - **FFT 引擎抽象** `FftEngine`：JVM 侧实现为 `JTransformsFft`（JTransforms 3.1）。
 - **显示映射** `DisplayMap`：对数 / 线性频率轴与 dB 轴的屏幕坐标互转（默认对数 20 Hz–24 kHz、0 至 -120 dB），以及把一帧频谱按屏幕列取区间最大值降采样，用于频谱曲线与瀑布图列。
 - **峰值与统计**：`PeakDetector.findPeaks`（dB 阈值、最多若干峰值）、`refineFrequency`（对数幅度抛物线插值）、`harmonicFrequencies`（谐波频率）；`SpectrumStatistics.noiseFloorDb` 取带内 bin 的 20 百分位作为底噪估计。
@@ -38,6 +39,7 @@ SpectraLog 是一款面向 Android 的实时麦克风频谱 + 瀑布图分析仪
 
 - 基于 `AudioRecord` 的实时麦克风采集，以及用于熄屏采集的前台服务。
 - 频谱与瀑布图视图：OpenGL ES 2.0 着色器渲染路径，并保留 Canvas 回退路径。
+- 设置中的分析模式选择器：FFT、1/3 倍频程或 Constant-Q（beta）；切换模式会重启当前采集。
 - 瀑布图历史时间跨度可在 5 s 至 1 h 之间调整（在瀑布图上垂直双指捏合、拖动分隔条或在设置中滑动），历史保存在与可见高度无关的有界 12 级、512 行时间金字塔中。
 - 瀑布图配色：Viridis、Magma、Inferno、Plasma、Roseus、Roseus（反向）、灰度（Grayscale）。默认深色主题使用 Roseus，浅色主题使用 Roseus（反向）；可在设置中更改。
 - 浅色 / 深色主题，以及设置中每个选项旁的“?”帮助弹窗。
@@ -147,6 +149,8 @@ Windows 下请使用 `gradlew.bat`，或把示例中的 `./gradlew` 换成 `grad
 
 - `:core` 使用 JUnit 4。测试位于 `core/src/test/kotlin/dev/spectralog/core/`，覆盖：
   - `dsp/SpectrumAnalyzerTest.kt`：窗函数、频谱分析仪、显示映射、峰值检测、电平统计等；
+  - `dsp/BandSpectrumAnalyzerTest.kt`：1/3 倍频程频带电平、Constant-Q 校准，以及非均匀帧的频率查找、峰值与底噪行为；
+  - `dsp/LoudnessMeterTest.kt`、`dsp/SignalFilterTest.kt`、`signal/TestSignalSpectrumTest.kt`：响度、滤波器与内置测试信号；
   - `format/ContainerTest.kt`：SPLG 写入/读取/损坏恢复、WAV/RF64 导入导出、CSV 统计。
 - 运行方式：
 

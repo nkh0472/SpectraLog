@@ -21,6 +21,7 @@ SpectraLog is a real-time microphone spectrum + waterfall analyzer for Android: 
 
 - **9 FFT window functions**: Von Hann, Hamming, Blackman, Blackman–Harris, Flat Top, Rectangular, Triangular, Welch, Cosine; symmetric coefficients (denominator `N-1`), with coherent gain computation.
 - **Spectrum analysis** `SpectrumAnalyzer`: real FFT produces a magnitude spectrum (dBFS); compensated by the window's coherent gain so a full-scale sine reads 0 dBFS under any window; DC and Nyquist bins are not multiplied by 2; DC removal is on by default, noise floor limit -140 dBFS.
+- **Analysis modes**: linear **FFT** magnitude spectrum, **1/3-octave** band levels (31 nominal bands from 20 Hz to 20 kHz, clamped below Nyquist), and **Constant-Q (beta)** with 24 logarithmically spaced bands per octave. Band frames carry explicit band-centre frequencies, so display mapping, peak detection, noise-floor statistics and waterfall columns work for both uniform FFT and non-uniform band data.
 - **FFT engine abstraction** `FftEngine`: JVM-side implementation is `JTransformsFft` (JTransforms 3.1).
 - **Display mapping** `DisplayMap`: log/linear frequency axis and dB axis screen-coordinate conversion (default log 20 Hz–24 kHz, 0 to -120 dB), plus per-screen-column maximum decimation of a spectrum frame for the spectrum curve and waterfall columns.
 - **Peaks and statistics**: `PeakDetector.findPeaks` (dB threshold, up to a maximum number of peaks), `refineFrequency` (log-magnitude parabolic interpolation), `harmonicFrequencies` (harmonic frequencies); `SpectrumStatistics.noiseFloorDb` uses the 20th percentile of in-band bins as the noise floor estimate.
@@ -38,6 +39,7 @@ The following features are implemented in `app/src`. `:app:assembleDebug` produc
 
 - `AudioRecord`-based real-time microphone capture, plus a foreground service for screen-off capture.
 - Spectrum and waterfall views: OpenGL ES 2.0 shader rendering path with a Canvas fallback.
+- Analysis-mode selector in Settings: FFT, 1/3 octave, or Constant-Q (beta); changing the mode restarts an active capture.
 - Waterfall history adjustable from 5 s to 1 h by vertical pinch on the waterfall, by dragging the divider, or through the Settings slider; the history is kept in a bounded 12-level, 512-row time pyramid independent of the visible height.
 - Waterfall palettes: Viridis, Magma, Inferno, Plasma, Roseus, Roseus (reversed), Grayscale. Default: Roseus on dark theme, Roseus (reversed) on light theme; changeable in settings.
 - Light and dark themes, and a per-option "?" help popup in Settings.
@@ -148,6 +150,8 @@ The published v1.0.0 release APK: package `dev.spectralog`, versionCode 1, versi
 
 - `:core` uses JUnit 4. Tests live in `core/src/test/kotlin/dev/spectralog/core/` and cover:
   - `dsp/SpectrumAnalyzerTest.kt`: window functions, spectrum analyzer, display mapping, peak detection, level statistics, etc.;
+  - `dsp/BandSpectrumAnalyzerTest.kt`: 1/3-octave band levels, Constant-Q calibration, and non-uniform frame lookup/peak/noise-floor behavior;
+  - `dsp/LoudnessMeterTest.kt`, `dsp/SignalFilterTest.kt`, `signal/TestSignalSpectrumTest.kt`: loudness, filters and the built-in test signal;
   - `format/ContainerTest.kt`: SPLG write/read/corruption recovery, WAV/RF64 import/export, CSV statistics.
 - Run with:
 
