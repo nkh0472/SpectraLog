@@ -3,10 +3,12 @@ agp = "9.5.3"
 kotlin = "2.4.21"
 jtransforms = "3.1"
 junit = "4.13.2"
+leakcanary = "2.14"
 
 [libraries]
 jtransforms = { module = "com.github.wendykierp:JTransforms", version.ref = "jtransforms" }
 junit = { module = "junit:junit", version.ref = "junit" }
+leakcanary-android = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

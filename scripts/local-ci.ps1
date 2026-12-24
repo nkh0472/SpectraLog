@@ -145,7 +145,7 @@ foreach ($name in @('JAVA_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'GRADLE_USE
 }
 $savedErrorAction = $ErrorActionPreference
 
-$tasks = @(':core:test', ':app:assembleDebug', ':app:lintDebug')
+$tasks = @(':core:test', ':app:testDebugUnitTest', ':app:assembleDebug', ':app:lintDebug')
 if ($Release) { $tasks += ':app:assembleRelease' }
 $gradleArgs = @(
     '--console=plain',

@@ -1,8 +1,8 @@
 # SpectraLog CI
 #
 # Push / pull request:
-#   - JDK 21, Android SDK platform 37, NDK 30.0.16248370, CMake 4.4.5
-#   - ./gradlew :core:test
+#   - JDK 21, Android SDK platform 37.2, build-tools 37.0.0, NDK 30.0.16248370, CMake 4.4.5
+#   - ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
 #   - no debug APK is built or uploaded
 #
 # Tag v*:
@@ -13,7 +13,7 @@
 #     variables expected by app/build.gradle.kts:
 #       SPECTRALOG_KEYSTORE, SPECTRALOG_KEYSTORE_PASSWORD,
 #       SPECTRALOG_KEY_ALIAS, SPECTRALOG_KEY_PASSWORD
-#   - ./gradlew :core:test :app:assembleRelease
+#   - ./gradlew :core:test :app:testDebugUnitTest :app:assembleRelease
 #   - publishes the APK together with LICENSE and NOTICE via
 #     softprops/action-gh-release (GITHUB_TOKEN)
 #
@@ -41,7 +41,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  ANDROID_PLATFORM: 'platforms/android-37.0'
+  ANDROID_PLATFORM: 'platforms/android-37.2'
+  ANDROID_BUILD_TOOLS: 'build-tools/37.0.0'
   ANDROID_NDK: 'ndk/30.0.16248370'
   ANDROID_CMAKE: 'cmake/4.4.5'
   GRADLE_OPTS: '-Dorg.gradle.daemon=false'
@@ -78,11 +79,12 @@ jobs:
           # cmdline-tools 2026+ uses slash-separated package paths; older
           # releases use semicolons. Detect from the package listing.
           SEP="/"
-          if "$SDKMANAGER" --list 2>/dev/null | grep -q 'platforms;android-37\.0'; then
+          if "$SDKMANAGER" --list 2>/dev/null | grep -q 'platforms;android-37\.2'; then
             SEP=";"
           fi
           PACKAGES=(
             "${ANDROID_PLATFORM//\//$SEP}"
+            "${ANDROID_BUILD_TOOLS//\//$SEP}"
             "${ANDROID_NDK//\//$SEP}"
             "${ANDROID_CMAKE//\//$SEP}"
           )
@@ -92,6 +94,7 @@ jobs:
             echo "Retrying SDK installation with '$ALT_SEP' package separators."
             "$SDKMANAGER" --install \
               "${ANDROID_PLATFORM//\//$ALT_SEP}" \
+              "${ANDROID_BUILD_TOOLS//\//$ALT_SEP}" \
               "${ANDROID_NDK//\//$ALT_SEP}" \
               "${ANDROID_CMAKE//\//$ALT_SEP}"
           fi
@@ -103,8 +106,8 @@ jobs:
           grep '^distributionUrl=' gradle/wrapper/gradle-wrapper.properties
           chmod +x ./gradlew
 
-      - name: Test :core
-        run: ./gradlew :core:test --stacktrace
+      - name: Test and lint
+        run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug --stacktrace
 
   release:
     name: Sign and publish release APK
@@ -136,11 +139,12 @@ jobs:
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           SEP="/"
-          if "$SDKMANAGER" --list 2>/dev/null | grep -q 'platforms;android-37\.0'; then
+          if "$SDKMANAGER" --list 2>/dev/null | grep -q 'platforms;android-37\.2'; then
             SEP=";"
           fi
           PACKAGES=(
             "${ANDROID_PLATFORM//\//$SEP}"
+            "${ANDROID_BUILD_TOOLS//\//$SEP}"
             "${ANDROID_NDK//\//$SEP}"
             "${ANDROID_CMAKE//\//$SEP}"
           )
@@ -150,6 +154,7 @@ jobs:
             echo "Retrying SDK installation with '$ALT_SEP' package separators."
             "$SDKMANAGER" --install \
               "${ANDROID_PLATFORM//\//$ALT_SEP}" \
+              "${ANDROID_BUILD_TOOLS//\//$ALT_SEP}" \
               "${ANDROID_NDK//\//$ALT_SEP}" \
               "${ANDROID_CMAKE//\//$ALT_SEP}"
           fi
@@ -199,8 +204,8 @@ jobs:
             echo "SPECTRALOG_KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Test :core and assemble signed release APK
-        run: ./gradlew :core:test :app:assembleRelease --stacktrace
+      - name: Test and assemble signed release APK
+        run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleRelease --stacktrace
 
       - name: Collect release APK
         run: |

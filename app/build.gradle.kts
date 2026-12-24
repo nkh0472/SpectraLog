@@ -113,6 +113,8 @@ val appVersion = deriveAppVersion()
 android {
     namespace = "dev.spectralog"
     compileSdk = 37
+    compileSdkMinor = 2
+    buildToolsVersion = "37.0.0"
     ndkVersion = "30.0.16248370"
 
     defaultConfig {
@@ -121,6 +123,18 @@ android {
         targetSdk = 36
         versionCode = appVersion.second
         versionName = appVersion.first
+        resourceConfigurations += listOf(
+            "en",
+            "zh-rCN",
+            "zh-rTW",
+            "ja",
+            "ko",
+            "es",
+            "fr",
+            "de",
+            "ru",
+            "pt-rBR",
+        )
         ndk {
             abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64"))
         }
@@ -180,6 +194,12 @@ android {
         shaders = false
     }
 
+    androidResources {
+        // Let the platform's per-app language picker list every locale
+        // shipped with the app (Android 13+).
+        generateLocaleConfig = true
+    }
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
@@ -208,4 +228,5 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     testImplementation(libs.junit)
+    debugImplementation(libs.leakcanary.android)
 }
