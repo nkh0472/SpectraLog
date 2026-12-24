@@ -167,4 +167,21 @@
     <string name="help_cache_files">Dekodierte Wiedergabedateien (WAV, MP3, AAC und andere) liegen im App-Cache und werden wiederverwendet, wenn eine Quelle denselben Pfad, dieselbe Größe und denselben Änderungszeitpunkt hat. Behalten Sie eine Datei, um Speicher zu minimieren; ältere Einträge werden automatisch entfernt. Die Speichereinstellungen von Android können den Cache jederzeit leeren.</string>
     <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
     <string name="loudness_rms">RMS (unbewertetes dBFS)</string>
+    <string name="perf_warning_fft">Kommt nicht mit (Analyse %1$d%% · Anzeige %2$.0f fps). Tippen für Einstellungen: Transformationsintervall erhöhen oder FFT-Größe verringern oder den Nur-Aufnahme-Modus nutzen und die Aufzeichnung später analysieren.</string>
+    <string name="perf_warning_band">Kommt nicht mit (Analyse %1$d%% · Anzeige %2$.0f fps). Tippen für Einstellungen: Transformationsintervall erhöhen oder auf FFT umschalten oder den Nur-Aufnahme-Modus nutzen und die Aufzeichnung später analysieren.</string>
+    <string name="benchmark_note">Misst nur die Analysekosten, nicht das Rendering oder Datei-E/A. Verwenden Sie das Ergebnis als Hilfestellung bei der Wahl der Einstellungen.</string>
+    <string name="benchmark_run">Benchmark starten</string>
+    <string name="benchmark_running">Benchmark läuft…</string>
+    <string name="benchmark_wait">High-Load-Analysekonfigurationen werden getestet. Das kann einige Sekunden dauern.</string>
+    <string name="benchmark_result_title">Benchmark-Ergebnis</string>
+    <string name="benchmark_backend">Natives FFT-Backend: %1$s</string>
+    <string name="benchmark_backend_native">PFFFT (NEON)</string>
+    <string name="benchmark_backend_jvm">JTransforms (JVM-Fallback)</string>
+    <string name="benchmark_result_line">%1$s · %2$d ms: %3$.2f ms / %4$.2f ms Budget (%5$d%%)</string>
+    <string name="benchmark_result_footer">Gemessen bei %1$.0f kHz. Werte über 100%% sind in Echtzeit instabil; verwenden Sie ein längeres Intervall, eine kleinere FFT-Größe, FFT statt Constant-Q oder Nur-Aufnahme-Modus + Offline-Analyse.</string>
+    <string name="benchmark_error">Benchmark fehlgeschlagen: %1$s</string>
+    <string name="benchmark_stop_first">Stoppen Sie die Aufnahme oder Wiedergabe, bevor Sie den Benchmark starten.</string>
+    <string name="section_performance">Leistung</string>
+    <string name="pref_benchmark">Leistungs-Benchmark</string>
+    <string name="help_benchmark" formatted="false">Führt repräsentative Hochlast-Konfigurationen der FFT- und Bandanalyse auf synthetischem Audio aus und zeigt die gemessene Analysezeit pro Hop im Verhältnis zu ihrem Zeitbudget. Über 100 % bedeutet, dass die Echtzeitaufnahme nicht mitkommt; die Warnung im Analysator empfiehlt den Nur-Aufnahme-Modus mit Offline-Analyse oder andere Einstellungen. Stoppen Sie zuerst die Aufnahme, damit die Messung aussagekräftig ist.</string>
 </resources>

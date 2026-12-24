@@ -54,8 +54,16 @@ object AnalysisSession {
         fun onWaveform(samples: FloatArray) {}
         /** Latest loudness and RMS readings (filtered analysis path). */
         fun onLoudness(loudness: LoudnessSnapshot) {}
+        /** Smoothed analysis load and delivered display rate. */
+        fun onPerformance(performance: PerformanceSnapshot) {}
         fun onStatus(state: State, message: String?)
     }
+
+    data class PerformanceSnapshot(
+        val analysisLoadPercent: Int,
+        val fps: Float,
+        val overloaded: Boolean,
+    )
 
     private val main = Handler(Looper.getMainLooper())
     private val observers = ArrayList<(State, String?) -> Unit>()
@@ -84,8 +92,16 @@ object AnalysisSession {
         val loudness: LoudnessSnapshot?,
     )
 
+    private data class PendingPerformance(
+        val analysisLoadPercent: Int,
+        val budgetMs: Float,
+    )
+
     private val pending = AtomicReference<PendingFrame?>(null)
+    private val pendingPerformance = AtomicReference<PendingPerformance?>(null)
     private val drainScheduled = AtomicBoolean(false)
+    private var deliveredSincePerf = 0
+    private var perfBaselineMs = 0L
 
     @Volatile
     private var waveformEnabled = false
@@ -96,6 +112,10 @@ object AnalysisSession {
 
     fun setListener(l: Listener?) {
         listener = l
+        if (l != null) {
+            deliveredSincePerf = 0
+            perfBaselineMs = 0L
+        }
     }
 
     fun addObserver(o: (State, String?) -> Unit) {
@@ -112,6 +132,7 @@ object AnalysisSession {
     @Synchronized
     fun startCapture(context: Context, cfg: AnalysisConfig) {
         stopWorker()
+        resetPerformance()
         val cancel = AtomicBoolean(false)
         cancelFlag = cancel
         val app = context.applicationContext
@@ -125,6 +146,7 @@ object AnalysisSession {
     @Synchronized
     fun playFile(context: Context, file: File, cfg: AnalysisConfig) {
         stopWorker()
+        resetPerformance()
         val cancel = AtomicBoolean(false)
         cancelFlag = cancel
         val app = context.applicationContext
@@ -148,6 +170,7 @@ object AnalysisSession {
     private fun stopWorker() {
         cancelFlag?.set(true)
         cancelFlag = null
+        pendingPerformance.set(null)
         val thread = worker
         worker = null
         thread?.interrupt()
@@ -177,14 +200,60 @@ object AnalysisSession {
         loudness: LoudnessSnapshot? = null,
     ) {
         pending.set(PendingFrame(frame, level, waveform, loudness))
+        scheduleDrain()
+    }
+
+    private fun resetPerformance() {
+        pendingPerformance.set(null)
+        deliveredSincePerf = 0
+        perfBaselineMs = 0L
+    }
+
+    private fun scheduleDrain() {
         if (!drainScheduled.compareAndSet(false, true)) return
         main.post {
             drainScheduled.set(false)
-            val p = pending.getAndSet(null) ?: return@post
-            listener?.onFrame(p.frame, p.level)
-            p.waveform?.let { listener?.onWaveform(it) }
-            p.loudness?.let { listener?.onLoudness(it) }
+            val p = pending.getAndSet(null)
+            val perf = pendingPerformance.getAndSet(null)
+            val l = listener
+            if (p != null && l != null) {
+                l.onFrame(p.frame, p.level)
+                p.waveform?.let { l.onWaveform(it) }
+                p.loudness?.let { l.onLoudness(it) }
+                deliveredSincePerf++
+            }
+            if (perf != null && l != null) {
+                deliverPerformance(l, perf)
+            }
         }
+    }
+
+    private fun deliverPerformance(l: Listener, perf: PendingPerformance) {
+        val now = SystemClock.elapsedRealtime()
+        if (perfBaselineMs == 0L) {
+            perfBaselineMs = now
+            deliveredSincePerf = 0
+            return
+        }
+        val elapsedMs = now - perfBaselineMs
+        val frames = deliveredSincePerf
+        perfBaselineMs = now
+        deliveredSincePerf = 0
+        if (elapsedMs <= 0) return
+        val fps = frames * 1000f / elapsedMs
+        // A 10 ms analysis interval asks for 100 rows/s, but a 60 Hz display
+        // coalesces them. Do not warn merely because the panel caps the rate;
+        // only treat missing display updates below 60 fps as a lag signal.
+        val expectedFps = (1000f / perf.budgetMs.coerceAtLeast(1f)).coerceAtMost(60f)
+        val overloaded = perf.analysisLoadPercent >= 85 ||
+            (frames > 0 && fps < expectedFps * 0.7f)
+        l.onPerformance(
+            PerformanceSnapshot(
+                analysisLoadPercent = perf.analysisLoadPercent,
+                fps = fps,
+                overloaded = overloaded,
+            ),
+        )
     }
 
     @SuppressLint("MissingPermission")
@@ -213,6 +282,8 @@ object AnalysisSession {
         var bandAnalyzer: BandSpectrumAnalyzer? = null
         val periodNs = hop.toLong() * 1_000_000_000L / rate
         var nextSignalNs = SystemClock.elapsedRealtimeNanos()
+        var perfEwmaNs = 0.0
+        var perfWindowStartNs = 0L
         try {
             val filter = cfg.filter.create(rate)
             val spectrumAnalyzer = if (cfg.analysisMode == AnalysisMode.FFT || recordOnly) {
@@ -280,6 +351,7 @@ object AnalysisSession {
                     if (read < hop) continue
                     for (i in 0 until hop) floatBuf[i] = shortBuf[i] / 32768f
                 }
+                val workStartNs = SystemClock.elapsedRealtimeNanos()
                 // The file keeps the unfiltered PCM. Filters shape only the
                 // analysis path (spectrum, waterfall, levels and CSV stats).
                 filter.process(floatBuf)
@@ -316,6 +388,20 @@ object AnalysisSession {
                         val sec = secondStats.takeSnapshot()
                         writeCsvRow(csv, frame, sec, rate, startWallMs)
                     }
+                }
+                val workEndNs = SystemClock.elapsedRealtimeNanos()
+                val workNs = (workEndNs - workStartNs).toDouble()
+                perfEwmaNs = if (perfEwmaNs == 0.0) workNs else perfEwmaNs * 0.8 + workNs * 0.2
+                if (perfWindowStartNs == 0L) perfWindowStartNs = workEndNs
+                if (workEndNs - perfWindowStartNs >= 1_000_000_000L) {
+                    perfWindowStartNs = workEndNs
+                    val load = ((perfEwmaNs / periodNs) * 100.0)
+                        .roundToInt()
+                        .coerceIn(0, 999)
+                    pendingPerformance.set(
+                        PendingPerformance(load, periodNs / 1_000_000f),
+                    )
+                    scheduleDrain()
                 }
             }
         } catch (t: Throwable) {

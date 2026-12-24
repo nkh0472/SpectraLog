@@ -46,6 +46,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     private lateinit var waterfallOverlay: WaterfallGestureOverlay
     private lateinit var waterfallTimeLabel: TextView
     private lateinit var statusText: TextView
+    private lateinit var perfWarning: TextView
     private lateinit var blackoutButton: Button
     private lateinit var blackoutOverlay: View
     private lateinit var rootContainer: FrameLayout
@@ -60,6 +61,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     private var inspectDb = Float.NaN
     private var lastLevel: LevelSnapshot? = null
     private var lastLoudness: LoudnessSnapshot? = null
+    private var lastPerformance: AnalysisSession.PerformanceSnapshot? = null
     private var blackoutActive = false
     private var savedStatusBarColor = 0
     private var savedNavigationBarColor = 0
@@ -214,6 +216,16 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             text = getString(R.string.hint_gestures)
         }
         root.addView(statusText)
+        perfWarning = TextView(this).apply {
+            setTextColor(color(R.color.peak))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(dp(10), 0, dp(10), dp(6))
+            visibility = View.GONE
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+            }
+        }
+        root.addView(perfWarning)
         blackoutButton = Button(this).apply {
             text = getString(R.string.action_black_screen)
             setTextColor(color(R.color.accent))
@@ -436,6 +448,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         resetRangeOnNextFrame = true
         lastLevel = null
         lastLoudness = null
+        lastPerformance = null
         inspectDb = Float.NaN
         waterfall.clear()
         CaptureService.start(this)
@@ -471,6 +484,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     override fun onResume() {
         super.onResume()
         AnalysisSession.setListener(this)
+        lastPerformance = null
         waterfall.onHostResume()
         val oldConfig = appliedConfig
         val newConfig = AppPrefs.load(this)
@@ -491,6 +505,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         appliedConfig = newConfig
         updateRunState()
         updateFooter()
+        updatePerformanceWarning()
     }
 
     private fun applyConfig() {
@@ -521,6 +536,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         updateWaterfallTimeLabel()
         rootKeepScreenOn(config.keepScreenOn)
         updateFooter()
+        updatePerformanceWarning()
     }
 
     private fun rootKeepScreenOn(enabled: Boolean) {
@@ -598,6 +614,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     override fun onPause() {
         if (blackoutActive) exitBlackout()
         AnalysisSession.setListener(null)
+        lastPerformance = null
         waterfall.onHostPause()
         super.onPause()
     }
@@ -624,6 +641,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             AnalysisSession.State.CAPTURING, AnalysisSession.State.REPLAYING -> getString(R.string.action_stop)
             else -> getString(R.string.action_start)
         }
+        updatePerformanceWarning()
     }
 
     override fun onDestroy() {
@@ -650,6 +668,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         if (!AnalysisSession.isActive()) {
             lastLevel = null
             lastLoudness = null
+            lastPerformance = null
             inspectDb = Float.NaN
         }
         updateRunState()
@@ -692,6 +711,31 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             lastFooterUpdate = now
             updateFooter()
         }
+    }
+
+    override fun onPerformance(performance: AnalysisSession.PerformanceSnapshot) {
+        lastPerformance = performance
+        updatePerformanceWarning()
+    }
+
+    private fun updatePerformanceWarning() {
+        if (!::perfWarning.isInitialized) return
+        val perf = lastPerformance
+        val show = perf != null &&
+            perf.overloaded &&
+            AnalysisSession.state == AnalysisSession.State.CAPTURING &&
+            !config.recordOnly
+        if (!show) {
+            perfWarning.visibility = View.GONE
+            return
+        }
+        val textRes = if (config.analysisMode == AnalysisMode.FFT) {
+            R.string.perf_warning_fft
+        } else {
+            R.string.perf_warning_band
+        }
+        perfWarning.text = getString(textRes, perf.analysisLoadPercent, perf.fps)
+        perfWarning.visibility = View.VISIBLE
     }
 
     private fun updateFooter() {

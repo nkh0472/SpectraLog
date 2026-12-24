@@ -167,4 +167,21 @@
     <string name="help_cache_files">解码后的重放文件（WAV、MP3、AAC 等）保存在应用缓存中，当来源的路径、大小和修改时间相同时会被复用。保留 1 个文件可最小化存储占用；较旧的条目会自动删除。Android 的存储设置可随时清除缓存。</string>
     <string name="loudness_lufs">LUFS（ITU-R BS.1770）</string>
     <string name="loudness_rms">RMS（未加权 dBFS）</string>
+    <string name="perf_warning_fft">跟不上实时处理（分析占 %1$d%% · 显示 %2$.0f fps）。点击进入设置：提高变换间隔或降低 FFT 长度，或使用仅录制模式，稍后分析采集文件。</string>
+    <string name="perf_warning_band">跟不上实时处理（分析占 %1$d%% · 显示 %2$.0f fps）。点击进入设置：提高变换间隔或切换到 FFT，或使用仅录制模式，稍后分析采集文件。</string>
+    <string name="benchmark_note">仅测量分析计算开销，不包含渲染与文件 I/O。结果可作为选择设置时的参考。</string>
+    <string name="benchmark_run">运行基准测试</string>
+    <string name="benchmark_running">正在运行基准测试…</string>
+    <string name="benchmark_wait">正在测试高负载分析配置，可能需要几秒钟。</string>
+    <string name="benchmark_result_title">基准测试结果</string>
+    <string name="benchmark_backend">原生 FFT 后端：%1$s</string>
+    <string name="benchmark_backend_native">PFFFT（NEON）</string>
+    <string name="benchmark_backend_jvm">JTransforms（JVM 回退）</string>
+    <string name="benchmark_result_line">%1$s · %2$d ms：%3$.2f ms / %4$.2f ms 预算（%5$d%%）</string>
+    <string name="benchmark_result_footer">在 %1$.0f kHz 下测得。超过 100%% 表示实时处理不稳定；请使用更长的变换间隔、更低的 FFT 长度、用 FFT 代替 Constant-Q，或使用仅录制模式 + 离线分析。</string>
+    <string name="benchmark_error">基准测试失败：%1$s</string>
+    <string name="benchmark_stop_first">请先停止采集或回放，再运行基准测试。</string>
+    <string name="section_performance">性能</string>
+    <string name="pref_benchmark">性能基准测试</string>
+    <string name="help_benchmark" formatted="false">在合成音频上运行代表性的高负载 FFT 与频带分析配置，并报告每次变换实测分析耗时占其时间预算的比例。超过 100% 表示实时采集跟不上；分析器中的警告会建议使用仅录制模式与离线分析，或更改设置。请先停止采集，以确保测量有意义。</string>
 </resources>

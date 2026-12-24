@@ -15,6 +15,7 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Spinner
@@ -39,6 +40,8 @@ class SettingsActivity : Activity() {
     private var windowPreview: WindowPreviewView? = null
     private var windowMetrics: TextView? = null
     private var colormapPreview: ColormapPreviewView? = null
+    private var benchmarkThread: Thread? = null
+    private var benchmarkDialog: AlertDialog? = null
     private val helpMap: Map<Int, Int> = mapOf(
         R.string.pref_source to R.string.help_source,
         R.string.pref_sample_rate to R.string.help_sample_rate,
@@ -64,6 +67,7 @@ class SettingsActivity : Activity() {
         R.string.pref_record_only to R.string.help_record_only,
         R.string.pref_codec to R.string.help_codec,
         R.string.pref_cache_files to R.string.help_cache_files,
+        R.string.pref_benchmark to R.string.help_benchmark,
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -275,6 +279,37 @@ class SettingsActivity : Activity() {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(14), 0, dp(4))
+        })
+
+        section(list, R.string.section_performance)
+        rowLabel(list, R.string.pref_benchmark)
+        list.addView(TextView(this).apply {
+            text = getString(R.string.benchmark_note)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(4), 0, dp(6))
+        })
+        list.addView(Button(this).apply {
+            text = getString(R.string.benchmark_run)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            setOnClickListener { runBenchmark() }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
         })
 
         section(list, R.string.about_title)
@@ -490,6 +525,127 @@ class SettingsActivity : Activity() {
     private fun progressToSeconds(progress: Int): Int {
         val t = progress.toDouble() / SLIDER_STEPS
         return exp(LN_MIN + t * (LN_MAX - LN_MIN)).roundToInt().coerceIn(5, 3600)
+    }
+
+    private fun runBenchmark() {
+        if (AnalysisSession.isActive()) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.pref_benchmark)
+                .setMessage(R.string.benchmark_stop_first)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        if (benchmarkThread?.isAlive == true) return
+        val c = cfg
+        val progressView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(20), dp(24), dp(20))
+            addView(ProgressBar(this@SettingsActivity))
+            addView(TextView(this@SettingsActivity).apply {
+                text = getString(R.string.benchmark_wait)
+                setTextColor(color(R.color.text_secondary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(12), 0, 0)
+            })
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.benchmark_running)
+            .setView(progressView)
+            .setCancelable(false)
+            .create()
+        benchmarkDialog = dialog
+        dialog.show()
+        var result: Benchmark.Result? = null
+        var error: String? = null
+        val thread = Thread {
+            try {
+                result = Benchmark.run(c.sampleRate) { Thread.currentThread().isInterrupted }
+            } catch (_: InterruptedException) {
+                // The activity is going away; there is no result to show.
+            } catch (t: Throwable) {
+                error = t.message ?: t.javaClass.simpleName
+            }
+            runOnUiThread {
+                benchmarkDialog?.dismiss()
+                benchmarkDialog = null
+                benchmarkThread = null
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val res = result
+                val message = error
+                when {
+                    res != null -> showBenchmarkResult(res)
+                    message != null -> AlertDialog.Builder(this@SettingsActivity)
+                        .setTitle(R.string.benchmark_result_title)
+                        .setMessage(getString(R.string.benchmark_error, message))
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            }
+        }
+        benchmarkThread = thread
+        thread.start()
+    }
+
+    private fun showBenchmarkResult(result: Benchmark.Result) {
+        val text = StringBuilder()
+        text.append(
+            getString(
+                R.string.benchmark_backend,
+                getString(
+                    if (result.nativeBackend) {
+                        R.string.benchmark_backend_native
+                    } else {
+                        R.string.benchmark_backend_jvm
+                    },
+                ),
+            ),
+        )
+        text.append("\n\n")
+        for (entry in result.cases) {
+            val label = if (entry.analysisMode == AnalysisMode.FFT) {
+                "FFT ${entry.fftSize}"
+            } else {
+                UiLabels.analysisMode(this, entry.analysisMode)
+            }
+            text.append(
+                getString(
+                    R.string.benchmark_result_line,
+                    label,
+                    entry.intervalMs,
+                    entry.averageMs.toFloat(),
+                    entry.budgetMs.toFloat(),
+                    entry.loadPercent,
+                ),
+            )
+            text.append('\n')
+        }
+        text.append('\n')
+        text.append(getString(R.string.benchmark_result_footer, result.sampleRate / 1000f))
+        val view = TextView(this).apply {
+            this.text = text.toString()
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            setPadding(dp(20), dp(12), dp(20), dp(8))
+        }
+        val scroll = ScrollView(this).apply { addView(view) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.benchmark_result_title)
+            .setView(scroll)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    override fun onDestroy() {
+        benchmarkThread?.interrupt()
+        benchmarkThread = null
+        benchmarkDialog?.dismiss()
+        benchmarkDialog = null
+        super.onDestroy()
     }
 
     private companion object {

@@ -167,4 +167,21 @@
     <string name="help_cache_files">デコードされた再生ファイル（WAV、MP3、AAC など）はアプリキャッシュに保存され、同じパス・サイズ・更新日時のソースでは再利用されます。保存容量を最小にするには 1 ファイルに設定してください。古いエントリは自動的に削除されます。Android のストレージ設定からいつでもキャッシュを消去できます。</string>
     <string name="loudness_lufs">LUFS（ITU-R BS.1770）</string>
     <string name="loudness_rms">RMS（重み付けなし dBFS）</string>
+    <string name="perf_warning_fft">リアルタイムに追従できません（解析 %1$d%% · 表示 %2$.0f fps）。タップして設定を開いてください：変換間隔を増やすか FFT サイズを下げる、または録音専用モードで後からキャプチャを解析してください。</string>
+    <string name="perf_warning_band">リアルタイムに追従できません（解析 %1$d%% · 表示 %2$.0f fps）。タップして設定を開いてください：変換間隔を増やすか FFT に切り替える、または録音専用モードで後からキャプチャを解析してください。</string>
+    <string name="benchmark_note">解析の計算コストのみを測定し、描画やファイル I/O は含みません。設定を選ぶときの目安としてください。</string>
+    <string name="benchmark_run">ベンチマークを実行</string>
+    <string name="benchmark_running">ベンチマークを実行中…</string>
+    <string name="benchmark_wait">高負荷な解析構成をテストしています。数秒かかることがあります。</string>
+    <string name="benchmark_result_title">ベンチマーク結果</string>
+    <string name="benchmark_backend">ネイティブ FFT バックエンド：%1$s</string>
+    <string name="benchmark_backend_native">PFFFT（NEON）</string>
+    <string name="benchmark_backend_jvm">JTransforms（JVM フォールバック）</string>
+    <string name="benchmark_result_line">%1$s · %2$d ms：%3$.2f ms / %4$.2f ms 予算（%5$d%%）</string>
+    <string name="benchmark_result_footer">%1$.0f kHz で測定。100%% を超える値はリアルタイムで不安定です。より長い間隔、低い FFT サイズ、Constant-Q の代わりに FFT、または録音専用モード + オフライン解析を使用してください。</string>
+    <string name="benchmark_error">ベンチマークに失敗しました：%1$s</string>
+    <string name="benchmark_stop_first">ベンチマークを実行する前に、キャプチャまたは再生を停止してください。</string>
+    <string name="section_performance">パフォーマンス</string>
+    <string name="pref_benchmark">パフォーマンスベンチマーク</string>
+    <string name="help_benchmark" formatted="false">代表的な高負荷の FFT とバンド解析構成を合成音声で実行し、1 ホップあたりの実測解析時間とその時間予算に対する比率を報告します。100% を超えるとリアルタイムキャプチャが追従できません。アナライザーの警告では録音専用モードとオフライン解析、または設定の変更が提案されます。測定を意味のあるものにするため、先にキャプチャを停止してください。</string>
 </resources>

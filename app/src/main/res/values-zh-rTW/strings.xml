@@ -167,4 +167,21 @@
     <string name="help_cache_files">解碼後的重播檔案（WAV、MP3、AAC 等）儲存在應用程式快取中，當來源的路徑、大小與修改時間相同時會被重用。保留 1 個檔案可最小化儲存佔用；較舊的項目會自動刪除。Android 的儲存空間設定可隨時清除快取。</string>
     <string name="loudness_lufs">LUFS（ITU-R BS.1770）</string>
     <string name="loudness_rms">RMS（未加權 dBFS）</string>
+    <string name="perf_warning_fft">無法即時跟上（分析佔 %1$d%% · 顯示 %2$.0f fps）。點擊進入設定：提高轉換間隔或降低 FFT 大小，或使用僅錄音模式，稍後再分析擷取檔案。</string>
+    <string name="perf_warning_band">無法即時跟上（分析佔 %1$d%% · 顯示 %2$.0f fps）。點擊進入設定：提高轉換間隔或切換到 FFT，或使用僅錄音模式，稍後再分析擷取檔案。</string>
+    <string name="benchmark_note">僅量測分析運算成本，不包含繪製與檔案 I/O。結果可作為選擇設定時的參考。</string>
+    <string name="benchmark_run">執行效能測試</string>
+    <string name="benchmark_running">正在執行效能測試…</string>
+    <string name="benchmark_wait">正在測試高負載分析組態，可能需要幾秒鐘。</string>
+    <string name="benchmark_result_title">效能測試結果</string>
+    <string name="benchmark_backend">原生 FFT 後端：%1$s</string>
+    <string name="benchmark_backend_native">PFFFT（NEON）</string>
+    <string name="benchmark_backend_jvm">JTransforms（JVM 備援）</string>
+    <string name="benchmark_result_line">%1$s · %2$d ms：%3$.2f ms / %4$.2f ms 預算（%5$d%%）</string>
+    <string name="benchmark_result_footer">在 %1$.0f kHz 下測得。超過 100%% 表示即時處理不穩定；請使用更長的間隔、較低的 FFT 大小、以 FFT 取代 Constant-Q，或使用僅錄音模式 + 離線分析。</string>
+    <string name="benchmark_error">效能測試失敗：%1$s</string>
+    <string name="benchmark_stop_first">請先停止擷取或播放，再執行效能測試。</string>
+    <string name="section_performance">效能</string>
+    <string name="pref_benchmark">效能基準測試</string>
+    <string name="help_benchmark" formatted="false">以合成音訊執行具代表性的高負載 FFT 與頻帶分析組態，並回報每次跳步的實測分析時間相對於時間預算的比例。超過 100% 表示即時擷取無法跟上；分析器中的警告會建議使用僅錄音模式與離線分析，或變更設定。請先停止擷取，測量才有意義。</string>
 </resources>

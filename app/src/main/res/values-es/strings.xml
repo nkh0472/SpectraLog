@@ -167,4 +167,21 @@
     <string name="help_cache_files">Los archivos de reproducción decodificados (WAV, MP3, AAC y otros) viven en la caché de la app y se reutilizan cuando una fuente tiene la misma ruta, tamaño y fecha de modificación. Conserva un archivo para minimizar el almacenamiento; las entradas antiguas se eliminan automáticamente. Los ajustes de almacenamiento de Android pueden borrar la caché en cualquier momento.</string>
     <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
     <string name="loudness_rms">RMS (dBFS sin ponderación)</string>
+    <string name="perf_warning_fft">No puede mantener el ritmo (análisis %1$d%% · visualización %2$.0f fps). Toca para abrir Ajustes: aumenta el intervalo de transformada o reduce el tamaño de FFT, o usa el modo solo grabación y analiza la captura más tarde.</string>
+    <string name="perf_warning_band">No puede mantener el ritmo (análisis %1$d%% · visualización %2$.0f fps). Toca para abrir Ajustes: aumenta el intervalo de transformada o cambia a FFT, o usa el modo solo grabación y analiza la captura más tarde.</string>
+    <string name="benchmark_note">Solo mide el coste de análisis, no el renderizado ni la E/S de archivos. Usa el resultado como guía al elegir ajustes.</string>
+    <string name="benchmark_run">Ejecutar benchmark</string>
+    <string name="benchmark_running">Ejecutando benchmark…</string>
+    <string name="benchmark_wait">Probando configuraciones de análisis de alta carga. Puede tardar unos segundos.</string>
+    <string name="benchmark_result_title">Resultado del benchmark</string>
+    <string name="benchmark_backend">Backend FFT nativo: %1$s</string>
+    <string name="benchmark_backend_native">PFFFT (NEON)</string>
+    <string name="benchmark_backend_jvm">JTransforms (alternativa JVM)</string>
+    <string name="benchmark_result_line">%1$s · %2$d ms: %3$.2f ms / %4$.2f ms de presupuesto (%5$d%%)</string>
+    <string name="benchmark_result_footer">Medido a %1$.0f kHz. Los valores superiores al 100%% son inestables en tiempo real; usa un intervalo más largo, un tamaño de FFT menor, FFT en lugar de Constant-Q, o modo solo grabación + análisis sin conexión.</string>
+    <string name="benchmark_error">Error del benchmark: %1$s</string>
+    <string name="benchmark_stop_first">Detén la captura o la reproducción antes de ejecutar el benchmark.</string>
+    <string name="section_performance">Rendimiento</string>
+    <string name="pref_benchmark">Benchmark de rendimiento</string>
+    <string name="help_benchmark" formatted="false">Ejecuta configuraciones representativas de alta carga de análisis FFT y por bandas sobre audio sintético y muestra el tiempo de análisis medido por salto frente a su presupuesto de tiempo. Superar el 100% significa que la captura en tiempo real no puede mantener el ritmo; el aviso del analizador sugiere el modo solo grabación y análisis sin conexión, o cambiar los ajustes. Detén la captura primero para que la medición sea significativa.</string>
 </resources>
