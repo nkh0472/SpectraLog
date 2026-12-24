@@ -121,6 +121,9 @@ android {
         targetSdk = 36
         versionCode = appVersion.second
         versionName = appVersion.first
+        ndk {
+            abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64"))
+        }
         externalNativeBuild {
             cmake {
                 arguments += listOf("-DANDROID_STL=c++_static")
@@ -163,15 +166,6 @@ android {
             // release keystore this produces an unsigned APK, which CI refuses
             // to publish; local release builds use keystore.properties.
             signingConfig = signingConfigs.findByName("release")
-        }
-    }
-
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "x86_64")
-            isUniversalApk = false
         }
     }
 

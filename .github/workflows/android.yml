@@ -206,13 +206,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          for ABI in arm64-v8a x86_64; do
-            APK="app/build/outputs/apk/release/app-${ABI}-release.apk"
-            if [ ! -f "$APK" ]; then
-              echo "::error::Missing release APK for ${ABI}: $APK"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK" ]; then
+            echo "::error::Missing release APK: $APK"
+            exit 1
+          fi
+          cp "$APK" "dist/SpectraLog-${GITHUB_REF_NAME}.apk"
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            if ! unzip -l "dist/SpectraLog-${GITHUB_REF_NAME}.apk" | grep -q "lib/${ABI}/libspectralog_fft.so"; then
+              echo "::error::Release APK is missing the ${ABI} native library."
               exit 1
             fi
-            cp "$APK" "dist/SpectraLog-${GITHUB_REF_NAME}-${ABI}.apk"
           done
           cp LICENSE NOTICE dist/
           ls -l dist
@@ -226,13 +230,11 @@ jobs:
             echo "::error::apksigner was not found under $SDK_ROOT/build-tools"
             exit 1
           fi
-          for ABI in arm64-v8a x86_64; do
-            APK="dist/SpectraLog-${GITHUB_REF_NAME}-${ABI}.apk"
-            OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
-            echo "$OUTPUT"
-            echo "$OUTPUT" | grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true'
-            echo "$OUTPUT" | grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true'
-          done
+          APK="dist/SpectraLog-${GITHUB_REF_NAME}.apk"
+          OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          echo "$OUTPUT"
+          echo "$OUTPUT" | grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true'
+          echo "$OUTPUT" | grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true'
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

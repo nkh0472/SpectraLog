@@ -191,28 +191,22 @@ if ($exitCode -ne 0) {
 }
 
 $debugDir = Join-Path $build 'app\outputs\apk\debug'
-$debugApks = @()
-if (Test-Path -LiteralPath $debugDir) {
-    $debugApks = @(Get-ChildItem -LiteralPath $debugDir -Filter 'app-*-debug.apk' -File)
-}
-if ($debugApks.Count -lt 2) {
-    Write-Host "Local CI FAILED: Gradle succeeded but split debug APKs are missing in $debugDir" -ForegroundColor Red
+$debugApk = Join-Path $debugDir 'app-debug.apk'
+if (-not (Test-Path -LiteralPath $debugApk)) {
+    Write-Host "Local CI FAILED: universal debug APK is missing: $debugApk" -ForegroundColor Red
     exit 3
 }
 if ($Release) {
     $releaseDir = Join-Path $build 'app\outputs\apk\release'
-    $releaseApks = @()
-    if (Test-Path -LiteralPath $releaseDir) {
-        $releaseApks = @(Get-ChildItem -LiteralPath $releaseDir -Filter 'app-*-release*.apk' -File)
-    }
-    if ($releaseApks.Count -lt 2) {
-        Write-Host "Local CI FAILED: split release APKs are missing in $releaseDir" -ForegroundColor Red
+    $releaseApks = @(Get-ChildItem -LiteralPath $releaseDir -Filter 'app-release*.apk' -File -ErrorAction SilentlyContinue)
+    if ($releaseApks.Count -eq 0) {
+        Write-Host "Local CI FAILED: universal release APK is missing in $releaseDir" -ForegroundColor Red
         exit 3
     }
 }
 
 Write-Host "LOCAL CI PASSED: $label"
-$debugApks | ForEach-Object { Write-Host "  debug APK: $($_.FullName)" }
+Write-Host "  debug APK: $debugApk"
 if ($Release) {
     $releaseApks | ForEach-Object { Write-Host "  release APK: $($_.FullName)" }
 }
