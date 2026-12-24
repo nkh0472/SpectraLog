@@ -2,7 +2,7 @@
 
 简体中文 | [English](../DEVELOPMENT.md)
 
-面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。项目当前处于**开发中**状态，`:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过。调试 APK 已在模拟器上验证；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.0.0、APK Signature Scheme v2），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。v1.0.0 已于 2026-12-24 发布。GitHub Actions 的 “Test core” 任务（run 51494763460）与 `v1.0.0` 标签的 release 任务（run 51494959375）均已成功。详见 [README](../../README.zh-CN.md)。
+面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。最新发布版本为 **v1.0.0**（2026-12-24）；`:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过。调试 APK 已在模拟器上验证；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.0.0、APK Signature Scheme v2），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。GitHub Actions 的 “Test core” 任务（run 51494763460）与 `v1.0.0` 标签的 release 任务（run 51494959375）均已成功。详见 [README](../../README.zh-CN.md)；尚未实现或尚未验证的工作见 [TODO.md](TODO.md)。
 
 ## 1. 工具链
 
@@ -163,7 +163,7 @@ base64 -w0 release.keystore > release.keystore.b64
 - 工作流只读取仓库 secrets，不向任何镜像或 Registry 推送；也没有配置任何外部发布凭证。release job 会把 `LICENSE` 与 `NOTICE` 复制到 `dist/` 并随 APK 一并发布；`:app:lintDebug` 不在 CI 中，push/PR 任务不构建任何调试 APK（只运行 `:core:test`）。
 - 工作流显式安装的平台是 `platforms/android-37.0`；如果未来 Android SDK 仓库中该平台不可用或 AGP 要求不同的 build-tools，需要在工作流与本文档中同步更新。
 - `:app:assembleDebug`、`:app:assembleRelease`（通过 `SPECTRALOG_*` 环境变量或 `keystore.properties` 签名；完全无签名配置时未签名）与 `:app:lintDebug`（0 errors）已在本地验证通过。“Test core” 任务已在 GitHub Actions 上通过（run 51494763460）；release 任务已在 `v1.0.0` 标签上端到端通过（run 51494959375），发布了经 `apksigner` 验证的签名 APK。v1.0.0 发布（2026-12-24）包含 `SpectraLog-v1.0.0.apk`（459,937 字节）、`LICENSE` 与 `NOTICE`，非 prerelease。
-- 可选改进（尚未加入）：按 ABI 拆分发布包、为 tag 生成版本号覆盖（目前 `versionName` 为硬编码）。
+- 剩余的构建与发布工作见 [TODO.md](TODO.md)。
 
 ## 6. 测试
 
@@ -185,11 +185,11 @@ base64 -w0 release.keystore > release.keystore.b64
 
 ## 7. 文档与许可证约定
 
-- 文档：`README.md`（默认英文，顶部含指向本中文版的链接）、`README.zh-CN.md`（简体中文）、`docs/ARCHITECTURE.md`、`docs/ALGORITHMS.md`、`docs/FORMAT.md`、`docs/DEVELOPMENT.md`（默认英文）；中文版位于 `docs/zh-CN/`（`ARCHITECTURE.md`、`ALGORITHMS.md`、`FORMAT.md`、`DEVELOPMENT.md`）。
-- 应用层模块（已实现，仍在开发中）：`AnalysisSession`（采集/回放工作线程，`onFrame` / `onWaveform` / `onLoudness` / `onStatus`，仅采集分支）、`CaptureService`、`MainActivity`、`SettingsActivity`、`FilesActivity`、`SpectrumView`、`ScopeView`、`Waterfall`（`WaterfallGlView` / `WaterfallCanvasView`，有界 12 级 × 512 行 × 512 列时间金字塔，时间跨度 5 s–1 h 可调）、`WaterfallOverlay`、`PreviewViews`、`AudioDecode`、`ReplayCache`、`Playback`、`AppPrefs`、`ColormapData`、`Palettes`、`Ui`、`UiLabels`、`fft/NativeFft`、`fft/PffftNative`；核心新增 `LoudnessMeter` 与 `SignalFilter`。详见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+- 文档：`README.md`（默认英文，顶部含指向本中文版的链接）、`README.zh-CN.md`（简体中文）、`docs/ARCHITECTURE.md`、`docs/ALGORITHMS.md`、`docs/FORMAT.md`、`docs/DEVELOPMENT.md`（默认英文）、`docs/TODO.md`；中文版位于 `docs/zh-CN/`（`ARCHITECTURE.md`、`ALGORITHMS.md`、`FORMAT.md`、`DEVELOPMENT.md`、`TODO.md`）。
+- 应用层模块（已在 v1.0.0 中实现）：`AnalysisSession`（采集/回放工作线程，`onFrame` / `onWaveform` / `onLoudness` / `onStatus`，仅采集分支）、`CaptureService`、`MainActivity`、`SettingsActivity`、`FilesActivity`、`SpectrumView`、`ScopeView`、`Waterfall`（`WaterfallGlView` / `WaterfallCanvasView`，有界 12 级 × 512 行 × 512 列时间金字塔，时间跨度 5 s–1 h 可调）、`WaterfallOverlay`、`PreviewViews`、`AudioDecode`、`ReplayCache`、`Playback`、`AppPrefs`、`ColormapData`、`Palettes`、`Ui`、`UiLabels`、`fft/NativeFft`、`fft/PffftNative`；核心新增 `LoudnessMeter` 与 `SignalFilter`。详见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 - 许可证：原项目代码采用 MIT + NO CLAUDE License（MITNC-1.0，`LICENSE`，版权 “nkh0472”，2026；SPDX 自定义标识符 `LicenseRef-MITNC-1.0`；source-available，非 OSI 开源许可）；第三方组件保留各自许可证并归入 `NOTICE`。新增第三方代码或依赖时，请同时更新 `NOTICE`，并把许可证原文放在对应目录（如 `vendor/pffft/LICENSE.txt`）。
 - 色图：可用配色为 Viridis、Magma、Inferno、Plasma、Roseus、Roseus（reversed）、Grayscale；默认深色主题使用 Roseus，浅色主题使用 Roseus（reversed）。色图数据表位于 `app/src/main/kotlin/dev/spectralog/app/ColormapData.kt`，配色入口为 `Palettes`；第三方色图的许可（mpl-colormaps 为 CC0，Roseus 为 MIT，Copyright (c) 2021 Myungchul Keum）记录在 `NOTICE`，新增或替换色图数据时请同步维护。
-- 描述功能时请区分“已实现”与“规划中/实现中”，不要把路线图功能写成现有能力。
+- 描述功能时请区分已实现的功能与 [TODO.md](TODO.md) 中列出的事项，不要把待办事项写成现有能力。
 
 ## 8. 常见问题
 

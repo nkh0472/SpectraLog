@@ -8,12 +8,12 @@
 
 SpectraLog 是一款面向 Android 的实时麦克风频谱 + 瀑布图分析仪：原生 Kotlin、平台 View（不使用 Compose / AppCompat），`AudioRecord` 采集，FFT 频谱与瀑布图绘制，并把采集数据保存为抗崩溃的 SPLG 容器。DSP 与文件格式逻辑集中在纯 JVM 的 `:core` 模块中，可在普通 JVM 上测试。
 
-> **项目状态：开发中（in development）。**
+> **项目状态：v1.0.0 已发布（2026-12-24）。**
 >
 > - `:core` 模块（DSP、SPLG / WAV / CSV 格式）及其 JUnit 4 单元测试已经就绪。
 > - `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过；调试 APK 已在模拟器上验证采集、回放、WAV 与压缩音频导入、响度、仅记录模式与黑屏遮罩。
 > - **v1.0.0 已发布**（2026-12-24）：[GitHub Release](https://github.com/nkh0472/SpectraLog/releases/tag/v1.0.0) 附带签名的 release APK、`LICENSE` 与 `NOTICE`。该 APK 已在本地验证（包名 `dev.spectralog`、版本 1.0.0、APK Signature Scheme v2），并安装在 Android 15 / API 37 模拟器上，实时采集正常且 `libspectralog_fft.so` 从 release APK 加载成功。`v1.0.0` 标签的 release 工作流（[run 51494959375](https://github.com/nkh0472/SpectraLog/actions/runs/51494959375)）与 main 的“Test core”工作流（[run 51494763460](https://github.com/nkh0472/SpectraLog/actions/runs/51494763460)）均已成功。
-> - 应用仍在持续开发中。仅发布签名的 release APK：不发布调试 APK；此前本地/CI 构建的 debug 签名 APK 无法直接覆盖升级到新的 release 签名（请先卸载，必要时先导出采集文件）。下文把“已实现”和“规划中”分开描述，请勿把设计目标当作现有功能。
+> - 仅发布签名的 release APK：不发布调试 APK；此前本地/CI 构建的 debug 签名 APK 无法直接覆盖升级到新的 release 签名（请先卸载，必要时先导出采集文件）。尚未实现或尚未验证的工作以明确清单记录在 [docs/zh-CN/TODO.md](docs/zh-CN/TODO.md)。
 
 ## 功能特性
 
@@ -32,9 +32,9 @@ SpectraLog 是一款面向 Android 的实时麦克风频谱 + 瀑布图分析仪
 - **WAV / RF64**：解析 RIFF / RF64（PCM 8/16/24/32 位与 32 位 IEEE float，1–8 声道，支持 `WAVE_FORMAT_EXTENSIBLE`）；把 SPLG 流式导出为 PCM16 WAV（数据超过 4 GiB 时写 RF64）；把 WAV 导入为单声道 PCM16 SPLG（多声道取均值下混）。
 - **统计 CSV**：每秒一行的电平/峰值/底噪 CSV，逐行 flush，崩溃最多损失当前一秒。
 
-### 应用层（`:app`，开发中）
+### 应用层（`:app`）
 
-以下能力已在 `app/src` 中实现；`:app:assembleDebug` 用于生成本地调试 APK（仅开发用，不发布），发布的 release APK 已签名。应用仍在持续开发中：
+以下能力已在 `app/src` 中实现。`:app:assembleDebug` 用于生成本地调试 APK（仅开发用，不发布），发布的 release APK 已签名。尚未实现或尚未验证的工作以明确清单记录在 [docs/zh-CN/TODO.md](docs/zh-CN/TODO.md)。
 
 - 基于 `AudioRecord` 的实时麦克风采集，以及用于熄屏采集的前台服务。
 - 频谱与瀑布图视图：OpenGL ES 2.0 着色器渲染路径，并保留 Canvas 回退路径。
@@ -186,15 +186,9 @@ Windows 下请使用 `gradlew.bat`，或把示例中的 `./gradlew` 换成 `grad
 - **WAV / RF64**：导出为 PCM16 单声道 WAV；数据量超过 4 GiB（`0xffffffff`）时写 RF64（含 `ds64` 块）。导入支持 PCM 8/16/24/32 位与 32 位 float、1–8 声道，多声道取均值下混为单声道 PCM16。
 - **统计 CSV**：UTF-8，表头为 `timestamp_ms,rms_dbfs,peak_dbfs,noise_floor_dbfs,peak_hz,peak_db`，数值使用 `Locale.US` 格式化并逐行 flush。
 
-## 路线图
+## 剩余工作
 
-以下方向尚未实现，不构成对具体功能或版本的承诺：
-
-- 按需评估小波（wavelet）分析——仅在确有需要时考虑；
-- Opus / FLAC 等压缩编码；
-- SDR 接收与示波器类工具；
-- 更长时间的连续采集与滚动存储；
-- 应用层回归测试与稳定性验证、多语言文案校对与完善、回放 / SAF 流程与长时间采集的完整验证；
+尚未实现或尚未验证的事项以明确清单记录在 [docs/zh-CN/TODO.md](docs/zh-CN/TODO.md)。
 
 ## 文档
 
@@ -202,6 +196,7 @@ Windows 下请使用 `gradlew.bat`，或把示例中的 `./gradlew` 换成 `grad
 - [docs/zh-CN/ALGORITHMS.md](docs/zh-CN/ALGORITHMS.md) —— DSP 算法细节。
 - [docs/zh-CN/FORMAT.md](docs/zh-CN/FORMAT.md) —— SPLG v1 字段级格式、CRC32、编码与崩溃恢复，以及 WAV/RF64、CSV 格式。
 - [docs/zh-CN/DEVELOPMENT.md](docs/zh-CN/DEVELOPMENT.md) —— 开发环境、环境变量、镜像选项与 CI secret 配置。
+- [docs/zh-CN/TODO.md](docs/zh-CN/TODO.md) —— 尚未实现或尚未验证的事项（明确的待办清单）。
 
 ## 许可证
 

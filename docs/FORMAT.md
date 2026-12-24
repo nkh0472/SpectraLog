@@ -203,4 +203,4 @@ The end marker only states that writing was closed normally. The reader stops it
 ## Other
 
 - Spectrum frames, display mapping, peaks and level statistics are in-memory data structures and are not persisted; see [ARCHITECTURE.md](ARCHITECTURE.md).
-- Roadmap codecs such as Opus / FLAC are **not implemented**; SPLG v1 currently supports only the two codecs above, `PCM16_RAW` and `PCM16_DEFLATE`.
+- Codecs such as Opus / FLAC are **not implemented**; SPLG v1 currently supports only the two codecs above, `PCM16_RAW` and `PCM16_DEFLATE`. Remaining work is tracked in [TODO.md](TODO.md).

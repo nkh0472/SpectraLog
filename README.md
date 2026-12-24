@@ -8,12 +8,12 @@
 
 SpectraLog is a real-time microphone spectrum + waterfall analyzer for Android: native Kotlin, platform Views (no Compose / AppCompat), `AudioRecord` capture, FFT spectrum and waterfall rendering, and capture data stored in a crash-safe SPLG container. DSP and file-format logic live in the pure-JVM `:core` module and can be tested on a regular JVM.
 
-> **Project status: in development.**
+> **Project status: v1.0.0 released (2026-12-24).**
 >
 > - The `:core` module (DSP, SPLG / WAV / CSV formats) and its JUnit 4 unit tests are ready.
 > - `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` pass locally; the debug APK has been validated on an emulator for capture, playback, WAV and compressed-audio import, loudness, record-only mode and the black-screen overlay.
 > - **v1.0.0 is published** (2026-12-24) on the [GitHub Release](https://github.com/nkh0472/SpectraLog/releases/tag/v1.0.0) with a signed release APK, `LICENSE` and `NOTICE`. The signed release APK was verified locally (package `dev.spectralog`, version 1.0.0, APK Signature Scheme v2) and installed on an Android 15 / API 37 emulator, where live capture worked and `libspectralog_fft.so` loaded from the release APK. The release workflow on tag `v1.0.0` ([run 51494959375](https://github.com/nkh0472/SpectraLog/actions/runs/51494959375)) and the main "Test core" workflow ([run 51494763460](https://github.com/nkh0472/SpectraLog/actions/runs/51494763460)) both succeeded.
-> - The app is still under active development. Only signed release APKs are published: no debug APK is published, and debug-signed APKs from earlier local/CI builds cannot update in place to the release signature (uninstall them first, exporting any captures you need). The sections below distinguish "implemented" from "planned"; do not treat design goals as existing features.
+> - Only signed release APKs are published: no debug APK is published, and debug-signed APKs from earlier local/CI builds cannot update in place to the release signature (uninstall them first, exporting any captures you need). Remaining unimplemented and unverified work is tracked as an explicit checklist in [docs/TODO.md](docs/TODO.md).
 
 ## Features
 
@@ -32,9 +32,9 @@ SpectraLog is a real-time microphone spectrum + waterfall analyzer for Android: 
 - **WAV / RF64**: parse RIFF / RF64 (PCM 8/16/24/32-bit and 32-bit IEEE float, 1–8 channels, `WAVE_FORMAT_EXTENSIBLE` supported); stream-export SPLG as PCM16 WAV (RF64 when data exceeds 4 GiB); import WAV as mono PCM16 SPLG (multi-channel downmixed by averaging).
 - **Statistics CSV**: one line per second of level/peak/noise floor, flushed per line, so a crash loses at most the current second.
 
-### App layer (`:app`, in development)
+### App layer (`:app`)
 
-The following are implemented in `app/src`; `:app:assembleDebug` produces a local debug APK for development (never published), and the published release APK is signed. The app is still under active development:
+The following features are implemented in `app/src`. `:app:assembleDebug` produces a local debug APK for development (never published), and the published release APK is signed. Remaining unimplemented and unverified work is tracked in [docs/TODO.md](docs/TODO.md).
 
 - `AudioRecord`-based real-time microphone capture, plus a foreground service for screen-off capture.
 - Spectrum and waterfall views: OpenGL ES 2.0 shader rendering path with a Canvas fallback.
@@ -187,15 +187,9 @@ The current workflow has been exercised end-to-end: on main, "Test core" run [51
 - **WAV / RF64**: export as PCM16 mono WAV; write RF64 (with a `ds64` chunk) when data exceeds 4 GiB (`0xffffffff`). Import supports PCM 8/16/24/32-bit and 32-bit float, 1–8 channels, with multi-channel downmixed by averaging to mono PCM16.
 - **Statistics CSV**: UTF-8, header `timestamp_ms,rms_dbfs,peak_dbfs,noise_floor_dbfs,peak_hz,peak_db`, values formatted with `Locale.US`, flushed per line.
 
-## Roadmap
+## Remaining work
 
-The following directions are not yet implemented and do not constitute a commitment to specific features or versions:
-
-- Evaluate wavelet analysis if needed — only when there is a real need;
-- Compression codecs such as Opus / FLAC;
-- SDR reception and oscilloscope-like tools;
-- Longer continuous capture and rolling storage;
-- App-layer regression tests and stability validation, localization proofreading and improvement, full validation of replay / SAF flows and long captures;
+Remaining unimplemented and unverified items are tracked as an explicit checklist in [docs/TODO.md](docs/TODO.md).
 
 ## Documentation
 
@@ -203,6 +197,7 @@ The following directions are not yet implemented and do not constitute a commitm
 - [docs/ALGORITHMS.md](docs/ALGORITHMS.md) — DSP algorithm details.
 - [docs/FORMAT.md](docs/FORMAT.md) — SPLG v1 field-level format, CRC32, codecs and crash recovery, plus WAV/RF64 and CSV formats.
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — development environment, environment variables, mirror options and CI secret setup.
+- [docs/TODO.md](docs/TODO.md) — remaining unimplemented and unverified items as an explicit TODO list.
 
 ## License
 

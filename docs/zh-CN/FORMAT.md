@@ -203,4 +203,4 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 ## 其他
 
 - 频谱帧、显示映射、峰值、电平统计都是内存中的数据结构，不落盘；详见 [ARCHITECTURE.md](ARCHITECTURE.md)。
-- 路线图中的 Opus / FLAC 等编码**尚未实现**，SPLG v1 目前只支持上述 `PCM16_RAW` 与 `PCM16_DEFLATE` 两种编码。
+- Opus / FLAC 等编码**尚未实现**，SPLG v1 目前只支持上述 `PCM16_RAW` 与 `PCM16_DEFLATE` 两种编码；剩余工作见 [TODO.md](TODO.md)。

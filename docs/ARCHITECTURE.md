@@ -3,7 +3,7 @@
 English | [简体中文](zh-CN/ARCHITECTURE.md)
 
 > This document describes SpectraLog's module breakdown, core DSP pipeline and app-layer structure.  
-> **Status:** `:core` is implemented and its JUnit 4 unit tests (`:core:test`) pass. The `:app` module sources live in `app/src` (UI, capture service, playback and decoding cache, native library, rendering, SAF import/export, replay); `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` pass locally. The debug APK has been validated on an emulator for capture, playback and import; the signed release APK was verified locally (package `dev.spectralog`, version 1.0.0, APK Signature Scheme v2) and installed on an Android 15 / API 37 emulator, where live capture worked and `libspectralog_fft.so` loaded from the release APK. v1.0.0 is published (2026-12-24) as a signed release APK with `LICENSE` and `NOTICE`. The app is still in development. The GitHub Actions "Test core" job (run 51494763460) and the release job on tag `v1.0.0` (run 51494959375) both succeeded; CI publishes no debug APK.
+> **Status:** `:core` is implemented and its JUnit 4 unit tests (`:core:test`) pass. The `:app` module sources live in `app/src` (UI, capture service, playback and decoding cache, native library, rendering, SAF import/export, replay); `:app:assembleDebug`, `:app:lintDebug` (0 errors) and `:app:assembleRelease` pass locally. The debug APK has been validated on an emulator for capture, playback and import; the signed release APK was verified locally (package `dev.spectralog`, version 1.0.0, APK Signature Scheme v2) and installed on an Android 15 / API 37 emulator, where live capture worked and `libspectralog_fft.so` loaded from the release APK. v1.0.0 is published (2026-12-24) as a signed release APK with `LICENSE` and `NOTICE`. The GitHub Actions "Test core" job (run 51494763460) and the release job on tag `v1.0.0` (run 51494959375) both succeeded; CI publishes no debug APK. Remaining unimplemented and unverified work is tracked in [TODO.md](TODO.md).
 
 ## 1. Modules
 
@@ -150,27 +150,27 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 | `WavCodec` | `info/parse` parses WAV/RF64; `export(splgFile, out, onProgress)` streams out PCM16 WAV, using RF64 above 4 GiB; `import(wavFile, outSplg, codec, onProgress)` converts WAV to mono PCM16 SPLG. |
 | `StatsCsvWriter` | Writes the header and per-second statistics lines, flushing each line. |
 
-## 4. App-layer structure (`:app`, in development)
+## 4. App-layer structure (`:app`)
 
-> The following describes the app layer based on the current sources in `app/src`. The app layer has a manifest, resources (English and 9 translated `values-*` string sets) and UI implementations; `:app:assembleDebug` passes, the debug APK has been validated on an emulator, and the signed release APK has been published as v1.0.0. The app is still in development and component names/division may change. Refer to the repository sources.
+> The following describes the app layer as implemented in `app/src` for v1.0.0. The app layer has a manifest, resources (English and 9 translated `values-*` string sets) and UI implementations; `:app:assembleDebug` passes, the debug APK has been validated on an emulator, and the signed release APK has been published as v1.0.0.
 
-### 4.1 Audio capture and foreground service (in development)
+### 4.1 Audio capture and foreground service
 
 - Capture source: `AudioRecord` (microphone, PCM 16-bit, `READ_BLOCKING`), read on a dedicated thread into the analysis pipeline; `AnalysisSession` tries available audio sources in the order `UNPROCESSED` → `VOICE_RECOGNITION` → `MIC` → `CAMCORDER` → `VOICE_COMMUNICATION` and reports status/error messages.
 - Screen-off/background capture is carried by the **foreground service** `CaptureService` (with a persistent notification), so the app is not suspended after moving to the background; notification channels and permissions (`RECORD_AUDIO`, Android 13+ `POST_NOTIFICATIONS`, etc.) are handled by the app layer.
 - If the device does not support the target sample rate or capture fails, `AnalysisSession` switches the state to `ERROR` and reports an error message.
 
-### 4.2 Analysis pipeline and replay (in development)
+### 4.2 Analysis pipeline and replay
 
 - Real-time path: ring buffer → sliding window (length `fftSize`) → optional analysis filter → `SpectrumAnalyzer.analyze` → `SpectrumFrame` → (1) UI spectrum/waterfall; (2) `SplgWriter` persistence (unfiltered PCM16); (3) `LevelStats` and `LoudnessMeter` updates plus peak detection written by `StatsCsvWriter`.
 - The optional `FilterPreset` chain (`SignalFilter`) is applied only to the analysis path (FFT, level statistics, loudness meter, scope); the SPLG capture is written from the unfiltered PCM16 input.
 - The worker publishes frames to the UI through a latest-frame slot (`AtomicReference`); `AnalysisSession.Listener` has `onFrame(frame, level)`, `onWaveform(samples)`, `onLoudness(loudness)` and `onStatus(state, message)`; the scope waveform is only delivered when waveform delivery is enabled (`setWaveformEnabled`).
 - **Record-only mode**: when `AnalysisConfig.recordOnly` is enabled, the worker skips per-hop FFT, loudness, waveform and UI publication; it analyzes only when a new second boundary is due (`ringSamples >= fftSize && now − lastCsvMs >= 1000`) and writes the SPLG capture plus the per-second CSV row. The UI hides the spectrum, divider, waterfall and scope and shows the record-only note in the status area.
-- **Replay**: `AnalysisSession.playFile` reads an SPLG file (`SplgReader`) directly. WAV/RF64 input is converted with `WavCodec.import`; other audio (MP3 / M4A / AAC / FLAC) is decoded with `AudioDecode` (platform `MediaExtractor` + `MediaCodec`, downmixed to mono PCM16) into a temporary SPLG. The resulting PCM is fed into the **same** analysis pipeline (same `SpectrumAnalyzer`, `DisplayMap`, `LevelStats`, `LoudnessMeter` and filter) as real-time capture, paced at the configured analysis interval. Replay does not write a capture file; `FilesActivity` passes the selected path via `FilesActivity.EXTRA_PLAY_PATH`. The replay path is part of the app (it ships in the release build); coverage of every format is still under validation and it is not yet covered by automated tests.
+- **Replay**: `AnalysisSession.playFile` reads an SPLG file (`SplgReader`) directly. WAV/RF64 input is converted with `WavCodec.import`; other audio (MP3 / M4A / AAC / FLAC) is decoded with `AudioDecode` (platform `MediaExtractor` + `MediaCodec`, downmixed to mono PCM16) into a temporary SPLG. The resulting PCM is fed into the **same** analysis pipeline (same `SpectrumAnalyzer`, `DisplayMap`, `LevelStats`, `LoudnessMeter` and filter) as real-time capture, paced at the configured analysis interval. Replay does not write a capture file; `FilesActivity` passes the selected path via `FilesActivity.EXTRA_PLAY_PATH`. The replay path is part of the app (it ships in the release build); format coverage has been validated manually on an emulator only and is not covered by automated tests; see [TODO.md](TODO.md).
 - **Replay decode cache** (`ReplayCache`): the cache key is `SourceKey(identity, size, modifiedMs)`, whose digest is the SHA-1 of `"v1|<identity>|<size>|<modifiedMs>"`; it is stored under the app's external cache directory when available (`externalCacheDir ?: cacheDir`). Entries are written to a temporary file and renamed into place, marked active while being replayed, and reused by path, size and modification time. The cache keeps at most 1 / 2 / 4 / 8 files (`cacheFileLimit`, `cacheFileOptions`) and is trimmed on launch and resume; the active entry is never evicted.
 - Threading model: capture/write and replay run on dedicated worker threads; FFT computation runs on the worker, and the latest frame is handed to the UI thread through the frame slot; audio reads never wait for rendering. `SplgWriter` syncs on its own schedule (see [FORMAT.md](FORMAT.md)), not on the UI thread.
 
-### 4.3 Views and rendering (in development)
+### 4.3 Views and rendering
 
 - Implemented only on platform Views (no Compose / AppCompat).
 - Spectrum view: `SpectrumView` (platform View) draws grid, spectrum curve, cursor and peak labels on Canvas, with numbers formatted using `Locale.US`.
@@ -182,14 +182,14 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 - Black screen button: `MainActivity.enterBlackout()` raises a full-screen overlay and sets `screenBrightness = 0` (keeping `FLAG_KEEP_SCREEN_ON`); a tap on the overlay, Back, or pausing/stopping ends it, and capture continues. On API 30+ it changes only the system-bar icon appearance via `insetsController` (bars are not hidden, so no immersive-mode confirmation appears); on older versions the bars are coloured black. The saved brightness and bar state are restored on exit.
 - Palette definitions live in `ColormapData` (256-entry RGB tables) and `Palettes` (palette indices and shared entry point), shared by both rendering paths. Available palettes: Viridis, Magma, Inferno, Plasma, Roseus, Roseus (reversed), Grayscale; **default: Roseus on dark theme, Roseus (reversed) on light theme**. Viridis, Magma, Inferno and Plasma come from mpl-colormaps (CC0, Nathaniel J. Smith, Stefan van der Walt, with Eric Firing for Viridis); Roseus is MIT, Copyright (c) 2021 Myungchul Keum; see `NOTICE` for license details.
 
-### 4.4 Native FFT (in development)
+### 4.4 Native FFT
 
 - Bundled **PFFFT v1.3.2** (`vendor/pffft`, see `NOTICE` and its `LICENSE.txt`), exposed through JNI with an interface equivalent to `FftEngine` (packed output layout in 2.3).
 - Build: CMake 4.4.5 / NDK 30.0.16248370, ABIs `arm64-v8a` and `x86_64` (`abiFilters` in `app/build.gradle.kts`), C++ static STL (`-DANDROID_STL=c++_static`), optimization flags: `-O3 -ffast-math` via `cppFlags` in `app/build.gradle.kts`, and the target also sets `-O3` in `app/src/main/cpp/CMakeLists.txt`.
 - Native sources are in `app/src/main/cpp/`: `CMakeLists.txt` builds the `spectralog_fft` shared library (`pffft_jni.c` + `vendor/pffft/src/pffft.c`, `pffft_common.c`), referenced by `externalNativeBuild.cmake` in `app/build.gradle.kts`; the Kotlin side is `fft/NativeFft` (implements `FftEngine`, `AutoCloseable`) and `fft/PffftNative`.
 - At runtime, if loading the native library fails or the engine size is unsupported, it falls back to `JTransformsFft`, keeping JVM tests and device behavior consistent.
 
-### 4.5 SAF import/export (in development)
+### 4.5 SAF import/export
 
 - Import / replay: select a file through `FilesActivity`'s SAF picker; `Imports.importDocument` copies the document into the captures directory with a sanitized, unique name and hands it to replay. Replay inputs: SPLG, WAV / RF64 (`WavCodec.import`), and MP3 / M4A / AAC / FLAC (`AudioDecode` via `MediaExtractor` + `MediaCodec`); WAV and decoded inputs are converted to mono PCM16 SPLG first, and converted inputs go through `ReplayCache`.
 - Export: export SPLG captures as WAV via `WavCodec.export`, or copy the SPLG file directly to a user-chosen location.
@@ -209,9 +209,11 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 
 ## 6. Known limitations and open items
 
+Remaining unimplemented and unverified work is tracked as an explicit checklist in [TODO.md](TODO.md).
+
 - Microphone levels are dBFS relative to digital full scale, not calibrated sound pressure level; dB SPL would require an external calibration factor.
 - The SPLG writer currently writes mono 16-bit only (the reader accepts 1–8 channels declared in the header but only supports 16-bit samples).
 - Each `PCM16_DEFLATE` SPLG block uses an independent zlib (RFC 1950) stream produced by Java `Deflater`'s default format; when compression does not pay off, the writer automatically falls back to a raw block (RAW bit set in `flags`).
-- `:app` is in development: v1.0.0 has been published as a signed release APK (`SpectraLog-v1.0.0.apk`, 459,937 bytes, plus `LICENSE` and `NOTICE`) and the release workflow passed end-to-end; the debug APK has been validated on an emulator. Long-run stability, localization proofreading and broader on-device validation remain outstanding. Debug-signed APKs from earlier builds cannot update in place to the release signature (uninstall first, exporting captures first if needed).
+- Debug-signed APKs from earlier local/CI builds cannot update in place to the release signature (uninstall first, exporting captures first if needed).
 - Loudness metering is single-channel and uses the filtered analysis path; there is no multi-channel BS.1770 weighting or true-peak measurement. The noise-floor metric appears only in the statistics CSV (`noise_floor_dbfs`), not in the footer or Settings; the statistics CSV has no tag/source column.
 - The black-screen overlay does not hide the system bars (to avoid immersive-mode confirmation), and it is not a screen lock: any tap wakes it.
