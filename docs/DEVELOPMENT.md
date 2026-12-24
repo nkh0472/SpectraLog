@@ -2,7 +2,7 @@
 
 English | [简体中文](zh-CN/DEVELOPMENT.md)
 
-For local developers and CI maintainers: toolchain requirements, common commands, environment variables, mirror switches and release signing configuration. The latest published release is **v1.2.1** (2026-12-24); `:core:test`, `:app:assembleDebug`, `:app:lintDebug` (0 errors), `:app:assembleRelease` and `:app:signReleaseV31V32` pass locally. The debug APK has been validated on an emulator for capture, playback, import, true-peak readout and spectrum averaging; the signed release APK was verified locally (package `dev.spectralog`, version 1.2.1, versionCode 102010, APK Signature Scheme v2 and v3). The v3.1/v3.2 hybrid APK was verified locally, updated in place on an API 37 emulator and launched. GitHub Actions: the "Test core" job (run 51592518288) and the release job on tag `v1.2.1` (run 51592526295) both succeeded. See [README](../README.md) for details and [TODO.md](TODO.md) for remaining unimplemented and unverified work.
+For local developers and CI maintainers: toolchain requirements, common commands, environment variables, mirror switches and release signing configuration. The latest published release is **v1.2.1** (2026-12-24); `:core:test`, `:app:testDebugUnitTest`, `:app:assembleDebug`, `:app:lintDebug` (0 errors), `:app:assembleRelease` and `:app:signReleaseV31V32` pass locally (34 core tests and 7 app tests). The debug APK has been validated on an emulator for capture, playback, import, loudness/true peak, spectrum averaging, the oscilloscope, the first-launch gesture guide, LeakCanary and Android 13+ per-app language selection; the API 37.2 release build registers its foreground memory budget. The signed v1.2.1 release APK was verified locally (package `dev.spectralog`, version 1.2.1, versionCode 102010, APK Signature Scheme v2 and v3), and the v3.1/v3.2 hybrid APK was verified locally, updated in place over a K0 release install on an API 37 emulator, and launched. GitHub Actions: the "Test core" job (run 51592518288) and the release job on tag `v1.2.1` (run 51592526295) succeeded; the merged v3.1/v3.2 signing workflow has not yet run on GitHub. See [README](../README.md) for details and [TODO.md](TODO.md) for remaining unimplemented and unverified work.
 
 ## 1. Toolchain
 
@@ -12,7 +12,8 @@ For local developers and CI maintainers: toolchain requirements, common commands
 | Gradle | 9.9.4, used through the Wrapper (no local install needed) |
 | Android Gradle Plugin | 9.5.3 |
 | Kotlin | 2.4.21 (`:core` uses the `kotlin.jvm` plugin; `:app` uses AGP built-in Kotlin) |
-| compileSdk / targetSdk / minSdk | 37 / 36 / 26 |
+| compileSdk / targetSdk / minSdk | 37.2 (`compileSdk = 37` + `compileSdkMinor = 2`) / 36 / 26 |
+| Build-Tools | 37.0.0 (`buildToolsVersion`; also used by `:app:signReleaseV31V32`) |
 | JVM target | 17 (same for `:core` and `:app`) |
 | NDK | 30.0.16248370 (`ndkVersion` in `app/build.gradle.kts`) |
 | CMake | 4.4.5 (`externalNativeBuild.cmake.version` in `app/build.gradle.kts`) |
@@ -25,10 +26,10 @@ AGP 9.x requires JDK 17 or newer; if local `JAVA_HOME` points to an older JDK, t
 Install with `sdkmanager` (newer `cmdline-tools` use slash paths; older releases expect semicolons):
 
 ```bash
-sdkmanager --install "platforms/android-37.0" "ndk/30.0.16248370" "cmake/4.4.5"
+sdkmanager --install "platforms/android-37.2" "build-tools/37.0.0" "ndk/30.0.16248370" "cmake/4.4.5"
 ```
 
-`platforms/android-37.0`, NDK and CMake are the three components explicitly installed in CI; AGP also uses build-tools and platform-tools as needed. Newer `cmdline-tools` use slash-separated package paths; the workflow detects the older semicolon form from the SDK package list and converts the IDs automatically.
+`platforms/android-37.2`, `build-tools/37.0.0`, NDK and CMake are explicitly installed in CI; AGP also uses platform-tools as needed. Newer `cmdline-tools` use slash-separated package paths; the workflow detects the older semicolon form from the SDK package list and converts the IDs automatically.
 
 ### `local.properties`
 
@@ -60,7 +61,7 @@ android docs search "AudioRecord"
 1. Install JDK 17 or newer and set `JAVA_HOME`.
 2. Install the Android SDK components listed above with Android Studio or `sdkmanager`.
 3. Create `local.properties` in the repository root (ignored by Git, see above) with `sdk.dir` pointing at your SDK.
-4. Run `./gradlew :core:test` and `./gradlew :app:assembleDebug` from the repository root (other commands are listed in section 2).
+4. Run `./gradlew :core:test :app:testDebugUnitTest` and `./gradlew :app:assembleDebug` from the repository root (other commands are listed in section 2).
 
 ## 2. Common commands
 
@@ -69,6 +70,9 @@ Run from the repository root (on Windows use `gradlew.bat` instead of `./gradlew
 ```bash
 # :core unit tests (JUnit 4)
 ./gradlew :core:test
+
+# :app unit tests (JUnit 4, JVM)
+./gradlew :app:testDebugUnitTest
 
 # Debug APK (local development only; debug-signed and not published)
 ./gradlew :app:assembleDebug
@@ -80,7 +84,7 @@ Run from the repository root (on Windows use `gradlew.bat` instead of `./gradlew
 ./gradlew :app:lintDebug
 
 # Same check sequence as the CI "Test core" job
-./gradlew :core:test
+./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
 
 # Clean
 ./gradlew clean
@@ -118,7 +122,7 @@ You can also write `useChinaMirrors=true` in `~/.gradle/gradle.properties` as a 
 
 ## 4. Dependencies and environment variables
 
-Dependency versions are centralized in `gradle/libs.versions.toml`: `agp 9.5.3`, `kotlin 2.4.21`, `jtransforms 3.1`, `junit 4.13.2`. `:core` depends on `com.github.wendykierp:JTransforms:3.1` (which transitively brings in Apache Commons Math 3.5 and JLargeArrays 1.5) and JUnit 4 for tests.
+Dependency versions are centralized in `gradle/libs.versions.toml`: `agp 9.5.3`, `kotlin 2.4.21`, `jtransforms 3.1`, `leakcanary 2.14`, `junit 4.13.2`. `:core` depends on `com.github.wendykierp:JTransforms:3.1` (which transitively brings in Apache Commons Math 3.5 and JLargeArrays 1.5) and JUnit 4 for tests. `:app` uses JUnit 4 for JVM tests and `debugImplementation(libs.leakcanary.android)` for leak detection in debug builds.
 
 ### 4.1 Release signing environment variables
 
@@ -140,6 +144,8 @@ Behavior details:
 - `versionName` and `versionCode` are derived from git tags at configuration time (`providers.exec` `git describe`, compatible with the configuration cache): an exact `vX.Y.Z` tag gives `versionName = X.Y.Z` and `versionCode = major*100000 + minor*1000 + patch*10`; commits after a tag get `<tag>-dev.<distance>+g<sha7>` and code `base + min(distance, 9)` (1–9 are reserved for untagged builds; the next patch tag adds 10); with no reachable tag the version is `0.0.0-dev` / `1`. CI checks out full history and tags (`fetch-depth: 0`). Use `-PspectralogVersionName=...` and `-PspectralogVersionCode=...` together to override both locally (for example in an exported tree without `.git`).
 - The AGP release signing config enables APK Signature Scheme v2 and v3 with the existing K0 key. `:app:signReleaseV31V32` (section 4.1.1) produces `app-release-v31-v32.apk` with K0 for v2/v3, C1 for v3.1 and C2 + PQC1 for v3.2.
 - `ndk.abiFilters` in `defaultConfig` builds the native library for `arm64-v8a`, `armeabi-v7a` and `x86_64`, and each debug/release build produces one universal APK: `app-debug.apk` / `app-release.apk` (or `app-release-unsigned.apk` without release signing); the optional hybrid task additionally writes `app-release-v31-v32.apk`. No ABI splits are configured, so there are no per-ABI APK outputs. The `armeabi-v7a` build uses the NDK's default NEON target without VFPv4 runtime dispatch. Do not also configure `splits.abi`; it conflicts with `ndk.abiFilters`.
+- `compileSdk = 37` with `compileSdkMinor = 2` targets Android 17 QPR2, and `buildToolsVersion = "37.0.0"` pins the Build-Tools used by the build. `defaultConfig.resourceConfigurations` lists all ten app locales and `androidResources.generateLocaleConfig = true` (with `app/src/main/res/resources.properties` containing `unqualifiedResLocale=en`) generates the Android 13+ `locales_config.xml`. Debug builds `debugImplementation` LeakCanary 2.14; app JVM tests use JUnit 4.
+- Release-only `app/src/release/AndroidManifest.xml` declares `<memory-budget>` limits of 256 / 192 / 128 MiB for foreground / perceptible / background. `SpectraLogApplication` installs `MemoryBudgetCompat` only in non-debug builds; it guards API 37.2 (`Build.VERSION.SDK_INT_FULL >= CINNAMON_BUN_2`), registers a package over-budget listener on the main looper, and trims the replay cache on a background thread when notified. Debug builds declare and register no memory budgets.
 
 Local release build with environment variables (PowerShell):
 
@@ -241,22 +247,22 @@ Triggers: push to any branch, push of `v*` tags, pull_request, workflow_dispatch
 
 | Job | Condition | Step summary | Output |
 | --- | --- | --- | --- |
-| `build` (display name **Test core**) | push (non-tag) / PR / manual | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → install `platforms/android-37.0`, `build-tools/37.0.0`, `ndk/30.0.16248370`, `cmake/4.4.5` (with semicolon/slash separator fallback) → switch wrapper distribution source to official → `./gradlew :core:test --stacktrace` | No APK and no artifacts are built or uploaded (GitHub Actions artifacts count is 0) |
-| `release` (display name **Sign and publish release APK**) | `v*` tags only | same environment setup → validate 5 secrets (fail immediately with an `::error::` message, **no build, no publish**, if missing) → decode K0 keystore to `$RUNNER_TEMP/spectralog-release.keystore` and write `SPECTRALOG_*` variables to `$GITHUB_ENV` → decode the hybrid bundle zip to `$RUNNER_TEMP/spectralog-hybrid-bundle` and export `SPECTRALOG_HYBRID_BUNDLE_DIR` → `./gradlew :core:test :app:assembleRelease :app:signReleaseV31V32 --stacktrace` → copy `app/build/outputs/apk/release/app-release-v31-v32.apk` to `dist/SpectraLog-<tag>.apk`, verify that it contains `lib/<abi>/libspectralog_fft.so` for `arm64-v8a`, `armeabi-v7a` and `x86_64`, and copy `LICENSE` and `NOTICE` into `dist/` → verify with `apksigner 37.0.0 verify --verbose --print-certs` and require v2, v3, v3.1 and v3.2 true, both hybrid signers and the V3.1 signer present, and the K0 certificate SHA-256 digest → publish with `softprops/action-gh-release@v2` (`contents: write`, `GITHUB_TOKEN`; marked prerelease when the tag name contains `-`) → remove the temporary keystore and hybrid bundle | GitHub Release assets `SpectraLog-<tag>.apk`, `LICENSE`, `NOTICE` |
+| `build` (display name **Test core**) | push (non-tag) / PR / manual | checkout → JDK 21 → `gradle/actions/setup-gradle@v4` → install `platforms/android-37.2`, `build-tools/37.0.0`, `ndk/30.0.16248370`, `cmake/4.4.5` (with semicolon/slash separator fallback) → switch wrapper distribution source to official → `./gradlew :core:test :app:testDebugUnitTest :app:lintDebug --stacktrace` | No APK and no artifacts are built or uploaded (GitHub Actions artifacts count is 0) |
+| `release` (display name **Sign and publish release APK**) | `v*` tags only | same environment setup → validate 5 secrets (fail immediately with an `::error::` message, **no build, no publish**, if missing) → decode K0 keystore to `$RUNNER_TEMP/spectralog-release.keystore` and write `SPECTRALOG_*` variables to `$GITHUB_ENV` → decode the hybrid bundle zip to `$RUNNER_TEMP/spectralog-hybrid-bundle` and export `SPECTRALOG_HYBRID_BUNDLE_DIR` → `./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:signReleaseV31V32 --stacktrace` → copy `app/build/outputs/apk/release/app-release-v31-v32.apk` to `dist/SpectraLog-<tag>.apk`, verify that it contains `lib/<abi>/libspectralog_fft.so` for `arm64-v8a`, `armeabi-v7a` and `x86_64`, and copy `LICENSE` and `NOTICE` into `dist/` → verify with `apksigner 37.0.0 verify --verbose --print-certs` and require v2, v3, v3.1 and v3.2 true, both hybrid signers and the V3.1 signer present, and the K0 certificate SHA-256 digest → publish with `softprops/action-gh-release@v2` (`contents: write`, `GITHUB_TOKEN`; marked prerelease when the tag name contains `-`) → remove the temporary keystore and hybrid bundle | GitHub Release assets `SpectraLog-<tag>.apk`, `LICENSE`, `NOTICE` |
 
 Notes:
 
-- The workflow only reads repository secrets and does not push to any mirror or registry; it also configures no external publishing credentials. The release job copies `LICENSE` and `NOTICE` into `dist/` and publishes them together with the APK; `:app:lintDebug` is not part of CI, and the push/PR job builds no debug APK (it only runs `:core:test`).
+- The workflow only reads repository secrets and does not push to any mirror or registry; it also configures no external publishing credentials. The release job copies `LICENSE` and `NOTICE` into `dist/` and publishes them together with the APK. The push/PR job runs `:core:test`, `:app:testDebugUnitTest` and `:app:lintDebug` but builds no debug APK.
 - Both jobs check out full history and tags (`fetch-depth: 0`) so the app version is derived from the tag being built.
 - On push, pull_request and manual runs the workflow builds and uploads no APK or artifacts (GitHub Actions artifact count is 0; two old debug artifacts were deleted).
-- The platforms and tools explicitly installed by the workflow are `platforms/android-37.0`, `build-tools/37.0.0`, `ndk/30.0.16248370` and `cmake/4.4.5`; if those packages are unavailable in the Android SDK repository in the future, update both the workflow and this document.
-- `:app:assembleDebug`, `:app:assembleRelease` (signed via `SPECTRALOG_*` environment variables or `keystore.properties`; unsigned when no signing config is provided), `:app:signReleaseV31V32` and `:app:lintDebug` (0 errors) have been verified locally. The "Test core" job has passed on GitHub Actions (run 51592518288); the release job has passed end-to-end on tag `v1.2.1` (run 51592526295), publishing one signed universal APK verified with `apksigner` (v2 and v3). The v1.2.1 release (2026-12-24) contains `SpectraLog-v1.2.1.apk` (589,243 bytes), `LICENSE` and `NOTICE`; it is not a prerelease. The v3.1/v3.2 hybrid post-signing task was added after v1.2.1 and verified locally and on an API 37 emulator; no release has been published with it yet.
+- The platforms and tools explicitly installed by the workflow are `platforms/android-37.2`, `build-tools/37.0.0`, `ndk/30.0.16248370` and `cmake/4.4.5`; if those packages are unavailable in the Android SDK repository in the future, update both the workflow and this document.
+- `:app:testDebugUnitTest`, `:app:assembleDebug`, `:app:assembleRelease` (signed via `SPECTRALOG_*` environment variables or `keystore.properties`; unsigned when no signing config is provided), `:app:signReleaseV31V32` and `:app:lintDebug` (0 errors) have been verified locally. The "Test core" job has passed on GitHub Actions (run 51592518288); the release job has passed end-to-end on tag `v1.2.1` (run 51592526295), publishing one signed universal APK verified with `apksigner` (v2 and v3). The v1.2.1 release (2026-12-24) contains `SpectraLog-v1.2.1.apk` (589,243 bytes), `LICENSE` and `NOTICE`; it is not a prerelease. The v3.1/v3.2 hybrid post-signing task was added after v1.2.1 and verified locally and on an API 37 emulator; no release has been published with it yet.
 - Remaining unimplemented and unverified work is tracked in [TODO.md](TODO.md).
 
 ## 6. Testing
 
 ```bash
-./gradlew :core:test
+./gradlew :core:test :app:testDebugUnitTest
 ```
 
 Test files:
@@ -267,12 +273,17 @@ Test files:
 - `core/src/test/kotlin/dev/spectralog/core/dsp/SignalFilterTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/dsp/LoudnessMeterTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/signal/TestSignalSpectrumTest.kt`
+- `core/src/test/kotlin/dev/spectralog/core/dsp/ScopeMathTest.kt`
+- `core/src/test/kotlin/dev/spectralog/core/dsp/SpectrumAveragerTest.kt`
+- `core/src/test/kotlin/dev/spectralog/core/dsp/TruePeakTest.kt`
+- `app/src/test/kotlin/dev/spectralog/app/ScopeFormatTest.kt`
+- `app/src/test/kotlin/dev/spectralog/app/SpectrumViewTransformTest.kt`
 
-`SpectrumAnalyzerTest` covers window functions, spectrum calibration, display mapping, peak detection and level statistics. `BandSpectrumAnalyzerTest` covers 1/3-octave band levels, Constant-Q calibration, and non-uniform frame lookup, peak and noise-floor behavior. `LoudnessMeterTest`, `SignalFilterTest` and `TestSignalSpectrumTest` cover loudness, filters and the built-in test signal. `ContainerTest` covers SPLG write/read, truncation and CRC corruption recovery, WAV/RF64 import/export, statistics CSV and other container behavior.
+`SpectrumAnalyzerTest` covers window functions, spectrum calibration, display mapping, peak detection and level statistics. `BandSpectrumAnalyzerTest` covers 1/3-octave band levels, Constant-Q calibration, and non-uniform frame lookup, peak and noise-floor behavior. `LoudnessMeterTest` covers mono and weighted multi-channel loudness and true peak; `SpectrumAveragerTest` covers power-average and exponential modes; `ScopeMathTest` covers trigger selection, measurements and timebase availability; `TruePeakTest` covers 4× oversampled peak detection. `SignalFilterTest` and `TestSignalSpectrumTest` cover filters and the built-in test signal. `ContainerTest` covers SPLG write/read, truncation and CRC corruption recovery, WAV/RF64 import/export, statistics CSV and other container behavior. `ScopeFormatTest` and `SpectrumViewTransformTest` cover the app's scope formatting and spectrum transform math.
 
 The Settings performance benchmark and the real-time overload warning have been validated on an emulator only; they are not covered by automated tests.
 
-The debug APK has been validated on an emulator (microphone permission and automatic monitoring, test-signal capture, Start/Stop recording, separate SPLG and CSV outputs, replay, WAV and compressed-audio import, loudness, true-peak readout, spectrum averaging, display smoothing, record-only mode and the black-screen overlay). The signed release APKs were independently verified locally (v2 and v3 signatures, certificate SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`); the v1.1.0 x86_64 split was installed on an Android 15 / API 37 emulator, where launch and live monitoring worked. The v1.2.1 universal release APK was verified locally but not installed on an emulator because no device was attached, and `armeabi-v7a` runtime behavior remains unverified. The v3.1/v3.2 hybrid development APK (K0 baseline updated in place to the hybrid APK) was installed and launched on the API 37 emulator. `:app` currently has no automated tests. `:app:lintDebug` passes with 0 errors, and `:core:test`, `:app:assembleDebug`, `:app:assembleRelease` and `:app:signReleaseV31V32` pass locally. CI runs only `:core:test` for push/PR/manual and publishes no debug APK.
+The debug APK has been validated on an emulator (microphone permission and automatic monitoring, test-signal capture, Start/Stop recording, separate SPLG and CSV outputs, replay, WAV and compressed-audio import, loudness, true-peak readout, spectrum averaging, display smoothing, record-only mode, the black-screen overlay, the oscilloscope, the first-launch gesture guide, LeakCanary and per-app language switching). The signed release APKs were independently verified locally (v2 and v3 signatures, certificate SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`); the v1.1.0 x86_64 split was installed on an Android 15 / API 37 emulator, where launch and live monitoring worked. The v1.2.1 universal release APK was verified locally but not installed on an emulator because no device was attached, and `armeabi-v7a` runtime behavior remains unverified. The v3.1/v3.2 hybrid development APK (K0 baseline updated in place to the hybrid APK) was installed and launched on the API 37 emulator, and registers the 256 MiB foreground memory budget. `:app` has 7 JVM unit tests; `:core` has 34 tests, all passing. `:app:lintDebug` passes with 0 errors, and `:core:test`, `:app:testDebugUnitTest`, `:app:assembleDebug`, `:app:assembleRelease` and `:app:signReleaseV31V32` pass locally. CI runs `:core:test`, `:app:testDebugUnitTest` and `:app:lintDebug` for push/PR/manual and publishes no debug APK.
 
 ## 7. Architecture overview
 
@@ -295,8 +306,8 @@ The debug APK has been validated on an emulator (microphone permission and autom
 
 - `:core` is a pure JVM Kotlin library with no Android API dependency; `:app` depends on `:core`.
 - Native FFT on Android calls the bundled PFFFT through JNI; JVM tests and the fallback use JTransforms.
-- `:core` components: 9 FFT window functions (`WindowFunction`), `FftEngine` / `JTransformsFft`, `SpectrumAnalyzer` (FFT, 1/3-octave and Constant-Q analysis modes), `DisplayMap`, `PeakDetector`, `LevelStats`, `LoudnessMeter`, `SignalFilter` / `FilterPreset`, `TestSignalGenerator`, `SplgFormat` / `SplgWriter` / `SplgReader`, `WavCodec` and `StatsCsvWriter`.
-- `:app` components: `AnalysisSession` (monitor/record and replay worker, `onFrame` / `onWaveform` / `onLoudness` / `onStatus`, record-only branch), `Benchmark`, `CaptureService`, `MainActivity`, `SettingsActivity`, `FilesActivity`, `SpectrumView`, `ScopeView`, `Waterfall` (`WaterfallGlView` / `WaterfallCanvasView`, bounded 12-level × 512-row × 512-column time pyramid, adjustable 5 s–1 h span), `WaterfallOverlay`, `PreviewViews`, `AudioDecode`, `ReplayCache`, `Playback`, `AppPrefs`, `ColormapData`, `Palettes`, `Ui`, `UiLabels`, `fft/NativeFft`, `fft/PffftNative`.
+- `:core` components: 9 FFT window functions (`WindowFunction`), `FftEngine` / `JTransformsFft`, `SpectrumAnalyzer` (FFT, 1/3-octave and Constant-Q analysis modes), `SpectrumAverager`, `TruePeakDetector`, `ScopeMath`, `DisplayMap`, `PeakDetector`, `LevelStats`, `LoudnessMeter`, `SignalFilter` / `FilterPreset`, `TestSignalGenerator`, `SplgFormat` / `SplgWriter` / `SplgReader`, `WavCodec` and `StatsCsvWriter`.
+- `:app` components: `AnalysisSession` (monitor/record and replay worker, `onFrame` / `onWaveform` / `onLoudness` / `onStatus`, 8192-sample scope waveform ring, record-only branch), `Benchmark`, `CaptureService`, `SpectraLogApplication`, `MemoryBudgetCompat`, `MainActivity`, `SettingsActivity`, `FilesActivity`, `SpectrumView`, `ScopeFormat`, `ScopeView`, `Waterfall` (`WaterfallGlView` / `WaterfallCanvasView`, bounded 12-level × 512-row × 512-column time pyramid, adjustable 5 s–1 h span), `WaterfallOverlay`, `PreviewViews`, `AudioDecode`, `ReplayCache`, `Playback`, `AppPrefs`, `ColormapData`, `Palettes`, `Ui`, `UiLabels`, `fft/NativeFft`, `fft/PffftNative`.
 - See [ARCHITECTURE.md](ARCHITECTURE.md) for capture, service lifecycle, threading and rendering pipeline details; see [ALGORITHMS.md](ALGORITHMS.md) for algorithm details.
 
 ## 8. File formats and data
@@ -321,7 +332,7 @@ The debug APK has been validated on an emulator (microphone permission and autom
 | Gradle Wrapper download slow or times out | Check whether `gradle/wrapper/gradle-wrapper.properties` has been changed; confirm the Tencent mirror is reachable. In CI, use `grep '^distributionUrl='` to confirm it switched to the official source |
 | Dependency resolution fails (domestic network) | Add `-PuseChinaMirrors=true`; dependencies need to be resolved again after first enabling |
 | `SDK location not found` | Set `ANDROID_HOME` or create `local.properties` |
-| Platform 37.0 / Build-Tools 37.0.0 / NDK / CMake not found | Install with `sdkmanager --install "platforms/android-37.0" "build-tools/37.0.0" "ndk/30.0.16248370" "cmake/4.4.5"` (older tools: use semicolons) and confirm `ANDROID_HOME` points to the same SDK |
+| Platform 37.2 / Build-Tools 37.0.0 / NDK / CMake not found | Install with `sdkmanager --install "platforms/android-37.2" "build-tools/37.0.0" "ndk/30.0.16248370" "cmake/4.4.5"` (older tools: use semicolons) and confirm `ANDROID_HOME` points to the same SDK |
 | Tag build fails at the "Validate release signing secrets" step | Configure all 5 secrets as described in section 4.2; Base64 must be single-line. The hybrid bundle must be a zip with `hybrid-signing.properties` at its root |
 | `:app:signReleaseV31V32` says the hybrid bundle directory does not exist | Set `SPECTRALOG_HYBRID_BUNDLE_DIR` or add `hybridBundleDir=...` to the ignored root `keystore.properties` (section 4.1.1) |
 | `:app:signReleaseV31V32` says apksigner was not found | Install Android SDK Build-Tools 37.0.0 and set `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `local.properties` `sdk.dir` |

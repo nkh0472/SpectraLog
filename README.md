@@ -21,7 +21,7 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 ### Levels, loudness and filters
 
 - Footer readouts for RMS and peak level (dBFS), loudness measured either as **LUFS** (ITU-R BS.1770-4) or unweighted **RMS**, and **true peak** (dBTP, 4× oversampling). Loudness and true peak use the unfiltered input before the analysis filter.
-- Optional triggered time-domain scope strip (waveform).
+- Optional **oscilloscope mode**: an 8×4 gridded time-domain view with adjustable time/div and vertical range, edge trigger (level and rising/falling slope), run/hold, draggable A/B time cursors (ΔT and 1/ΔT), and Vpp/RMS/frequency readouts. It is for audio frequencies only (microphone/analysis input, no voltage probes or RF).
 - Optional analysis-only filter chain (DC blocker, high-pass, low-pass, speech band, notch and mains-hum presets); your capture and the loudness/true-peak measurements are never filtered.
 - Noise-floor estimate and per-second statistics written to a CSV file.
 
@@ -38,24 +38,24 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 
 ### Settings and performance
 
-- Settings for analysis mode, FFT size and window, spectrum averaging, display, palettes, loudness meter, scope, waterfall height and time span, keep-screen-on, record-only, capture encoding and replay cache size. Every option has a "?" help popup.
+- Settings for analysis mode, FFT size and window, spectrum averaging, display, palettes, loudness meter, oscilloscope, waterfall height and time span, keep-screen-on, record-only, capture encoding and replay cache size. Every option has a "?" help popup.
 - Previews in Settings for the window shape (with coherent gain and ENBW) and each color palette.
 - A real-time overload warning appears if analysis cannot keep up, with suggestions; a built-in benchmark measures analysis cost for representative configurations.
-- Native PFFFT FFT with a JVM fallback. Interface in English plus 9 translations: Simplified and Traditional Chinese, Japanese, Korean, Spanish, French, German, Russian and Brazilian Portuguese.
+- Native PFFFT FFT with a JVM fallback. Interface in English plus 9 translations: Simplified and Traditional Chinese, Japanese, Korean, Spanish, French, German, Russian and Brazilian Portuguese. On Android 13 and newer, the system per-app language picker lists all supported locales.
 
 ## Installation
 
 - Download the APK from [GitHub Releases](https://github.com/nkh0472/SpectraLog/releases). Only signed release APKs are published.
 - Requires **Android 8.0 or newer** (API 26).
 - Download the universal APK `SpectraLog-<version>.apk`; it contains native code for **`arm64-v8a`** (modern phones), **`armeabi-v7a`** (older 32-bit ARM devices) and **`x86_64`** (emulators). Earlier releases (v1.1.0 and v1.2.0) were split per ABI; the legacy v1.0.0 APK contained `arm64-v8a` and `x86_64`.
-- Release APKs from v1.1.0 onward are signed with APK Signature Scheme v2 and v3 (v1.0.0 was signed with v2 only). If you have an old debug-signed build installed, uninstall it first (export any captures you want to keep before uninstalling), because it cannot be updated in place to the release signature.
+- Release APKs from v1.1.0 onward are signed with APK Signature Scheme v2 and v3 (v1.0.0 was signed with v2 only). Releases after v1.2.1 additionally add v3.1 for Android 13+ and v3.2 hybrid classical + post-quantum signatures for Android 17+. If you have an old debug-signed build installed, uninstall it first (export any captures you want to keep before uninstalling), because it cannot be updated in place to the release signature.
 
 ## Quick start
 
-1. Open SpectraLog and grant the microphone permission when asked (allow notifications on Android 13+ so the recording notification can be shown). Live analysis of the microphone input starts automatically, and the spectrum and waterfall update right away.
+1. Open SpectraLog and grant the microphone permission when asked (allow notifications on Android 13+ so the recording notification can be shown). Live analysis of the microphone input starts automatically, and the spectrum, waterfall and optional oscilloscope update right away. A one-time gesture guide explains the main touch gestures.
 2. Press **Start recording** to start saving a capture and **Stop recording** to finish it. Live analysis continues while you record and after you stop.
 3. Depending on your Settings options, recordings are saved under **Files** as an SPLG capture (for replay) and/or a CSV statistics file. Use **Files** to replay captures or import another audio file.
-4. Open **Settings** to choose what is saved (SPLG capture, CSV statistics), the capture encoding, analysis mode (FFT, 1/3 octave, Constant-Q), FFT size and window, colors, loudness meter, scope and more.
+4. Open **Settings** to choose what is saved (SPLG capture, CSV statistics), the capture encoding, analysis mode (FFT, 1/3 octave, Constant-Q), FFT size and window, colors, loudness meter, oscilloscope and more.
 
 ## Using the analyzer
 
@@ -71,6 +71,12 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 - **Drag the divider** between the spectrum and waterfall to resize the waterfall.
 - The time span can also be set with the Settings slider. History is kept independent of the visible height, so changing the span does not restart the capture.
 
+### Oscilloscope
+
+- Enable **Oscilloscope strip** in Settings; the strip appears below the spectrum and above the waterfall. The **Scope settings** button changes time/div, vertical range, trigger level and rising/falling slope; **Hold/Run** freezes or resumes the trace, and **Cursors** shows draggable A/B time cursors with ΔT and 1/ΔT.
+- The gridded view displays Vpp, RMS and frequency measurements and an edge-trigger marker. When no trigger crossing is available, it falls back to the latest captured window.
+- The oscilloscope uses the filtered analysis input (microphone or replay), not the raw recording path, and is for audio frequencies only.
+
 ### Record-only mode and black screen
 
 - **Record-only** (Settings) applies while recording: it hides the spectrum, waterfall and scope and skips per-frame UI updates; the SPLG capture and one CSV statistics row per second are still written. Live monitoring still draws the spectrum and waterfall.
@@ -78,7 +84,7 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 
 ### Settings
 
-Settings covers what is saved (SPLG capture and CSV statistics are independent options), capture encoding (default: **Deflate**), analysis mode and FFT settings, analysis-only filters, spectrum power averaging, the loudness meter (LUFS or RMS) with true peak, the scope, waterfall height and history span, color palette, keep-screen-on, record-only mode, replay cache size and the performance benchmark. Tap the "?" next to any option for an explanation.
+Settings covers what is saved (SPLG capture and CSV statistics are independent options), capture encoding (default: **Deflate**), analysis mode and FFT settings, analysis-only filters, spectrum power averaging, the loudness meter (LUFS or RMS) with true peak, the oscilloscope, waterfall height and history span, color palette, keep-screen-on, record-only mode, replay cache size and the performance benchmark. Tap the "?" next to any option for an explanation.
 
 ### Files
 

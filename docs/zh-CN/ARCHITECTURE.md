@@ -3,7 +3,7 @@
 简体中文 | [English](../ARCHITECTURE.md)
 
 > 本文档描述 SpectraLog 的模块划分、核心 DSP 管线与应用层结构。  
-> **状态说明**：`:core` 模块已实现，JUnit 4 单元测试（`:core:test`）通过。`:app` 模块的源码位于 `app/src`（界面、采集服务、回放与解码缓存、原生库、渲染、SAF 导入导出、回放）；`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、真峰值显示与频谱平均；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.2.1、versionCode 102010、APK Signature Scheme v2 与 v3）。v1.1.0 的 x86_64 拆分 APK 已在 Android 15 / API 37 模拟器上安装，启动与实时监看正常；v1.2.1 universal APK 已在本地验证，但未在模拟器上安装（没有设备连接）。v1.2.1 已于 2026-12-24 发布（签名的 universal APK、`LICENSE` 与 `NOTICE`）。GitHub Actions 的 “Test core” 任务（run 51592518288）与 `v1.2.1` 标签的 release 任务（run 51592526295）均已成功；CI 不发布调试 APK。尚未实现或尚未验证的工作以明确清单记录在 [TODO.md](TODO.md)。
+> **状态说明**：`:core` 模块已实现，34 个 JUnit 4 单元测试（`:core:test`）通过；`:app:testDebugUnitTest`（7 个 JVM 测试）、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次启动手势引导、LeakCanary 与 Android 13+ 应用内语言选择；签名的 v1.2.1 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.2.1、versionCode 102010、APK Signature Scheme v2 与 v3）。v3.1/v3.2 混合 APK 已在本地验证，并在 API 37 模拟器上从 K0 release 覆盖升级后启动；它也会注册 256 MiB 前台内存预算。v1.2.1 已于 2026-12-24 发布（签名的 universal APK、`LICENSE` 与 `NOTICE`）。GitHub Actions 的 “Test core” 任务（run 51592518288）与 `v1.2.1` 标签的 release 任务（run 51592526295）均已成功；CI 不发布调试 APK。合并后的混合签名工作流尚未在 GitHub 上运行。尚未实现或尚未验证的工作以明确清单记录在 [TODO.md](TODO.md)。
 
 ## 1. 模块划分
 
@@ -12,7 +12,7 @@
 | 模块 | 类型 | 职责 |
 | --- | --- | --- |
 | `:core` | 纯 JVM Kotlin 库（`kotlin.jvm` 插件） | DSP（窗函数、FFT 引擎抽象、频谱分析、显示映射、峰值/底噪、电平统计、响度计量、分析滤波器、测试信号）与文件格式（SPLG、WAV/RF64、统计 CSV）。不依赖 Android API，JVM target 17。 |
-| `:app` | Android 应用（`com.android.application`，AGP 9.5.3 内置 Kotlin） | 原生平台 View 界面、`AudioRecord` 麦克风采集、熄屏采集前台服务、频谱/瀑布图/波形条渲染（OpenGL ES 2.0 + Canvas 回退）、SAF 导入导出、WAV/SPLG 回放与 MP3/M4A/AAC/FLAC 解码及解码缓存、响度显示、仅采集模式、黑屏遮罩、PFFFT JNI 桥接。包名 / applicationId 为 `dev.spectralog`。 |
+| `:app` | Android 应用（`com.android.application`，AGP 9.5.3 内置 Kotlin） | 原生平台 View 界面、`AudioRecord` 麦克风采集、熄屏采集前台服务、频谱/瀑布图/示波器渲染（OpenGL ES 2.0 + Canvas 回退）、SAF 导入导出、WAV/SPLG 回放与 MP3/M4A/AAC/FLAC 解码及解码缓存、响度显示、仅采集模式、黑屏遮罩、首次启动手势引导、应用内语言与内存预算、PFFFT JNI 桥接。包名 / applicationId 为 `dev.spectralog`。 |
 
 `:app` 对 `:core` 只有单向依赖；`:core` 通过 `FftEngine` 接口与 `DisplayMap` 等纯函数为两个平台（JVM 测试与 Android 运行时）提供相同行为。
 
@@ -40,7 +40,7 @@ core/src/main/kotlin/dev/spectralog/core/
     └── StatsCsvWriter.kt      # 每秒统计 CSV
 ```
 
-测试位于 `core/src/test/kotlin/dev/spectralog/core/`（`dsp/SpectrumAnalyzerTest.kt`、`dsp/SpectrumAveragerTest.kt`、`dsp/BandSpectrumAnalyzerTest.kt`、`dsp/LoudnessMeterTest.kt`、`dsp/TruePeakTest.kt`、`dsp/SignalFilterTest.kt`、`signal/TestSignalSpectrumTest.kt`、`format/ContainerTest.kt`），使用 JUnit 4。
+测试位于 `core/src/test/kotlin/dev/spectralog/core/`（`dsp/SpectrumAnalyzerTest.kt`、`dsp/SpectrumAveragerTest.kt`、`dsp/BandSpectrumAnalyzerTest.kt`、`dsp/LoudnessMeterTest.kt`、`dsp/TruePeakTest.kt`、`dsp/ScopeMathTest.kt`、`dsp/SignalFilterTest.kt`、`signal/TestSignalSpectrumTest.kt`、`format/ContainerTest.kt`），使用 JUnit 4。应用 JVM 测试位于 `app/src/test/kotlin/dev/spectralog/app/`（`ScopeFormatTest.kt`、`SpectrumViewTransformTest.kt`）。
 
 ## 2. DSP 管线（`:core`，已实现）
 
@@ -144,7 +144,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - `SignalFilter` 接口：`process(x: Float): Float`、`process(buffer: FloatArray, offset: Int = 0, length: Int = buffer.size)`、`reset()`。
 - `BiquadFilter` 实现低通、高通、带通与陷波（转置直接 II 型），频率与 Q 可配置（Q 默认 0.70710678）。
 - `FilterChain` 依次执行一组滤波器；`FilterPreset.create(sampleRate)` 构建所选滤波器链，截止频率钳位到 Nyquist 以下（`sampleRate * 0.49f`）。
-- 滤波器仅作用于分析路径（FFT、电平统计、波形条）；响度、真峰值与写入 SPLG 采集的 PCM 使用未滤波输入。
+- 滤波器仅作用于分析路径（FFT、电平统计、示波器）；响度、真峰值与写入 SPLG 采集的 PCM 使用未滤波输入。
 
 ### 2.11 频带分析模式（1/3 倍频程与 Constant-Q beta）
 
@@ -172,7 +172,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 
 ## 4. 应用层结构（`:app`）
 
-> 下面按 v1.2.1 在 `app/src` 中实现的应用层描述。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）与界面实现；`:app:assembleDebug` 当前通过，调试 APK 已在模拟器上验证可用，签名的 universal release APK 已作为 v1.2.1 发布。
+> 下面按当前开发树中 `app/src` 的实现描述应用层。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）、应用内语言元数据与界面实现；`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过，调试 APK 已在模拟器上验证可用，签名的 universal release APK 已作为 v1.2.1 发布。
 
 ### 4.1 音频采集与前台服务
 
@@ -183,9 +183,9 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 ### 4.2 分析管线与回放
 
 - 实时路径：未滤波输入 → `LoudnessMeter`（响度、RMS、真峰值）→ 采集落盘；未滤波输入同时进入环形缓冲区与可选分析滤波 → `SpectrumAnalyzer.analyze` / `BandSpectrumAnalyzer.analyze` → 可选 `SpectrumAverager` → `SpectrumFrame` →（1）界面频谱/瀑布图；（2）`LevelStats` 更新；（3）峰值检测与每秒一行 CSV（`StatsCsvWriter`）。当 `analysisMode` 为 `THIRD_OCTAVE` 或 `CQT` 时，滤波后的跳步交给 `BandSpectrumAnalyzer`；仅采集模式仍用 FFT 路径生成 CSV 统计，并将该帧送入平均器。
-- 可选的 `FilterPreset` 链（`SignalFilter`）仅作用于分析路径（FFT、电平统计、波形条）；响度、真峰值与 SPLG 采集使用未滤波输入。
-- 工作线程通过最新帧槽（`AtomicReference`）向界面发布帧；`AnalysisSession.Listener` 提供 `onFrame(frame, level)`、`onWaveform(samples)`、`onLoudness(loudness)`、`onPerformance(performance)` 与 `onStatus(state, message)`；仅在启用波形投递（`setWaveformEnabled`）时才发送波形条样本。
-- **仅采集模式**：启用 `AnalysisConfig.recordOnly` 且正在采集时，工作线程跳过逐跳 FFT、响度、波形与界面发布；仅在到达新的一秒边界时（`ringSamples >= fftSize && now − lastCsvMs >= 1000`）做一次分析，将该帧送入 `SpectrumAverager`，并写入 SPLG 采集与每秒一行 CSV。界面隐藏频谱、分隔条、瀑布图与波形条，并在状态区显示仅采集提示。
+- 可选的 `FilterPreset` 链（`SignalFilter`）仅作用于分析路径（FFT、电平统计、示波器）；响度、真峰值与 SPLG 采集使用未滤波输入。
+- 工作线程通过最新帧槽（`AtomicReference`）向界面发布帧；`AnalysisSession.Listener` 提供 `onFrame(frame, level)`、`onWaveform(samples)`、`onLoudness(loudness)`、`onPerformance(performance)` 与 `onStatus(state, message)`；仅在启用波形投递（`setWaveformEnabled`）时才发送示波器波形样本。
+- **仅采集模式**：启用 `AnalysisConfig.recordOnly` 且正在采集时，工作线程跳过逐跳 FFT、响度、波形与界面发布；仅在到达新的一秒边界时（`ringSamples >= fftSize && now − lastCsvMs >= 1000`）做一次分析，将该帧送入 `SpectrumAverager`，并写入 SPLG 采集与每秒一行 CSV。界面隐藏频谱、分隔条、瀑布图与示波器，并在状态区显示仅采集提示。
 - **回放（重放）**：`AnalysisSession.playFile` 直接读取 SPLG 文件（`SplgReader`）。WAV/RF64 输入用 `WavCodec.import` 转成 SPLG；其余音频（MP3 / M4A / AAC / FLAC）由 `AudioDecode`（平台 `MediaExtractor` + `MediaCodec`，下混为单声道 PCM16）解码到临时 SPLG。得到的 PCM 送入与实时采集**相同**的分析管线（同一未滤波的 `LoudnessMeter`、`SpectrumAnalyzer`、`SpectrumAverager`、`DisplayMap`、`LevelStats` 与滤波器），并按配置的分析间隔回放。回放不写采集文件；`FilesActivity` 通过 `FilesActivity.EXTRA_PLAY_PATH` 传递所选路径。回放路径属于应用功能（release 构建同样包含）；各格式仅在模拟器上做过手工验证，尚无自动化测试；见 [TODO.md](TODO.md)。
 - **回放解码缓存**（`ReplayCache`）：缓存键为 `SourceKey(identity, size, modifiedMs)`，其摘要是 `"v1|<identity>|<size>|<modifiedMs>"` 的 SHA-1；缓存位于应用的外部缓存目录（可用时，`externalCacheDir ?: cacheDir`）。条目先写临时文件再改名就位，播放期间标记为活动，并按路径、大小与修改时间复用。缓存最多保留 1 / 2 / 4 / 8 个文件（`cacheFileLimit`、`cacheFileOptions`），在启动与恢复时清理；活动条目不会被淘汰。
 - 线程模型：采集/写入与回放运行在专用工作线程；FFT 在工作线程计算，最新帧通过帧槽交给 UI 线程；音频读取不等待渲染。`SplgWriter` 按其自身节奏同步（见 [FORMAT.md](FORMAT.md)），不发生在 UI 线程。
@@ -198,9 +198,9 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - 频谱图：`SpectrumView`（平台 View）用 Canvas 绘制网格、频谱曲线、检查线与峰值标注，数值使用 `Locale.US` 格式化。
 - 瀑布图：`WaterfallGlView`（**OpenGL ES 2.0 着色器**，512×512 亮度环形纹理 + 256×1 调色板纹理）与 `WaterfallCanvasView`（环形 `Bitmap` 的 **Canvas 回退**）；`MainActivity` 优先尝试 GL 视图，失败时回退到 Canvas 视图。
 - 瀑布图历史：显示的时间跨度可在 5 s 至 1 h 之间调整（在瀑布图上双指垂直捏合 `WaterfallGestureOverlay`、拖动分隔条或使用设置滑块），与可见高度无关。`Waterfall` 维护有界的 12 级 × 512 行 × 512 列金字塔（`WF_WIDTH = 512`、`WF_ROWS = 512`、`LEVELS = 12`）；每级以 `baseIntervalMs << level` 为桶间隔保存在字节环形缓冲中，0 表示无数据/背景哨兵，1..255 为桶内最大值派生的数据。给定时间跨度时选择满足 `bucketMs * 512 >= spanMs` 的最细一级；间隔处插入空行，长时间中断会重置该级，改变时间跨度不会清空历史。`WaterfallSink` 接口提供 `colormap`、`timeSpanSeconds`、`intervalMs`、`setDisplayMap`、`pushFrame`、`clear`、`onHostPause` 与 `onHostResume`。
-- 波形条：`ScopeView` 为 Canvas 时域条，居中显示最近最多 2048 个样本，自动增益 `0.42 / peak`；仅在启用 `show_scope`（默认关闭）且非仅采集模式时可见。工作线程通过 `onWaveform` 发布环形缓冲尾部样本。
+- 示波器：`ScopeView` 是 Canvas 时域视图，带 8 × 4 分度网格，可在设置中启用（默认关闭；仅采集模式下隐藏）。`ScopeMath` 以 0.005 的迟滞选择配置触发电平上的上升/下降沿（找不到时退回到最近的窗口），然后测量 Vpp、居中 RMS 与由上升过零点得到的频率。视图支持自动/±1/±0.5/±0.25/±0.1 的垂直量程、可选的时间/格（0.2–10 ms，受采样率与 8192 点窗口限制）、带 ΔT 与 1/ΔT 的可拖动 A/B 光标、保持/运行，以及示波器设置对话框。`AnalysisSession` 在后端维护一个独立的 8192 点波形环形缓冲（分析滤波器之后追加），并在启用波形交付时发送副本。
 - 设置预览（`PreviewViews`）：`WindowPreviewView` 绘制所选窗函数的 1024 点曲线，设置界面同时显示相干增益（`Σw/N`）与 ENBW（`N·Σw²/(Σw)²`，单位 bin）；`ColormapPreviewView` 绘制配色渐变与二维演示网格。
-- 主题与帮助：`UiTheme` 负责浅色/深色判定与系统栏样式。`SettingsActivity` 为 28 个选项（`helpMap`）各提供一个“?”帮助按钮和帮助说明；`UiLabels` 把枚举值映射为本地化名称。`AppPrefs` 持久化全部选项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设、频谱平均模式/帧数/时间常数、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）；`cacheFileLimit` 取 1 / 2 / 4 / 8。性能区还提供一个不持久化的合成基准测试。
+- 主题与帮助：`UiTheme` 负责浅色/深色判定与系统栏样式。`SettingsActivity` 为 28 个选项（`helpMap`）各提供一个“?”帮助按钮和帮助说明；`UiLabels` 把枚举值映射为本地化名称。`AppPrefs` 持久化全部选项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设、频谱平均模式/帧数/时间常数、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、示波器及其时间/格、垂直量程、触发电平/触发沿与光标开关、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）；`cacheFileLimit` 取 1 / 2 / 4 / 8。它还记录首次启动手势引导是否已显示。性能区还提供一个不持久化的合成基准测试。
 - 黑屏按钮：`MainActivity.enterBlackout()` 显示全屏遮罩并把 `screenBrightness` 设为 0（保持 `FLAG_KEEP_SCREEN_ON`）；点击遮罩、返回键或暂停/停止都会退出黑屏，采集继续进行。API 30+ 仅通过 `insetsController` 调整系统栏图标外观（不隐藏系统栏，因此不会出现沉浸模式确认）；旧版本把系统栏设为黑色。退出时恢复之前保存的亮度与系统栏状态。
 - 调色板定义集中在 `ColormapData`（256 级 RGB 表）与 `Palettes`（配色索引与共用入口），供两条渲染路径共用。可用配色：Viridis、Magma、Inferno、Plasma、Roseus、Roseus（reversed）、Grayscale；**默认深色主题使用 Roseus，浅色主题使用 Roseus（reversed）**。Viridis、Magma、Inferno、Plasma 来自 mpl-colormaps（CC0，Nathaniel J. Smith、Stefan van der Walt，Viridis 另含 Eric Firing）；Roseus 为 MIT，Copyright (c) 2021 Myungchul Keum；许可详情见 `NOTICE`。
 
@@ -216,18 +216,18 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - 导入 / 回放：通过 `FilesActivity` 的 SAF 选择器选取文件；`Imports.importDocument` 把文件复制到采集目录（文件名经清理并保证唯一）后交给回放。回放输入：SPLG、WAV / RF64（`WavCodec.import`），以及 MP3 / M4A / AAC / FLAC（`AudioDecode` 经 `MediaExtractor` + `MediaCodec` 解码）；WAV 与解码输入先转为单声道 PCM16 SPLG，转换得到的输入会经过 `ReplayCache`。
 - 导出：把 SPLG 捕获经 `WavCodec.export` 导出为 WAV，或直接把 SPLG 文件复制到用户选择的位置。
 - 所有 SAF 操作在后台线程执行；`WavCodec` 提供 `onProgress` 回调。
-- 设置项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设、频谱平均模式/帧数/时间常数、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、波形条、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）由 `AppPrefs` 持久化，`SettingsActivity` 提供界面；设置界面还显示窗函数与配色预览以及窗函数指标（相干增益、ENBW）。
+- 设置项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设、频谱平均模式/帧数/时间常数、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、示波器、峰值数量、瀑布图大小/时间跨度、配色、保持屏幕常亮、仅采集、SPLG 编码、回放缓存数量）由 `AppPrefs` 持久化，`SettingsActivity` 提供界面；设置界面还显示窗函数与配色预览以及窗函数指标（相干增益、ENBW）。
 
 ### 4.6 构建配置
 
-- `app/build.gradle.kts`：`compileSdk 37`、`targetSdk 36`、`minSdk 26`、JVM target 17；debug 构建带 `applicationIdSuffix = ".debug"` 与 `versionNameSuffix = "-debug"`；release 开启 R8 压缩与资源收缩（`isMinifyEnabled = true`、`isShrinkResources = true`）。release 签名读取四个 `SPECTRALOG_KEYSTORE*` 环境变量或仓库根目录被忽略的 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`）；完全无签名配置时 release APK 未签名（不回退 debug 签名），配置不完整或无效会使构建失败。`:app:signReleaseV31V32` 使用 Build-Tools 37.0.0 的 `apksigner` 对 K0 输出追加 APK Signature Scheme v3.1（C1 lineage）与 v3.2（C2 + ML-DSA PQC1 混合 lineage）签名，写出 `app-release-v31-v32.apk`；它通过 `SPECTRALOG_HYBRID_BUNDLE_DIR` 或 `keystore.properties` 的 `hybridBundleDir` 指向混合密钥包。详情见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+- `app/build.gradle.kts`：`compileSdk 37.2`（`compileSdk = 37` 加 `compileSdkMinor = 2`）、Build-Tools `37.0.0`、`targetSdk 36`、`minSdk 26`、JVM target 17；debug 构建带 `applicationIdSuffix = ".debug"` 与 `versionNameSuffix = "-debug"`，并包含 LeakCanary 2.14；release 开启 R8 压缩与资源收缩（`isMinifyEnabled = true`、`isShrinkResources = true`）。应用内语言支持由 `resourceConfigurations` 与 `app/src/main/res/resources.properties` 经 `generateLocaleConfig` 生成。release 构建带有 `<memory-budget>` 清单（前台/可感知/后台为 256/192/128 MiB），`SpectraLogApplication` 通过 `MemoryBudgetCompat` 注册超预算监听；debug 构建不带预算，也不注册。release 签名读取四个 `SPECTRALOG_KEYSTORE*` 环境变量或仓库根目录被忽略的 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`）；完全无签名配置时 release APK 未签名（不回退 debug 签名），配置不完整或无效会使构建失败。`:app:signReleaseV31V32` 使用 Build-Tools 37.0.0 的 `apksigner` 对 K0 输出追加 APK Signature Scheme v3.1（C1 lineage）与 v3.2（C2 + ML-DSA PQC1 混合 lineage）签名，写出 `app-release-v31-v32.apk`；它通过 `SPECTRALOG_HYBRID_BUNDLE_DIR` 或 `keystore.properties` 的 `hybridBundleDir` 指向混合密钥包。详情见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 - AGP 9.5.3、Gradle 9.9.4、Kotlin 2.4.21；`:app` 使用 AGP 内置 Kotlin，`:core` 使用 `kotlin.jvm` 插件。
 - 全局 Gradle 配置：`org.gradle.caching=true`、`org.gradle.configuration-cache=true`、`android.useAndroidX=true`、`android.nonTransitiveRClass=true`、`kotlin.code.style=official`。
 
 ## 5. 测试与验证策略
 
-- JVM 侧：`:core:test` 覆盖窗函数/分析仪校准、频谱功率/指数平均、1/3 倍频程与 Constant-Q 频带校准（含非均匀帧的映射、峰值与底噪）、显示映射、峰值、电平统计、滤波、响度计量与真峰值（含间采样峰值与多声道权重）、SPLG 往返与损坏恢复、WAV/RF64 导入导出、CSV 输出与测试信号频谱。
-- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、真峰值、频谱平均、仅记录模式、黑屏遮罩、性能基准与过载警告（包括人为高负载场景）；签名的 release APK 已在本地独立验证（v2 与 v3 签名，SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），其中的 v1.1.0 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1 universal release APK 已在本地验证，但未在模拟器上安装（没有设备连接），`armeabi-v7a` 的运行时行为也尚未验证。v3.1/v3.2 混合开发版 APK（从 K0 基线覆盖升级）已在本地经 `apksigner` 验证，并在 API 37 模拟器上启动成功。目前 `:app` 尚无自动化测试用例。已验证的构建检查为 `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32`；CI 只运行 `:core:test`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
+- JVM 侧：`:core:test`（34 个测试）覆盖窗函数/分析仪校准、频谱功率/指数平均、1/3 倍频程与 Constant-Q 频带校准（含非均匀帧的映射、峰值与底噪）、显示映射、峰值、电平统计、滤波、响度计量与真峰值（含间采样峰值与多声道权重）、示波器触发选择/测量/时间基准、SPLG 往返与损坏恢复、WAV/RF64 导入导出、CSV 输出与测试信号频谱。`:app:testDebugUnitTest`（7 个测试）覆盖示波器数值格式化与频谱变换数学。
+- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、真峰值、频谱平均、示波器、首次启动手势引导、LeakCanary、应用内语言选择、仅记录模式、黑屏遮罩、性能基准与过载警告（包括人为高负载场景）；签名的 release APK 已在本地独立验证（v2 与 v3 签名，SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），其中 v1.1.0 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1 universal release APK 已在本地验证；其后续的 v3.1/v3.2 混合开发版 APK 已从 K0 release 覆盖安装并在 API 37 模拟器上启动；`armeabi-v7a` 运行时行为仍未验证。已验证的构建检查为 `:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32`；CI 在 push/PR/手动触发时运行 `:core:test`、`:app:testDebugUnitTest` 与 `:app:lintDebug`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
 
 ## 6. 已知限制与未决事项
 
