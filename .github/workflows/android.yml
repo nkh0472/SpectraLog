@@ -56,6 +56,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The version is derived from the nearest vX.Y.Z git tag.
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -113,6 +116,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The version is derived from the nearest vX.Y.Z git tag.
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -199,13 +205,15 @@ jobs:
       - name: Collect release APK
         run: |
           set -euo pipefail
-          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
-          if [ -z "$APK" ]; then
-            echo "::error::No release APK was produced under app/build/outputs/apk/release"
-            exit 1
-          fi
           mkdir -p dist
-          cp "$APK" "dist/SpectraLog-${GITHUB_REF_NAME}.apk"
+          for ABI in arm64-v8a x86_64; do
+            APK="app/build/outputs/apk/release/app-${ABI}-release.apk"
+            if [ ! -f "$APK" ]; then
+              echo "::error::Missing release APK for ${ABI}: $APK"
+              exit 1
+            fi
+            cp "$APK" "dist/SpectraLog-${GITHUB_REF_NAME}-${ABI}.apk"
+          done
           cp LICENSE NOTICE dist/
           ls -l dist
 
@@ -218,7 +226,13 @@ jobs:
             echo "::error::apksigner was not found under $SDK_ROOT/build-tools"
             exit 1
           fi
-          "$APKSIGNER" verify --verbose --print-certs "dist/SpectraLog-${GITHUB_REF_NAME}.apk"
+          for ABI in arm64-v8a x86_64; do
+            APK="dist/SpectraLog-${GITHUB_REF_NAME}-${ABI}.apk"
+            OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+            echo "$OUTPUT"
+            echo "$OUTPUT" | grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true'
+            echo "$OUTPUT" | grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true'
+          done
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

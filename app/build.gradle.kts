@@ -42,6 +42,74 @@ if (releaseSigningRequested && !hasReleaseSigning) {
     )
 }
 
+// Derive the app version from the nearest vX.Y.Z git tag. A checkout exactly on
+// a tag is a release build; commits after a tag are named <tag>-dev.<n>+g<hash>
+// and use a versionCode between the tag and the next patch release. The local CI
+// builds an exported tree without .git, so it may pass
+// -PspectralogVersionName=... and -PspectralogVersionCode=... explicitly.
+fun gitOutput(vararg args: String): String? {
+    return try {
+        // providers.exec keeps the version lookup compatible with Gradle's
+        // configuration cache (a raw ProcessBuilder at configuration time does not).
+        val git = providers.exec {
+            workingDir(rootProject.projectDir)
+            commandLine(listOf("git") + args)
+            isIgnoreExitValue = true
+        }
+        val output = git.standardOutput.asText.get().trim()
+        if (git.result.get().exitValue == 0 && output.isNotEmpty()) output else null
+    } catch (_: Exception) {
+        null
+    }
+}
+
+fun versionNumbers(tag: String): Triple<Int, Int, Int>? {
+    val match = Regex("""^v(\d+)\.(\d+)\.(\d+)(?:-.*)?$""").matchEntire(tag) ?: return null
+    return Triple(
+        match.groupValues[1].toInt(),
+        match.groupValues[2].toInt(),
+        match.groupValues[3].toInt(),
+    )
+}
+
+fun deriveAppVersion(): Pair<String, Int> {
+    val overrideName = providers.gradleProperty("spectralogVersionName").orNull
+    val overrideCode = providers.gradleProperty("spectralogVersionCode").orNull
+    if (!overrideName.isNullOrBlank() && !overrideCode.isNullOrBlank()) {
+        val code = overrideCode.toIntOrNull()
+        if (code != null) return overrideName to code
+    }
+
+    val exact = gitOutput("describe", "--tags", "--exact-match", "--match", "v[0-9]*")
+    if (exact != null) {
+        val numbers = versionNumbers(exact)
+        if (numbers != null) {
+            val (major, minor, patch) = numbers
+            return exact.removePrefix("v") to (major * 100_000 + minor * 1_000 + patch * 10)
+        }
+    }
+
+    val described = gitOutput("describe", "--tags", "--long", "--match", "v[0-9]*")
+    if (described != null) {
+        val match = Regex("""^(v\d+\.\d+\.\d+(?:-.*)?)-(\d+)-g([0-9a-f]+)$""")
+            .matchEntire(described)
+        val tag = match?.groupValues?.get(1)
+        val numbers = tag?.let { versionNumbers(it) }
+        if (match != null && numbers != null) {
+            val (major, minor, patch) = numbers
+            val distance = match.groupValues[2].toInt()
+            val base = major * 100_000 + minor * 1_000 + patch * 10
+            // Reserve 1..9 for untagged builds; the next patch tag is base + 10.
+            return "${tag.removePrefix("v")}-dev.$distance+g${match.groupValues[3].take(7)}" to
+                (base + distance.coerceIn(1, 9))
+        }
+    }
+
+    return "0.0.0-dev" to 1
+}
+
+val appVersion = deriveAppVersion()
+
 android {
     namespace = "dev.spectralog"
     compileSdk = 37
@@ -51,11 +119,8 @@ android {
         applicationId = "dev.spectralog"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
-        ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
-        }
+        versionCode = appVersion.second
+        versionName = appVersion.first
         externalNativeBuild {
             cmake {
                 arguments += listOf("-DANDROID_STL=c++_static")
@@ -71,6 +136,13 @@ android {
                 storePassword = releaseKeystorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
+                // The app targets Android 8.0+ (API 26), so JAR signing is not
+                // needed. Publish APK Signature Scheme v2 + v3; v3 adds key
+                // rotation support and is required by the release checklist.
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = false
             }
         }
     }
@@ -91,6 +163,15 @@ android {
             // release keystore this produces an unsigned APK, which CI refuses
             // to publish; local release builds use keystore.properties.
             signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = false
         }
     }
 
