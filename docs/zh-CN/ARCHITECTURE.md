@@ -3,7 +3,7 @@
 简体中文 | [English](../ARCHITECTURE.md)
 
 > 本文档描述 SpectraLog 的模块划分、核心 DSP 管线与应用层结构。  
-> **状态说明**：`:core` 模块已实现，JUnit 4 单元测试（`:core:test`）通过。`:app` 模块的源码位于 `app/src`（界面、采集服务、回放与解码缓存、原生库、渲染、SAF 导入导出、回放）；`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、真峰值显示与频谱平均；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.2.0、versionCode 102000、APK Signature Scheme v2 与 v3）。v1.1.0 的 x86_64 拆分 APK 已在 Android 15 / API 37 模拟器上安装，启动与实时监看正常。v1.2.0 已于 2026-12-24 发布（按 ABI 拆分的签名 APK、`LICENSE` 与 `NOTICE`）。GitHub Actions 的 “Test core” 任务（run 51550433824）与 `v1.2.0` 标签的 release 任务（run 51568325562）均已成功；CI 不发布调试 APK。尚未实现或尚未验证的工作以明确清单记录在 [TODO.md](TODO.md)。
+> **状态说明**：`:core` 模块已实现，JUnit 4 单元测试（`:core:test`）通过。`:app` 模块的源码位于 `app/src`（界面、采集服务、回放与解码缓存、原生库、渲染、SAF 导入导出、回放）；`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、真峰值显示与频谱平均；签名的 release APK 已在本地验证（包名 `dev.spectralog`、版本 1.2.1、versionCode 102010、APK Signature Scheme v2 与 v3）。v1.1.0 的 x86_64 拆分 APK 已在 Android 15 / API 37 模拟器上安装，启动与实时监看正常；v1.2.1 universal APK 已在本地验证，但未在模拟器上安装（没有设备连接）。v1.2.1 已于 2026-12-24 发布（签名的 universal APK、`LICENSE` 与 `NOTICE`）。GitHub Actions 的 “Test core” 任务（run 51592518288）与 `v1.2.1` 标签的 release 任务（run 51592526295）均已成功；CI 不发布调试 APK。尚未实现或尚未验证的工作以明确清单记录在 [TODO.md](TODO.md)。
 
 ## 1. 模块划分
 
@@ -172,7 +172,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 
 ## 4. 应用层结构（`:app`）
 
-> 下面按 v1.2.0 在 `app/src` 中实现的应用层描述。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）与界面实现；`:app:assembleDebug` 当前通过，调试 APK 已在模拟器上验证可用，签名的按 ABI 拆分的 release APK 已作为 v1.2.0 发布。
+> 下面按 v1.2.1 在 `app/src` 中实现的应用层描述。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）与界面实现；`:app:assembleDebug` 当前通过，调试 APK 已在模拟器上验证可用，签名的 universal release APK 已作为 v1.2.1 发布。
 
 ### 4.1 音频采集与前台服务
 
@@ -227,7 +227,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 ## 5. 测试与验证策略
 
 - JVM 侧：`:core:test` 覆盖窗函数/分析仪校准、频谱功率/指数平均、1/3 倍频程与 Constant-Q 频带校准（含非均匀帧的映射、峰值与底噪）、显示映射、峰值、电平统计、滤波、响度计量与真峰值（含间采样峰值与多声道权重）、SPLG 往返与损坏恢复、WAV/RF64 导入导出、CSV 输出与测试信号频谱。
-- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、仅记录模式、黑屏遮罩、性能基准与过载警告（包括人为高负载场景）；签名的 release APK 已在本地独立验证（v2 与 v3 签名，SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），其中的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。目前 `:app` 尚无自动化测试用例。已验证的构建检查为 `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`；CI 只运行 `:core:test`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
+- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、真峰值、频谱平均、仅记录模式、黑屏遮罩、性能基准与过载警告（包括人为高负载场景）；签名的 release APK 已在本地独立验证（v2 与 v3 签名，SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），其中的 v1.1.0 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1 universal release APK 已在本地验证，但未在模拟器上安装（没有设备连接），`armeabi-v7a` 的运行时行为也尚未验证。目前 `:app` 尚无自动化测试用例。已验证的构建检查为 `:core:test`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）与 `:app:assembleRelease`；CI 只运行 `:core:test`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
 
 ## 6. 已知限制与未决事项
 
