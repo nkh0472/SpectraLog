@@ -15,6 +15,7 @@ Current release: v1.4.4 (2026-12-25).
 - [ ] Validate 1/3-octave and Constant-Q band levels against a reference analyser on real devices.
 - [ ] Validate the performance benchmark and overload-warning thresholds on lower-end real devices.
 - [ ] Profile long-run memory growth and validate Android 17 QPR2 memory-budget behavior (foreground, perceptible and background states) on real devices.
+- [ ] Validate dedicated tuner mode on a real device: microphone and test-signal input, Start/Stop, the lightweight pitch-only path (no spectrum/waterfall), and exiting back to the unchanged normal UI without SPLG/CSV output.
 
 ## Localization
 

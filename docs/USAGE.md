@@ -369,6 +369,16 @@ them only to see something else, and compare against None before drawing conclus
 6. Optional **Tuner readout (monophonic pitch)**: Settings → Display, off by default; it shows
    note, frequency and cents on the unfiltered input at about 10 updates per second. Silence,
    noise and chords show low confidence or "not applicable"; use it on a single steady tone.
+7. **Dedicated tuner mode** (independent of the tuner readout and of the normal analysis UI):
+   toggle **Tuner-only mode** in Settings → Display, or press **Tuner mode** in the toolbar. The
+   normal spectrum, waterfall, scope, readout, status footer and recording controls are hidden;
+   a large note name, frequency, cents deviation, input level and a Start/Stop (plus Exit) button
+   are shown instead. The mode persists separately from the tuner readout and does not enable the
+   normal spectrum analysis. It runs a lightweight pitch-only path (4th-order low-pass filter,
+   decimation to 8–16 kHz, 125 ms detection cadence, 0.5 confidence threshold) without FFT
+   frames, waterfall, SPLG or CSV recording. Both the device microphone and the built-in test
+   signal work; recording is disabled while tuner mode is active. Turning it off restores the
+   normal UI and analysis unchanged.
 
 ### 4.10 (j) Replay and import WAV/RF64 or compressed audio
 

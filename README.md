@@ -24,6 +24,7 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 
 - Footer readouts for RMS and peak level (dBFS), loudness measured either as **LUFS** (ITU-R BS.1770-4) or unweighted **RMS**, and **true peak** (dBTP, 4× oversampling). Loudness and true peak use the unfiltered input before the analysis filter.
 - Optional **A/C/Z frequency weighting** readings (dBFS, not dB SPL) and a **tuner** readout (YIN pitch, note and cents, with explicit low-confidence/not-applicable states).
+- Independent **dedicated tuner mode**: a simplified note/frequency/cents/level screen with its own lightweight pitch-only analysis (low-pass filter, decimation to 8–16 kHz, ~8 Hz detection), without enabling the normal spectrum/waterfall analysis and without recording SPLG/CSV.
 - An optional approximate **dB SPL offset** display (uncalibrated, −200 to +200 dB, clearly labelled); captured audio and dBFS readouts are unchanged.
 - Optional **oscilloscope mode**: an 8×4 gridded time-domain view with adjustable time/div and vertical range, edge trigger (level and rising/falling slope), run/hold, draggable A/B time cursors (ΔT and 1/ΔT), and Vpp/RMS/frequency readouts. It is for audio frequencies only (microphone/analysis input, no voltage probes or RF).
 - Optional analysis-only filter chain (DC blocker, high-pass, low-pass, speech band, notch and mains-hum presets); your capture and the loudness/true-peak measurements are never filtered.
@@ -44,7 +45,7 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 
 ### Settings and performance
 
-- Settings for analysis mode, FFT size and window, spectrum averaging, display range, waterfall background subtraction, A/C/Z weighting, tuner, approximate SPL offset, loudness meter, oscilloscope, triggered and segmented recording, microphone correction CSV, waterfall height and time span, palettes, keep-screen-on, record-only, capture encoding and replay cache size. Every option has a "?" help popup.
+- Settings for analysis mode, FFT size and window, spectrum averaging, display range, waterfall background subtraction, A/C/Z weighting, tuner readout, dedicated tuner mode, approximate SPL offset, loudness meter, oscilloscope, triggered and segmented recording, microphone correction CSV, waterfall height and time span, palettes, keep-screen-on, record-only, capture encoding and replay cache size. Every option has a "?" help popup.
 - Previews in Settings for the window shape (with coherent gain and ENBW) and each color palette.
 - A real-time overload warning appears if analysis cannot keep up, with suggestions; a built-in benchmark measures analysis cost for representative configurations.
 - Native PFFFT FFT with a JVM fallback. Interface in English plus 9 translations: Simplified and Traditional Chinese, Japanese, Korean, Spanish, French, German, Russian and Brazilian Portuguese. On Android 13 and newer, the system per-app language picker lists all supported locales.
@@ -90,7 +91,7 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 
 ### Settings
 
-Settings covers what is saved (SPLG capture and CSV statistics are independent options), capture encoding (default: **Deflate**), analysis mode and FFT settings, analysis-only filters, spectrum power averaging, display range and gestures, waterfall background subtraction, the loudness meter (LUFS or RMS) with true peak, A/C/Z weighting, approximate SPL offset, the tuner, the oscilloscope, triggered and segmented recording, microphone correction CSV, waterfall height and history span, color palette, keep-screen-on, record-only mode, replay cache size and the performance benchmark. Tap the "?" next to any option for an explanation.
+Settings covers what is saved (SPLG capture and CSV statistics are independent options), capture encoding (default: **Deflate**), analysis mode and FFT settings, analysis-only filters, spectrum power averaging, display range and gestures, waterfall background subtraction, the loudness meter (LUFS or RMS) with true peak, A/C/Z weighting, approximate SPL offset, the tuner readout, dedicated tuner mode, the oscilloscope, triggered and segmented recording, microphone correction CSV, waterfall height and history span, color palette, keep-screen-on, record-only mode, replay cache size and the performance benchmark. Tap the "?" next to any option for an explanation.
 
 ### Files
 
