@@ -3,7 +3,7 @@
 简体中文 | [English](../ARCHITECTURE.md)
 
 > 本文档描述 SpectraLog 的模块划分、核心 DSP 管线与应用层结构。  
-> **状态说明**：`:core` 模块已实现，271 个 JUnit 4 单元测试（`:core:test`）通过；`:app:testDebugUnitTest`（51 个 JVM 测试）、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次启动手势引导、LeakCanary 与 Android 13+ 应用内语言选择；API 37.2 的 release 构建会注册前台内存预算。签名的 v1.3.0 release APK 已在本地与 GitHub 上验证（包名 `dev.spectralog`、版本 1.3.0、versionCode 103000、APK Signature Scheme v2/v3/v3.1/v3.2）。v1.3.0 已于 2026-12-24 发布（签名的 universal APK、`LICENSE` 与 `NOTICE`）。GitHub Actions 的 “Test core” 任务（run 51618348426）与 `v1.3.0` 标签的 release 任务（run 51619832116）均已成功；CI 不发布调试 APK。尚未实现或尚未验证的工作以明确清单记录在 [TODO.md](TODO.md)。
+> **状态说明**：`:core` 模块已实现，271 个 JUnit 4 单元测试（`:core:test`）通过；`:app:testDebugUnitTest`（51 个应用测试）、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次启动手势引导、LeakCanary 与 Android 13+ 应用内语言选择；API 37.2 的 release 构建会注册前台内存预算。签名的 v1.4.0 release APK 已在本地与 GitHub 上验证（包名 `dev.spectralog`、版本 1.4.0、versionCode 104000、APK Signature Scheme v2/v3/v3.1/v3.2）。v1.4.0 已于 2026-12-25 发布（签名的 universal APK，934,649 字节，含 `LICENSE` 与 `NOTICE`）。GitHub Actions 的 “Test core” 任务（run 51715600077）与 `v1.4.0` 标签的 release 任务（run 51715605320）均已成功；CI 不发布调试 APK。上次模拟器验证之后新增的功能尚未在设备上手动验证。尚未实现或尚未验证的工作以明确清单记录在 [TODO.md](TODO.md)。
 
 ## 1. 模块划分
 
@@ -188,7 +188,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 
 ## 4. 应用层结构（`:app`）
 
-> 下面按当前开发树中 `app/src` 的实现描述应用层。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）、应用内语言元数据与界面实现；`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过，调试 APK 已在模拟器上验证可用，签名的 universal release APK 已作为 v1.3.0 发布。
+> 下面按当前开发树中 `app/src` 的实现描述应用层。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）、应用内语言元数据与界面实现；`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过，调试 APK 已在模拟器上验证可用，签名的 universal release APK 已作为 v1.4.0 发布。
 
 ### 4.1 音频采集与前台服务
 
@@ -247,7 +247,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 ## 5. 测试与验证策略
 
 - JVM 侧：`:core:test`（271 个测试）覆盖窗函数/分析仪校准、频谱功率/指数平均、1/3 倍频程与 Constant-Q 频带校准（含非均匀帧的映射、峰值与底噪）、显示映射、峰值与峰值置信度、电平统计、滤波、响度计量与真峰值（含间采样峰值与多声道权重）、A/C/Z 计权统计、包络调制谱、谐波族候选、峰值跟踪、事件检测、频谱背景估计、麦克风修正曲线、示波器触发选择/测量/时间基准、SPLG 往返与损坏恢复以及标志/严格校验/修复和可选元数据（含源文件信息）、WAV/RF64 导入导出以及 GUID 校验、严格截断与 LIST/INFO、确定性会话归档 ZIP/报告、CSV 输出（含带版本扩展统计 CSV）、YIN 音高检测与测试信号频谱。`:app:testDebugUnitTest`（51 个测试）覆盖示波器数值格式化、频谱变换数学、会话 UI 状态/StateFlow 更新、非阻塞工作线程等待、自适应 dB 范围、单轴手势锁定、调音器读数格式化、归档截图文件命名、触发式录制预卷/后卷门控时序与分段采集轮转/保留。
-- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、真峰值、频谱平均、示波器、首次启动手势引导、LeakCanary、应用内语言选择、仅记录模式、黑屏遮罩、性能基准与过载警告（包括人为高负载场景）；签名的 release APK 已在本地独立验证（较早版本为 v2/v3 签名；v1.3.0 为 v2、v3、v3.1 与 v3.2，K0 证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），其中 v1.1.0 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1 与 v1.3.0 universal release APK 已在本地验证；v3.1/v3.2 混合开发版 APK 已从 K0 release 覆盖安装并在 API 37 模拟器上启动；`armeabi-v7a` 运行时行为仍未验证。已验证的构建检查为 `:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32`；CI 在 push/PR/手动触发时运行 `:core:test`、`:app:testDebugUnitTest` 与 `:app:lintDebug`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
+- 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、真峰值、频谱平均、示波器、首次启动手势引导、LeakCanary、应用内语言选择、仅记录模式、黑屏遮罩、性能基准与过载警告（包括人为高负载场景）；后续新增功能（自适应范围、基线、背景减法、计权、调音器、SPL 偏移、麦克风校正、触发/分段录制与归档导出）尚未在设备上手动验证。签名的 release APK 已在本地独立验证（较早版本为 v2/v3 签名；v1.3.0 与 v1.4.0 为 v2、v3、v3.1 与 v3.2，K0 证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），其中 v1.1.0 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1、v1.3.0 与 v1.4.0 universal release APK 已在本地验证但未在模拟器上安装；v3.1/v3.2 混合开发版 APK 已从 K0 release 覆盖安装并在 API 37 模拟器上启动；`armeabi-v7a` 运行时行为仍未验证。已验证的构建检查为 `:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32`；CI 在 push/PR/手动触发时运行 `:core:test`、`:app:testDebugUnitTest` 与 `:app:lintDebug`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
 
 ## 6. 已知限制与未决事项
 

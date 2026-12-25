@@ -2,7 +2,7 @@
 
 简体中文 | [English](../DEVELOPMENT.md)
 
-面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。最新发布版本为 **v1.3.0**（2026-12-24）；`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过（271 个核心测试、51 个应用测试）。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次手势引导、LeakCanary 与 Android 13+ 应用内语言选择；API 37.2 的 release 构建会注册前台内存预算。签名的 v1.3.0 release APK 已在本地与 GitHub 上验证（包名 `dev.spectralog`、版本 1.3.0、versionCode 103000、APK Signature Scheme v2/v3/v3.1/v3.2）；v3.1/v3.2 混合签名 APK 也已在本地验证，并在 API 37 模拟器上从 K0 基线覆盖升级后启动成功。GitHub Actions 的 “Test core” 任务（run 51618348426）与 `v1.3.0` 标签的 release 任务（run 51619832116）均已成功。详见 [README](../../README.zh-CN.md)；尚未实现或尚未验证的工作见 [TODO.md](TODO.md)。
+面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。最新发布版本为 **v1.4.0**（2026-12-25）；`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过（271 个核心测试、51 个应用测试）。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次手势引导、LeakCanary 与 Android 13+ 应用内语言选择；API 37.2 的 release 构建会注册前台内存预算。签名的 v1.4.0 release APK 已在本地与 GitHub 上验证（包名 `dev.spectralog`、版本 1.4.0、versionCode 104000、APK Signature Scheme v2/v3/v3.1/v3.2）；上次模拟器验证之后新增的功能尚未在设备上手动验证。早期 v1.3.0 的 v3.1/v3.2 混合签名 APK 也已在本地验证，并在 API 37 模拟器上从 K0 基线覆盖升级后启动成功。GitHub Actions 的 “Test core” 任务（run 51715600077）与 `v1.4.0` 标签的 release 任务（run 51715605320）均已成功。详见 [README](../../README.zh-CN.md)；尚未实现或尚未验证的工作见 [TODO.md](TODO.md)。
 
 ## 1. 工具链
 
@@ -201,7 +201,7 @@ hybridBundleDir=C:/keys/spectralog-hybrid-bundle
 
 预期：v2、v3、v3.1、v3.2 均为 true，v1/v4 为 false，`Number of signers: 1`。V3.0 的 K0 为 maxSdkVersion 32；V3.1 的 C1 为 minSdkVersion 33；两个 V3.2 混合签名者均为 minSdkVersion 36 (dev release=true)、maxSdkVersion 2147483647。其中的 `36 (dev release=true)` 是 apksigner 对 Android 17 / API 37 的表示。任务故意不传 `--max-sdk-version`，以便未来版本继续被覆盖。Android 17+ 使用 v3.2，Android 13–16 使用 v3.1，更旧平台使用 K0 的 v2/v3 签名。混合 APK 已在本地验证，并在 API 37 模拟器上从 K0 基线覆盖升级后启动成功。
 
-已发布的 v1.3.0 release APK：包名 `dev.spectralog`、versionCode 103000、versionName 1.3.0、minSdk 26、targetSdk 36，为包含 `arm64-v8a`、`armeabi-v7a` 与 `x86_64` 的单个 universal APK（`SpectraLog-v1.3.0.apk`，653,151 字节），已以 APK Signature Scheme v2、v3、v3.1 与 v3.2 验证；v1.1.0 与 v1.2.0 曾按 ABI 拆分发布，旧的 v1.0.0 单 APK 仅使用 v2，v1.2.1 是首个 universal 版本。K0 release 签名证书 SHA-256：`c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`。维护者本地的 release 密钥以 PKCS12 keystore 形式保存在仓库之外（别名 `spectralog`，RSA 4096），仓库内只有被忽略的 `keystore.properties` 指向它。
+已发布的 v1.4.0 release APK：包名 `dev.spectralog`、versionCode 104000、versionName 1.4.0、minSdk 26、targetSdk 36，为单个 universal APK（`SpectraLog-v1.4.0.apk`，934,649 字节），已以 APK Signature Scheme v2、v3、v3.1 与 v3.2 验证；v1.1.0 与 v1.2.0 曾按 ABI 拆分发布，旧的 v1.0.0 单 APK 仅使用 v2，v1.2.1 是首个 universal 版本。K0 release 签名证书 SHA-256：`c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`。维护者本地的 release 密钥以 PKCS12 keystore 形式保存在仓库之外（别名 `spectralog`，RSA 4096），仓库内只有被忽略的 `keystore.properties` 指向它。
 
 ### 4.2 GitHub Actions secrets
 
@@ -253,7 +253,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 - 两个 job 都会检出完整历史与 tag（`fetch-depth: 0`），以便从被构建的标签推导应用版本。
 - 在 push、pull_request 与手动触发时，工作流不构建也不上传任何 APK 或 artifact（GitHub Actions artifact 数量为 0；两个旧的调试 artifact 已删除）。
 - 工作流显式安装的平台与工具是 `platforms/android-37.2`、`build-tools/37.0.0`、`ndk/30.0.16248370`、`cmake/4.4.5`；如果未来 Android SDK 仓库中不可用，需要在工作流与本文档中同步更新。
-- `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease`（通过 `SPECTRALOG_*` 环境变量或 `keystore.properties` 签名；完全无签名配置时未签名）、`:app:signReleaseV31V32` 与 `:app:lintDebug`（0 errors）已在本地验证通过。“Test core” 任务已在 GitHub Actions 上通过（run 51618348426）；release 任务已在 `v1.3.0` 标签上端到端通过（run 51619832116），发布了经 `apksigner` 验证（v2、v3、v3.1 与 v3.2）的单个签名 universal APK。v1.3.0 发布（2026-12-24）包含 `SpectraLog-v1.3.0.apk`（653,151 字节）、`LICENSE` 与 `NOTICE`，非 prerelease。
+- `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease`（通过 `SPECTRALOG_*` 环境变量或 `keystore.properties` 签名；完全无签名配置时未签名）、`:app:signReleaseV31V32` 与 `:app:lintDebug`（0 errors）已在本地验证通过。“Test core” 任务已在 GitHub Actions 上通过（run 51715600077）；release 任务已在 `v1.4.0` 标签上端到端通过（run 51715605320），发布了经 `apksigner` 验证（v2、v3、v3.1 与 v3.2）的单个签名 universal APK。v1.4.0 发布（2026-12-25）包含 `SpectraLog-v1.4.0.apk`（934,649 字节）、`LICENSE` 与 `NOTICE`，非 prerelease。
 - 剩余的未实现与未验证工作见 [TODO.md](TODO.md)。
 
 ## 6. 测试
@@ -307,7 +307,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 
 `MicCorrectionTest` 覆盖修正曲线 CSV 解析、SHA-256 标识、对数频率插值、钳位与写时复制式频谱修正；`SessionArchiveTest` 覆盖固定顺序本地 ZIP 布局、原样条目、确定性时间戳、无效输入拒绝与报告生成。
 
-调试 APK 已在模拟器上验证（麦克风权限与自动监看、测试信号采集、开始/停止录制、SPLG 与 CSV 输出分离、回放、WAV 与压缩音频导入、响度、真峰值显示、频谱平均、显示平滑、仅采集模式、黑屏遮罩、示波器、首次手势引导、LeakCanary 与应用内语言切换）。签名的 release APK 已在本地独立验证（较早版本为 v2/v3 签名；v1.3.0 为 v2、v3、v3.1 与 v3.2，K0 证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`）；v1.1.0 的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1 与 v1.3.0 universal release APK 已在本地验证，但未在模拟器上安装（当时没有设备连接），`armeabi-v7a` 的运行时行为也尚未验证。v3.1/v3.2 混合开发版 APK（从 K0 基线覆盖升级为混合 APK）已在 API 37 模拟器上安装并启动，并会注册 256 MiB 前台内存预算。`:core` 有 271 个测试、`:app` 有 51 个 JVM 测试，全部通过。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 均在本地通过。CI 在 push/PR/手动触发时运行 `:core:test`、`:app:testDebugUnitTest` 与 `:app:lintDebug`，不发布调试 APK。
+调试 APK 已在模拟器上验证（麦克风权限与自动监看、测试信号采集、开始/停止录制、SPLG 与 CSV 输出分离、回放、WAV 与压缩音频导入、响度、真峰值显示、频谱平均、显示平滑、仅采集模式、黑屏遮罩、示波器、首次手势引导、LeakCanary 与应用内语言切换）。上次验证之后新增的功能（自适应范围、基线、背景减法、计权、调音器、SPL 偏移、麦克风校正、触发/分段录制与归档导出）尚未在设备上手动验证。签名的 release APK 已在本地独立验证（较早版本为 v2/v3 签名；v1.3.0 与 v1.4.0 为 v2、v3、v3.1 与 v3.2，K0 证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`）；v1.1.0 的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1、v1.3.0 与 v1.4.0 universal release APK 已在本地验证，但未在模拟器上安装（当时没有设备连接），`armeabi-v7a` 的运行时行为也尚未验证。v3.1/v3.2 混合开发版 APK（从 K0 基线覆盖升级为混合 APK）已在 API 37 模拟器上安装并启动，并会注册 256 MiB 前台内存预算。`:core` 有 271 个测试、`:app` 有 51 个 JVM 测试，全部通过。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 均在本地通过。CI 在 push/PR/手动触发时运行 `:core:test`、`:app:testDebugUnitTest` 与 `:app:lintDebug`，不发布调试 APK。
 
 ## 7. 架构概览
 
