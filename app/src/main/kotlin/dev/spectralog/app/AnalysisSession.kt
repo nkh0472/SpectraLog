@@ -78,6 +78,26 @@ object AnalysisSession {
         val analysisLoadPercent: Int,
         val fps: Float,
         val overloaded: Boolean,
+        /** Elapsed window for the delivery and draw counts in this snapshot. */
+        val windowNs: Long = 0L,
+        /** Duration of the worker window that produced the counts below. */
+        val producerWindowNs: Long = 0L,
+        /** Worker hops completed in the window. */
+        val hops: Int = 0,
+        /** Spectra the worker produced in the window. */
+        val spectraProduced: Int = 0,
+        /** Frames delivered to the UI in the same window. */
+        val deliveries: Int = 0,
+        /** Over-budget hops in the window. */
+        val overruns: Int = 0,
+        /** Longest run of consecutive over-budget hops in the window. */
+        val maxConsecutiveOverruns: Int = 0,
+        /** Longest gap between delivered frames, including the window edge. */
+        val longestDeliveryGapNs: Long = 0L,
+        /** Effective hop in nanoseconds, used as the production budget. */
+        val effectiveIntervalNs: Long = 0L,
+        /** Timestamp of the window end (elapsedRealtimeNanos). */
+        val windowEndNs: Long = 0L,
     )
 
     private val main = Handler(Looper.getMainLooper())
@@ -145,6 +165,12 @@ object AnalysisSession {
     private data class PendingPerformance(
         val analysisLoadPercent: Int,
         val budgetMs: Float,
+        val effectiveIntervalNs: Long = 0L,
+        val producerWindowNs: Long = 0L,
+        val hops: Int = 0,
+        val spectraProduced: Int = 0,
+        val overruns: Int = 0,
+        val maxConsecutiveOverruns: Int = 0,
     )
 
     private data class PendingPitch(
@@ -170,6 +196,8 @@ object AnalysisSession {
 
     private var deliveredSincePerf = 0
     private var perfBaselineMs = 0L
+    private var perfLastFrameNs = 0L
+    private var perfLongestDeliveryGapNs = 0L
 
     @Volatile
     private var waveformEnabled = false
@@ -236,6 +264,8 @@ object AnalysisSession {
         if (l != null) {
             deliveredSincePerf = 0
             perfBaselineMs = 0L
+            perfLastFrameNs = 0L
+            perfLongestDeliveryGapNs = 0L
         }
     }
 
@@ -436,6 +466,8 @@ object AnalysisSession {
         pendingPerformance.set(null)
         deliveredSincePerf = 0
         perfBaselineMs = 0L
+        perfLastFrameNs = 0L
+        perfLongestDeliveryGapNs = 0L
     }
 
     private fun scheduleDrain() {
@@ -451,6 +483,12 @@ object AnalysisSession {
                 l.onFrame(p.frame, p.level, p.sequence)
                 p.waveform?.let { l.onWaveform(it) }
                 p.loudness?.let { l.onLoudness(it) }
+                val frameNs = SystemClock.elapsedRealtimeNanos()
+                if (perfBaselineMs != 0L) {
+                    val gap = frameNs - perfLastFrameNs
+                    if (gap > perfLongestDeliveryGapNs) perfLongestDeliveryGapNs = gap
+                }
+                perfLastFrameNs = frameNs
                 deliveredSincePerf++
             }
             if (pitch != null && l != null && tunerEnabled && isActive() &&
@@ -471,17 +509,31 @@ object AnalysisSession {
 
     private fun deliverPerformance(l: Listener, perf: PendingPerformance) {
         val now = SystemClock.elapsedRealtime()
+        val nowNs = SystemClock.elapsedRealtimeNanos()
         if (perfBaselineMs == 0L) {
             perfBaselineMs = now
             deliveredSincePerf = 0
+            perfLastFrameNs = nowNs
+            perfLongestDeliveryGapNs = 0L
             return
         }
         val elapsedMs = now - perfBaselineMs
+        val windowNs = elapsedMs * 1_000_000L
         val frames = deliveredSincePerf
         perfBaselineMs = now
         deliveredSincePerf = 0
-        if (elapsedMs <= 0) return
+        if (elapsedMs <= 0) {
+            perfLongestDeliveryGapNs = 0L
+            return
+        }
         val fps = frames * 1000f / elapsedMs
+        val endGapNs = if (frames == 0) {
+            windowNs
+        } else {
+            (nowNs - perfLastFrameNs).coerceAtLeast(0L)
+        }
+        val longestDeliveryGapNs = maxOf(perfLongestDeliveryGapNs, endGapNs)
+        perfLongestDeliveryGapNs = 0L
         // A 10 ms analysis interval asks for 100 rows/s, but a 60 Hz display
         // coalesces them. Do not warn merely because the panel caps the rate;
         // only treat missing display updates below 60 fps as a lag signal.
@@ -493,6 +545,16 @@ object AnalysisSession {
                 analysisLoadPercent = perf.analysisLoadPercent,
                 fps = fps,
                 overloaded = overloaded,
+                windowNs = windowNs,
+                producerWindowNs = perf.producerWindowNs,
+                hops = perf.hops,
+                spectraProduced = perf.spectraProduced,
+                deliveries = frames,
+                overruns = perf.overruns,
+                maxConsecutiveOverruns = perf.maxConsecutiveOverruns,
+                longestDeliveryGapNs = longestDeliveryGapNs,
+                effectiveIntervalNs = perf.effectiveIntervalNs,
+                windowEndNs = nowNs,
             ),
         )
     }
@@ -553,6 +615,11 @@ object AnalysisSession {
         var liveSequence = 0L
         var perfEwmaNs = 0.0
         var perfWindowStartNs = 0L
+        var perfHops = 0
+        var perfProduced = 0
+        var perfOverruns = 0
+        var perfMaxConsecutiveOverruns = 0
+        var perfOverrunRun = 0
         val pcmReader = PcmHopReader(
             hop = hop,
             read = { buffer, offset, length ->
@@ -836,17 +903,43 @@ object AnalysisSession {
                     writeNs = writeNs,
                     produced = produced,
                 )
-                val workNs = (workEndNs - workStartNs).toDouble()
+                val workDurationNs = workEndNs - workStartNs
+                val workNs = workDurationNs.toDouble()
                 perfEwmaNs = if (perfEwmaNs == 0.0) workNs else perfEwmaNs * 0.8 + workNs * 0.2
+                perfHops++
+                if (produced) perfProduced++
+                if (workDurationNs > periodNs) {
+                    perfOverruns++
+                    perfOverrunRun++
+                    if (perfOverrunRun > perfMaxConsecutiveOverruns) {
+                        perfMaxConsecutiveOverruns = perfOverrunRun
+                    }
+                } else {
+                    perfOverrunRun = 0
+                }
                 if (perfWindowStartNs == 0L) perfWindowStartNs = workEndNs
                 if (workEndNs - perfWindowStartNs >= 1_000_000_000L) {
+                    val producerWindowNs = workEndNs - perfWindowStartNs
                     perfWindowStartNs = workEndNs
                     val load = ((perfEwmaNs / periodNs) * 100.0)
                         .roundToInt()
                         .coerceIn(0, 999)
                     pendingPerformance.set(
-                        PendingPerformance(load, periodNs / 1_000_000f),
+                        PendingPerformance(
+                            analysisLoadPercent = load,
+                            budgetMs = periodNs / 1_000_000f,
+                            effectiveIntervalNs = periodNs,
+                            producerWindowNs = producerWindowNs,
+                            hops = perfHops,
+                            spectraProduced = perfProduced,
+                            overruns = perfOverruns,
+                            maxConsecutiveOverruns = perfMaxConsecutiveOverruns,
+                        ),
                     )
+                    perfHops = 0
+                    perfProduced = 0
+                    perfOverruns = 0
+                    perfMaxConsecutiveOverruns = 0
                     scheduleDrain()
                 }
             }

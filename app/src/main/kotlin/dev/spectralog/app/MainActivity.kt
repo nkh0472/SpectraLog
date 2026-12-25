@@ -82,6 +82,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var tunerExitButton: Button
     private lateinit var perfWarning: TextView
     private lateinit var perfWarningRow: LinearLayout
+    private lateinit var perfWarningReview: Button
+    private lateinit var perfWarningRepeat: Button
     private lateinit var liveCheckRow: LinearLayout
     private lateinit var liveCheckButton: Button
     private lateinit var liveCheckStatus: TextView
@@ -108,6 +110,9 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private var lastPitch: PitchResult? = null
     private var lastPerformance: AnalysisSession.PerformanceSnapshot? = null
     private var perfWarningDismissed = false
+    private val perfWarningGate = PerformanceWarningGate()
+    private val perfDrawTracker = PerformanceWindowTracker { SystemClock.elapsedRealtimeNanos() }
+    private var perfWindowBaselineSeen = false
     private var blackoutActive = false
     private var savedStatusBarColor = 0
     private var savedNavigationBarColor = 0
@@ -229,6 +234,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         val limit = minOf(24000f, config.sampleRate / 2f)
         spectrum = SpectrumView(this).apply {
             maxHzLimit = limit
+            onFrameDrawn = { sequence -> onSpectrumFrameDrawn(sequence) }
         }
         spectrumHolder = FrameLayout(this)
         val spectrumLp = LinearLayout.LayoutParams(
@@ -447,28 +453,58 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             }
         }
         perfWarningRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
+        val perfWarningHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(
+                perfWarning,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = "×"
+                    contentDescription = getString(R.string.action_close)
+                    setTextColor(color(R.color.text_secondary))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                    setPadding(dp(12), 0, dp(12), dp(4))
+                    setOnClickListener {
+                        perfWarningDismissed = true
+                        perfWarningRow.visibility = View.GONE
+                    }
+                },
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
         perfWarningRow.addView(
-            perfWarning,
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        perfWarningRow.addView(
-            TextView(this).apply {
-                text = "×"
-                contentDescription = getString(R.string.action_close)
-                setTextColor(color(R.color.text_secondary))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-                setPadding(dp(12), 0, dp(12), dp(4))
-                setOnClickListener {
-                    perfWarningDismissed = true
-                    perfWarningRow.visibility = View.GONE
-                }
-            },
+            perfWarningHeader,
             LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        val perfWarningActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
+        }
+        perfWarningReview = toolButton(R.string.perf_action_review_setting, accent = true) {
+            openSettings()
+        }
+        perfWarningRepeat = toolButton(R.string.perf_action_repeat) {
+            repeatLiveCheck()
+        }
+        perfWarningActions.addView(perfWarningReview)
+        perfWarningActions.addView(perfWarningRepeat)
+        perfWarningRow.addView(
+            perfWarningActions,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
@@ -1189,7 +1225,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         lastLevel = null
         lastTunerLevel = null
         lastLoudness = null
-        lastPerformance = null
+        clearPerformanceEvidence()
         lastFrame = null
         inspectDb = Float.NaN
         resetRangeOnNextFrame = true
@@ -1246,7 +1282,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         lastLevel = null
         lastLoudness = null
         lastPitch = null
-        lastPerformance = null
+        clearPerformanceEvidence()
         lastFrame = null
         spectrum.setDifferenceFrame(null)
         inspectDb = Float.NaN
@@ -1300,7 +1336,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     override fun onResume() {
         super.onResume()
         AnalysisSession.setListener(this)
-        lastPerformance = null
+        clearPerformanceEvidence()
         waterfall.onHostResume()
         val oldConfig = appliedConfig
         val newConfig = AppPrefs.load(this)
@@ -1317,7 +1353,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             lastTunerLevel = null
             lastLevel = null
             lastLoudness = null
-            lastPerformance = null
+            clearPerformanceEvidence()
             lastFrame = null
             inspectDb = Float.NaN
         }
@@ -1545,7 +1581,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         invalidateLiveCheck(LiveCheckInvalidation.BACKGROUNDED, notify = false)
         if (blackoutActive) exitBlackout()
         AnalysisSession.setListener(null)
-        lastPerformance = null
+        clearPerformanceEvidence()
         waterfall.onHostPause()
         super.onPause()
     }
@@ -1634,7 +1670,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             lastTunerLevel = null
             lastLoudness = null
             lastPitch = null
-            lastPerformance = null
+            clearPerformanceEvidence()
             inspectDb = Float.NaN
             if (::tunerReadout.isInitialized) {
                 tunerReadout.visibility = View.GONE
@@ -1747,6 +1783,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     override fun onPerformance(performance: AnalysisSession.PerformanceSnapshot) {
         if (!AnalysisSession.isActive()) return
         lastPerformance = performance
+        evaluatePerformanceWindow(performance)
         updatePerformanceWarning()
     }
 
@@ -1826,16 +1863,23 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         }
     }
 
+    /**
+     * The ongoing warning uses the same decision function as the live check.
+     * Two consecutive affected windows show it and two clear windows hide it.
+     * Incomplete measurements leave the hysteresis state untouched. Dismissal
+     * keeps the warning hidden until the settings change, as before B3.
+     */
     private fun updatePerformanceWarning(state: MainUiState = viewModel.uiState.value) {
         if (!::perfWarningRow.isInitialized) return
         val perf = lastPerformance
-        val show = perf != null &&
-            perf.overloaded &&
-            !perfWarningDismissed &&
+        val decision = perfWarningGate.lastAffectedDecision
+        val applicable = perf != null &&
             !config.tunerMode &&
             state.sessionState == AnalysisSession.State.CAPTURING &&
             !(config.recordOnly && state.isRecording)
-        if (!show) {
+        if (perf == null || decision == null || !applicable ||
+            !perfWarningGate.warningVisible || perfWarningDismissed
+        ) {
             perfWarningRow.visibility = View.GONE
             return
         }
@@ -1844,8 +1888,185 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         } else {
             R.string.perf_warning_band
         }
-        perfWarning.text = getString(textRes, perf.analysisLoadPercent, perf.fps)
+        perfWarning.text = buildString {
+            append(getString(textRes, perf.analysisLoadPercent, perf.fps))
+            append('\n')
+            append(getString(R.string.perf_action_label)).append(": ")
+            append(formatPerformanceAction(decision)).append('\n')
+            append(getString(R.string.perf_tradeoff_label)).append(": ")
+            append(formatPerformanceTradeOff(decision))
+        }
+        updatePerfWarningButtons(decision)
         perfWarningRow.visibility = View.VISIBLE
+    }
+
+    /** Drops all ongoing evidence; used whenever capture state or settings reset. */
+    private fun clearPerformanceEvidence() {
+        lastPerformance = null
+        perfWarningGate.reset()
+        perfDrawTracker.reset()
+        perfWindowBaselineSeen = false
+    }
+
+    private fun evaluatePerformanceWindow(perf: AnalysisSession.PerformanceSnapshot) {
+        val state = viewModel.uiState.value
+        val applicable = state.sessionState == AnalysisSession.State.CAPTURING &&
+            !config.tunerMode &&
+            !(config.recordOnly && state.isRecording)
+        if (!applicable) {
+            perfWarningGate.reset()
+            perfDrawTracker.reset()
+            perfWindowBaselineSeen = false
+            return
+        }
+        if (!perfWindowBaselineSeen) {
+            // The first snapshot's window starts when the performance baseline
+            // is set, after capture began; draws seen before that boundary do
+            // not belong to this window. Start clean and evaluate from the next
+            // snapshot, whose window matches the draws accumulated since now.
+            perfWindowBaselineSeen = true
+            perfDrawTracker.reset()
+            return
+        }
+        perfWarningGate.onDecision(decidePerformanceAction(performanceEvidence(perf)))
+    }
+
+    /**
+     * Builds the ongoing decision evidence from one performance window. Display
+     * draws are counted by the permanent SpectrumView callback over the same
+     * window as the producer and delivery counts. Refresh rate 0 means unknown;
+     * the shared decision function then reports observed rates without grading.
+     */
+    private fun performanceEvidence(
+        perf: AnalysisSession.PerformanceSnapshot,
+    ): PerformanceActionEvidence {
+        val nowNs = SystemClock.elapsedRealtimeNanos()
+        val windowEndNs = if (perf.windowEndNs > 0L) perf.windowEndNs else nowNs
+        val draws = perfDrawTracker.finishWindow(
+            windowNs = perf.windowNs,
+            windowEndNs = windowEndNs,
+        )
+        val displayHz = displayRefreshRateHz(currentDisplay()).takeIf { it > 0f }
+        val hopSamples = (config.sampleRate.toLong() * config.intervalMs / 1000L)
+            .toInt()
+            .coerceIn(64, config.fftSize)
+        return PerformanceActionEvidence(
+            effectiveHopNs = perf.effectiveIntervalNs,
+            windowNs = perf.windowNs,
+            producerWindowNs = perf.producerWindowNs,
+            hops = perf.hops,
+            spectraProduced = perf.spectraProduced,
+            deliveries = perf.deliveries,
+            distinctDraws = draws.distinctDraws,
+            longestDeliveryGapNs = perf.longestDeliveryGapNs,
+            longestDrawGapNs = draws.longestGapNs,
+            overrunCount = perf.overruns,
+            maxConsecutiveOverruns = perf.maxConsecutiveOverruns,
+            activeLayers = activeVisualLayers(),
+            analysisMode = config.analysisMode,
+            recording = AnalysisSession.recording,
+            displayHz = displayHz,
+            sampleRate = config.sampleRate,
+            intervalMs = config.intervalMs,
+            fftSize = config.fftSize,
+            hopSamples = hopSamples,
+            workerOccupancy = perf.analysisLoadPercent / 100.0,
+        )
+    }
+
+    /** Only features that are actually on may be suggested for disabling. */
+    private fun activeVisualLayers(): List<VisualLayer> {
+        val layers = ArrayList<VisualLayer>()
+        if (config.showScope) layers.add(VisualLayer.SCOPE)
+        if (config.maxHold) layers.add(VisualLayer.MAX_HOLD)
+        if (config.showLoudness) layers.add(VisualLayer.LOUDNESS)
+        if (config.showHarmonics) layers.add(VisualLayer.HARMONICS)
+        if (config.showPeaks) layers.add(VisualLayer.PEAKS)
+        return layers
+    }
+
+    private fun formatPerformanceAction(decision: PerformanceDecision): String = when (decision.branch) {
+        DecisionBranch.INCOMPLETE -> getString(R.string.perf_action_incomplete)
+        DecisionBranch.SLOW_WRITES_WITH_OVERRUNS -> getString(R.string.perf_action_slow_writes)
+        DecisionBranch.WORKER_OVERRUNS -> when (decision.hint) {
+            ActionHint.FFT_NEXT_INTERVAL -> getString(
+                R.string.perf_action_worker_fft_next,
+                decision.nextIntervalMs ?: 0,
+            )
+            ActionHint.FFT_AT_HOP_LIMIT -> getString(R.string.perf_action_worker_fft_limit)
+            else -> getString(R.string.perf_action_worker_band)
+        }
+        DecisionBranch.LOW_PRODUCTION -> getString(R.string.perf_action_low_production)
+        DecisionBranch.DELIVERY_BELOW_VISIBLE_TARGET -> layerAction(
+            decision.suggestedLayer,
+            R.string.perf_action_delivery_with_layer,
+            R.string.perf_action_delivery_no_layer,
+        )
+        DecisionBranch.IRREGULAR_VISIBLE_UPDATES -> layerAction(
+            decision.suggestedLayer,
+            R.string.perf_action_draw_with_layer,
+            R.string.perf_action_draw_no_layer,
+        )
+        DecisionBranch.STABLE -> getString(R.string.perf_action_stable)
+    }
+
+    private fun formatPerformanceTradeOff(decision: PerformanceDecision): String = when (decision.branch) {
+        DecisionBranch.INCOMPLETE -> getString(R.string.perf_tradeoff_incomplete)
+        DecisionBranch.SLOW_WRITES_WITH_OVERRUNS -> getString(R.string.perf_tradeoff_slow_writes)
+        DecisionBranch.WORKER_OVERRUNS -> when (decision.hint) {
+            ActionHint.FFT_NEXT_INTERVAL -> getString(R.string.perf_tradeoff_worker_fft_next)
+            ActionHint.FFT_AT_HOP_LIMIT -> getString(R.string.perf_tradeoff_worker_fft_limit)
+            else -> getString(R.string.perf_tradeoff_worker_band)
+        }
+        DecisionBranch.LOW_PRODUCTION -> getString(R.string.perf_tradeoff_low_production)
+        DecisionBranch.DELIVERY_BELOW_VISIBLE_TARGET,
+        DecisionBranch.IRREGULAR_VISIBLE_UPDATES,
+        -> if (decision.suggestedLayer != null) {
+            getString(R.string.perf_tradeoff_visual_layer)
+        } else {
+            getString(R.string.perf_tradeoff_visual_none)
+        }
+        DecisionBranch.STABLE -> getString(R.string.perf_tradeoff_stable)
+    }
+
+    private fun layerAction(layer: VisualLayer?, withLayerRes: Int, withoutLayerRes: Int): String =
+        if (layer != null) {
+            getString(withLayerRes, getString(layerLabelRes(layer)))
+        } else {
+            getString(withoutLayerRes)
+        }
+
+    private fun layerLabelRes(layer: VisualLayer): Int = when (layer) {
+        VisualLayer.SCOPE -> R.string.perf_layer_scope
+        VisualLayer.MAX_HOLD -> R.string.perf_layer_max_hold
+        VisualLayer.LOUDNESS -> R.string.perf_layer_loudness
+        VisualLayer.HARMONICS -> R.string.perf_layer_harmonics
+        VisualLayer.PEAKS -> R.string.perf_layer_peaks
+    }
+
+    private fun updatePerfWarningButtons(decision: PerformanceDecision) {
+        perfWarningReview.setTextColor(
+            color(
+                if (decision.action == RecommendedAction.REVIEW_SETTING) {
+                    R.color.accent
+                } else {
+                    R.color.text_primary
+                },
+            ),
+        )
+        perfWarningRepeat.setTextColor(
+            color(
+                if (decision.action == RecommendedAction.REPEAT) {
+                    R.color.accent
+                } else {
+                    R.color.text_primary
+                },
+            ),
+        )
+    }
+
+    private fun openSettings() {
+        startActivity(Intent(this, SettingsActivity::class.java))
     }
 
     private fun updateFooter(state: MainUiState = viewModel.uiState.value) {
@@ -2135,7 +2356,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         liveCheckRefreshHz = displayRefreshRateHz(display)
         liveCheck = check
         AnalysisSession.setLiveCheck(check)
-        spectrum.onFrameDrawn = { sequence -> onLiveSpectrumDrawn(sequence) }
         registerLiveCheckDisplayListener()
         if (!check.start(settings)) {
             syncLiveCheckState()
@@ -2155,6 +2375,25 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             return
         }
         check.onDraw(sequence)
+    }
+
+    /**
+     * SpectrumView reports every distinct drawn frame here. The ongoing
+     * warning counts draws in the same window as producer/delivery counters,
+     * and the live check still observes its own draw events.
+     */
+    private fun onSpectrumFrameDrawn(sequence: Long) {
+        val nowNs = SystemClock.elapsedRealtimeNanos()
+        perfDrawTracker.onDraw(sequence, nowNs)
+        onLiveSpectrumDrawn(sequence)
+    }
+
+    /** Starts a fresh check after cancelling any check already running. */
+    private fun repeatLiveCheck() {
+        if (liveCheck != null) {
+            invalidateLiveCheck(LiveCheckInvalidation.CANCELLED_BY_USER, notify = false)
+        }
+        onLiveCheckClicked()
     }
 
     private fun updateLiveCheckUi() {
@@ -2231,7 +2470,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             liveCheckDisplayRegistered = false
         }
         AnalysisSession.setLiveCheck(null)
-        if (::spectrum.isInitialized) spectrum.onFrameDrawn = null
         liveCheck = null
         liveCheckConfig = null
         liveCheckSessionId = 0L
@@ -2262,32 +2500,67 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         AlertDialog.Builder(this)
             .setTitle(R.string.live_check_incomplete_title)
             .setMessage(
-                getString(
-                    R.string.live_check_no_frame,
-                    LiveDisplayCheck.FIRST_FRAME_TIMEOUT_SECONDS,
-                ),
+                buildString {
+                    append(
+                        getString(
+                            R.string.live_check_no_frame,
+                            LiveDisplayCheck.FIRST_FRAME_TIMEOUT_SECONDS,
+                        ),
+                    )
+                    append("\n\n")
+                    append(getString(R.string.perf_action_label)).append(": ")
+                    append(getString(R.string.perf_action_incomplete)).append('\n')
+                    append(getString(R.string.perf_tradeoff_label)).append(": ")
+                    append(getString(R.string.perf_tradeoff_incomplete))
+                },
             )
-            .setPositiveButton(android.R.string.ok, null)
+            .setPositiveButton(R.string.perf_action_repeat) { _, _ -> repeatLiveCheck() }
+            .setNegativeButton(R.string.perf_action_review_setting) { _, _ -> openSettings() }
+            .setNeutralButton(R.string.action_close, null)
             .show()
     }
 
     private fun showLiveCheckResult(result: LiveCheckResult, refreshHz: Float) {
+        val decision = decidePerformanceAction(
+            result.toActionEvidence(
+                displayHz = refreshHz.takeIf { it > 0f },
+                appDrawCapHz = null,
+                activeLayers = activeVisualLayers(),
+            ),
+        )
         val text = TextView(this).apply {
-            text = formatLiveCheckResult(result, refreshHz)
+            text = formatLiveCheckResult(result, refreshHz, decision)
             typeface = Typeface.MONOSPACE
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextIsSelectable(true)
             setPadding(dp(20), dp(12), dp(20), dp(12))
         }
         val scroll = ScrollView(this).apply { addView(text) }
-        AlertDialog.Builder(this)
+        val builder = AlertDialog.Builder(this)
             .setTitle(R.string.live_check_title)
             .setView(scroll)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+        when (decision.action) {
+            RecommendedAction.REVIEW_SETTING -> builder
+                .setPositiveButton(R.string.perf_action_review_setting) { _, _ -> openSettings() }
+                .setNegativeButton(R.string.perf_action_repeat) { _, _ -> repeatLiveCheck() }
+                .setNeutralButton(R.string.action_close, null)
+            RecommendedAction.REPEAT -> builder
+                .setPositiveButton(R.string.perf_action_repeat) { _, _ -> repeatLiveCheck() }
+                .setNegativeButton(R.string.perf_action_review_setting) { _, _ -> openSettings() }
+                .setNeutralButton(R.string.action_close, null)
+            RecommendedAction.KEEP_SETTINGS -> builder
+                .setPositiveButton(R.string.perf_action_keep_settings, null)
+                .setNegativeButton(R.string.perf_action_review_setting) { _, _ -> openSettings() }
+                .setNeutralButton(R.string.perf_action_repeat) { _, _ -> repeatLiveCheck() }
+        }
+        builder.show()
     }
 
-    private fun formatLiveCheckResult(result: LiveCheckResult, refreshHz: Float): String {
+    private fun formatLiveCheckResult(
+        result: LiveCheckResult,
+        refreshHz: Float,
+        decision: PerformanceDecision,
+    ): String {
         val settings = result.settings
         val mode = getString(
             if (settings.recording) {
@@ -2302,9 +2575,16 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             AppPrefs.sourceLabel(this, settings.source)
         }
         val sb = StringBuilder()
+        sb.append(getString(R.string.perf_action_label)).append(": ")
+        sb.append(formatPerformanceAction(decision)).append('\n')
+        sb.append(getString(R.string.perf_tradeoff_label)).append(": ")
+        sb.append(formatPerformanceTradeOff(decision)).append('\n')
+        sb.append('\n').append(getString(R.string.perf_details_label)).append('\n')
         sb.append(getString(R.string.live_check_line_session, mode, input)).append('\n')
         if (refreshHz > 0f) {
             sb.append(getString(R.string.live_check_line_refresh, refreshHz)).append('\n')
+        } else {
+            sb.append(getString(R.string.live_check_line_refresh_unknown)).append('\n')
         }
         sb.append(
             getString(

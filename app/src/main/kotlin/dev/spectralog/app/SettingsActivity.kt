@@ -226,7 +226,7 @@ class SettingsActivity : Activity() {
         }
         list.addView(windowMetrics)
         refreshWindowPreview()
-        val intervals = listOf(10, 15, 20, 25, 30, 50, 100)
+        val intervals = PerformanceThresholds.SUPPORTED_INTERVALS_MS
         spinner(
             list,
             R.string.pref_interval,
