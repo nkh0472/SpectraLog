@@ -16,7 +16,8 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 - 9 FFT window functions, adjustable FFT size and transform interval, optional DC removal, peak markers, harmonic markers, max-hold trace, and log or linear frequency axis.
 - Optional analyzer-level spectrum power averaging (sliding window or time-based exponential) applied before display, peak detection and CSV statistics, plus a display-only moving-average smoothing that never affects recorded audio or measurements.
 - Waterfall with an adjustable history from **5 seconds to 1 hour**, 7 color palettes, and light/dark themes.
-- Tap a frequency to inspect its level; two-finger gestures lock to the frequency or dB axis while zooming and panning, and double-tap resets the view. Optional automatic dB range (45–120 dB span) keeps quiet signals visible while preserving manual control.
+- Tap a frequency to inspect its level; two-finger gestures lock to the frequency or dB axis while zooming and panning, and double-tap resets the view. Optional automatic dB range (45–120 dB span) keeps quiet signals visible while preserving manual control. Use the floating **⤢** button to box-select a frequency range and zoom it into view; the footer lists up to three strongest visible peaks, and an optional beta snap moves inspection to a nearby recent peak.
+- Max hold can optionally decay at a configurable rate. Tap or drag the waterfall to move the inspected frequency; optional dashed peak/harmonic guides appear there (hidden while interacting), and spectrum peak/harmonic markers pause during waterfall interaction.
 - Long-press the spectrum to save a **baseline** and show current − baseline. Optional **waterfall background subtraction** (a per-column recent median) improves event contrast without changing captured audio or statistics.
 
 ### Levels, loudness and filters
@@ -38,7 +39,7 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 - Optional **triggered recording** opens a separate SPLG file per event using a configurable RMS threshold with pre-roll and post-roll. Raw PCM is unchanged and the per-second CSV is disabled in this mode.
 - Optional **segmented recording** rotates normal captures by duration or size and can keep only the newest N segments (SPLG plus matching CSV), never deleting the active segment.
 - **Black screen** button hides the display while recording continues.
-- **Files** screen: import audio with the system file picker, play a file through the analyzer, export captures (SPLG and WAV), export extended statistics CSV, create a session ZIP (SPLG, sidecar CSVs and optional screenshots, with an on-device Markdown report), and export or delete CSV statistics.
+- **Files** screen: import audio with the system file picker, play a file through the analyzer, preview CSV statistics, export captures (SPLG and WAV), export extended statistics CSV, create a session ZIP (SPLG, sidecar CSVs and optional screenshots, with an on-device Markdown report), and export or delete CSV statistics.
 - Replay **SPLG**, **WAV / RF64**, and **MP3 / M4A / AAC / FLAC** decoded by the platform media decoders. Decoded replays are cached and reused.
 
 ### Settings and performance

@@ -36,6 +36,7 @@ import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.LevelSnapshot
 import dev.spectralog.core.dsp.LoudnessSnapshot
+import dev.spectralog.core.dsp.PeakDetector
 import dev.spectralog.core.dsp.PitchResult
 import dev.spectralog.core.dsp.PitchStatus
 import dev.spectralog.core.dsp.ScopeMath
@@ -53,6 +54,8 @@ import kotlin.math.roundToInt
 class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private val viewModel: MainViewModel by viewModels()
     private lateinit var spectrum: SpectrumView
+    private lateinit var spectrumHolder: FrameLayout
+    private lateinit var zoomSelectionButton: TextView
     private lateinit var scope: ScopeView
     private lateinit var divider: View
     private lateinit var waterfallHolder: FrameLayout
@@ -187,12 +190,43 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         spectrum = SpectrumView(this).apply {
             maxHzLimit = limit
         }
+        spectrumHolder = FrameLayout(this)
         val spectrumLp = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             0,
             (1f - config.waterfallFraction).coerceAtLeast(0.3f) * 1000f,
         )
-        root.addView(spectrum, spectrumLp)
+        root.addView(spectrumHolder, spectrumLp)
+        spectrumHolder.addView(
+            spectrum,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        zoomSelectionButton = TextView(this).apply {
+            text = "⤢"
+            contentDescription = getString(R.string.action_zoom_selection)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            background = GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(color(R.color.panel))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            setOnClickListener { onZoomSelectionClick() }
+        }
+        spectrumHolder.addView(
+            zoomSelectionButton,
+            FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(6)
+                marginEnd = dp(6)
+            },
+        )
 
         scope = ScopeView(this).apply { visibility = View.GONE }
         root.addView(
@@ -299,7 +333,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             typeface = Typeface.MONOSPACE
             setPadding(dp(10), dp(6), dp(10), dp(8))
-            maxLines = 5
+            maxLines = 12
             text = getString(R.string.hint_gestures)
         }
         root.addView(statusText)
@@ -431,14 +465,35 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         spectrum.onInspect = { freq, db ->
             inspectFrequency = freq
             inspectDb = db
-            updateFooter()
+            waterfallOverlay.cursorFrequencyHz = freq
+            updateWaterfallGuides()
+            val now = System.currentTimeMillis()
+            if (now - lastFooterUpdate >= 200) {
+                lastFooterUpdate = now
+                updateFooter()
+            }
         }
         spectrum.onLongPress = { showBaselineDialog() }
+        spectrum.onRangeSelectionChanged = { updateZoomSelectionButton() }
         spectrum.updateMap(viewMap)
+        waterfallOverlay.displayMap = viewMap
         wireDivider()
         waterfallOverlay.onTimeSpanScale = { ratio, finished ->
             onWaterfallTimeScale(ratio, finished)
         }
+        waterfallOverlay.onFrequencySelect = { frequency ->
+            spectrum.selectFrequency(frequency)
+            waterfallOverlay.cursorFrequencyHz = spectrum.inspectedFrequency
+        }
+        waterfallOverlay.onInteractionChange = { interacting ->
+            spectrum.suppressMarkers = interacting
+            if (!interacting) {
+                waterfallOverlay.cursorFrequencyHz = spectrum.inspectedFrequency
+                updateWaterfallGuides()
+            }
+        }
+        updateWaterfallGuides()
+        updateZoomSelectionButton()
     }
 
     private fun baselineMatchesConfig(): Boolean =
@@ -859,9 +914,9 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     private fun applyWeights(fraction: Float) {
         val fractionClamped = fraction.coerceIn(0.2f, 0.7f)
-        val slp = spectrum.layoutParams as LinearLayout.LayoutParams
+        val slp = spectrumHolder.layoutParams as LinearLayout.LayoutParams
         slp.weight = (1f - fractionClamped) * 1000f
-        spectrum.layoutParams = slp
+        spectrumHolder.layoutParams = slp
         val wlp = waterfallHolder.layoutParams as LinearLayout.LayoutParams
         wlp.weight = fractionClamped * 1000f
         waterfallHolder.layoutParams = wlp
@@ -1080,16 +1135,24 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private fun applyConfig(state: MainUiState = viewModel.uiState.value) {
         val limit = minOf(24000f, config.sampleRate / 2f)
         val recordOnly = config.recordOnly && state.isRecording
-        spectrum.visibility = if (recordOnly) View.GONE else View.VISIBLE
+        spectrumHolder.visibility = if (recordOnly) View.GONE else View.VISIBLE
+        zoomSelectionButton.visibility = if (recordOnly) View.GONE else View.VISIBLE
         divider.visibility = if (recordOnly) View.GONE else View.VISIBLE
         waterfallHolder.visibility = if (recordOnly) View.GONE else View.VISIBLE
         spectrum.maxHzLimit = limit
         spectrum.maxHoldEnabled = config.maxHold
+        spectrum.maxHoldDecay = config.maxHoldDecay
+        spectrum.maxHoldDecayDbPerSec = config.maxHoldDecayDbPerSec
         spectrum.showPeaks = config.showPeaks
         spectrum.maxPeaks = config.maxPeaks
         spectrum.showHarmonics = config.showHarmonics
+        spectrum.snapToPeak = config.snapToPeak
         spectrum.smoothCurve = config.smoothCurve
         spectrum.analysisWindow = config.window
+        if (recordOnly) {
+            spectrum.suppressMarkers = false
+            if (spectrum.isRangeSelectMode) spectrum.setRangeSelectMode(false)
+        }
         val scopeVisible = !recordOnly && config.showScope
         scope.visibility = if (scopeVisible) View.VISIBLE else View.GONE
         scopeControls.visibility = if (scopeVisible) View.VISIBLE else View.GONE
@@ -1127,10 +1190,13 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         viewMap = updated
         spectrum.updateMap(updated)
         waterfall.setDisplayMap(updated)
+        waterfallOverlay.displayMap = updated
         applyWeights(config.waterfallFraction)
         updateWaterfallTimeLabel()
         rootKeepScreenOn(config.keepScreenOn)
         updateScopeButtons()
+        updateWaterfallGuides()
+        updateZoomSelectionButton()
         updateFooter(state)
         updatePerformanceWarning(state)
         updateTunerReadout(state)
@@ -1348,6 +1414,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         inspectFrequency = spectrum.inspectedFrequency
         inspectDb = spectrum.inspectedDb
         waterfall.pushFrame(frame)
+        waterfallOverlay.cursorFrequencyHz = inspectFrequency
+        updateWaterfallGuides()
         val now = System.currentTimeMillis()
         if (now - lastFooterUpdate >= 200) {
             lastFooterUpdate = now
@@ -1506,11 +1574,107 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
                 append(message).append('\n')
                 append(base).append('\n')
                 append(levelLine)
+                append('\n').append(topSignalsLine())
                 if (baselineText.isNotEmpty()) append('\n').append(baselineText)
                 if (splOffsetText.isNotEmpty()) append('\n').append(splOffsetText)
                 if (loudnessLine.isNotEmpty()) append('\n').append(loudnessLine)
                 if (weightingText.isNotEmpty()) append('\n').append(weightingText)
             }
+        }
+    }
+
+    private fun topSignalsLine(): String {
+        val frame = lastFrame ?: return getString(R.string.footer_top_peaks_none)
+        val peaks = PeakDetector.findPeaks(
+            frame,
+            minHz = viewMap.minHz,
+            maxHz = viewMap.maxHz,
+            maxPeaks = 3,
+            window = config.window,
+        )
+        if (peaks.isEmpty()) return getString(R.string.footer_top_peaks_none)
+        val strongest = peaks.maxOf { it.db }
+        val items = peaks.take(3).joinToString(" · ") { peak ->
+            getString(
+                R.string.footer_top_peak_item,
+                formatFrequency(peak.frequencyHz),
+                formatSignedDecimal(peak.db - strongest),
+            )
+        }
+        return getString(R.string.footer_top_peaks, items)
+    }
+
+    private fun formatFrequency(frequencyHz: Float): String =
+        if (frequencyHz >= 1000f) {
+            String.format(Locale.US, "%.2f kHz", frequencyHz / 1000f)
+        } else {
+            String.format(Locale.US, "%.0f Hz", frequencyHz)
+        }
+
+    private fun formatSignedDecimal(value: Float): String =
+        if (value.isNaN()) "—" else String.format(Locale.US, "%+.1f", value)
+
+    private fun updateWaterfallGuides() {
+        if (!::waterfallOverlay.isInitialized) return
+        waterfallOverlay.displayMap = viewMap
+        waterfallOverlay.cursorFrequencyHz = spectrum.inspectedFrequency
+        val guides = ArrayList<Float>()
+        if (config.showWaterfallGuides) {
+            val cursor = spectrum.inspectedFrequency
+            if (config.showHarmonics && cursor > 0f) {
+                for (order in 2..8) {
+                    val frequency = cursor * order
+                    if (frequency > viewMap.maxHz) break
+                    if (frequency >= viewMap.minHz && abs(frequency - cursor) > 1f) {
+                        guides.add(frequency)
+                    }
+                }
+            }
+            if (config.showPeaks && config.maxPeaks > 0) {
+                lastFrame?.let { frame ->
+                    val peaks = PeakDetector.findPeaks(
+                        frame,
+                        minHz = viewMap.minHz,
+                        maxHz = viewMap.maxHz,
+                        maxPeaks = config.maxPeaks,
+                        window = config.window,
+                    )
+                    for (peak in peaks) {
+                        if (abs(peak.frequencyHz - cursor) > 1f) guides.add(peak.frequencyHz)
+                    }
+                }
+            }
+        }
+        waterfallOverlay.guideFrequenciesHz = guides
+    }
+
+    private fun updateZoomSelectionButton() {
+        if (!::zoomSelectionButton.isInitialized) return
+        val selecting = spectrum.isRangeSelectMode
+        val selected = spectrum.hasSelection
+        zoomSelectionButton.text = if (selecting && !selected) "✕" else "⤢"
+        zoomSelectionButton.contentDescription = getString(
+            if (selecting && !selected) {
+                R.string.action_cancel_range_selection
+            } else {
+                R.string.action_zoom_selection
+            },
+        )
+    }
+
+    private fun onZoomSelectionClick() {
+        if (spectrum.hasSelection) {
+            if (spectrum.zoomToSelection()) {
+                updateZoomSelectionButton()
+                updateWaterfallGuides()
+            }
+            return
+        }
+        val enable = !spectrum.isRangeSelectMode
+        spectrum.setRangeSelectMode(enable)
+        updateZoomSelectionButton()
+        if (enable) {
+            Toast.makeText(this, getString(R.string.hint_select_range), Toast.LENGTH_SHORT).show()
         }
     }
 

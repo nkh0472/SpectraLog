@@ -35,9 +35,21 @@ class SpectrumView @JvmOverloads constructor(
     var map: DisplayMap = DisplayMap()
     var maxHzLimit: Float = 24000f
     var maxHoldEnabled = true
+    var maxHoldDecay = false
+    var maxHoldDecayDbPerSec = 6f
     var showPeaks = true
     var maxPeaks = 6
     var showHarmonics = false
+    /** Snap the inspected frequency to a recent peak when the finger is close. */
+    var snapToPeak = false
+    /** Temporarily hide peak/harmonic helpers (used while touching the waterfall). */
+    var suppressMarkers = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
     /** Display-only smoothing of the instantaneous trace; measurements stay raw. */
     var smoothCurve = false
     /** Analysis window, used for window-dependent peak confidence hints. */
@@ -46,6 +58,7 @@ class SpectrumView @JvmOverloads constructor(
     var onViewReset: (() -> Unit)? = null
     var onInspect: ((Float, Float) -> Unit)? = null
     var onLongPress: (() -> Unit)? = null
+    var onRangeSelectionChanged: ((Boolean) -> Unit)? = null
 
     /** Currently inspected frequency, clamped to the visible map. */
     val inspectedFrequency: Float get() = inspectFrequency
@@ -59,9 +72,16 @@ class SpectrumView @JvmOverloads constructor(
     private var traceDb = FloatArray(0)
     private var smoothDb = FloatArray(0)
     private var holdMap: DisplayMap? = null
+    private var lastHoldFrameMs = 0L
     private var pixelStep = 2
     private var inspectFrequency = 1000f
     private var inspectDb = Float.NaN
+    private var rangeSelectMode = false
+    private var selectionStartHz = Float.NaN
+    private var selectionEndHz = Float.NaN
+    private var selectionStartX = Float.NaN
+    private var selectionEndX = Float.NaN
+    private val recentPeaksHz = ArrayList<Float>()
     private var multiTouch = false
     private var lastMidX = 0f
     private var lastMidY = 0f
@@ -70,6 +90,16 @@ class SpectrumView @JvmOverloads constructor(
     private val density = resources.displayMetrics.density
     private val scaledDensity = resources.displayMetrics.scaledDensity
     private val axisLock = GestureAxisLock(lockThresholdPx = 8f * density, forcedLockPx = 24f * density)
+    private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.accent)
+        alpha = 50
+        style = Paint.Style.FILL
+    }
+    private val selectionEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.accent)
+        strokeWidth = 1.5f * density
+        style = Paint.Style.STROKE
+    }
 
     private val bgPaint = Paint().apply { color = context.getColor(R.color.bg) }
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -157,9 +187,11 @@ class SpectrumView @JvmOverloads constructor(
     }
 
     fun setFrame(newFrame: SpectrumFrame) {
+        decayMaxHold(newFrame)
         frame = newFrame
         inspectFrequency = inspectFrequency.coerceIn(map.minHz, map.maxHz)
         inspectDb = newFrame.dbAtFrequency(inspectFrequency)
+        if (snapToPeak) rememberPeaks(newFrame)
         invalidate()
     }
 
@@ -171,11 +203,16 @@ class SpectrumView @JvmOverloads constructor(
 
     fun clearMaxHold() {
         holdMap = null
+        lastHoldFrameMs = 0L
         invalidate()
     }
 
     fun resetView() {
         holdMap = null
+        lastHoldFrameMs = 0L
+        rangeSelectMode = false
+        clearSelectionState()
+        recentPeaksHz.clear()
         map = DisplayMap(
             logScale = map.logScale,
             minHz = 20f,
@@ -185,6 +222,7 @@ class SpectrumView @JvmOverloads constructor(
         )
         inspectFrequency = inspectFrequency.coerceIn(map.minHz, map.maxHz)
         onMapChanged?.invoke(map)
+        onRangeSelectionChanged?.invoke(false)
         onViewReset?.invoke()
         invalidate()
     }
@@ -195,10 +233,103 @@ class SpectrumView @JvmOverloads constructor(
     }
 
     fun selectFrequency(freqHz: Float) {
-        inspectFrequency = freqHz.coerceIn(map.minHz, map.maxHz)
+        var target = freqHz.coerceIn(map.minHz, map.maxHz)
+        if (snapToPeak && width > 0) {
+            val x = map.frequencyToX(target).coerceIn(0f, 1f) * width
+            target = snapFrequency(target, x)
+        }
+        inspectFrequency = target
         inspectDb = frame?.dbAtFrequency(inspectFrequency) ?: Float.NaN
         onInspect?.invoke(inspectFrequency, inspectDb)
         invalidate()
+    }
+
+    val hasSelection: Boolean
+        get() = selectionMinHz().isFinite() && selectionMaxHz().isFinite() &&
+            selectionMaxHz() > selectionMinHz()
+
+    val isRangeSelectMode: Boolean get() = rangeSelectMode
+
+    fun setRangeSelectMode(enabled: Boolean) {
+        rangeSelectMode = enabled
+        if (!enabled) clearSelectionState()
+        onRangeSelectionChanged?.invoke(hasSelection)
+        invalidate()
+    }
+
+    fun zoomToSelection(): Boolean {
+        if (!hasSelection) return false
+        val minHz = selectionMinHz().coerceAtLeast(10f)
+        val maxHz = selectionMaxHz().coerceAtMost(maxHzLimit)
+        if (maxHz <= minHz || maxHz - minHz < 1f) return false
+        holdMap = null
+        lastHoldFrameMs = 0L
+        map = map.copy(minHz = minHz, maxHz = maxHz)
+        rangeSelectMode = false
+        clearSelectionState()
+        inspectFrequency = inspectFrequency.coerceIn(map.minHz, map.maxHz)
+        inspectDb = frame?.dbAtFrequency(inspectFrequency) ?: Float.NaN
+        onMapChanged?.invoke(map)
+        onRangeSelectionChanged?.invoke(false)
+        onInspect?.invoke(inspectFrequency, inspectDb)
+        invalidate()
+        return true
+    }
+
+    private fun selectionMinHz(): Float = minOf(selectionStartHz, selectionEndHz)
+
+    private fun selectionMaxHz(): Float = maxOf(selectionStartHz, selectionEndHz)
+
+    private fun clearSelectionState() {
+        selectionStartHz = Float.NaN
+        selectionEndHz = Float.NaN
+        selectionStartX = Float.NaN
+        selectionEndX = Float.NaN
+    }
+
+    private fun decayMaxHold(newFrame: SpectrumFrame) {
+        if (!maxHoldDecay || maxHold.isEmpty()) return
+        val now = newFrame.timestampMs
+        if (lastHoldFrameMs == 0L) {
+            lastHoldFrameMs = now
+            return
+        }
+        val deltaMs = (now - lastHoldFrameMs).coerceIn(0L, 5000L)
+        lastHoldFrameMs = now
+        if (deltaMs <= 0L) return
+        val decay = maxHoldDecayDbPerSec.coerceIn(0.1f, 120f) * deltaMs / 1000f
+        for (i in maxHold.indices) {
+            val value = maxHold[i]
+            if (value != Float.NEGATIVE_INFINITY) maxHold[i] = value - decay
+        }
+    }
+
+    private fun rememberPeaks(newFrame: SpectrumFrame) {
+        val peaks = PeakDetector.findPeaks(
+            newFrame,
+            minHz = map.minHz,
+            maxHz = map.maxHz,
+            maxPeaks = maxOf(maxPeaks, 6),
+            window = analysisWindow,
+        )
+        for (peak in peaks) {
+            val frequency = peak.frequencyHz
+            val index = recentPeaksHz.indexOfFirst { abs(it - frequency) <= it * 0.01f }
+            if (index >= 0) recentPeaksHz.removeAt(index)
+            recentPeaksHz.add(frequency)
+        }
+        while (recentPeaksHz.size > 24) recentPeaksHz.removeAt(0)
+    }
+
+    private fun snapFrequency(frequencyHz: Float, xPx: Float): Float {
+        if (recentPeaksHz.isEmpty()) return frequencyHz
+        val toleranceX = (xPx + 10f * density).coerceAtMost(width.toFloat())
+        val rightFreq = map.xToFrequency((toleranceX / width).coerceIn(0f, 1f))
+        val leftX = (xPx - 10f * density).coerceAtLeast(0f)
+        val leftFreq = map.xToFrequency((leftX / width).coerceIn(0f, 1f))
+        val toleranceHz = maxOf(abs(rightFreq - frequencyHz), abs(frequencyHz - leftFreq))
+        val nearest = recentPeaksHz.minByOrNull { abs(it - frequencyHz) } ?: return frequencyHz
+        return if (abs(nearest - frequencyHz) <= toleranceHz) nearest else frequencyHz
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -209,7 +340,8 @@ class SpectrumView @JvmOverloads constructor(
         drawGrid(canvas, w, h)
         val f = frame ?: run {
             drawInspect(canvas, w, h)
-            if (showHarmonics) drawHarmonics(canvas, w, h)
+            if (showHarmonics && !suppressMarkers) drawHarmonics(canvas, w, h)
+            drawSelection(canvas, w, h)
             return
         }
         val previousHoldMap = holdMap
@@ -219,12 +351,25 @@ class SpectrumView @JvmOverloads constructor(
             previousHoldMap.maxHz != map.maxHz
         ) {
             holdMap = map
+            lastHoldFrameMs = 0L
             maxHold = FloatArray((w + pixelStep - 1) / pixelStep) { Float.NEGATIVE_INFINITY }
         }
         drawTrace(canvas, w, h, f)
         drawInspect(canvas, w, h)
-        if (showPeaks) drawPeaks(canvas, w, h, f)
-        if (showHarmonics) drawHarmonics(canvas, w, h)
+        if (showPeaks && !suppressMarkers) drawPeaks(canvas, w, h, f)
+        if (showHarmonics && !suppressMarkers) drawHarmonics(canvas, w, h)
+        drawSelection(canvas, w, h)
+    }
+
+    private fun drawSelection(canvas: Canvas, w: Int, h: Int) {
+        if (!rangeSelectMode || !selectionStartHz.isFinite() || !selectionEndHz.isFinite()) return
+        val x1 = map.frequencyToX(selectionStartHz).coerceIn(0f, 1f) * w
+        val x2 = map.frequencyToX(selectionEndHz).coerceIn(0f, 1f) * w
+        val left = minOf(x1, x2)
+        val right = maxOf(x1, x2)
+        canvas.drawRect(left, 0f, right, h.toFloat(), selectionPaint)
+        canvas.drawLine(left, 0f, left, h.toFloat(), selectionEdgePaint)
+        canvas.drawLine(right, 0f, right, h.toFloat(), selectionEdgePaint)
     }
 
     private fun drawGrid(canvas: Canvas, w: Int, h: Int) {
@@ -397,6 +542,34 @@ class SpectrumView @JvmOverloads constructor(
     private fun formatDb(db: Float): String = String.format(java.util.Locale.US, "%.0f dB", db)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (rangeSelectMode) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    multiTouch = false
+                    val x = event.x.coerceIn(0f, width.toFloat())
+                    selectionStartX = x
+                    selectionEndX = x
+                    selectionStartHz = map.xToFrequency((x / width).coerceIn(0f, 1f))
+                    selectionEndHz = selectionStartHz
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    invalidate()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!multiTouch && width > 0) {
+                        val x = event.x.coerceIn(0f, width.toFloat())
+                        selectionEndX = x
+                        selectionEndHz = map.xToFrequency((x / width).coerceIn(0f, 1f))
+                        invalidate()
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    multiTouch = false
+                    finishRangeSelection()
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                }
+            }
+            return true
+        }
         gestureDetector.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -475,6 +648,21 @@ class SpectrumView @JvmOverloads constructor(
         return true
     }
 
+    private fun finishRangeSelection() {
+        if (selectionStartHz.isFinite() && selectionEndHz.isFinite() &&
+            abs(selectionStartX - selectionEndX) >= 8f * density
+        ) {
+            val minHz = minOf(selectionStartHz, selectionEndHz)
+            val maxHz = maxOf(selectionStartHz, selectionEndHz)
+            selectionStartHz = minHz
+            selectionEndHz = maxHz
+        } else {
+            clearSelectionState()
+        }
+        onRangeSelectionChanged?.invoke(hasSelection)
+        invalidate()
+    }
+
     /**
      * Dampens pinch scale per motion event. Panning keeps its natural 1:1
      * distance, but a pinch should not jump the axis by several octaves on one
@@ -493,7 +681,9 @@ class SpectrumView @JvmOverloads constructor(
     private fun inspectAt(x: Float, y: Float) {
         if (width <= 0) return
         val nx = (x / width).coerceIn(0f, 1f)
-        inspectFrequency = map.xToFrequency(nx).coerceIn(map.minHz, map.maxHz)
+        var frequency = map.xToFrequency(nx).coerceIn(map.minHz, map.maxHz)
+        if (snapToPeak) frequency = snapFrequency(frequency, x)
+        inspectFrequency = frequency
         inspectDb = frame?.dbAtFrequency(inspectFrequency) ?: Float.NaN
         onInspect?.invoke(inspectFrequency, inspectDb)
         invalidate()

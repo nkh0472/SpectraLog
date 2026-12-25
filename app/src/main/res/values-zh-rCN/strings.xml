@@ -168,8 +168,8 @@
     <string name="help_subtract_dc">在加窗前减去每帧的平均值，抑制直流分量和极低频漂移。处理音频时请保持开启；仅当直流偏移本身就是待测信号时才关闭。</string>
     <string name="help_filter">仅在分析端应用的滤波器，位于频谱和电平读数之前；录制的 PCM、响度和真峰值测量不做滤波。一般用途请关闭。工频预设可陷波基波及其谐波，语音频带和低通则减少带外能量，使峰值更清晰。</string>
     <string name="help_log_scale">对数频率轴每倍频程等宽，适合音频与音乐。线性轴每像素表示相同 Hz 数，便于低频分析或检查等间隔音调。</string>
-    <string name="help_auto_range">自动把频谱的 dB 刻度与瀑布图配色适配当前信号，并做平滑以避免画面跳动；范围始终在最强频点上方保留余量，并跟随观察到的底噪。自动范围开启时，在 dB 轴上捏合会暂时停止自动适配；双击频谱可重新启用自动范围并复位频率轴。关闭后保持固定的 0 至 −120 dB 范围，手动缩放。</string>
-    <string name="help_max_hold">保持每个显示列出现过的最高电平。它有助于发现间歇性音调和杂散，但会随时间统计性上升（100 帧噪声后约 7 dB）。双击频谱可重置。</string>
+    <string name="help_auto_range">在 1 秒预热后，按当前可见频率范围内的运行最大值和最小值自动调整频谱 dB 范围；改变频率范围会重新统计数据。捏合 dB 轴可暂停自动适配，双击频谱可重新启用并复位频率轴。关闭后使用固定 0 到 −120 dB 范围。</string>
+    <string name="help_max_hold">保留每个显示列出现过的最高电平，适合发现间歇性单音和杂散，但噪声会随时间统计性升高（约 100 帧后升高 7 dB）。启用衰减后，保持曲线会按选定速率下降；双击频谱可复位。</string>
     <string name="help_show_peaks">用抛物线插值细化频率后标出最强的局部极大值。对于 Hann 类窗函数的干净峰值，细化结果准确；幅度测量更适合用 Flat-top。</string>
     <string name="help_show_harmonics">在检查频率的 2×–8× 处绘制虚线标记（触摸频谱可设置检查频率）。有助于识别谐波失真、削波和哼声谐波族。</string>
     <string name="help_show_loudness">在底部栏显示响度和真峰值，基于分析滤波器之前的未滤波输入测量。LUFS 遵循 ITU-R BS.1770-4（K 计权并门限）；RMS 为不加权的 dBFS；真峰值采用 4 倍过采样。对单声道 1 kHz 正弦波，LUFS 和 RMS 读数相同。</string>
@@ -298,4 +298,18 @@
     <string name="pref_segment_retention">保留分段数</string>
     <string name="help_segment_recording">达到时长或大小限制时拆分 SPLG 录制（0 表示不限制）。自动删除最旧的已完成分段，绝不删除当前分段。保留分段数为 0 时保留全部。触发式录音不使用分段。</string>
     <string name="error_trigger_requires_capture">触发式录音需要开启“保存捕获”</string>
+    <string name="pref_max_hold_decay">最大保持曲线衰减</string>
+    <string name="pref_max_hold_decay_rate">最大保持衰减速率 (dB/s)</string>
+    <string name="pref_snap_to_peak">频率选择吸附到峰值（beta）</string>
+    <string name="pref_waterfall_guides">瀑布图峰值/谐波参考线</string>
+    <string name="help_waterfall_guides">启用后在瀑布图中显示可选的虚线参考线，标出检测到的峰值以及当前检查频率的谐波。触摸或拖动瀑布图时参考线暂时隐藏，只显示单条频率光标；松手后恢复。</string>
+    <string name="footer_top_peaks">主要信号（相对 dB）：%1$s</string>
+    <string name="footer_top_peak_item">%1$s（%2$s dB）</string>
+    <string name="footer_top_peaks_none">主要信号（相对 dB）：—</string>
+    <string name="action_zoom_selection">放大所选范围</string>
+    <string name="action_cancel_range_selection">取消范围选择</string>
+    <string name="hint_select_range">在频谱上拖动选择频率范围，然后再次点击按钮放大该范围</string>
+    <string name="action_preview">预览</string>
+    <string name="csv_preview_truncated">仅显示前 %1$d 行。</string>
+    <string name="csv_preview_error">无法读取此 CSV 文件。</string>
 </resources>

@@ -28,8 +28,11 @@ data class AnalysisConfig(
     val useTestSignal: Boolean = false,
     val logScale: Boolean = true,
     val maxHold: Boolean = true,
+    val maxHoldDecay: Boolean = false,
+    val maxHoldDecayDbPerSec: Float = 6f,
     val showPeaks: Boolean = true,
     val showHarmonics: Boolean = false,
+    val snapToPeak: Boolean = false,
     val showLoudness: Boolean = true,
     val loudnessMethod: LoudnessMethod = LoudnessMethod.LUFS,
     val showWeighting: Boolean = false,
@@ -41,6 +44,7 @@ data class AnalysisConfig(
     val waterfallFraction: Float = 0.45f,
     val waterfallTimeSeconds: Int = 30,
     val waterfallSubtractBackground: Boolean = false,
+    val showWaterfallGuides: Boolean = false,
     val colormap: Int = Colormap.ROSEUS,
     val showScope: Boolean = false,
     val showTuner: Boolean = false,
@@ -175,8 +179,14 @@ object AppPrefs {
             useTestSignal = p.getBoolean("useTestSignal", defaults.useTestSignal),
             logScale = p.getBoolean("logScale", defaults.logScale),
             maxHold = p.getBoolean("maxHold", defaults.maxHold),
+            maxHoldDecay = p.getBoolean("maxHoldDecay", defaults.maxHoldDecay),
+            maxHoldDecayDbPerSec = p.getFloat(
+                "maxHoldDecayDbPerSec",
+                defaults.maxHoldDecayDbPerSec,
+            ),
             showPeaks = p.getBoolean("showPeaks", defaults.showPeaks),
             showHarmonics = p.getBoolean("showHarmonics", defaults.showHarmonics),
+            snapToPeak = p.getBoolean("snapToPeak", defaults.snapToPeak),
             showLoudness = p.getBoolean("showLoudness", defaults.showLoudness),
             loudnessMethod = loudnessMethod,
             showWeighting = p.getBoolean("showWeighting", defaults.showWeighting),
@@ -190,6 +200,10 @@ object AppPrefs {
             waterfallSubtractBackground = p.getBoolean(
                 "waterfallSubtractBackground",
                 defaults.waterfallSubtractBackground,
+            ),
+            showWaterfallGuides = p.getBoolean(
+                "showWaterfallGuides",
+                defaults.showWaterfallGuides,
             ),
             colormap = p.getInt("colormap", defaultColormap),
             showScope = p.getBoolean("showScope", defaults.showScope),
@@ -246,6 +260,11 @@ object AppPrefs {
                 } else {
                     0f
                 },
+                maxHoldDecayDbPerSec = if (cfg.maxHoldDecayDbPerSec.isFinite()) {
+                    cfg.maxHoldDecayDbPerSec.coerceIn(0.1f, 120f)
+                } else {
+                    defaults.maxHoldDecayDbPerSec
+                },
                 spectrumAverageFrames = cfg.spectrumAverageFrames.coerceIn(2, 32),
                 spectrumAverageTauMs = cfg.spectrumAverageTauMs.coerceIn(50, 10000),
                 triggerThresholdDbfs = if (cfg.triggerThresholdDbfs.isFinite()) {
@@ -275,8 +294,11 @@ object AppPrefs {
             .putBoolean("useTestSignal", cfg.useTestSignal)
             .putBoolean("logScale", cfg.logScale)
             .putBoolean("maxHold", cfg.maxHold)
+            .putBoolean("maxHoldDecay", cfg.maxHoldDecay)
+            .putFloat("maxHoldDecayDbPerSec", cfg.maxHoldDecayDbPerSec)
             .putBoolean("showPeaks", cfg.showPeaks)
             .putBoolean("showHarmonics", cfg.showHarmonics)
+            .putBoolean("snapToPeak", cfg.snapToPeak)
             .putBoolean("showLoudness", cfg.showLoudness)
             .putString("loudnessMethod", cfg.loudnessMethod.name)
             .putBoolean("showWeighting", cfg.showWeighting)
@@ -288,6 +310,7 @@ object AppPrefs {
             .putFloat("waterfallFraction", cfg.waterfallFraction)
             .putInt("waterfallTimeSeconds", cfg.waterfallTimeSeconds)
             .putBoolean("waterfallSubtractBackground", cfg.waterfallSubtractBackground)
+            .putBoolean("showWaterfallGuides", cfg.showWaterfallGuides)
             .putInt("colormap", cfg.colormap)
             .putBoolean("showScope", cfg.showScope)
             .putBoolean("showTuner", cfg.showTuner)

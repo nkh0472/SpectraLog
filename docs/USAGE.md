@@ -161,18 +161,27 @@ them only to see something else, and compare against None before drawing conclus
    6–8, Harmonic markers at inspected frequency on.
 5. Return to the analyzer (Back). Touch the spectrum with one finger: the footer shows the
    inspected frequency and level (`RMS … dBFS · Peak … dBFS · … Hz: … dB`) plus any loudness and
-   weighting lines that are enabled.
+   weighting lines that are enabled. A "Top signals (rel. dB)" line lists up to three strongest
+   peaks in the visible range as frequency plus level relative to the strongest peak. The floating
+   **⤢** button starts box selection: drag a frequency region, then press **⤢** again to zoom that
+   region into the display range. The beta **Snap to recent peaks** option moves the one-finger
+   inspection to a nearby detected peak within about 10 dp when enabled.
 6. Read peak markers: they mark the strongest spectrum peaks in the visible range, and their
    frequency is interpolated between bins. The level is the peak bin's dB, not corrected for
    scalloping. Switch to Flat top when the level matters more than the frequency.
 7. Harmonic markers are drawn at 2×–8× the inspected frequency and are a visual aid only. To
    test a harmonic series, inspect the lowest candidate and check each marker with your own
-   eyes; move the inspected frequency if the spacing does not fit.
+   eyes; move the inspected frequency if the spacing does not fit. On the waterfall, a single-finger
+   tap or drag moves the same inspected frequency; optional dashed peak/harmonic guides can be
+   enabled in Settings → Display → Waterfall guide lines. Guides are hidden while you touch the
+   waterfall, leaving a solid cursor with a gap and handle; the spectrum's peak/harmonic markers are
+   suppressed during that interaction.
 8. Two fingers on the spectrum zoom or pan the frequency axis (horizontal) or the dB axis
    (vertical). Double-tap resets both axes and clears max hold. Long-press opens the baseline
    menu (see 4.3).
 9. Turn Max hold off and wait for a fresh trace before judging the noise floor; the trace has
-   been rising statistically while it was on.
+   been rising statistically while it was on. If you want hold peaks to fade, enable **Decay max
+   hold** in Settings → Display and set a rate in dB/s; decay is display-only.
 10. Check the "?" help beside any setting, and the window preview (coherent gain and ENBW), when
     you change the window or FFT size.
 
@@ -192,7 +201,9 @@ them only to see something else, and compare against None before drawing conclus
 4. On an SPLG row, **Play** sends the file to the analyzer, **Export WAV** writes a WAV, **SPLG**
    exports the raw container, **Export archive** creates a session ZIP, and **Delete** removes
    the file after confirmation. CSV rows have **Export** and **Delete**; WAV rows have **Play**,
-   **Export** and **Delete**. Exports open the system save dialog and leave the original in place.
+   **Export** and **Delete**. CSV rows also have **Preview**, which opens a read-only scrollable
+   dialog with the first 200 lines or about 120,000 characters (a note says when the preview is
+   truncated). Exports open the system save dialog and leave the original in place.
 5. **Export WAV** writes mono PCM16 from the unfiltered capture, switching to RF64 when the data
    exceeds 4 GiB. WAV has no SPLG metadata; it is not a rendering of the display.
 6. The per-second CSV has the fixed header
@@ -398,10 +409,11 @@ them only to see something else, and compare against None before drawing conclus
   bin levels only at the same sample rate, FFT size and window: doubling FFT size lowers
   per-bin white-noise levels by about 3 dB, doubling sample rate raises them by about 3 dB.
 - **Averaging vs peak hold.** Power/exponential averaging lowers variance and lags; it hides
-  short spurs. Max hold catches spurs but never decays and is biased upward (roughly +7 dB
-  after 100 independent frames and +9 dB after 1000). It resets on frequency-map/view changes
-  and double-tap, but not by changing only the dB range, FFT size or window. Turn it off before
-  judging a floor.
+   short spurs. Max hold catches spurs but is biased upward (roughly +7 dB after 100 independent
+   frames and +9 dB after 1000). By default it does not decay; the optional decay rate subtracts
+   a configurable dB/s from held values based on frame timestamps. It resets on frequency-map/view
+   changes and double-tap, but not by changing only the dB range, FFT size or window. Turn it off
+   before judging a floor.
 - **Smoothing vs data.** "Smooth display curve (visual only)" averages neighbouring display
   columns and does not change peaks, inspection, CSV or waterfall. Analyzer-level spectrum
   averaging is different: it changes the displayed spectrum, peaks, CSV and waterfall rows,

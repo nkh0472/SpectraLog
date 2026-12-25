@@ -129,8 +129,8 @@
     <string name="help_average_frames">Number of recent frames in the sliding linear-power average (2–32). More frames make the trace steadier but respond more slowly; the response time is roughly (frames − 1) × the transform interval.</string>
     <string name="help_average_tau" formatted="false">Time constant of the exponential power average. About 63% of a change is shown after one time constant; longer values smooth more and lag more. Applies when spectrum averaging is Exponential.</string>
     <string name="help_log_scale">Logarithmic frequency gives equal width per octave, which suits audio and music. Linear shows equal Hz per pixel, useful for low-frequency work or checking evenly spaced tones.</string>
-    <string name="help_auto_range">Fits the spectrum dB scale and waterfall colours to the signal, with smoothing so the display does not jump. The range keeps headroom above the strongest bin and follows the observed floor. Pinching the dB axis while auto range is on suspends auto-fitting; double-tap the spectrum to re-enable it and reset the frequency axis. Turn this off to keep a fixed 0 to −120 dB range and zoom manually.</string>
-    <string name="help_max_hold">Keeps the highest level seen at each display column. It finds intermittent tones and spurs, but rises statistically over time (about 7 dB after 100 frames of noise). Double-tap the spectrum to reset it.</string>
+    <string name="help_auto_range">Fits the spectrum dB scale to the running maximum and minimum of the visible frequency range after a 1 s warm-up. Changing the frequency range restarts the statistics. Pinching the dB axis suspends auto-fitting; double-tap the spectrum to re-enable it and reset the frequency axis. Turn this off for a fixed 0 to −120 dB range.</string>
+    <string name="help_max_hold">Keeps the highest level seen at each display column. It finds intermittent tones and spurs, but rises statistically over time (about 7 dB after 100 frames of noise). With decay enabled, the held trace falls back at the selected dB/s rate. Double-tap the spectrum to reset it.</string>
     <string name="help_smooth_curve">Averages neighbouring display columns in the power domain to make the trace easier to read. It is display-only: peak markers, inspection values and the waterfall stay unsmoothed, and no audio is filtered.</string>
     <string name="help_show_peaks">Marks the strongest local maxima with parabolically refined frequencies. Refinement is accurate for clean peaks with Hann-like windows; Flat-top is better for amplitude measurement.</string>
     <string name="help_show_harmonics">Draws dashed markers at 2×–8× the inspected frequency (touch the spectrum to set it). Useful for identifying harmonic distortion, clipping, and hum families.</string>
@@ -298,4 +298,18 @@
     <string name="pref_segment_retention">Segments to keep</string>
     <string name="help_segment_recording">Split SPLG recordings when the duration or size limit is reached (0 disables a limit). The oldest completed segments are deleted automatically; the active segment is never deleted. Set segments to keep to 0 to keep all. Triggered recording ignores segmentation.</string>
     <string name="error_trigger_requires_capture">Triggered recording requires Save capture</string>
+    <string name="pref_max_hold_decay">Decay max hold trace</string>
+    <string name="pref_max_hold_decay_rate">Max hold decay rate (dB/s)</string>
+    <string name="pref_snap_to_peak">Snap frequency selection to peaks (beta)</string>
+    <string name="pref_waterfall_guides">Waterfall peak/harmonic guides</string>
+    <string name="help_waterfall_guides">When enabled, the waterfall shows optional dashed guides for detected peaks and harmonics of the inspected frequency. While you touch or drag on the waterfall, the guides hide and only the single frequency cursor is shown; release to restore them.</string>
+    <string name="footer_top_peaks">Top signals (rel. dB): %1$s</string>
+    <string name="footer_top_peak_item">%1$s (%2$s dB)</string>
+    <string name="footer_top_peaks_none">Top signals (rel. dB): —</string>
+    <string name="action_zoom_selection">Zoom selected range</string>
+    <string name="action_cancel_range_selection">Cancel range selection</string>
+    <string name="hint_select_range">Drag across the spectrum to select a frequency range, then tap the button again to zoom</string>
+    <string name="action_preview">Preview</string>
+    <string name="csv_preview_truncated">Showing the first %1$d lines.</string>
+    <string name="csv_preview_error">Could not read this CSV file.</string>
 </resources>

@@ -257,6 +257,9 @@ class FilesActivity : Activity() {
                 )
             })
         } else {
+            actions.addView(smallButton(getString(R.string.action_preview)) {
+                previewCsv(file)
+            })
             actions.addView(smallButton(getString(R.string.action_export)) {
                 pendingExport = file
                 pendingExportWav = false
@@ -287,6 +290,67 @@ class FilesActivity : Activity() {
             addView(actions)
         })
         return column
+    }
+
+    private fun previewCsv(file: File) {
+        executor.execute {
+            val result = runCatching {
+                val lines = ArrayList<String>()
+                var truncated = false
+                var chars = 0
+                file.bufferedReader(Charsets.UTF_8).use { reader ->
+                    while (lines.size < CSV_PREVIEW_MAX_LINES) {
+                        val line = reader.readLine() ?: break
+                        if (lines.isNotEmpty() && chars + line.length > CSV_PREVIEW_MAX_CHARS) {
+                            truncated = true
+                            break
+                        }
+                        lines.add(line)
+                        chars += line.length + 1
+                    }
+                    if (!truncated && lines.size >= CSV_PREVIEW_MAX_LINES &&
+                        reader.readLine() != null
+                    ) {
+                        truncated = true
+                    }
+                }
+                lines to truncated
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.onSuccess { (lines, truncated) ->
+                    val body = buildString {
+                        append(lines.joinToString("\n"))
+                        if (truncated) {
+                            if (isNotEmpty()) append("\n\n")
+                            append(getString(R.string.csv_preview_truncated, lines.size))
+                        }
+                    }
+                    val text = TextView(this).apply {
+                        text = body.ifEmpty { getString(R.string.files_empty) }
+                        typeface = Typeface.MONOSPACE
+                        setTextColor(color(R.color.text_primary))
+                        setTextIsSelectable(true)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                        setPadding(dp(16), dp(8), dp(16), dp(8))
+                    }
+                    val scroll = ScrollView(this).apply {
+                        addView(text)
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle(file.name)
+                        .setView(scroll)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }.onFailure {
+                    AlertDialog.Builder(this)
+                        .setTitle(file.name)
+                        .setMessage(R.string.csv_preview_error)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            }
+        }
     }
 
     private fun startArchiveExport(file: File, screenshots: List<Uri>) {
@@ -488,5 +552,7 @@ class FilesActivity : Activity() {
         private const val REQ_IMPORT = 201
         private const val REQ_EXPORT = 202
         private const val REQ_ARCHIVE_SCREENSHOTS = 203
+        private const val CSV_PREVIEW_MAX_LINES = 200
+        private const val CSV_PREVIEW_MAX_CHARS = 120_000
     }
 }

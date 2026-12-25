@@ -161,7 +161,7 @@
     <string name="help_subtract_dc">창 함수 적용 전에 각 프레임의 평균을 빼서 DC 빈과 매우 낮은 주파수의 드리프트를 억제합니다. 오디오에는 켜 두고, DC 오프셋 자체를 측정 대상으로 할 때만 끄세요.</string>
     <string name="help_filter">스펙트럼과 레벨 표시 전에 적용되는 분석 전용 필터입니다. 녹음되는 PCM, 라우드니스 및 트루 피크 측정은 필터링되지 않습니다. 일반 작업에서는 끄세요. 전원 험 프리셋은 기본파와 고조파를 노치하고, 음성 대역과 저역 통과는 대역 밖 에너지를 줄여 피크를 더 선명하게 합니다.</string>
     <string name="help_log_scale">로그 주파수는 옥타브마다 같은 폭을 주어 오디오와 음악에 적합합니다. 선형은 픽셀당 동일한 Hz로 저주파 확인이나 균등 간격 톤 확인에 유용합니다.</string>
-    <string name="help_max_hold">각 표시 열에서 관측된 최대 레벨을 유지합니다. 간헐적인 톤과 스퍼를 찾는 데 유용하지만 시간이 지나면 통계적으로 상승합니다(100프레임 노이즈에서 약 7 dB). 스펙트럼을 두 번 탭하면 초기화됩니다.</string>
+    <string name="help_max_hold">각 표시 열에서 관측된 최대 레벨을 유지합니다. 간헐적인 톤과 스퍼를 찾을 때 유용하지만 노이즈는 통계적으로 상승합니다(100프레임 후 약 7dB). 감쇠를 켜면 유지된 트레이스가 선택한 dB/s 속도로 내려갑니다. 스펙트럼을 두 번 탭하면 초기화됩니다.</string>
     <string name="help_show_peaks">포물선 보간으로 주파수를 다듬어 가장 강한 국부 최대값을 표시합니다. Hann 계열 창의 깨끗한 피크는 보간이 정확합니다. 진폭 측정에는 Flat-top이 더 적합합니다.</string>
     <string name="help_show_harmonics">검사 주파수의 2×–8× 위치에 점선 마커를 그립니다(스펙트럼을 터치해 검사 주파수를 지정). 고조파 왜곡, 클리핑, 험 계열을 식별하는 데 유용합니다.</string>
     <string name="help_show_loudness">하단에 라우드니스와 트루 피크를 표시하며, 분석 필터 이전의 필터링되지 않은 입력에서 측정합니다. LUFS는 ITU-R BS.1770-4(K 가중 및 게이팅)를 따르고, RMS는 가중치 없는 dBFS이며, 트루 피크는 4배 오버샘플링을 사용합니다. 모노 1 kHz 사인파에서는 LUFS와 RMS가 같게 읽힙니다.</string>
@@ -248,7 +248,7 @@
     <string name="diagram_auto">자동</string>
     <string name="diagram_short">짧게</string>
     <string name="diagram_long">길게</string>
-    <string name="help_auto_range">스펙트럼의 dB 눈금과 워터폴 색상을 신호에 맞게 조정합니다. 표시가 갑자기 변하지 않도록 평활화하며, 범위는 가장 강한 빈 위로 여유를 두고 관측된 잡음 바닥을 따릅니다. 자동 범위가 켜진 상태에서 dB 축을 핀치하면 자동 맞춤이 일시 중지됩니다. 스펙트럼을 두 번 탭하면 자동 맞춤을 다시 켜고 주파수 축을 초기화합니다. 끄면 고정된 0~−120 dB 범위를 유지하고 직접 확대/축소할 수 있습니다.</string>
+    <string name="help_auto_range">1초 워밍업 후 표시된 주파수 범위의 현재 최대/최소값에 스펙트럼 dB 범위를 맞춥니다. 주파수 범위를 바꾸면 통계가 다시 시작됩니다. dB 축을 핀치하면 자동 맞춤이 일시 중지되고, 스펙트럼을 두 번 탭하면 다시 켜지며 주파수 축이 초기화됩니다. 끄면 0~−120dB 고정 범위를 사용합니다.</string>
     <string name="pref_extended_stats">확장 통계 내보내기</string>
     <string name="help_extended_stats">파일 화면의 SPLG 파일에 ‘확장 통계’ 작업을 추가합니다. 사용자가 내보내면 Leq, L10/L50/L90, 크레스트 팩터, PSD 노이즈 플로어, 견고한 노이즈 플로어 통계, 피크 신뢰도, 조화성 점수를 포함한 버전 지정 CSV를 작성합니다. 초당 CSV는 그대로이며 백그라운드에서 실행되지 않습니다.</string>
     <string name="action_export_extended_stats">확장 통계</string>
@@ -298,4 +298,18 @@
     <string name="pref_segment_retention">보관할 세그먼트 수</string>
     <string name="help_segment_recording">길이 또는 크기 제한에 도달하면 SPLG 녹음을 분할합니다(0이면 제한 없음). 완료된 세그먼트 중 가장 오래된 것부터 자동 삭제되며 현재 세그먼트는 삭제되지 않습니다. 보관 수를 0으로 두면 모두 보관합니다. 트리거 녹음은 분할을 무시합니다.</string>
     <string name="error_trigger_requires_capture">트리거 녹음에는 캡처 저장이 필요합니다</string>
+    <string name="pref_max_hold_decay">최대 유지 트레이스 감쇠</string>
+    <string name="pref_max_hold_decay_rate">감쇠 속도 (dB/s)</string>
+    <string name="pref_snap_to_peak">주파수 선택을 피크에 스냅 (beta)</string>
+    <string name="pref_waterfall_guides">폭포수 피크/배음 가이드</string>
+    <string name="help_waterfall_guides">활성화하면 폭포수에 감지된 피크와 검사 중인 주파수의 배음을 선택적 점선 가이드로 표시합니다. 폭포수를 터치하거나 드래그하는 동안에는 가이드를 숨기고 단일 주파수 커서만 표시하며, 손을 떼면 다시 나타납니다.</string>
+    <string name="footer_top_peaks">주요 신호 (상대 dB): %1$s</string>
+    <string name="footer_top_peak_item">%1$s (%2$s dB)</string>
+    <string name="footer_top_peaks_none">주요 신호 (상대 dB): —</string>
+    <string name="action_zoom_selection">선택 영역 확대</string>
+    <string name="action_cancel_range_selection">범위 선택 취소</string>
+    <string name="hint_select_range">스펙트럼을 드래그해 주파수 범위를 선택한 다음 버튼을 다시 눌러 확대하세요</string>
+    <string name="action_preview">미리보기</string>
+    <string name="csv_preview_truncated">처음 %1$d줄만 표시합니다.</string>
+    <string name="csv_preview_error">이 CSV 파일을 읽을 수 없습니다.</string>
 </resources>

@@ -161,7 +161,7 @@
     <string name="help_subtract_dc">Retire la moyenne de chaque trame avant le fenêtrage, ce qui supprime le bin DC et la dérive très basse fréquence. Laissez-le activé pour l’audio ; désactivez-le uniquement lorsque le décalage DC est lui-même le signal à mesurer.</string>
     <string name="help_filter">Filtre réservé à l’analyse, appliqué avant le spectre et les lectures de niveau ; le PCM enregistré ainsi que les mesures de sonie et de crête réelle restent non filtrés. Désactivé pour un usage général. Les préréglages secteur coupent la fondamentale et ses harmoniques par notch, tandis que la bande parole et le passe-bas réduisent l’énergie hors bande pour des pics plus propres.</string>
     <string name="help_log_scale">La fréquence logarithmique donne une largeur égale par octave, adaptée à l’audio et à la musique. La linéaire affiche le même nombre de Hz par pixel, utile pour les basses fréquences ou la vérification de tonalités régulièrement espacées.</string>
-    <string name="help_max_hold">Conserve le niveau le plus élevé observé dans chaque colonne d’affichage. Il détecte les tonalités et perturbations intermittentes, mais augmente statistiquement avec le temps (environ 7 dB après 100 trames de bruit). Double-touchez le spectre pour le réinitialiser.</string>
+    <string name="help_max_hold">Conserve le niveau le plus élevé vu dans chaque colonne d’affichage. Cela aide à repérer les tonalités et raies intermittentes, mais le niveau de bruit augmente statistiquement (environ 7 dB après 100 trames). Avec la décroissance activée, la trace conservée redescend au rythme choisi en dB/s. Double-touchez le spectre pour la réinitialiser.</string>
     <string name="help_show_peaks">Marque les maxima locaux les plus forts avec des fréquences affinées par parabole. L’affinage est précis pour les pics propres avec des fenêtres de type Hann ; Flat-top est préférable pour la mesure d’amplitude.</string>
     <string name="help_show_harmonics">Trace des marqueurs en pointillés à 2×–8× la fréquence inspectée (touchez le spectre pour la régler). Utile pour identifier la distorsion harmonique, l’écrêtage et les familles de ronflement.</string>
     <string name="help_show_loudness">Affiche la sonie et la crête réelle dans le pied de page, mesurées sur l’entrée non filtrée, avant le filtre d’analyse. LUFS suit l’ITU-R BS.1770-4 (pondération K et portes) ; RMS est un dBFS non pondéré ; la crête réelle utilise un suréchantillonnage 4×. Pour une sinusoïde mono de 1 kHz, LUFS et RMS affichent la même valeur.</string>
@@ -248,7 +248,7 @@
     <string name="diagram_auto">Auto</string>
     <string name="diagram_short">Court</string>
     <string name="diagram_long">Long</string>
-    <string name="help_auto_range">Ajuste l’échelle en dB du spectre et les couleurs du waterfall au signal, avec un lissage pour éviter les sauts d’affichage. La plage garde une marge au-dessus du bin le plus fort et suit le bruit de fond observé. Pincer l’axe dB avec la plage automatique active suspend l’ajustement ; touchez deux fois le spectre pour le réactiver et réinitialiser l’axe des fréquences. Désactivez cette option pour conserver une plage fixe de 0 à −120 dB et zoomer manuellement.</string>
+    <string name="help_auto_range">Ajuste l’échelle en dB du spectre au maximum et au minimum courants de la plage de fréquences visible après 1 s de préchauffage. Changer la plage de fréquences réinitialise les statistiques. Pincer l’axe dB suspend l’ajustement automatique ; double-touchez le spectre pour le réactiver et réinitialiser l’axe des fréquences. Désactivez pour une plage fixe de 0 à −120 dB.</string>
     <string name="pref_extended_stats">Exporter les statistiques étendues</string>
     <string name="help_extended_stats">Ajoute une action « Statistiques étendues » pour les fichiers SPLG dans Fichiers. Lors de l’export, un CSV versionné est écrit avec Leq, L10/L50/L90, facteur de crête, plancher de bruit PSD, statistiques robustes du bruit, confiance des pics et score d’harmonicité. Le CSV par seconde reste inchangé ; rien ne s’exécute en arrière-plan.</string>
     <string name="action_export_extended_stats">Statistiques</string>
@@ -298,4 +298,18 @@
     <string name="pref_segment_retention">Segments à conserver</string>
     <string name="help_segment_recording">Coupe les enregistrements SPLG lorsque la limite de durée ou de taille est atteinte (0 désactive une limite). Les segments terminés les plus anciens sont supprimés automatiquement ; le segment actif n’est jamais supprimé. Mettez 0 pour conserver tous les segments. L’enregistrement déclenché ignore la segmentation.</string>
     <string name="error_trigger_requires_capture">L’enregistrement déclenché nécessite Enregistrer la capture</string>
+    <string name="pref_max_hold_decay">Décroissance de la trace max hold</string>
+    <string name="pref_max_hold_decay_rate">Vitesse de décroissance (dB/s)</string>
+    <string name="pref_snap_to_peak">Aligner la sélection de fréquence sur les pics (beta)</string>
+    <string name="pref_waterfall_guides">Repères de pics/harmoniques dans le spectrogramme</string>
+    <string name="help_waterfall_guides">Affiche dans le spectrogramme des repères pointillés facultatifs pour les pics détectés et les harmoniques de la fréquence inspectée. Pendant un toucher ou un glissement sur le spectrogramme, les repères disparaissent et seul le curseur de fréquence reste visible ; ils reviennent au relâchement.</string>
+    <string name="footer_top_peaks">Signaux principaux (dB rel.) : %1$s</string>
+    <string name="footer_top_peak_item">%1$s (%2$s dB)</string>
+    <string name="footer_top_peaks_none">Signaux principaux (dB rel.) : —</string>
+    <string name="action_zoom_selection">Agrandir la plage sélectionnée</string>
+    <string name="action_cancel_range_selection">Annuler la sélection de plage</string>
+    <string name="hint_select_range">Faites glisser sur le spectre pour sélectionner une plage de fréquences, puis touchez à nouveau le bouton pour zoomer</string>
+    <string name="action_preview">Aperçu</string>
+    <string name="csv_preview_truncated">Affichage des %1$d premières lignes.</string>
+    <string name="csv_preview_error">Impossible de lire ce fichier CSV.</string>
 </resources>

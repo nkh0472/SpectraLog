@@ -161,7 +161,7 @@
     <string name="help_subtract_dc">窓関数を適用する前に各フレームの平均値を差し引き、DC ビンとごく低い周波数のドリフトを抑えます。音声ではオンのままにし、DC オフセット自体を測定対象とする場合にのみオフにしてください。</string>
     <string name="help_filter">スペクトルとレベル表示の前に適用される解析専用のフィルターです。録音される PCM、ラウドネス、トゥルーピークの測定はフィルターされません。通常の用途ではオフにします。商用電源ハムのプリセットは基波と高調波をノッチし、音声帯域とローパスのプリセットは帯域外のエネルギーを減らしてピークを明確にします。</string>
     <string name="help_log_scale">対数周波数では 1 オクターブが等しい幅になり、音声や音楽に適しています。線形では 1 ピクセルあたりの Hz が一定になり、低周波の確認や等間隔のトーンの確認に便利です。</string>
-    <string name="help_max_hold">各表示列で観測した最大レベルを保持します。断続的なトーンやスプリアスの発見に役立ちますが、時間とともに統計的に上昇します（100 フレームのノイズで約 7 dB）。スペクトルをダブルタップするとリセットされます。</string>
+    <string name="help_max_hold">各表示列で観測された最大レベルを保持します。断続的なトーンやスプリアスの発見に役立ちますが、ノイズは統計的に上昇します（100 フレームで約 7 dB）。減衰を有効にすると、選択した dB/s の速さで保持されたトレースが下がります。スペクトルをダブルタップするとリセットされます。</string>
     <string name="help_show_peaks">最も強い極大値を放物線補間で周波数を精製してマークします。Hann 系の窓で清潔なピークは正確に精製されます。振幅の測定には Flat-top がより適しています。</string>
     <string name="help_show_harmonics">検査周波数の 2×–8× の位置に破線のマーカーを描画します（スペクトルをタッチして検査周波数を設定します）。高調波歪み、クリッピング、ハムのファミリーの識別に役立ちます。</string>
     <string name="help_show_loudness">フッターにラウドネスとトゥルーピークを表示します。解析フィルター前の未フィルターの入力で測定します。LUFS は ITU-R BS.1770-4 に準拠し（K 特性とゲーティング）、RMS は重み付けなしの dBFS、トゥルーピークは 4 倍オーバーサンプリングを使用します。モノラルの 1 kHz サイン波では LUFS と RMS は同じ値を示します。</string>
@@ -248,7 +248,7 @@
     <string name="diagram_auto">自動</string>
     <string name="diagram_short">短い</string>
     <string name="diagram_long">長い</string>
-    <string name="help_auto_range">スペクトルの dB スケールとウォーターフォールの色を信号に合わせて調整します。表示が急に変わらないよう平滑化します。範囲は最も強い bin の上に余裕を残し、観測したノイズフロアに追従します。自動調整が有効なときに dB 軸をピンチすると自動調整が一時停止します。スペクトルをダブルタップすると、再び有効にして周波数軸をリセットします。オフにすると 0～−120 dB の固定範囲のまま手動でズームできます。</string>
+    <string name="help_auto_range">1 秒のウォームアップ後、表示中の周波数範囲の現在の最大値と最小値にスペクトルの dB 範囲を合わせます。周波数範囲を変更すると統計がリセットされます。dB 軸をピンチすると自動調整が一時停止し、スペクトルをダブルタップすると再有効化されて周波数軸がリセットされます。オフにすると 0～−120 dB の固定範囲になります。</string>
     <string name="pref_extended_stats">拡張統計をエクスポート</string>
     <string name="help_extended_stats">ファイル画面の SPLG ファイルに「拡張統計」操作を追加します。ユーザーがエクスポートすると、Leq、L10/L50/L90、クレストファクター、PSD ノイズフロア、ロバストなノイズフロア統計、ピーク信頼度、ハーモニシティスコアを含むバージョン付き CSV を書き込みます。毎秒の CSV は変更されず、バックグラウンド処理も行いません。</string>
     <string name="action_export_extended_stats">拡張統計</string>
@@ -298,4 +298,18 @@
     <string name="pref_segment_retention">保持するセグメント数</string>
     <string name="help_segment_recording">長さまたはサイズの上限に達すると SPLG 録音を分割します（0 で上限なし）。最も古い完了済みセグメントは自動的に削除され、現在のセグメントは削除されません。保持数を 0 にするとすべて保持します。トリガー録音では分割されません。</string>
     <string name="error_trigger_requires_capture">トリガー録音には「キャプチャを保存」が必要です</string>
+    <string name="pref_max_hold_decay">マックスホールドの減衰</string>
+    <string name="pref_max_hold_decay_rate">減衰率 (dB/s)</string>
+    <string name="pref_snap_to_peak">周波数選択をピークにスナップ（beta）</string>
+    <string name="pref_waterfall_guides">ウォーターフォールのピーク/倍音ガイド</string>
+    <string name="help_waterfall_guides">有効にすると、検出されたピークと検査中の周波数の倍音を、ウォーターフォールに任意の破線ガイドで表示します。ウォーターフォールをタッチまたはドラッグしている間はガイドを隠し、単一の周波数カーソルだけを表示します。離すと元に戻ります。</string>
+    <string name="footer_top_peaks">主な信号 (相対 dB): %1$s</string>
+    <string name="footer_top_peak_item">%1$s (%2$s dB)</string>
+    <string name="footer_top_peaks_none">主な信号 (相対 dB): —</string>
+    <string name="action_zoom_selection">選択範囲を拡大</string>
+    <string name="action_cancel_range_selection">範囲選択をキャンセル</string>
+    <string name="hint_select_range">スペクトル上をドラッグして周波数範囲を選択し、もう一度ボタンをタップして拡大します</string>
+    <string name="action_preview">プレビュー</string>
+    <string name="csv_preview_truncated">先頭 %1$d 行を表示しています。</string>
+    <string name="csv_preview_error">この CSV ファイルを読み込めませんでした。</string>
 </resources>

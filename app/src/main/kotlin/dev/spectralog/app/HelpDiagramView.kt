@@ -25,7 +25,7 @@ internal class HelpDiagramView(
 ) : View(context) {
     enum class Kind {
         WINDOW, LOG_SCALE, MAX_HOLD, SMOOTH, PEAKS, HARMONICS, SCOPE,
-        WATERFALL_SIZE, WATERFALL_TIME, AVERAGING, AUTO_RANGE,
+        WATERFALL_SIZE, WATERFALL_TIME, AVERAGING, AUTO_RANGE, FILTER,
     }
 
     private val density = resources.displayMetrics.density
@@ -92,6 +92,7 @@ internal class HelpDiagramView(
             Kind.WATERFALL_TIME -> drawWaterfallTime(canvas, leftRect, rightRect)
             Kind.AVERAGING -> drawSmooth(canvas, leftRect, rightRect)
             Kind.AUTO_RANGE -> drawAutoRange(canvas, leftRect, rightRect)
+            Kind.FILTER -> drawFilter(canvas, leftRect, rightRect)
         }
     }
 
@@ -257,6 +258,16 @@ internal class HelpDiagramView(
         drawCurve(canvas, right, values)
     }
 
+    private fun drawFilter(canvas: Canvas, left: RectF, right: RectF) {
+        // Left: unfiltered flat response. Right: a low-pass-style analysis filter.
+        drawCurve(canvas, left, List(13) { 0.85f })
+        drawCurve(
+            canvas,
+            right,
+            listOf(0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.82f, 0.72f, 0.5f, 0.28f, 0.12f, 0.06f, 0.04f),
+        )
+    }
+
     private fun drawCentered(canvas: Canvas, text: String, cx: Float, baseline: Float) {
         val width = titlePaint.measureText(text)
         canvas.drawText(text, cx - width / 2f, baseline, titlePaint)
@@ -276,6 +287,7 @@ internal class HelpDiagramView(
                 R.string.help_waterfall_time -> Kind.WATERFALL_TIME
                 R.string.help_spectrum_averaging -> Kind.AVERAGING
                 R.string.help_auto_range -> Kind.AUTO_RANGE
+                R.string.help_filter -> Kind.FILTER
                 else -> return null
             }
             return HelpDiagramView(context, kind)

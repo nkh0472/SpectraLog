@@ -161,7 +161,7 @@
     <string name="help_subtract_dc">Entfernt vor dem Fenstern den Mittelwert jedes Rahmens und unterdrückt so den DC-Bin und niederfrequente Drift. Für Audio eingeschaltet lassen; nur ausschalten, wenn der DC-Offset selbst die zu messende Größe ist.</string>
     <string name="help_filter">Nur für die Analyse geltender Filter vor Spektrum und Pegelanzeige; das aufgezeichnete PCM sowie Lautheits- und True-Peak-Messungen bleiben ungefiltert. Für allgemeine Arbeiten aus. Netz-Voreinstellungen kerben die Grundfrequenz und ihre Oberwellen, Sprachband und Tiefpass reduzieren die Energie außerhalb des Bandes für sauberere Spitzen.</string>
     <string name="help_log_scale">Logarithmische Frequenz ergibt gleiche Breite pro Oktave, passend für Audio und Musik. Linear zeigt gleiche Hz pro Pixel, nützlich für Tieftonarbeit oder die Prüfung gleichmäßig verteilter Töne.</string>
-    <string name="help_max_hold">Behält den höchsten Pegel jeder Anzeigespalte. Er findet sporadische Töne und Störlinien, steigt aber statistisch mit der Zeit an (etwa 7 dB nach 100 Rauschrahmen). Zum Zurücksetzen das Spektrum doppelt antippen.</string>
+    <string name="help_max_hold">Behält den höchsten Pegel jeder Anzeigespalte. Damit findet man intermittierende Töne und Störer, aber der Rauschpegel steigt statistisch an (etwa 7 dB nach 100 Frames). Mit Abklingen fällt die gehaltene Kurve mit der gewählten dB/s-Rate ab. Doppeltippen setzt sie zurück.</string>
     <string name="help_show_peaks">Markiert die stärksten lokalen Maxima mit parabolisch verfeinerten Frequenzen. Die Verfeinerung ist bei sauberen Spitzen mit Hann-artigen Fenstern genau; für die Amplitudenmessung eignet sich Flat-top besser.</string>
     <string name="help_show_harmonics">Zeichnet gestrichelte Markierungen bei 2×–8× der untersuchten Frequenz (Spektrum antippen, um sie zu setzen). Nützlich zur Identifizierung von harmonischer Verzerrung, Übersteuerung und Brumm-Familien.</string>
     <string name="help_show_loudness">Zeigt in der Fußzeile Lautheit und True Peak an, gemessen am ungefilterten Eingang vor dem Analysefilter. LUFS folgt ITU-R BS.1770-4 (K-Bewertung und Gating); RMS ist ein unbewertetes dBFS; True Peak verwendet 4-fache Überabtastung. Bei einem Mono-1-kHz-Sinus lesen LUFS und RMS denselben Wert.</string>
@@ -248,7 +248,7 @@
     <string name="diagram_auto">Auto</string>
     <string name="diagram_short">Kurz</string>
     <string name="diagram_long">Lang</string>
-    <string name="help_auto_range">Passt die dB-Skala des Spektrums und die Farben des Wasserfalls an das Signal an, mit Glättung, damit die Anzeige nicht springt. Der Bereich lässt Abstand über dem stärksten Bin und folgt dem beobachteten Grundrauschen. Wenn du bei aktivem automatischem Bereich die dB-Achse zoomst, wird die Automatik pausiert; doppelt auf das Spektrum tippen, um sie wieder zu aktivieren und die Frequenzachse zurückzusetzen. Schalte dies aus, um einen festen Bereich von 0 bis −120 dB zu behalten und manuell zu zoomen.</string>
+    <string name="help_auto_range">Passt den dB-Bereich des Spektrums an das laufende Maximum und Minimum des sichtbaren Frequenzbereichs nach 1 s Aufwärmzeit an. Eine Änderung des Frequenzbereichs setzt die Statistik zurück. Zwei-Finger-Zoom auf der dB-Achse pausiert die automatische Anpassung; Doppeltippen reaktiviert sie und setzt die Frequenzachse zurück. Ausschalten für feste 0 bis −120 dB.</string>
     <string name="pref_extended_stats">Erweiterte Statistik exportieren</string>
     <string name="help_extended_stats">Fügt SPLG-Dateien unter Dateien die Aktion „Erweiterte Statistik“ hinzu. Beim Export wird eine versionierte CSV mit Leq, L10/L50/L90, Scheitelfaktor, PSD-Grundrauschen, robusten Grundrauschwerten, Peak-Konfidenz und Harmonizitätswert geschrieben. Die sekündliche CSV bleibt unverändert; im Hintergrund läuft nichts.</string>
     <string name="action_export_extended_stats">Erweiterte Statistik</string>
@@ -298,4 +298,18 @@
     <string name="pref_segment_retention">Segmente behalten</string>
     <string name="help_segment_recording">Teilt SPLG-Aufnahmen, sobald die Dauer- oder Größenbeschränkung erreicht ist (0 deaktiviert eine Beschränkung). Die ältesten abgeschlossenen Segmente werden automatisch gelöscht, das aktive Segment nie. 0 Segmente behalten behält alle. Die ausgelöste Aufnahme ignoriert die Segmentierung.</string>
     <string name="error_trigger_requires_capture">Trigger-Aufnahme erfordert „Aufnahme speichern“</string>
+    <string name="pref_max_hold_decay">Max-Hold-Kurve abklingen lassen</string>
+    <string name="pref_max_hold_decay_rate">Abklingrate (dB/s)</string>
+    <string name="pref_snap_to_peak">Frequenzauswahl an Peaks einrasten (beta)</string>
+    <string name="pref_waterfall_guides">Peak-/Harmonische-Führungslinien im Wasserfall</string>
+    <string name="help_waterfall_guides">Zeigt im Wasserfall optionale gestrichelte Führungslinien für erkannte Peaks und Harmonische der untersuchten Frequenz. Beim Berühren oder Ziehen im Wasserfall werden sie ausgeblendet und nur der einzelne Frequenzcursor erscheint; beim Loslassen sind sie wieder sichtbar.</string>
+    <string name="footer_top_peaks">Stärkste Signale (rel. dB): %1$s</string>
+    <string name="footer_top_peak_item">%1$s (%2$s dB)</string>
+    <string name="footer_top_peaks_none">Stärkste Signale (rel. dB): —</string>
+    <string name="action_zoom_selection">Ausgewählten Bereich zoomen</string>
+    <string name="action_cancel_range_selection">Bereichsauswahl abbrechen</string>
+    <string name="hint_select_range">Ziehen Sie über das Spektrum, um einen Frequenzbereich auszuwählen, und tippen Sie dann erneut auf die Schaltfläche zum Zoomen</string>
+    <string name="action_preview">Vorschau</string>
+    <string name="csv_preview_truncated">Zeige die ersten %1$d Zeilen.</string>
+    <string name="csv_preview_error">Diese CSV-Datei konnte nicht gelesen werden.</string>
 </resources>

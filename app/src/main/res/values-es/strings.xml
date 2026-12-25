@@ -161,7 +161,7 @@
     <string name="help_subtract_dc">Resta la media de cada trama antes del ventaneo, suprimiendo el bin de CC y la deriva de muy baja frecuencia. Déjalo activado para audio; desactívalo solo cuando el propio desplazamiento de CC sea la señal a medir.</string>
     <string name="help_filter">Filtro solo de análisis aplicado antes del espectro y las lecturas de nivel; el PCM grabado y las mediciones de sonoridad y pico real no se filtran. Desactivado para uso general. Los preajustes de red eliminan la fundamental y sus armónicos con notch, mientras que la banda de voz y el paso bajo reducen la energía fuera de banda para picos más limpios.</string>
     <string name="help_log_scale">La frecuencia logarítmica da el mismo ancho por octava, ideal para audio y música. La lineal muestra igual Hz por píxel, útil para trabajo en baja frecuencia o para comprobar tonos equiespaciados.</string>
-    <string name="help_max_hold">Conserva el nivel más alto visto en cada columna de la pantalla. Encuentra tonos y espurios intermitentes, pero aumenta estadísticamente con el tiempo (unos 7 dB tras 100 tramas de ruido). Toca dos veces el espectro para restablecerlo.</string>
+    <string name="help_max_hold">Mantiene el nivel más alto visto en cada columna de visualización. Ayuda a encontrar tonos y espurios intermitentes, pero la estadística de ruido sube con el tiempo (unos 7 dB tras 100 tramas). Con el desvanecimiento activado, la traza mantenida cae a la tasa seleccionada en dB/s. Toca dos veces el espectro para restablecerla.</string>
     <string name="help_show_peaks">Marca los máximos locales más fuertes con frecuencias refinadas por parábola. El refinamiento es preciso para picos limpios con ventanas tipo Hann; Flat-top es mejor para medir amplitud.</string>
     <string name="help_show_harmonics">Dibuja marcadores discontinuos en 2×–8× de la frecuencia inspeccionada (toca el espectro para fijarla). Útil para identificar distorsión armónica, recorte y familias de zumbido.</string>
     <string name="help_show_loudness">Muestra en el pie la sonoridad y el pico real, medidos en la entrada sin filtrar antes del filtro de análisis. LUFS sigue ITU-R BS.1770-4 (ponderación K y compuerta); RMS es dBFS sin ponderación; el pico real usa sobremuestreo de 4×. Para una senoide mono de 1 kHz, LUFS y RMS dan la misma lectura.</string>
@@ -248,7 +248,7 @@
     <string name="diagram_auto">Automático</string>
     <string name="diagram_short">Corto</string>
     <string name="diagram_long">Largo</string>
-    <string name="help_auto_range">Ajusta la escala de dB del espectro y los colores de la cascada a la señal, con suavizado para que la visualización no salte. El rango deja margen sobre el bin más fuerte y sigue el ruido de fondo observado. Al pellizcar el eje de dB con el rango automático activado se pausa el ajuste; toca dos veces el espectro para reactivarlo y restablecer el eje de frecuencia. Desactívalo para mantener un rango fijo de 0 a −120 dB y hacer zoom manualmente.</string>
+    <string name="help_auto_range">Ajusta la escala de dB del espectro al máximo y mínimo acumulados del rango de frecuencias visible tras 1 s de calentamiento. Cambiar el rango de frecuencias reinicia las estadísticas. Pellizcar el eje de dB suspende el ajuste automático; toca dos veces el espectro para reactivarlo y restablecer el eje de frecuencias. Desactívalo para un rango fijo de 0 a −120 dB.</string>
     <string name="pref_extended_stats">Exportar estadísticas extendidas</string>
     <string name="help_extended_stats">Añade una acción «Estadísticas extendidas» para archivos SPLG en Archivos. Al exportar se escribe un CSV versionado con Leq, L10/L50/L90, factor de cresta, piso de ruido PSD, estadísticas robustas de ruido, confianza del pico y puntuación de harmonicidad. El CSV por segundo no cambia; no se ejecuta nada en segundo plano.</string>
     <string name="action_export_extended_stats">Estadísticas</string>
@@ -298,4 +298,18 @@
     <string name="pref_segment_retention">Segmentos a conservar</string>
     <string name="help_segment_recording">Divide las grabaciones SPLG al alcanzar el límite de duración o tamaño (0 desactiva un límite). Los segmentos completados más antiguos se eliminan automáticamente; el segmento activo nunca se elimina. Establece 0 en segmentos a conservar para mantener todos. La grabación por disparo ignora la segmentación.</string>
     <string name="error_trigger_requires_capture">La grabación por disparo requiere Guardar captura</string>
+    <string name="pref_max_hold_decay">Desvanecer la traza de máximo mantenimiento</string>
+    <string name="pref_max_hold_decay_rate">Tasa de caída (dB/s)</string>
+    <string name="pref_snap_to_peak">Ajustar la selección de frecuencia a los picos (beta)</string>
+    <string name="pref_waterfall_guides">Guías de picos/armónicos en el espectrograma</string>
+    <string name="help_waterfall_guides">Activa guías discontinuas opcionales en el espectrograma para los picos detectados y los armónicos de la frecuencia inspeccionada. Al tocar o arrastrar en el espectrograma, las guías se ocultan y solo se muestra el cursor de frecuencia; al soltar vuelven a aparecer.</string>
+    <string name="footer_top_peaks">Señales principales (dB rel.): %1$s</string>
+    <string name="footer_top_peak_item">%1$s (%2$s dB)</string>
+    <string name="footer_top_peaks_none">Señales principales (dB rel.): —</string>
+    <string name="action_zoom_selection">Ampliar el rango seleccionado</string>
+    <string name="action_cancel_range_selection">Cancelar selección de rango</string>
+    <string name="hint_select_range">Arrastra por el espectro para seleccionar un rango de frecuencias y luego toca el botón de nuevo para ampliar</string>
+    <string name="action_preview">Vista previa</string>
+    <string name="csv_preview_truncated">Mostrando las primeras %1$d líneas.</string>
+    <string name="csv_preview_error">No se pudo leer este archivo CSV.</string>
 </resources>

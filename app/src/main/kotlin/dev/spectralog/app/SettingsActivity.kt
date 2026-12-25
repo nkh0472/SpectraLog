@@ -52,6 +52,13 @@ class SettingsActivity : Activity() {
     private var benchmarkThread: Thread? = null
     private var benchmarkDialog: AlertDialog? = null
     private var micCorrectionStatus: TextView? = null
+    private var activeSection: SettingsSection? = null
+    private var activeSectionParent: LinearLayout? = null
+    private var activeSectionStart = 0
+    private class SettingsSection(val header: TextView, val title: String) {
+        val children = mutableListOf<View>()
+        var expanded = true
+    }
     private val helpMap: Map<Int, Int> = mapOf(
         R.string.pref_source to R.string.help_source,
         R.string.pref_sample_rate to R.string.help_sample_rate,
@@ -68,6 +75,10 @@ class SettingsActivity : Activity() {
         R.string.pref_log_scale to R.string.help_log_scale,
         R.string.pref_auto_range to R.string.help_auto_range,
         R.string.pref_max_hold to R.string.help_max_hold,
+        R.string.pref_max_hold_decay to R.string.help_max_hold,
+        R.string.pref_max_hold_decay_rate to R.string.help_max_hold,
+        R.string.pref_snap_to_peak to R.string.help_show_peaks,
+        R.string.pref_waterfall_guides to R.string.help_waterfall_guides,
         R.string.pref_smooth_curve to R.string.help_smooth_curve,
         R.string.pref_show_peaks to R.string.help_show_peaks,
         R.string.pref_show_harmonics to R.string.help_show_harmonics,
@@ -228,13 +239,21 @@ class SettingsActivity : Activity() {
             filters.map { UiLabels.filter(this, it) },
             filters.indexOf(cfg.filter).coerceAtLeast(0),
         ) { index -> update { it.copy(filter = filters[index]) } }
+        var averageTauView: TextView? = null
         val averagingModes = SpectrumAveraging.entries
         spinner(
             list,
             R.string.pref_spectrum_averaging,
             averagingModes.map { UiLabels.spectrumAveraging(this, it) },
             averagingModes.indexOf(cfg.spectrumAveraging).coerceAtLeast(0),
-        ) { index -> update { it.copy(spectrumAveraging = averagingModes[index]) } }
+        ) { index ->
+            update { it.copy(spectrumAveraging = averagingModes[index]) }
+            averageTauView?.let { view ->
+                val enabled = averagingModes[index] == SpectrumAveraging.EXPONENTIAL
+                view.isEnabled = enabled
+                view.alpha = if (enabled) 1f else 0.4f
+            }
+        }
         val averageFrames = listOf(2, 4, 8, 16, 32)
         spinner(
             list,
@@ -243,12 +262,16 @@ class SettingsActivity : Activity() {
             averageFrames.indexOf(cfg.spectrumAverageFrames).coerceAtLeast(0),
         ) { index -> update { it.copy(spectrumAverageFrames = averageFrames[index]) } }
         val averageTaus = listOf(50, 100, 250, 500, 1000, 2000, 5000, 10000)
-        spinner(
+        val averageTauSpinner = spinner(
             list,
             R.string.pref_average_tau,
             averageTaus.map { "$it ms" },
             averageTaus.indexOf(cfg.spectrumAverageTauMs).coerceAtLeast(0),
         ) { index -> update { it.copy(spectrumAverageTauMs = averageTaus[index]) } }
+        averageTauView = averageTauSpinner
+        val tauEnabled = cfg.spectrumAveraging == SpectrumAveraging.EXPONENTIAL
+        averageTauSpinner.isEnabled = tauEnabled
+        averageTauSpinner.alpha = if (tauEnabled) 1f else 0.4f
 
         section(list, R.string.section_display)
         toggle(list, R.string.pref_log_scale, cfg.logScale) { v -> update { it.copy(logScale = v) } }
@@ -256,6 +279,16 @@ class SettingsActivity : Activity() {
             update { it.copy(autoRange = v) }
         }
         toggle(list, R.string.pref_max_hold, cfg.maxHold) { v -> update { it.copy(maxHold = v) } }
+        toggle(list, R.string.pref_max_hold_decay, cfg.maxHoldDecay) { v ->
+            update { it.copy(maxHoldDecay = v) }
+        }
+        numberInput(
+            list,
+            R.string.pref_max_hold_decay_rate,
+            cfg.maxHoldDecayDbPerSec,
+            0.1f,
+            120f,
+        ) { v -> update { it.copy(maxHoldDecayDbPerSec = v) } }
         toggle(list, R.string.pref_smooth_curve, cfg.smoothCurve) { v ->
             update { it.copy(smoothCurve = v) }
         }
@@ -313,6 +346,9 @@ class SettingsActivity : Activity() {
             peakCounts.map { it.toString() },
             peakCounts.indexOf(cfg.maxPeaks).coerceAtLeast(0),
         ) { index -> update { it.copy(maxPeaks = peakCounts[index]) } }
+        toggle(list, R.string.pref_snap_to_peak, cfg.snapToPeak) { v ->
+            update { it.copy(snapToPeak = v) }
+        }
         toggle(list, R.string.pref_show_scope, cfg.showScope) { v -> update { it.copy(showScope = v) } }
         toggle(list, R.string.pref_show_tuner, cfg.showTuner) { v -> update { it.copy(showTuner = v) } }
         val fractions = listOf(0.3f, 0.4f, 0.45f, 0.5f, 0.6f)
@@ -328,6 +364,9 @@ class SettingsActivity : Activity() {
             R.string.pref_waterfall_subtract_background,
             cfg.waterfallSubtractBackground,
         ) { v -> update { it.copy(waterfallSubtractBackground = v) } }
+        toggle(list, R.string.pref_waterfall_guides, cfg.showWaterfallGuides) { v ->
+            update { it.copy(showWaterfallGuides = v) }
+        }
         val colormaps = Colormap.all.toList()
         spinner(
             list,
@@ -470,6 +509,7 @@ class SettingsActivity : Activity() {
             )
         })
 
+        finishSection()
         setContentView(root)
         UiTheme.applySystemBars(this, root)
         loading = false
@@ -663,13 +703,41 @@ class SettingsActivity : Activity() {
     }
 
     private fun section(parent: LinearLayout, titleRes: Int) {
-        parent.addView(TextView(this).apply {
-            text = getString(titleRes)
+        finishSection()
+        val title = getString(titleRes)
+        val header = TextView(this).apply {
+            text = "▾ $title"
             setTextColor(color(R.color.accent))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setPadding(0, dp(18), 0, dp(6))
-        })
+            isClickable = true
+            isFocusable = true
+        }
+        val section = SettingsSection(header, title)
+        header.setOnClickListener { toggleSection(section) }
+        parent.addView(header)
+        activeSection = section
+        activeSectionParent = parent
+        activeSectionStart = parent.childCount
+    }
+
+    private fun finishSection() {
+        val section = activeSection ?: return
+        val parent = activeSectionParent ?: return
+        for (index in activeSectionStart until parent.childCount) {
+            section.children.add(parent.getChildAt(index))
+        }
+        activeSection = null
+        activeSectionParent = null
+    }
+
+    private fun toggleSection(section: SettingsSection) {
+        section.expanded = !section.expanded
+        section.header.text = "${if (section.expanded) "▾" else "▸"} ${section.title}"
+        for (child in section.children) {
+            child.visibility = if (section.expanded) View.VISIBLE else View.GONE
+        }
     }
 
     private fun rowLabel(parent: LinearLayout, labelRes: Int) {
