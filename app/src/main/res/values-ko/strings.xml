@@ -123,6 +123,7 @@
     <string name="filter_mains_60">전원 험 필터 (60 Hz + 고조파)</string>
 
     <string name="waterfall_time_current">기록 %1$s</string>
+    <string name="waterfall_history_cleared">워터폴 기록을 지웠습니다: 주파수 범위가 바뀌었습니다</string>
     <string name="time_seconds">%1$d초</string>
     <string name="time_minutes">%1$.1f분</string>
     <string name="time_hours">%1$.1f시간</string>

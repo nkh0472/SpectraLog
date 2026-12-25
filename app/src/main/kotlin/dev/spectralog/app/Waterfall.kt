@@ -18,6 +18,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -30,7 +31,11 @@ interface WaterfallSink {
 
     /** Analysis hop length; the finest time bucket in the history pyramid. */
     var intervalMs: Int
-    fun setDisplayMap(map: DisplayMap)
+    /**
+     * Updates the display mapping. Returns true when obsolete history rows
+     * were discarded because the horizontal frequency mapping changed.
+     */
+    fun setDisplayMap(map: DisplayMap): Boolean
     fun setBackgroundSubtraction(enabled: Boolean)
     fun pushFrame(frame: SpectrumFrame)
     fun clear()
@@ -44,6 +49,7 @@ private const val REFERENCE_TOP_DB = 0f
 private const val REFERENCE_BOTTOM_DB = -160f
 private const val DIFF_TOP_DB = 30f
 private const val DIFF_BOTTOM_DB = -30f
+private const val WATERFALL_FREQUENCY_EPSILON_HZ = 0.01f
 
 /**
  * History bytes store a fixed 0..-160 dB reference scale so changing the
@@ -72,6 +78,30 @@ internal fun waterfallDifferenceStoredByte(diffDb: Float): Byte {
 internal data class WaterfallSnapshot(val shownRows: Int, val visibleRows: Int)
 
 /**
+ * True when [next] changes the horizontal frequency mapping that decides which
+ * frequency each waterfall column represents. Vertical dB limits and palette
+ * choices never affect the stored rows.
+ */
+internal fun waterfallFrequencyMappingChanged(previous: DisplayMap, next: DisplayMap): Boolean =
+    previous.logScale != next.logScale ||
+        abs(previous.minHz - next.minHz) > WATERFALL_FREQUENCY_EPSILON_HZ ||
+        abs(previous.maxHz - next.maxHz) > WATERFALL_FREQUENCY_EPSILON_HZ
+
+/**
+ * Coalesces the "history cleared" notice while a continuous pinch or pan emits
+ * many horizontal mapping updates: at most one notice per [minIntervalMs].
+ */
+internal class WaterfallHistoryNoticeGate(private val minIntervalMs: Long = 2000L) {
+    private var lastShownMs = -1L
+
+    fun shouldShow(nowMs: Long): Boolean {
+        if (lastShownMs >= 0L && nowMs - lastShownMs < minIntervalMs) return false
+        lastShownMs = nowMs
+        return true
+    }
+}
+
+/**
  * Bounded time pyramid for the waterfall. Every level is a ring of 512 rows;
  * level L aggregates frames into buckets of `intervalMs << L` milliseconds by
  * taking the per-column maximum. Rendering a different history duration only
@@ -96,6 +126,7 @@ internal class WaterfallHistory {
     private val observedLevels = FloatArray(WF_WIDTH)
     private var backgroundCache: FloatArray? = null
     private var backgroundObservations = 0
+    private var backgroundResetPending = false
 
     private fun buildLevels(baseMs: Int): Array<Level> =
         Array(LEVELS) { index -> Level(baseMs.toLong() shl index) }
@@ -108,18 +139,37 @@ internal class WaterfallHistory {
         levels = buildLevels(clean)
     }
 
+    /**
+     * Updates the mapping. Stored rows encode columns under the old horizontal
+     * frequency mapping, so they cannot be reinterpreted under a new one; those
+     * rows are dropped in O(levels) without zeroing the row storage. The
+     * background estimator is reset lazily on the next frame so a continuous
+     * gesture emitting many map updates per frame only clears it once.
+     *
+     * @return true when rows were actually discarded (there was history to
+     *   invalidate), false for dB-only updates or an already-empty history.
+     */
     @Synchronized
-    fun setDisplayMap(map: DisplayMap) {
+    fun setDisplayMap(map: DisplayMap): Boolean {
         val next = map.copy(topDb = REFERENCE_TOP_DB, bottomDb = REFERENCE_BOTTOM_DB)
-        if (next.logScale != referenceMap.logScale ||
-            next.minHz != referenceMap.minHz ||
-            next.maxHz != referenceMap.maxHz
-        ) {
-            backgroundEstimator.reset()
+        if (waterfallFrequencyMappingChanged(referenceMap, next)) {
+            var invalidated = false
+            for (level in levels) {
+                if (level.filled > 0) invalidated = true
+                level.head = 0
+                level.filled = 0
+                level.currentIdx = -1L
+            }
+            // Rows stay in the ring buffers but filled = 0 hides them; the next
+            // push overwrites the head row before any snapshot can read it.
+            backgroundResetPending = true
             backgroundCache = null
             backgroundObservations = 0
+            referenceMap = next
+            return invalidated
         }
         referenceMap = next
+        return false
     }
 
     @Synchronized
@@ -133,12 +183,17 @@ internal class WaterfallHistory {
         backgroundEstimator.reset()
         backgroundCache = null
         backgroundObservations = 0
+        backgroundResetPending = false
     }
 
     @Synchronized
     fun push(frame: SpectrumFrame) {
         val map = referenceMap
         if (frame.sampleRate / 2f < map.minHz) return
+        if (backgroundResetPending) {
+            backgroundEstimator.reset()
+            backgroundResetPending = false
+        }
         val row = ByteArray(WF_WIDTH)
         for (i in 0 until WF_WIDTH) {
             val rawDb = map.dbForColumn(frame, i, WF_WIDTH)
@@ -288,12 +343,13 @@ class WaterfallCanvasView @JvmOverloads constructor(
         contentDescription = context.getString(R.string.waterfall_label)
     }
 
-    override fun setDisplayMap(map: DisplayMap) {
-        history.setDisplayMap(map)
+    override fun setDisplayMap(map: DisplayMap): Boolean {
+        val invalidated = history.setDisplayMap(map)
         colorTopDb = map.topDb
         colorBottomDb = map.bottomDb
         paletteDirty = true
         invalidate()
+        return invalidated
     }
 
     override fun setBackgroundSubtraction(enabled: Boolean) {
@@ -390,10 +446,11 @@ class WaterfallGlView @JvmOverloads constructor(
             requestRender()
         }
 
-    override fun setDisplayMap(map: DisplayMap) {
-        history.setDisplayMap(map)
+    override fun setDisplayMap(map: DisplayMap): Boolean {
+        val invalidated = history.setDisplayMap(map)
         renderer.setLevelRange(map.topDb, map.bottomDb)
         requestRender()
+        return invalidated
     }
 
     override fun setBackgroundSubtraction(enabled: Boolean) {

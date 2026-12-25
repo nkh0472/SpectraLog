@@ -108,13 +108,18 @@ class SpectralBackground(
      */
     fun backgroundDb(): FloatArray? = if (hasBackground) cache.copyOf() else null
 
-    /** Clears all samples, the cached background and the update cadence. */
+    /**
+     * Clears all samples, the cached background and the update cadence.
+     *
+     * Only the valid-sample counters are reset: the ring and scratch buffers
+     * are overwritten before those counters ever allow them to be read again,
+     * so stale values cannot leak into a later recomputation. This keeps a
+     * reset O(columns) instead of clearing the whole sample history.
+     */
     fun reset() {
-        ring.fill(0f)
         nextSlot.fill(0)
         sampleCount.fill(0)
         cache.fill(Float.NaN)
-        scratch.fill(0f)
         observesSinceUpdate = 0
         hasBackground = false
     }

@@ -123,6 +123,7 @@
     <string name="filter_mains_60">Filtro de zumbido de red (60 Hz + armónicos)</string>
 
     <string name="waterfall_time_current">Historial %1$s</string>
+    <string name="waterfall_history_cleared">Historial del waterfall borrado: el rango de frecuencias cambió</string>
     <string name="time_seconds">%1$d s</string>
     <string name="time_minutes">%1$.1f min</string>
     <string name="time_hours">%1$.1f h</string>

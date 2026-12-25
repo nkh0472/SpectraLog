@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private var config = AnalysisConfig()
     private var appliedConfig: AnalysisConfig? = null
     private var viewMap = DisplayMap()
+    private val waterfallHistoryNoticeGate = WaterfallHistoryNoticeGate()
     private var inspectFrequency = 1000f
     private var inspectDb = Float.NaN
     private var lastLevel: LevelSnapshot? = null
@@ -607,7 +608,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             viewMap = newMap
             if (dbChanged) spectrumAutoRangeSuspended = true
             if (xChanged) autoDbRange.resetStats()
-            waterfall.setDisplayMap(newMap)
+            applyWaterfallMap(newMap)
         }
         spectrum.onViewReset = {
             autoDbRange.reset(SystemClock.elapsedRealtime())
@@ -645,6 +646,20 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         }
         updateWaterfallGuides()
         updateZoomSelectionButton()
+    }
+
+    /**
+     * Applies [map] to the waterfall and keeps the frequency cursor overlay on
+     * the same axis. When obsolete rows are discarded because the horizontal
+     * mapping changed, show a single coalesced explanation even while a
+     * continuous gesture emits many map updates.
+     */
+    private fun applyWaterfallMap(map: DisplayMap) {
+        val invalidated = waterfall.setDisplayMap(map)
+        waterfallOverlay.displayMap = map
+        if (invalidated && waterfallHistoryNoticeGate.shouldShow(SystemClock.elapsedRealtime())) {
+            Toast.makeText(this, R.string.waterfall_history_cleared, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun baselineMatchesConfig(): Boolean =
@@ -1440,8 +1455,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         )
         viewMap = updated
         spectrum.updateMap(updated)
-        waterfall.setDisplayMap(updated)
-        waterfallOverlay.displayMap = updated
+        applyWaterfallMap(updated)
         applyWeights(config.waterfallFraction)
         updateWaterfallTimeLabel()
         rootKeepScreenOn(config.keepScreenOn)
@@ -1668,11 +1682,11 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             spectrumAutoRangeSuspended = false
             viewMap = viewMap.copy(maxHz = limit)
             spectrum.updateMap(viewMap)
-            waterfall.setDisplayMap(viewMap)
+            applyWaterfallMap(viewMap)
         } else if (viewMap.maxHz > limit) {
             viewMap = viewMap.copy(maxHz = limit)
             spectrum.updateMap(viewMap)
-            waterfall.setDisplayMap(viewMap)
+            applyWaterfallMap(viewMap)
         }
         if (config.autoRange && !spectrumAutoRangeSuspended) {
             val range = autoDbRange.update(
@@ -1684,7 +1698,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             if (viewMap.topDb != range.topDb || viewMap.bottomDb != range.bottomDb) {
                 viewMap = viewMap.copy(topDb = range.topDb, bottomDb = range.bottomDb)
                 spectrum.updateMap(viewMap)
-                waterfall.setDisplayMap(viewMap)
+                applyWaterfallMap(viewMap)
             }
         }
         lastLevel = level

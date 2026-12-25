@@ -123,6 +123,7 @@
     <string name="filter_mains_60">Фильтр сетевого фона (60 Гц + гармоники)</string>
 
     <string name="waterfall_time_current">История %1$s</string>
+    <string name="waterfall_history_cleared">История водопада очищена: изменился диапазон частот</string>
     <string name="time_seconds">%1$d с</string>
     <string name="time_minutes">%1$.1f мин</string>
     <string name="time_hours">%1$.1f ч</string>

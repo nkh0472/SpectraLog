@@ -239,6 +239,7 @@
     <string name="filter_mains_60">Mains hum filter (60 Hz + harmonics)</string>
 
     <string name="waterfall_time_current">History %1$s</string>
+    <string name="waterfall_history_cleared">Waterfall history cleared: the frequency range changed</string>
     <string name="time_seconds">%1$d s</string>
     <string name="time_minutes">%1$.1f min</string>
     <string name="time_hours">%1$.1f h</string>

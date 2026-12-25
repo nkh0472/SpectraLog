@@ -123,6 +123,7 @@
     <string name="filter_mains_60">Netzbrummfilter (60 Hz + Oberwellen)</string>
 
     <string name="waterfall_time_current">Verlauf %1$s</string>
+    <string name="waterfall_history_cleared">Wasserfallverlauf gelöscht: Der Frequenzbereich wurde geändert</string>
     <string name="time_seconds">%1$d s</string>
     <string name="time_minutes">%1$.1f min</string>
     <string name="time_hours">%1$.1f h</string>
