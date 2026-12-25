@@ -60,7 +60,7 @@ object AnalysisSession {
     enum class State { IDLE, CAPTURING, REPLAYING, ERROR }
 
     interface Listener {
-        fun onFrame(frame: SpectrumFrame, level: LevelSnapshot)
+        fun onFrame(frame: SpectrumFrame, level: LevelSnapshot, sequence: Long)
         /** Latest time-domain samples (only sent while a scope wants them). */
         fun onWaveform(samples: FloatArray) {}
         /** Latest loudness, RMS and true-peak readings (unfiltered input). */
@@ -129,6 +129,7 @@ object AnalysisSession {
         val level: LevelSnapshot,
         val waveform: FloatArray?,
         val loudness: LoudnessSnapshot?,
+        val sequence: Long,
     )
 
     private data class PendingPerformance(
@@ -152,6 +153,11 @@ object AnalysisSession {
     private val pendingLevel = AtomicReference<PendingLevel?>(null)
     private val drainScheduled = AtomicBoolean(false)
     private val sessionGeneration = AtomicLong(0)
+
+    /** Monotonic identifier of the current or last worker session; changes on start and stop. */
+    val sessionId: Long
+        get() = sessionGeneration.get()
+
     private var deliveredSincePerf = 0
     private var perfBaselineMs = 0L
 
@@ -169,6 +175,14 @@ object AnalysisSession {
 
     @Volatile
     private var micCorrection: MicCorrectionCurve? = null
+
+    @Volatile
+    private var liveCheck: LiveDisplayCheck? = null
+
+    /** Optional live-display check fed by the capture worker and the UI. */
+    fun setLiveCheck(check: LiveDisplayCheck?) {
+        liveCheck = check
+    }
 
     fun setWaveformEnabled(enabled: Boolean) {
         waveformEnabled = enabled
@@ -367,8 +381,9 @@ object AnalysisSession {
         level: LevelSnapshot,
         waveform: FloatArray? = null,
         loudness: LoudnessSnapshot? = null,
+        sequence: Long = 0L,
     ) {
-        pending.set(PendingFrame(frame, level, waveform, loudness))
+        pending.set(PendingFrame(frame, level, waveform, loudness, sequence))
         scheduleDrain()
     }
 
@@ -398,7 +413,7 @@ object AnalysisSession {
             val level = pendingLevel.getAndSet(null)
             val l = listener
             if (p != null && l != null) {
-                l.onFrame(p.frame, p.level)
+                l.onFrame(p.frame, p.level, p.sequence)
                 p.waveform?.let { l.onWaveform(it) }
                 p.loudness?.let { l.onLoudness(it) }
                 deliveredSincePerf++
@@ -499,6 +514,8 @@ object AnalysisSession {
         var bandAnalyzer: BandSpectrumAnalyzer? = null
         val periodNs = hop.toLong() * 1_000_000_000L / rate
         var nextSignalNs = SystemClock.elapsedRealtimeNanos()
+        // Session-local live sequence for frames published by this worker.
+        var liveSequence = 0L
         var perfEwmaNs = 0.0
         var perfWindowStartNs = 0L
         val pcmReader = PcmHopReader(
@@ -613,6 +630,9 @@ object AnalysisSession {
             }
 
             while (!cancel.get() && !Thread.currentThread().isInterrupted) {
+                val check = liveCheck
+                val acquireStartNs = if (check != null) SystemClock.elapsedRealtimeNanos() else 0L
+                var produced = false
                 if (generator != null) {
                     // The test signal must be generated at the configured sample
                     // rate, otherwise capture files fill disks and timestamps lie.
@@ -640,6 +660,7 @@ object AnalysisSession {
                     for (i in 0 until hop) floatBuf[i] = shortBuf[i] / 32768f
                 }
                 val workStartNs = SystemClock.elapsedRealtimeNanos()
+                var writeNs = 0L
                 // Pitch sees the raw, unfiltered input before filter.process
                 // overwrites floatBuf; the audio/capture path is unchanged.
                 if (tunerEnabled) {
@@ -661,6 +682,11 @@ object AnalysisSession {
                 loudness?.add(floatBuf)
                 filter.process(floatBuf)
                 if (waveformEnabled) appendWaveform(waveformRing, floatBuf, hop)
+                val writeStartNs = if (check != null && recording) {
+                    SystemClock.elapsedRealtimeNanos()
+                } else {
+                    0L
+                }
                 if (triggeredMode) {
                     when (val chunk = triggerGate!!.process(shortBuf)) {
                         is TriggeredChunk.Begin -> {
@@ -688,12 +714,20 @@ object AnalysisSession {
                 } else {
                     segments?.writePcm16(shortBuf)
                 }
+                if (check != null && recording) {
+                    writeNs += SystemClock.elapsedRealtimeNanos() - writeStartNs
+                }
                 level.addNormalized(floatBuf)
                 ringSamples += hop
                 ring.shiftAppend(floatBuf, hop)
                 if (recordOnly) {
                     // One spectrum per second keeps the CSV statistics honest while
                     // skipping the per-hop FFT, waterfall, scope and UI redraws.
+                    val afterHopStartNs = if (check != null && recording) {
+                        SystemClock.elapsedRealtimeNanos()
+                    } else {
+                        0L
+                    }
                     segments?.let { segmentWriter ->
                         val now = SystemClock.elapsedRealtime()
                         segmentWriter.afterHop(floatBuf, now) {
@@ -706,6 +740,17 @@ object AnalysisSession {
                             }
                         }
                     }
+                    if (check != null && recording) {
+                        writeNs += SystemClock.elapsedRealtimeNanos() - afterHopStartNs
+                    }
+                    val recordOnlyEndNs = SystemClock.elapsedRealtimeNanos()
+                    check?.onWorkerHop(
+                        nowNs = recordOnlyEndNs,
+                        acquireNs = workStartNs - acquireStartNs,
+                        processNs = recordOnlyEndNs - workStartNs,
+                        writeNs = writeNs,
+                        produced = false,
+                    )
                     continue
                 }
                 val now = SystemClock.elapsedRealtime()
@@ -722,12 +767,37 @@ object AnalysisSession {
                     val loudnessSnap = loudness?.snapshot()?.let { snap ->
                         snap.copy(weighting = weighting?.snapshot())
                     }
-                    publish(averaged, levelSnap, waveform, loudnessSnap)
+                    val sequence = ++liveSequence
+                    publish(averaged, levelSnap, waveform, loudnessSnap, sequence)
+                    produced = true
+                    val afterHopStartNs = if (check != null && recording) {
+                        SystemClock.elapsedRealtimeNanos()
+                    } else {
+                        0L
+                    }
                     segments?.afterHop(floatBuf, now) { averaged }
+                    if (check != null && recording) {
+                        writeNs += SystemClock.elapsedRealtimeNanos() - afterHopStartNs
+                    }
                 } else {
+                    val afterHopStartNs = if (check != null && recording) {
+                        SystemClock.elapsedRealtimeNanos()
+                    } else {
+                        0L
+                    }
                     segments?.afterHop(floatBuf, now) { null }
+                    if (check != null && recording) {
+                        writeNs += SystemClock.elapsedRealtimeNanos() - afterHopStartNs
+                    }
                 }
                 val workEndNs = SystemClock.elapsedRealtimeNanos()
+                check?.onWorkerHop(
+                    nowNs = workEndNs,
+                    acquireNs = workStartNs - acquireStartNs,
+                    processNs = workEndNs - workStartNs,
+                    writeNs = writeNs,
+                    produced = produced,
+                )
                 val workNs = (workEndNs - workStartNs).toDouble()
                 perfEwmaNs = if (perfEwmaNs == 0.0) workNs else perfEwmaNs * 0.8 + workNs * 0.2
                 if (perfWindowStartNs == 0L) perfWindowStartNs = workEndNs

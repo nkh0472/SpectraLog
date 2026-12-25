@@ -56,6 +56,8 @@ class SpectrumView @JvmOverloads constructor(
     var onInspect: ((Float, Float) -> Unit)? = null
     var onLongPress: (() -> Unit)? = null
     var onRangeSelectionChanged: ((Boolean) -> Unit)? = null
+    /** Called from [onDraw] with the sequence of the spectrum being drawn; null except during a live check. */
+    var onFrameDrawn: ((Long) -> Unit)? = null
 
     /** Currently inspected frequency, clamped to the visible map. */
     val inspectedFrequency: Float get() = inspectFrequency
@@ -64,6 +66,7 @@ class SpectrumView @JvmOverloads constructor(
     val inspectedDb: Float get() = inspectDb
 
     private var frame: SpectrumFrame? = null
+    private var frameSequence = 0L
     private var differenceFrame: SpectrumFrame? = null
     private var maxHold = FloatArray(0)
     private var traceDb = FloatArray(0)
@@ -183,9 +186,10 @@ class SpectrumView @JvmOverloads constructor(
         contentDescription = context.getString(R.string.spectrum_label)
     }
 
-    fun setFrame(newFrame: SpectrumFrame) {
+    fun setFrame(newFrame: SpectrumFrame, sequence: Long = 0L) {
         decayMaxHold(newFrame)
         frame = newFrame
+        frameSequence = sequence
         inspectFrequency = inspectFrequency.coerceIn(map.minHz, map.maxHz)
         inspectDb = newFrame.dbAtFrequency(inspectFrequency)
         if (snapToPeak) rememberPeaks(newFrame)
@@ -340,6 +344,9 @@ class SpectrumView @JvmOverloads constructor(
             drawSelection(canvas, w, h)
             return
         }
+        val drawnSequence = frameSequence
+        val drawnCallback = onFrameDrawn
+        if (drawnCallback != null && drawnSequence > 0L) drawnCallback(drawnSequence)
         val previousHoldMap = holdMap
         if (previousHoldMap == null ||
             previousHoldMap.logScale != map.logScale ||

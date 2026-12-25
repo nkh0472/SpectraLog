@@ -10,10 +10,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.TypedValue
+import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -21,6 +25,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -77,6 +82,9 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var tunerExitButton: Button
     private lateinit var perfWarning: TextView
     private lateinit var perfWarningRow: LinearLayout
+    private lateinit var liveCheckRow: LinearLayout
+    private lateinit var liveCheckButton: Button
+    private lateinit var liveCheckStatus: TextView
     private lateinit var blackoutButton: Button
     private lateinit var blackoutOverlay: View
     private lateinit var rootContainer: FrameLayout
@@ -123,6 +131,21 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private var permissionRequestInFlight = false
     private var resumeMonitorAfterReplay = false
     private var gestureGuideShowing = false
+    private var liveCheck: LiveDisplayCheck? = null
+    private var liveCheckConfig: AnalysisConfig? = null
+    private var liveCheckSessionId = 0L
+    private var liveCheckDisplayRegistered = false
+    private var liveCheckDisplayId = Display.INVALID_DISPLAY
+    private var liveCheckRefreshHz = 0f
+    private val liveCheckHandler = Handler(Looper.getMainLooper())
+    private val liveCheckTick = Runnable { tickLiveCheck() }
+    private val liveCheckDisplayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayChanged(displayId: Int) {
+            checkLiveCheckRefreshRate()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -449,6 +472,57 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             ),
         )
         root.addView(perfWarningRow)
+        liveCheckRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        liveCheckButton = Button(this).apply {
+            text = getString(R.string.live_check_start)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            setOnClickListener { onLiveCheckClicked() }
+        }
+        liveCheckRow.addView(
+            liveCheckButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        liveCheckStatus = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setPadding(dp(8), 0, dp(10), 0)
+            visibility = View.GONE
+        }
+        liveCheckRow.addView(
+            liveCheckStatus,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        root.addView(
+            liveCheckRow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                marginStart = dp(10)
+                marginEnd = dp(10)
+                bottomMargin = dp(8)
+            },
+        )
         blackoutButton = Button(this).apply {
             text = getString(R.string.action_black_screen)
             setTextColor(color(R.color.accent))
@@ -1292,6 +1366,14 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         startButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
         tunerEntryButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
         statusText.visibility = if (visibility.footer) View.VISIBLE else View.GONE
+        liveCheckRow.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
+        if (liveCheck != null) {
+            if (liveCheckConfig != null && liveCheckConfig != config) {
+                invalidateLiveCheck(LiveCheckInvalidation.SETTINGS_CHANGED, notify = false)
+            } else if (!visibility.spectrum || (config.recordOnly && state.isRecording)) {
+                invalidateLiveCheck(LiveCheckInvalidation.DISPLAY_HIDDEN, notify = false)
+            }
+        }
         spectrum.maxHzLimit = limit
         spectrum.maxHoldEnabled = config.maxHold
         spectrum.maxHoldDecay = config.maxHoldDecay
@@ -1365,6 +1447,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     private fun enterBlackout() {
         if (blackoutActive) return
+        invalidateLiveCheck(LiveCheckInvalidation.DISPLAY_HIDDEN, notify = false)
         blackoutActive = true
         blackoutOverlay.visibility = View.VISIBLE
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -1428,6 +1511,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     override fun onPause() {
+        invalidateLiveCheck(LiveCheckInvalidation.BACKGROUNDED, notify = false)
         if (blackoutActive) exitBlackout()
         AnalysisSession.setListener(null)
         lastPerformance = null
@@ -1483,6 +1567,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     override fun onDestroy() {
+        liveCheckHandler.removeCallbacks(liveCheckTick)
+        if (liveCheck != null || liveCheckDisplayRegistered) stopLiveCheck()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             (backCallback as? OnBackInvokedCallback)?.let {
                 onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it)
@@ -1525,6 +1611,12 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             }
             updateTunerPanel()
         }
+        if (liveCheck != null &&
+            (AnalysisSession.sessionId != liveCheckSessionId ||
+                current != AnalysisSession.State.CAPTURING)
+        ) {
+            invalidateLiveCheck(LiveCheckInvalidation.SESSION_CHANGED, notify = true)
+        }
         if (resumeMonitorAfterReplay && current != AnalysisSession.State.REPLAYING) {
             resumeMonitorAfterReplay = false
             if (current == AnalysisSession.State.IDLE &&
@@ -1535,10 +1627,22 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         }
     }
 
-    override fun onFrame(frame: SpectrumFrame, level: LevelSnapshot) {
+    override fun onFrame(frame: SpectrumFrame, level: LevelSnapshot, sequence: Long) {
         // A stopped worker may still have a frame queued on the main queue.
         // Do not let it repopulate the UI after the IDLE transition cleared it.
         if (!AnalysisSession.isActive() || config.tunerMode) return
+        val check = liveCheck
+        if (check != null) {
+            if (AnalysisSession.sessionId != liveCheckSessionId ||
+                AnalysisSession.state != AnalysisSession.State.CAPTURING
+            ) {
+                invalidateLiveCheck(LiveCheckInvalidation.SESSION_CHANGED, notify = true)
+            } else if (sequence > 0L) {
+                val before = check.phase
+                check.onDelivery(sequence)
+                if (check.phase != before) syncLiveCheckState()
+            }
+        }
         val limit = minOf(24000f, frame.sampleRate / 2f)
         if (spectrum.maxHzLimit != limit) spectrum.maxHzLimit = limit
         if (resetRangeOnNextFrame) {
@@ -1569,7 +1673,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         lastLevel = level
         lastFrame = frame
         updateBaselineDifference(frame)
-        spectrum.setFrame(frame)
+        spectrum.setFrame(frame, sequence)
         inspectFrequency = spectrum.inspectedFrequency
         inspectDb = spectrum.inspectedDb
         waterfall.pushFrame(frame)
@@ -1939,6 +2043,338 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     private fun formatDecimal(value: Float): String =
         if (value.isNaN()) "—" else String.format(Locale.getDefault(), "%.1f", value)
+
+    private fun onLiveCheckClicked() {
+        if (liveCheck != null) {
+            invalidateLiveCheck(LiveCheckInvalidation.CANCELLED_BY_USER, notify = false)
+            return
+        }
+        val state = viewModel.uiState.value
+        if (state.sessionState != AnalysisSession.State.CAPTURING) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.live_check_title)
+                .setMessage(R.string.live_check_need_live)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        if (config.tunerMode || blackoutActive) return
+        if (config.recordOnly && state.isRecording) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.live_check_title)
+                .setMessage(R.string.live_check_record_only)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        startLiveCheck(state)
+    }
+
+    private fun startLiveCheck(state: MainUiState) {
+        if (liveCheck != null) return
+        val check = LiveDisplayCheck(clockNs = SystemClock::elapsedRealtimeNanos)
+        val settings = LiveCheckSettings.from(
+            config = config,
+            recording = state.isRecording,
+            spectrumVisible = true,
+        )
+        val display = currentDisplay()
+        liveCheckConfig = config
+        liveCheckSessionId = AnalysisSession.sessionId
+        liveCheckDisplayId = display?.displayId ?: Display.INVALID_DISPLAY
+        liveCheckRefreshHz = displayRefreshRateHz(display)
+        liveCheck = check
+        AnalysisSession.setLiveCheck(check)
+        spectrum.onFrameDrawn = { sequence -> onLiveSpectrumDrawn(sequence) }
+        registerLiveCheckDisplayListener()
+        if (!check.start(settings)) {
+            syncLiveCheckState()
+        } else {
+            updateLiveCheckUi()
+            scheduleLiveCheckTimer(check)
+        }
+    }
+
+    private fun onLiveSpectrumDrawn(sequence: Long) {
+        val check = liveCheck ?: return
+        if (sequence <= 0L) return
+        if (AnalysisSession.sessionId != liveCheckSessionId ||
+            AnalysisSession.state != AnalysisSession.State.CAPTURING ||
+            (config.recordOnly && AnalysisSession.recording)
+        ) {
+            return
+        }
+        check.onDraw(sequence)
+    }
+
+    private fun updateLiveCheckUi() {
+        if (!::liveCheckButton.isInitialized) return
+        val check = liveCheck
+        if (check == null) {
+            liveCheckButton.text = getString(R.string.live_check_start)
+            liveCheckStatus.text = ""
+            liveCheckStatus.visibility = View.GONE
+            return
+        }
+        liveCheckButton.text = getString(R.string.live_check_cancel)
+        liveCheckStatus.text = when (check.phase) {
+            LiveDisplayCheck.Phase.WAITING_FIRST_FRAME -> getString(R.string.live_check_waiting)
+            LiveDisplayCheck.Phase.SETTLING -> getString(R.string.live_check_settling)
+            LiveDisplayCheck.Phase.COLLECTING -> getString(R.string.live_check_collecting)
+            else -> ""
+        }
+        liveCheckStatus.visibility =
+            if (liveCheckStatus.text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun scheduleLiveCheckTimer(check: LiveDisplayCheck) {
+        liveCheckHandler.removeCallbacks(liveCheckTick)
+        val deadline = check.nextDeadlineNs() ?: return
+        val nowNs = SystemClock.elapsedRealtimeNanos()
+        val delayMs = ((deadline - nowNs) / 1_000_000L).coerceAtLeast(0L) + 1L
+        liveCheckHandler.postDelayed(liveCheckTick, delayMs)
+    }
+
+    private fun tickLiveCheck() {
+        if (liveCheck == null) return
+        checkLiveCheckRefreshRate()
+        if (liveCheck == null) return
+        syncLiveCheckState()
+    }
+
+    private fun syncLiveCheckState(notify: Boolean = true) {
+        val check = liveCheck ?: return
+        val nowNs = SystemClock.elapsedRealtimeNanos()
+        check.tick(nowNs)
+        when (check.phase) {
+            LiveDisplayCheck.Phase.WAITING_FIRST_FRAME,
+            LiveDisplayCheck.Phase.SETTLING,
+            LiveDisplayCheck.Phase.COLLECTING,
+            -> {
+                updateLiveCheckUi()
+                scheduleLiveCheckTimer(check)
+            }
+            LiveDisplayCheck.Phase.DONE -> {
+                val outcome = check.outcome()
+                val refreshHz = liveCheckRefreshHz
+                stopLiveCheck()
+                val completed = outcome as? LiveCheckOutcome.Completed
+                if (completed != null) showLiveCheckResult(completed.result, refreshHz)
+            }
+            LiveDisplayCheck.Phase.INVALID -> {
+                val outcome = check.outcome() as? LiveCheckOutcome.Invalidated
+                stopLiveCheck()
+                when (val reason = outcome?.reason) {
+                    LiveCheckInvalidation.NO_FIRST_FRAME -> showLiveCheckIncomplete()
+                    null -> Unit
+                    else -> if (notify) notifyLiveCheckCancelled(reason)
+                }
+            }
+            LiveDisplayCheck.Phase.IDLE -> Unit
+        }
+    }
+
+    private fun stopLiveCheck() {
+        liveCheckHandler.removeCallbacks(liveCheckTick)
+        if (liveCheckDisplayRegistered) {
+            getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(liveCheckDisplayListener)
+            liveCheckDisplayRegistered = false
+        }
+        AnalysisSession.setLiveCheck(null)
+        if (::spectrum.isInitialized) spectrum.onFrameDrawn = null
+        liveCheck = null
+        liveCheckConfig = null
+        liveCheckSessionId = 0L
+        liveCheckDisplayId = Display.INVALID_DISPLAY
+        liveCheckRefreshHz = 0f
+        updateLiveCheckUi()
+    }
+
+    private fun invalidateLiveCheck(reason: LiveCheckInvalidation, notify: Boolean) {
+        val check = liveCheck ?: return
+        check.invalidate(reason)
+        stopLiveCheck()
+        if (notify) notifyLiveCheckCancelled(reason)
+    }
+
+    private fun notifyLiveCheckCancelled(reason: LiveCheckInvalidation) {
+        val message = when (reason) {
+            LiveCheckInvalidation.SESSION_CHANGED -> R.string.live_check_cancelled_session
+            LiveCheckInvalidation.SETTINGS_CHANGED -> R.string.live_check_cancelled_settings
+            LiveCheckInvalidation.REFRESH_RATE_CHANGED -> R.string.live_check_cancelled_refresh
+            LiveCheckInvalidation.DISPLAY_HIDDEN -> R.string.live_check_cancelled_hidden
+            else -> return
+        }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun showLiveCheckIncomplete() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.live_check_incomplete_title)
+            .setMessage(
+                getString(
+                    R.string.live_check_no_frame,
+                    LiveDisplayCheck.FIRST_FRAME_TIMEOUT_SECONDS,
+                ),
+            )
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun showLiveCheckResult(result: LiveCheckResult, refreshHz: Float) {
+        val text = TextView(this).apply {
+            text = formatLiveCheckResult(result, refreshHz)
+            typeface = Typeface.MONOSPACE
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextIsSelectable(true)
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+        }
+        val scroll = ScrollView(this).apply { addView(text) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.live_check_title)
+            .setView(scroll)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun formatLiveCheckResult(result: LiveCheckResult, refreshHz: Float): String {
+        val settings = result.settings
+        val mode = getString(
+            if (settings.recording) {
+                R.string.live_check_mode_recording
+            } else {
+                R.string.live_check_mode_monitor
+            },
+        )
+        val input = if (settings.useTestSignal) {
+            getString(R.string.source_test_signal)
+        } else {
+            AppPrefs.sourceLabel(this, settings.source)
+        }
+        val sb = StringBuilder()
+        sb.append(getString(R.string.live_check_line_session, mode, input)).append('\n')
+        if (refreshHz > 0f) {
+            sb.append(getString(R.string.live_check_line_refresh, refreshHz)).append('\n')
+        }
+        sb.append(
+            getString(
+                R.string.live_check_line_timing,
+                result.effectiveIntervalNs / 1_000_000.0,
+                result.targetUpdatesPerSecond,
+                settings.hopSamples,
+                settings.sampleRate,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.live_check_line_worker,
+                result.hopsCompleted,
+                result.hopsPerSecond,
+                result.spectraProduced,
+                result.producedPerSecond,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.live_check_line_delivered,
+                result.deliveries,
+                result.deliveredPerSecond,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.live_check_line_drawn,
+                result.distinctDraws,
+                result.drawnPerSecond,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.live_check_line_gaps,
+                result.longestDeliveryGapNs / 1_000_000.0,
+                result.longestDrawGapNs / 1_000_000.0,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.live_check_line_processing,
+                result.processP95Ns / 1_000_000.0,
+                result.overrunCount,
+                result.hopsCompleted,
+                result.overrunFraction * 100.0,
+                result.maxConsecutiveOverruns,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                if (settings.useTestSignal) {
+                    R.string.live_check_line_acquisition_test
+                } else {
+                    R.string.live_check_line_acquisition_mic
+                },
+                result.acquisitionP95Ns / 1_000_000.0,
+            ),
+        ).append('\n')
+        val writeP95 = result.writeP95Ns
+        val writeMax = result.writeMaxNs
+        if (settings.recording && writeP95 != null && writeMax != null) {
+            sb.append(
+                getString(
+                    R.string.live_check_line_writes,
+                    writeP95 / 1_000_000.0,
+                    writeMax / 1_000_000.0,
+                ),
+            ).append('\n')
+        } else {
+            sb.append(getString(R.string.live_check_note_no_recording)).append('\n')
+        }
+        if (result.samplesTruncated) {
+            sb.append(
+                getString(R.string.live_check_note_truncated, LiveDisplayCheck.HOP_SAMPLE_CAPACITY),
+            ).append('\n')
+        }
+        sb.append('\n').append(getString(R.string.live_check_unmeasured_title)).append('\n')
+        sb.append(getString(R.string.live_check_unmeasured_presentation)).append('\n')
+        sb.append(getString(R.string.live_check_unmeasured_waterfall)).append('\n')
+        sb.append(getString(R.string.live_check_unmeasured_other)).append('\n')
+        sb.append('\n').append(getString(R.string.live_check_footer)).append('\n')
+        return sb.toString()
+    }
+
+    private fun checkLiveCheckRefreshRate() {
+        val check = liveCheck ?: return
+        if (!check.isRunning()) return
+        val display = currentDisplay()
+        val displayId = display?.displayId ?: Display.INVALID_DISPLAY
+        val rate = displayRefreshRateHz(display)
+        if (displayId != liveCheckDisplayId) {
+            invalidateLiveCheck(LiveCheckInvalidation.REFRESH_RATE_CHANGED, notify = true)
+            return
+        }
+        if (rate > 0f) {
+            if (liveCheckRefreshHz > 0f && abs(rate - liveCheckRefreshHz) > 0.05f) {
+                invalidateLiveCheck(LiveCheckInvalidation.REFRESH_RATE_CHANGED, notify = true)
+            } else if (liveCheckRefreshHz <= 0f) {
+                liveCheckRefreshHz = rate
+            }
+        }
+    }
+
+    private fun registerLiveCheckDisplayListener() {
+        if (liveCheckDisplayRegistered) return
+        val manager = getSystemService(DisplayManager::class.java) ?: return
+        manager.registerDisplayListener(liveCheckDisplayListener, liveCheckHandler)
+        liveCheckDisplayRegistered = true
+    }
+
+    private fun currentDisplay(): Display? =
+        getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+
+    @Suppress("DEPRECATION")
+    private fun displayRefreshRateHz(display: Display?): Float {
+        if (display == null) return 0f
+        return runCatching { display.refreshRate }.getOrDefault(0f)
+    }
 
     companion object {
         private const val REQ_PERMISSIONS = 100
