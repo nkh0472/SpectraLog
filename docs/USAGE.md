@@ -1,0 +1,470 @@
+# SpectraLog Practical Usage Guide
+
+English | [简体中文](zh-CN/USAGE.md)
+
+SpectraLog analyses audio from the phone's microphone, a built-in test signal or an imported
+recording. This guide shows which mode to use for a measurement goal, sensible starting
+settings, step-by-step workflows for the main tasks, and the pitfalls that change how the
+numbers should be read. Definitions and implementation details are in
+[ALGORITHMS.md](ALGORITHMS.md) and [FORMAT.md](FORMAT.md).
+
+## 1. Scope, safety and accuracy
+
+- SpectraLog uses the **Android microphone input only** (or a local file during replay). It has
+  no connection for voltage probes, RF antennas or calibrated measurement microphones, and it
+  is not a sound level meter.
+- **dBFS, not dB SPL.** Levels are referenced to digital full scale. Microphone sensitivity,
+  phone gain and audio-source processing are unknown and vary by device and run, so a reading in
+  dBFS is not an absolute sound pressure level.
+- **The approximate dB SPL readout is not a calibration.** It adds a user-entered offset to the
+  dBFS display. It is useful once an external reference has been used at one setup, but it does
+  not make the phone a measurement-grade meter.
+- **Devices and microphones vary.** Phone microphones are not flat, roll off at low and/or high
+  frequencies, and their own noise sets the quietest detectable signal. Audio sources such as
+  `DEFAULT`, `VOICE_COMMUNICATION` and `CAMCORDER` may apply AGC, noise suppression or
+  filtering before the app sees the audio. Prefer the `Source` setting that gives the most
+  consistent results on your device (often `UNPROCESSED`), and keep it fixed between runs.
+- **No compliance claims.** SpectraLog is for monitoring, education, comparison and
+  troubleshooting. Do not use it for legal, occupational-health or product-compliance
+  measurements. Use a calibrated sound level meter and a calibrated measurement microphone
+  with a known response for those decisions.
+
+| What the app can do | What it cannot do |
+|---|---|
+| Compare relative levels, spectral shape and changes over time on the same device, source and settings | Report absolute dB SPL without an external reference and microphone calibration |
+| Show approximate tone frequencies and dBFS levels, harmonics, hum and broadband noise | Serve as a certified or measurement-grade sound level meter |
+| Meter LUFS-style loudness, true peak and A/C/Z-weighted levels of the digital signal | Certify compliance, NR/NC ratings or microphone sensitivity |
+| Record unfiltered mono PCM16 audio (optionally losslessly compressed) and replay it through the same analysis | Measure voltage, RF or multichannel audio (imports and replay are downmixed to mono) |
+| Show a time-domain waveform and an approximate monophonic pitch | Produce a calibrated microphone frequency-response curve without a known reference source |
+
+All analysis and files stay on the device. The app has no network permission. Recording starts
+only when you press **Start recording**; monitoring does not write files.
+
+## 2. Quick selection: goal → analysis, display, recording
+
+Start from the defaults (48 kHz, FFT, 4096, von Hann, 25 ms, automatic dB range) and change one
+thing at a time. Items marked **†** are **not exposed in the app UI** or CSV; the matching code
+exists only in the DSP core.
+
+| Measurement goal | Recommended analysis mode / display | Recording |
+|---|---|---|
+| Identify tonal components and harmonics | FFT, 4096–16384, von Hann (Flat top when levels matter); log frequency axis; Peak markers 6–8; Harmonic markers on; Max hold off, or on briefly while hunting spurs | Save SPLG capture for replay with other settings; CSV optional |
+| Compare broadband noise | 1/3-octave (or FFT 4096–8192 for a detailed shape); log axis; Max hold off; the same fixed dB range for every run; Power average 8–16 or Exponential 500–1000 ms | Save SPLG capture and CSV for every run with identical settings |
+| Low-frequency tonal analysis (hum, rumble) | FFT, 8 or 16 kHz, 8192–16384, von Hann; log axis; Peak and Harmonic markers; filter None first | Save SPLG capture; CSV optional |
+| Transient / impact / event finding | FFT 1024–2048, von Hann (Rectangular for sharp timing), 10–15 ms, averaging Off, Max hold on, waterfall 5–15 s | Triggered recording (RMS threshold) or a normal capture followed by replay |
+| Long-term recordings | FFT 4096, von Hann, 100 ms, 48 kHz (16 kHz for hum/rumble); Max hold off; fixed range | Record-only mode, SPLG + CSV, Deflate, segmentation by duration or size with retention |
+| Before/after changes (baseline) | FFT 4096–8192, von Hann; Power average 8 or Exponential 500 ms; fixed dB range; Max hold off | Save SPLG captures of both states; the baseline itself is an in-memory overlay |
+| Intermittent tonal activity against a varying background | FFT 4096–8192, von Hann; waterfall 30–300 s; **Subtract waterfall background** on; Max hold off | Save SPLG capture (subtraction is display-only; CSV numbers stay raw) |
+| Modulation / periodic envelope analysis | **† Not available in the app UI.** The core has an envelope-spectrum analyser, but the app draws no envelope trace and writes none to CSV. The oscilloscope shows the envelope in the time domain; the waterfall shows periodic bands | Record SPLG capture; export WAV and use other software for a quantitative modulation spectrum |
+| Check device/microphone response with a test signal | FFT 4096 (8192 for detail), von Hann for frequency or Flat top for accurate level. The **Built-in test signal** (fixed 1 kHz + harmonics + low noise) verifies the analysis chain, not the microphone. For the microphone use an external known source; there is no sweep or transfer-function mode | Save SPLG captures of each test; apply a known curve with Microphone correction for display and statistics |
+| Speech/music loudness and true peak | Enable **Loudness meter**, choose LUFS or RMS. True peak is shown with the loudness meter. Both use the unfiltered input, so FFT display settings do not change them | Save SPLG capture (unfiltered audio); CSV does not contain loudness or true peak |
+| Waveform / oscilloscope inspection | Enable **Oscilloscope strip**; Scope settings set time/div, vertical range, trigger level and rising/falling slope; Run/Hold and Cursors | Recording is unaffected; the scope uses the filtered analysis input |
+
+## 3. Recommended starting settings
+
+App defaults: 48 kHz, FFT mode, 4096, von Hann, 25 ms, Subtract DC on, `Source` = system default,
+Signal filter None, Spectrum averaging Off, Logarithmic frequency axis on, Auto dB range on,
+Max hold trace on, Peak markers on, 6 peaks, Harmonic markers off, Loudness meter on (LUFS),
+Weighting off, SPL offset off, Microphone correction off, waterfall 45 % high over 30 s, codec
+Deflate, Save SPLG + Save CSV on, Triggered recording off, segmentation off, Extended statistics
+export off, Record-only off.
+
+Settings that affect the audio worker (audio input, FFT/transform, filter, spectrum averaging,
+record-only, trigger, segmentation settings and microphone correction) apply when the worker
+restarts, which also restarts an active capture. Set them **before** you press Start recording.
+Display-only settings (dB range, axis, palettes, markers, max hold, scope, weighting, SPL offset)
+apply immediately. "Save SPLG capture" and "Save CSV statistics" apply to the next recording.
+
+### 3.1 Analysis and display
+
+| Scenario | Analysis mode, FFT size, window | Sample rate, interval, averaging | dB range and display | Why |
+|---|---|---|---|---|
+| General / unknown noise | FFT, 4096, von Hann | 48 kHz, 25 ms, Off | Log, Auto dB range; Max hold off; Peak markers on | Default: ~11.7 Hz bins, 85 ms frames, about 40 updates/s; good balance for music, fans and general noise |
+| Tones and harmonics | FFT, 8192–16384, von Hann (Flat top for levels) | 48 kHz, 25–50 ms, Off or Exponential 500 ms | Log; Peak markers 6–8; Harmonic markers on; Auto or fixed range | More bins and a narrower main lobe separate close tones; Flat top trades frequency resolution for amplitude accuracy |
+| Broadband noise comparison | 1/3-octave (or FFT 4096–8192) | 48 kHz, 25–50 ms, Power average 8–16 | Log; same fixed range for every run; Max hold off | Familiar bands; averaging reduces random variance; identical settings make the dBFS numbers comparable |
+| Low-frequency tonal / hum | FFT, 8192–16384, von Hann | 8 or 16 kHz, 50–100 ms, Off or Exponential 500 ms | Log; Peak and Harmonic markers; waterfall 60–300 s; filter None first | A lower sample rate gives finer Hz bins at the same FFT size; phone microphones roll off at low frequencies |
+| Transients / impacts | FFT, 1024–2048, von Hann (Rectangular for sharp timing) | 48 kHz, 10–15 ms, Off | Max hold on; waterfall 5–15 s; Auto range | Short frames localise events in time; keep the event inside a frame, away from frame edges |
+| Long-term unattended | FFT, 4096, von Hann | 48 kHz (16 kHz for hum), 100 ms, Off | Fixed range; Max hold off; Record-only mode on | Slower updates save battery and CPU; record-only still writes SPLG and one CSV row per second |
+| Before/after (baseline) | FFT, 4096–8192, von Hann | 48 kHz, 25–50 ms, Power average 8 or Exponential 500 ms | Same fixed dB range; Max hold off | The baseline requires the same analysis settings; a fixed range keeps both traces visually comparable |
+| Intermittent tones / drifting background | FFT, 4096–8192, von Hann | 48 kHz, 25–50 ms, Power average 8 | Waterfall 30–300 s; Subtract waterfall background on; Max hold off | The per-column median background suppresses steady lines; subtraction is display-only |
+| Microphone response check | FFT, 4096–8192, von Hann (Flat top for tone level) | 48 kHz (96 kHz only if the microphone really responds above 24 kHz), 25–50 ms, Off | Log; fixed range; filter None | Known test tones need fine bins and a clean path; test-signal mode checks the chain, not the microphone |
+| Speech/music loudness and true peak | Any FFT setting (metering is independent of it) | 48 kHz, 25 ms | Loudness meter on, LUFS or RMS; weighting and SPL offset separate | Integrated loudness needs a program; filter, mic correction, weighting and SPL offset do not change loudness or true peak |
+| Oscilloscope | Any FFT setting | 48 kHz; scope defaults 2 ms/div, Auto range, trigger 0, rising slope | Signal filter None for the raw shape | 8×4 grid with edge trigger; with no trigger crossing the latest captured window is shown |
+| Modulation / envelope | **† Not available in the UI (core only)** | — | Use the oscilloscope for a qualitative envelope and the waterfall for periodic bands | There is no envelope-spectrum trace or envelope CSV in the app |
+
+FFT size sets the bin width (`sample rate / FFT size`) and the time covered by one frame
+(`FFT size / sample rate`). At 48 kHz:
+
+| FFT size | Bin width | Frame duration | Typical use |
+|---|---|---|---|
+| 512 | 93.8 Hz | 10.7 ms | Very short events, rough overview |
+| 1024 | 46.9 Hz | 21.3 ms | Transients, timing |
+| 2048 | 23.4 Hz | 42.7 ms | Short events, wider bands |
+| **4096** | **11.7 Hz** | **85.3 ms** | Default; general noise and music |
+| 8192 | 5.86 Hz | 170.7 ms | Tones, hum harmonics, low-level detail |
+| 16384 | 2.93 Hz | 341.3 ms | Close tones, weak spurs (more time smear) |
+| 32768 | 1.46 Hz | 682.7 ms | Highest frequency detail; slow response and more CPU |
+
+Window choice: **von Hann** is the general-purpose default; **Flat top** gives the most accurate
+level for an isolated tone but has the widest main lobe; **Blackman–Harris** has low sidelobes
+and a wider main lobe, useful for weak spurs near strong tones; **Rectangular** has the narrowest
+main lobe for a given size but high leakage, so use it for timing only when the frame truly
+contains the event. The Settings window preview shows each window's shape, coherent gain and
+ENBW.
+
+Averaging: **Off** shows every frame; **Power average** (2–32 frames) reduces noise fluctuation
+and response time is roughly (frames − 1) × interval; **Exponential** (50–10000 ms) smooths
+over time with about 63 % of a level step shown after one time constant. The analyzer-level
+averaging affects the displayed spectrum, peaks, CSV and waterfall rows, not the SPLG audio.
+**Smooth display curve (visual only)** is a 5-point display smoothing that does not change
+peaks, inspection, CSV or waterfall. 1/3-octave and Constant-Q bands already smooth each band;
+band modes ignore FFT size, window and Subtract DC, but keep interval, filter, max hold, peaks,
+harmonics and waterfall.
+
+### 3.2 Recording
+
+| Use | Recording settings | Why / notes |
+|---|---|---|
+| Routine capture for replay | Save SPLG capture on; Save CSV statistics on; Capture encoding Deflate (or PCM 16-bit raw) | Deflate is lossless and smaller; raw is simplest to read. SPLG is mono PCM16 and replay uses the file's sample rate |
+| Event capture | Triggered recording on; Save SPLG capture on; Trigger threshold −30 dBFS as a start (raise it a few dB above the observed floor); Pre-roll 5 s; Post-roll 5 s | A new `trigger-*.splg` opens only at the threshold and includes pre/post-roll; per-second CSV is disabled in triggered mode |
+| Long unattended | Record-only mode on (applies while recording); Save SPLG + CSV on; Deflate; Segment duration 600–3600 s and/or Segment size 512–2048 MB; Segments to keep 8–24 | Rotation bounds each file; retention deletes the oldest completed segment and its CSV; 0 disables a limit |
+| Storage-limited | Deflate; Set a Segment duration/size and retention > 0; Extended statistics export off; CSV off if not needed | Deflate shrinks PCM; one CSV row per second is small but is extra data |
+| Extended statistics | Extended statistics export on (adds a Files action) | Nothing runs in the background; analysis runs only when you export and uses the current FFT size/window/DC removal and mic correction |
+| Baseline comparison | Save SPLG + CSV on for both states | The baseline overlay is not written to files; captures let you revisit the comparison with other settings |
+
+dB range: Auto dB range fits the visible span (45–120 dB, smoothed) with a few dB of headroom
+above the strongest bin. A vertical two-finger pinch suspends automatic tracking, and a
+double-tap resets the view and re-enables it. For comparisons, turn Auto off (defaults to
+0 to −120 dBFS) and use the same top and bottom for every run.
+
+Filters: leave **Signal filter** at None for measurements. A filter runs before the FFT, bands,
+level statistics, peaks, waterfall and scope, but not on the SPLG capture, loudness or true peak.
+Notches and band filters ring, shift phase and hide real content at their centre frequency. Use
+them only to see something else, and compare against None before drawing conclusions.
+
+## 4. Step-by-step workflows
+
+### 4.1 (a) Basic live spectrum, peaks and harmonics
+
+1. Open SpectraLog and grant the microphone permission; on Android 13+ allow notifications so the
+   recording notification can be shown. Live analysis starts automatically. **Start recording**
+   is only needed to save files.
+2. Settings → Audio input: choose `Source`. Prefer the source that behaves consistently on your
+   device (often `UNPROCESSED`); avoid `VOICE_COMMUNICATION` or `CAMCORDER` for measurement
+   unless you have checked them. Turn **Built-in test signal** off when measuring real audio.
+3. Settings → Transform: Analysis mode FFT, FFT size 4096, Window function von Hann, Transform
+   interval 25 ms, Subtract DC on, Signal filter None, Spectrum averaging Off (or Exponential
+   500 ms).
+4. Settings → Display: Logarithmic frequency axis on, Auto dB range on, Max hold trace off
+   (turn it on only while hunting intermittent spurs), Peak markers on, Number of peak markers
+   6–8, Harmonic markers at inspected frequency on.
+5. Return to the analyzer (Back). Touch the spectrum with one finger: the footer shows the
+   inspected frequency and level (`RMS … dBFS · Peak … dBFS · … Hz: … dB`) plus any loudness and
+   weighting lines that are enabled.
+6. Read peak markers: they mark the strongest spectrum peaks in the visible range, and their
+   frequency is interpolated between bins. The level is the peak bin's dB, not corrected for
+   scalloping. Switch to Flat top when the level matters more than the frequency.
+7. Harmonic markers are drawn at 2×–8× the inspected frequency and are a visual aid only. To
+   test a harmonic series, inspect the lowest candidate and check each marker with your own
+   eyes; move the inspected frequency if the spacing does not fit.
+8. Two fingers on the spectrum zoom or pan the frequency axis (horizontal) or the dB axis
+   (vertical). Double-tap resets both axes and clears max hold. Long-press opens the baseline
+   menu (see 4.3).
+9. Turn Max hold off and wait for a fresh trace before judging the noise floor; the trace has
+   been rising statistically while it was on.
+10. Check the "?" help beside any setting, and the window preview (coherent gain and ENBW), when
+    you change the window or FFT size.
+
+### 4.2 (b) Record and export SPLG, CSV, extended statistics and session ZIP
+
+1. Settings → Recording: enable **Save SPLG capture for replay** and/or **Save CSV statistics**
+   (independent options). If both are off, Start recording is refused with "Enable at least one
+   save option in Settings before recording." Choose **Capture encoding** (Deflate default, or
+   raw). Leave **Triggered recording** off for a normal capture.
+2. Back in the analyzer press **Start recording** (it changes to **Stop recording**). Analysis
+   continues while recording; the foreground service keeps capture running with the screen off.
+   **Record-only mode** hides the spectrum, waterfall and scope while recording but still writes
+   the SPLG and CSV.
+3. Press **Stop recording** to close the files. Open **Files**. The list shows only SPLG, WAV and
+   CSV files from the app's captures folder, newest first. A normal recording is
+   `capture-YYYYMMDD-HHMMSS.splg` with a matching `.csv` when CSV saving is enabled.
+4. On an SPLG row, **Play** sends the file to the analyzer, **Export WAV** writes a WAV, **SPLG**
+   exports the raw container, **Export archive** creates a session ZIP, and **Delete** removes
+   the file after confirmation. CSV rows have **Export** and **Delete**; WAV rows have **Play**,
+   **Export** and **Delete**. Exports open the system save dialog and leave the original in place.
+5. **Export WAV** writes mono PCM16 from the unfiltered capture, switching to RF64 when the data
+   exceeds 4 GiB. WAV has no SPLG metadata; it is not a rendering of the display.
+6. The per-second CSV has the fixed header
+   `timestamp_ms,rms_dbfs,peak_dbfs,noise_floor_dbfs,peak_hz,peak_db`: one row per second,
+   written as the recording runs. `rms_dbfs` and `peak_dbfs` are time-domain levels;
+   `noise_floor_dbfs` is the 20th percentile of spectrum bins from 40 Hz to Nyquist; `peak_hz`
+   and `peak_db` are the top spectrum peak. Spectrum averaging, the signal filter and Subtract
+   DC affect these spectrum-derived columns; microphone correction shifts them when enabled.
+7. **Extended statistics**: first enable **Extended statistics export** in Settings → Recording.
+   Then on an SPLG row press **Extended stats**, choose a destination, and the app writes
+   `<stem>-extended.csv`. It has one header and one data row (`schema_version` 1): Leq,
+   L10/L50/L90, crest, PSD noise floor, robust noise percentiles and MAD, `peak_confidence` and
+   `harmonicity_score`. It uses the current FFT size, window, Subtract DC and mic correction;
+   an invalid or truncated SPLG fails before a summary is written. Empty fields mean "not
+   applicable" (for example no complete FFT frame or no confident pitch frame).
+8. **Session ZIP**: on an SPLG row press **Export archive**, then **Export without screenshots**
+   or **Choose screenshots…** (pick images with the system picker; at most 64 images, 64 MiB
+   each and 256 MiB total), and choose the destination `<stem>-session.zip`. The archive contains
+   `<stem>.splg`, a same-stem `.csv` if present, a same-stem `-extended.csv` if present,
+   `<stem>-report.md` and `screenshots/`. The SPLG is verified first; a failed verification
+   writes nothing. The ZIP has fixed timestamps and entry order.
+9. Exported files are copies outside the app's list. Deleting a Files entry does not delete an
+   export you already saved.
+
+### 4.3 (c) Compare before/after with the baseline
+
+1. Set up the analysis as in 3.1: for example FFT 4096–8192, von Hann, Power average 8 or
+   Exponential 500 ms, Max hold off, Signal filter None, and a fixed dB range.
+2. Long-press the spectrum and choose **Save current spectrum as baseline** (the same menu has
+   **Clear baseline** and **Cancel**).
+3. Change the condition you are testing (for example, load, location, covers or a changed
+   component). Keep sample rate, FFT size, window, analysis mode and Subtract DC unchanged.
+4. The footer shows "Baseline: current − baseline shown" and the app overlays the difference
+   (current minus baseline in dB) on the same axes. The current trace, max hold, peaks,
+   inspection readout, CSV and captures are not modified.
+5. If sample rate, FFT size, window, analysis mode or Subtract DC change, the baseline is
+   invalid: the footer shows "Baseline invalid: sample rate or FFT settings changed", the
+   difference trace is hidden, and a one-time toast warns you until the settings match again.
+   Restore the original settings to bring the overlay back; use **Clear baseline** to remove it.
+6. The baseline lives in memory only and is lost if the process is killed. It is not saved in
+   SPLG or CSV. For comparisons across sessions, record both states as SPLG and compare the CSV
+   or extended statistics.
+
+### 4.4 (d) Waterfall background subtraction
+
+1. Settings → Display: turn **Subtract waterfall background** on. Give the waterfall a useful
+   history (for example 30–300 s) and height.
+2. Let it run. Each frequency column keeps the lower median of its last 64 raw dB values as the
+   background, refreshed every 16 new frames. During warm-up, or for a column without a valid
+   background, the waterfall shows the raw level.
+3. After warm-up, steady lines (hum, a constant whine) recede and lines that appear only briefly
+   stand out. Blank cells mean no data, not a level of zero.
+4. Subtraction affects only the waterfall display. Stored history, per-row maxima, CSV, SPLG and
+   the audio stay raw. Changing the frequency mapping resets the estimate; changing only the
+   display dB range does not alter the data.
+5. Use the spectrum's inspected readout or the CSV for a numeric level. A waterfall cell is a
+   per-time/frequency maximum (512 frequency columns), so its brightness is not an average.
+
+### 4.5 (e) Triggered recording with pre-roll and post-roll
+
+1. Settings → Recording: enable **Save SPLG capture for replay** (triggered mode refuses to run
+   without it), turn **Triggered recording** on, and set **Trigger threshold (dBFS)** (default
+   −30), **Pre-roll (seconds)** (default 5) and **Post-roll (seconds)** (default 5), each 0–60.
+   Triggered mode ignores segmentation and retention, and disables the per-second CSV.
+2. Choose the threshold from normal monitoring with Signal filter None: watch the footer RMS and
+   set the threshold a few dB above the background. Too close to the background causes frequent
+   retriggering; too high misses events. The gate uses the per-hop RMS of the unfiltered PCM.
+3. Press **Start recording** and wait. No file is created until a hop reaches the threshold.
+   Detection can take up to one transform interval (hop). At the start of capture, the pre-roll
+   may be shorter than configured if less audio has been buffered.
+4. On a trigger the app opens `trigger-YYYYMMDD-HHMMSS.splg`, backdated by the pre-roll. It keeps
+   writing while the level is at or above the threshold and closes after Post-roll seconds below
+   it. A retrigger resets the post-roll countdown. There is no hysteresis.
+5. Press **Stop recording** to finish. The trigger files appear in Files. Triggered mode runs
+   only while you are recording and writes the unfiltered raw PCM.
+6. The app does not use spectral-flux or crest-based event detection for this; that detector is
+   core-only and not exposed in the UI.
+
+### 4.6 (f) Rolling segments and retention
+
+1. Settings → Recording: set **Segment duration (seconds)** (0 = off; up to 86400) and/or
+   **Segment size (MB)** (0 = off; up to 65535), plus **Segments to keep** (0 = keep all; up to
+   10000).
+2. Start a normal recording (Triggered recording off). Rotation happens at whichever limit is
+   reached first. The size check uses flushed blocks, so a segment may be slightly larger than
+   the nominal size.
+3. Every new segment is a separate `capture-YYYYMMDD-HHMMSS.splg` with its own CSV (if CSV saving
+   is on); CSV rows are timed from that segment's start. Segment start timestamps continue the
+   original capture timeline, so replaying them in order keeps the timeline.
+4. When a new segment opens and Segments to keep is N > 0, the oldest completed segment's SPLG
+   and its matching CSV are deleted so at most N segments (including the active one) remain. The
+   active segment is never deleted. Deletion is permanent.
+5. Use duration only (size 0) to split by time, or size only (duration 0) to split by size.
+   Changing these settings restarts the active worker, so set them before recording.
+6. Retention applies only to segments in the app's captures folder; files you exported elsewhere
+   are not touched.
+
+### 4.7 (g) Import a microphone correction CSV and export corrected statistics
+
+1. Prepare a UTF-8 CSV with `frequency_hz, gain_db` (header optional), comma or semicolon
+   separated. Blank lines and lines beginning with `#` are skipped; a UTF-8 BOM is allowed.
+   Frequencies must be positive and strictly increasing; gains must be finite; at most 4096
+   points; use a decimal dot. `gain_db` is added to the displayed level (enter +dB where the
+   microphone is weak if you want a flatter result). The curve is a display/analysis aid, not a
+   calibration certificate.
+2. Settings → Display → **Microphone correction**: press **Import correction CSV**, pick the file.
+   A successful import parses the curve and enables correction; failure shows "Could not read
+   correction curve: …" and keeps the previous curve. The status line shows "No correction curve
+   loaded" or `<name> · <n> points · SHA-256 <prefix>`. The toggle enables or disables the curve.
+3. When enabled, the curve is applied after spectrum averaging to the displayed spectrum, peak
+   markers/readouts and spectrum-derived statistics: the per-second CSV `noise_floor_dbfs`,
+   `peak_hz` and `peak_db`, and the extended statistics PSD noise floor, robust noise floor and
+   peak confidence. Raw SPLG audio, time-domain RMS/peak, loudness, true peak and A/C/Z weighting
+   are not corrected.
+4. For provenance, enable the curve and start the capture: when the curve is active at capture
+   start, the SPLG optional metadata records `micCorrectionSha256` (lowercase SHA-256 of the
+   exact CSV text). Imported WAV metadata also records the active curve. To record a different
+   hash, load the new curve and start a new capture; export to WAV does not carry the metadata.
+5. Export corrected statistics: enable **Extended statistics export** in Settings → Recording,
+   open Files, press **Extended stats** on the SPLG and choose a destination. The export uses
+   the current FFT size, window, Subtract DC and the active mic correction. FFT-derived columns
+   change with the curve; Leq, L10/L50/L90, crest and harmonicity do not.
+6. Keep the CSV file and note its hash if the provenance matters: the hash identifies the CSV
+   text, not who produced it or whether it is correct.
+
+### 4.8 (h) Use the approximate dB SPL offset safely
+
+1. Settings → Display: turn **Approx. dB SPL (uncalibrated)** on and set **Calibration offset
+   (dB)** (−200 to 200, default 0). The footer then shows an approximate SPL line with the
+   offset applied to RMS, peak and inspected level. The dBFS readouts stay visible.
+2. You need an external calibrated SPL reference at the same position, using the same source,
+   sample rate, source selection and acoustic setup. With a steady reference signal, note the
+   app's RMS in dBFS and the reference meter's dB SPL, then set offset = reference dB SPL −
+   measured dBFS. Use a weighting/response that matches your reference; the app's weighting
+   meter is a separate dBFS readout and is not shifted by this offset.
+3. The offset changes only the displayed approximate readout. Raw dBFS, SPLG audio, CSV,
+   loudness, weighting and all files are unchanged. When the readout is on at capture start,
+   `calibration_offset_db` is saved in the optional SPLG metadata.
+4. Re-check the offset whenever you change device, microphone, audio source, sample rate, gain
+   or acoustic setup. The single offset does not correct frequency-dependent response (use
+   Microphone correction for that) and is not valid across those changes.
+5. Do not use the approximate readout for compliance, occupational-health or hearing-safety
+   decisions. Use a calibrated sound level meter for those.
+
+### 4.9 (i) Oscilloscope, trigger and tuner
+
+1. Settings → Display: turn **Oscilloscope strip (time domain)** on. The strip appears between
+   the spectrum and waterfall with **Scope settings**, **Hold**/**Run** and **Cursors** buttons.
+   It adds drawing cost; turn it off if an overload warning appears.
+2. **Scope settings**: Time per division (0.2, 0.5, 1, 2, 5 or 10 ms, limited by the sample
+   rate; default 2 ms), Vertical range (Auto, ±1.0, ±0.5, ±0.25, ±0.1 full scale), Trigger level
+   (normalized to full scale from −1 to 1, default 0) and Trigger slope (Rising/Falling).
+   **Reset** restores the defaults; **Close** applies changes immediately.
+3. **Hold** freezes the trace and changes the button to **Run**; **Cursors** shows two draggable
+   A/B time cursors with ΔT and 1/ΔT readouts.
+4. Read the 8×4 grid and its Vpp, RMS and frequency readouts. The edge trigger has a small
+   hysteresis; if no crossing is found, the latest captured window is shown without a trigger
+   marker. Adjust time/div, vertical range or trigger level/slope to stabilise the display.
+   Check for clipping (flat tops at full scale), DC offset and the signal envelope.
+5. The scope and tuner use the analysis input: the audio path after the Signal filter (the SPLG
+   capture and loudness/true peak stay unfiltered). Set the filter to None for the raw shape. The
+   scope is for audio frequencies only, not voltage or RF.
+6. Optional **Tuner readout (monophonic pitch)**: Settings → Display, off by default; it shows
+   note, frequency and cents on the unfiltered input at about 10 updates per second. Silence,
+   noise and chords show low confidence or "not applicable"; use it on a single steady tone.
+
+### 4.10 (j) Replay and import WAV/RF64 or compressed audio
+
+1. Open **Files** and press **Import**. Choose SPLG, WAV/RF64, or a compressed file in a format
+   offered by the system picker (for example MP3, M4A, AAC, FLAC, Ogg, Opus, WebM). WAV/RF64
+   accepts 8/16/24/32-bit PCM and 32-bit float with 1–8 channels; channels are averaged to mono,
+   with no resampling or normalization.
+2. The import creates a new `.splg` in the app's captures folder under a unique name: SPLG files
+   are copied as is; WAV/RF64 is converted to mono PCM16 raw SPLG with metadata describing the
+   original source (channels, bit depth, sample rate, RF64, downmix); compressed files are
+   decoded by the platform media stack. The new file appears in Files; import does not start
+   playback.
+3. Press **Play** on the SPLG row. The analyzer opens with the file's sample rate and the
+   current Settings analysis options, and shows an analyzing status and then a finished status.
+   Playback is paced at the Transform interval (roughly real time, not as fast as possible).
+   The Start button becomes **Stop playback** while replaying.
+4. To try different analysis settings, press **Stop playback**, change Settings, and press
+   **Play** again. Replay does not start recording or triggered capture; SPLG/CSV save options do
+   not apply during replay.
+5. Use a short Transform interval and a small FFT for transient detail; use Flat top for tone
+   level; set the dB range before or during replay. The current filter, averaging, mic
+   correction, loudness and weighting settings apply to the replay analysis.
+6. Decoded compressed files are kept in the app cache (`Cached replay files`: 1, 2, 4 or 8
+   files) and reused when the source is unchanged; Android may clear the cache. The source files
+   remain in Files.
+
+## 5. Interpretation pitfalls
+
+- **Leakage and scalloping.** A tone that is not on a bin centre leaks into neighbouring bins
+  and its peak level drops (scalloping). Von Hann's main lobe is about 4 bins null-to-null
+  (46.9 Hz at 4096/48 kHz), so two tones closer than that merge into one peak. Peak levels are
+  not scalloping-compensated; use Flat top when amplitude accuracy matters, and accept its
+  wider main lobe. Rectangular leaks most; a clipped signal creates false harmonics.
+- **Bin width is not frequency accuracy.** Bin width is `sample rate / FFT size`; the reported
+  peak frequency is interpolated and can be accurate to a fraction of a bin for a clean,
+  isolated tone, but digits beyond that are optimistic. FFT size also sets time smear: 16384 at
+  48 kHz spans 341 ms, so a short click spreads across many frames. Compare noise floors and
+  bin levels only at the same sample rate, FFT size and window: doubling FFT size lowers
+  per-bin white-noise levels by about 3 dB, doubling sample rate raises them by about 3 dB.
+- **Averaging vs peak hold.** Power/exponential averaging lowers variance and lags; it hides
+  short spurs. Max hold catches spurs but never decays and is biased upward (roughly +7 dB
+  after 100 independent frames and +9 dB after 1000). It resets on frequency-map/view changes
+  and double-tap, but not by changing only the dB range, FFT size or window. Turn it off before
+  judging a floor.
+- **Smoothing vs data.** "Smooth display curve (visual only)" averages neighbouring display
+  columns and does not change peaks, inspection, CSV or waterfall. Analyzer-level spectrum
+  averaging is different: it changes the displayed spectrum, peaks, CSV and waterfall rows,
+  but not the SPLG audio. Band modes have their own smoothing.
+- **Auto range vs manual range.** Auto dB range fits the visible span (45–120 dB, smoothed) and
+  follows the observed floor; it changes the view, not the data. Any manual vertical gesture
+  suspends it; double-tap re-enables it and resets the frequency view. Auto range on different
+  frames can make two screenshots look different even when the data is similar; use a fixed
+  range for comparisons.
+- **Waterfall display range vs data.** The waterfall shows per-column maxima, aggregates
+  frequency into 512 columns and quantizes time into the history-row bucket; a bright cell is
+  "at least this high at some moment". Colours are relative and depend on the palette, screen
+  brightness and the display range. Background subtraction is a drawing choice; it does not
+  change the stored history, CSV or SPLG. Read numeric levels from the spectrum or CSV.
+- **A/C/Z weighting and dBFS.** The weighting meter shows weighted RMS in **dBFS**, not SPL.
+  Leq and crest use the whole stream; L10/L50/L90 are percentiles of non-overlapping 1-second
+  windows; `lraLike` is L10 − L90, not an EBU R128 loudness range. Weighting is calculated on
+  the unfiltered input, not on the signal filter output and not on the mic-corrected spectrum.
+- **Loudness is not SPL.** LUFS is a K-weighted, gated programme-loudness measure; the RMS
+  method is unweighted dBFS. Both use the unfiltered signal and are mono in this app. The
+  sample rate changes the K-weighting coefficients. Loudness and true peak are not in the CSV
+  and are not affected by the signal filter or microphone correction.
+- **Integrated loudness gating and time.** Momentary uses a 400 ms window and short-term 3 s,
+  with 100 ms hops. Integrated loudness applies a −70 LUFS absolute gate and a −10 LU relative
+  gate; it needs enough programme material and keeps changing while the programme continues.
+  A brief recording may not contain enough gated blocks to give a meaningful integrated value.
+- **True peak uses interpolation.** The meter oversamples 4× with a windowed-sinc filter and
+  reports dBTP, which can exceed the sample peak (even above 0 dBTP on inter-sample peaks). It
+  is a better loudness-metering estimate than the raw sample peak, but it is still not a
+  substitute for a certified meter or for a different oversampling standard.
+- **Spectral-flux sensitivity.** The core `EventDetector` uses relative spectral flux, crest
+  factor and optional level/band-energy triggers, with merge gaps and hold rules, but it is not
+  wired to the UI, CSV or triggered recording. App triggered recording is only a per-hop RMS
+  threshold; it is not a tuned transient detector.
+- **Triggered recording latency, hysteresis and CSV.** The gate checks each hop, so detection
+  can lag by up to one hop; there is no hysteresis, so signal near the threshold can retrigger
+  and extend a file. Pre-roll is shorter at the start if less audio is buffered. Triggered mode
+  requires Save SPLG capture, ignores segmentation/retention, and does not write per-second CSV.
+- **Retention deletion.** When a new segment opens, the oldest completed segment and its CSV
+  are deleted if the retention count is exceeded. The active segment is never deleted. This is
+  permanent and applies only inside the app's captures folder.
+- **Microphone correction is not applied everywhere.** It changes the displayed spectrum,
+  peaks and spectrum-based statistics, not the raw SPLG audio, time-domain RMS/peak, loudness,
+  true peak or A/C/Z weighting. It is interpolated in log-frequency and clamped at the curve
+  ends. The SHA-256 in metadata identifies the exact CSV text used at capture start, not its
+  source or correctness.
+- **Metadata and hash assumptions.** SPLG metadata is optional (v1 `META` chunk) and older files
+  without it are valid. The app writes it only when it has something to record (SPL offset,
+  mic correction, app version, imported source context); it writes no analysis block or
+  bookmarks. Readers skip unknown fields; WAV export drops the metadata; a rewritten file may
+  drop fields it does not understand. Missing metadata is not evidence of tampering, and a
+  matching hash only proves the CSV text, not the measurement chain.
+- **Extended statistics are a summary, not a log.** The extended CSV is one row built from the
+  current Settings (FFT size, window, DC removal, mic correction), using 40 Hz as the minimum
+  frequency and 50 % FFT overlap. Fields can be empty when no complete FFT frame or confident
+  pitch frame qualifies; it is not the same as the per-second CSV and is not updated over time.
+
+## 6. Related documents
+
+- [README](../README.md) — features, installation and quick start.
+- [ALGORITHMS.md](ALGORITHMS.md) — signal path, windows, loudness, weighting, peaks, trigger and
+  correction details.
+- [FORMAT.md](FORMAT.md) — SPLG v1, CSV, WAV/RF64 and session ZIP formats.
+
+The loudness meter follows the ITU-R BS.1770-4 style of K-weighting and gating; the A/C
+weighting uses the IEC 61672 prototype curves. These standards are referenced only for the
+meaning of the readouts — SpectraLog is not a compliance instrument.

@@ -12,15 +12,18 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 
 ### Spectrum and waterfall
 
-- Three analysis modes: linear **FFT** magnitude spectrum, **1/3-octave** band levels, and **Constant-Q** (beta, 24 bands per octave).
+- Three analysis modes: linear **FFT** magnitude spectrum, **1/3-octave** band levels, and **Constant-Q** (24 bands per octave).
 - 9 FFT window functions, adjustable FFT size and transform interval, optional DC removal, peak markers, harmonic markers, max-hold trace, and log or linear frequency axis.
 - Optional analyzer-level spectrum power averaging (sliding window or time-based exponential) applied before display, peak detection and CSV statistics, plus a display-only moving-average smoothing that never affects recorded audio or measurements.
 - Waterfall with an adjustable history from **5 seconds to 1 hour**, 7 color palettes, and light/dark themes.
-- Tap a frequency to inspect its level; zoom and pan the spectrum and waterfall to focus on a range.
+- Tap a frequency to inspect its level; two-finger gestures lock to the frequency or dB axis while zooming and panning, and double-tap resets the view. Optional automatic dB range (45–120 dB span) keeps quiet signals visible while preserving manual control.
+- Long-press the spectrum to save a **baseline** and show current − baseline. Optional **waterfall background subtraction** (a per-column recent median) improves event contrast without changing captured audio or statistics.
 
 ### Levels, loudness and filters
 
 - Footer readouts for RMS and peak level (dBFS), loudness measured either as **LUFS** (ITU-R BS.1770-4) or unweighted **RMS**, and **true peak** (dBTP, 4× oversampling). Loudness and true peak use the unfiltered input before the analysis filter.
+- Optional **A/C/Z frequency weighting** readings (dBFS, not dB SPL) and a **tuner** readout (YIN pitch, note and cents, with explicit low-confidence/not-applicable states).
+- An optional approximate **dB SPL offset** display (uncalibrated, −200 to +200 dB, clearly labelled); captured audio and dBFS readouts are unchanged.
 - Optional **oscilloscope mode**: an 8×4 gridded time-domain view with adjustable time/div and vertical range, edge trigger (level and rising/falling slope), run/hold, draggable A/B time cursors (ΔT and 1/ΔT), and Vpp/RMS/frequency readouts. It is for audio frequencies only (microphone/analysis input, no voltage probes or RF).
 - Optional analysis-only filter chain (DC blocker, high-pass, low-pass, speech band, notch and mains-hum presets); your capture and the loudness/true-peak measurements are never filtered.
 - Noise-floor estimate and per-second statistics written to a CSV file.
@@ -32,13 +35,15 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 - Captures use **SPLG**, a crash-safe container with CRC32 checks; choose raw PCM16 or lossless Deflate encoding (default: **Deflate**).
 - Capture keeps running with the screen off through a foreground service.
 - **Record-only** mode (used while recording) skips the spectrum, waterfall and scope to save battery while still writing the SPLG capture and one CSV statistics row per second; live monitoring still shows the spectrum.
+- Optional **triggered recording** opens a separate SPLG file per event using a configurable RMS threshold with pre-roll and post-roll. Raw PCM is unchanged and the per-second CSV is disabled in this mode.
+- Optional **segmented recording** rotates normal captures by duration or size and can keep only the newest N segments (SPLG plus matching CSV), never deleting the active segment.
 - **Black screen** button hides the display while recording continues.
-- **Files** screen: import audio with the system file picker, play a file through the analyzer, export captures (SPLG and WAV), and export or delete CSV statistics.
+- **Files** screen: import audio with the system file picker, play a file through the analyzer, export captures (SPLG and WAV), export extended statistics CSV, create a session ZIP (SPLG, sidecar CSVs and optional screenshots, with an on-device Markdown report), and export or delete CSV statistics.
 - Replay **SPLG**, **WAV / RF64**, and **MP3 / M4A / AAC / FLAC** decoded by the platform media decoders. Decoded replays are cached and reused.
 
 ### Settings and performance
 
-- Settings for analysis mode, FFT size and window, spectrum averaging, display, palettes, loudness meter, oscilloscope, waterfall height and time span, keep-screen-on, record-only, capture encoding and replay cache size. Every option has a "?" help popup.
+- Settings for analysis mode, FFT size and window, spectrum averaging, display range, waterfall background subtraction, A/C/Z weighting, tuner, approximate SPL offset, loudness meter, oscilloscope, triggered and segmented recording, microphone correction CSV, waterfall height and time span, palettes, keep-screen-on, record-only, capture encoding and replay cache size. Every option has a "?" help popup.
 - Previews in Settings for the window shape (with coherent gain and ENBW) and each color palette.
 - A real-time overload warning appears if analysis cannot keep up, with suggestions; a built-in benchmark measures analysis cost for representative configurations.
 - Native PFFFT FFT with a JVM fallback. Interface in English plus 9 translations: Simplified and Traditional Chinese, Japanese, Korean, Spanish, French, German, Russian and Brazilian Portuguese. On Android 13 and newer, the system per-app language picker lists all supported locales.
@@ -84,11 +89,11 @@ SpectraLog is a real-time microphone spectrum and waterfall analyzer for Android
 
 ### Settings
 
-Settings covers what is saved (SPLG capture and CSV statistics are independent options), capture encoding (default: **Deflate**), analysis mode and FFT settings, analysis-only filters, spectrum power averaging, the loudness meter (LUFS or RMS) with true peak, the oscilloscope, waterfall height and history span, color palette, keep-screen-on, record-only mode, replay cache size and the performance benchmark. Tap the "?" next to any option for an explanation.
+Settings covers what is saved (SPLG capture and CSV statistics are independent options), capture encoding (default: **Deflate**), analysis mode and FFT settings, analysis-only filters, spectrum power averaging, display range and gestures, waterfall background subtraction, the loudness meter (LUFS or RMS) with true peak, A/C/Z weighting, approximate SPL offset, the tuner, the oscilloscope, triggered and segmented recording, microphone correction CSV, waterfall height and history span, color palette, keep-screen-on, record-only mode, replay cache size and the performance benchmark. Tap the "?" next to any option for an explanation.
 
 ### Files
 
-- **Files** lists your captures and statistics files. **Import** opens the system file picker for audio files; **Play** replays a file through the analyzer; **Export WAV** writes a capture as WAV; **Export** copies a capture or CSV to a location you choose; files can also be deleted.
+- **Files** lists your captures and statistics files. **Import** opens the system file picker for audio files; **Play** replays a file through the analyzer; **Export WAV** writes a capture as WAV; **Export** copies a capture or CSV to a location you choose; **Extended stats** writes the versioned summary CSV when enabled; **Session ZIP** bundles the capture, sidecar CSVs and optionally selected screenshots with a Markdown report. Files can also be deleted.
 - Decoded replay files live in the app cache (configurable 1, 2, 4 or 8 files) and are reused when the source file is unchanged. Android may clear the cache at any time.
 
 ## Privacy and permissions
@@ -105,10 +110,12 @@ Settings covers what is saved (SPLG capture and CSV statistics are independent o
 - **WAV / RF64** — export a capture as mono PCM16 WAV (RF64 when larger than 4 GiB); import WAV/RF64 files with 8/16/24/32-bit PCM or 32-bit float samples, 1–8 channels (downmixed to mono).
 - **Replay** — SPLG and WAV/RF64 directly; MP3, M4A, AAC and FLAC through the platform media decoders.
 - **CSV statistics** — UTF-8 text, header `timestamp_ms,rms_dbfs,peak_dbfs,noise_floor_dbfs,peak_hz,peak_db`, one row per second, flushed as it is written so a crash loses at most the current second.
+- **Extended statistics CSV** — optional single-row, versioned summary (Leq, L10/L50/L90, crest, PSD noise floor, robust noise-floor statistics, peak confidence and harmonicity); written only on explicit export from **Files**.
+- **SPLG metadata** — optional versioned fields (source details, analysis settings, calibration offset, microphone-correction curve hash, bookmarks) that remain fully backward-compatible with v1 captures.
 
 ## Limitations
 
-- Levels are referenced to digital full scale (**dBFS**), not calibrated sound pressure level (**dB SPL**); absolute SPL is not provided.
+- Levels are referenced to digital full scale (**dBFS**). The optional approximate dB SPL offset is uncalibrated and is not a measurement-grade SPL reading.
 - SpectraLog is not a certified measurement instrument. Use it for monitoring, education and reference — not for compliance measurements.
 - The app's loudness display is single-channel because microphone capture and imported/replayed inputs are mono; the core loudness meter supports weighted 1–8-channel metering. True peak is measured with 4× oversampling, and both loudness and true peak use the unfiltered input.
 - Captures are written as mono 16-bit PCM; imported multi-channel files are averaged to mono.
@@ -117,6 +124,7 @@ Settings covers what is saved (SPLG capture and CSV statistics are independent o
 ## Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how the app and the DSP core are structured.
+- [docs/USAGE.md](docs/USAGE.md) — practical guide: choosing modes, starting settings, workflows and interpretation pitfalls.
 - [docs/ALGORITHMS.md](docs/ALGORITHMS.md) — what the spectrum, band, waterfall and loudness numbers mean.
 - [docs/FORMAT.md](docs/FORMAT.md) — SPLG v1, WAV/RF64 and CSV formats.
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — building, testing, signing, CI and releases (for contributors).
