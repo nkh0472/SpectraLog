@@ -4,16 +4,23 @@ import dev.spectralog.R
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.net.Uri
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -21,9 +28,12 @@ import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import dev.spectralog.BuildConfig
+import dev.spectralog.core.dsp.AcousticWeighting
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
+import dev.spectralog.core.dsp.MicCorrectionCurve
 import dev.spectralog.core.dsp.SpectrumAveraging
 import dev.spectralog.core.dsp.WindowFunction
 import dev.spectralog.core.format.SplgFormat
@@ -44,6 +54,7 @@ class SettingsActivity : Activity() {
     private var colormapPreview: ColormapPreviewView? = null
     private var benchmarkThread: Thread? = null
     private var benchmarkDialog: AlertDialog? = null
+    private var micCorrectionStatus: TextView? = null
     private val helpMap: Map<Int, Int> = mapOf(
         R.string.pref_source to R.string.help_source,
         R.string.pref_sample_rate to R.string.help_sample_rate,
@@ -58,20 +69,36 @@ class SettingsActivity : Activity() {
         R.string.pref_average_frames to R.string.help_average_frames,
         R.string.pref_average_tau to R.string.help_average_tau,
         R.string.pref_log_scale to R.string.help_log_scale,
+        R.string.pref_auto_range to R.string.help_auto_range,
         R.string.pref_max_hold to R.string.help_max_hold,
         R.string.pref_smooth_curve to R.string.help_smooth_curve,
         R.string.pref_show_peaks to R.string.help_show_peaks,
         R.string.pref_show_harmonics to R.string.help_show_harmonics,
         R.string.pref_show_loudness to R.string.help_show_loudness,
         R.string.pref_loudness_method to R.string.help_loudness_method,
+        R.string.pref_show_weighting to R.string.help_show_weighting,
+        R.string.pref_weighting to R.string.help_show_weighting,
+        R.string.pref_show_spl_offset to R.string.help_spl_offset,
+        R.string.pref_spl_offset_db to R.string.help_spl_offset,
+        R.string.pref_mic_correction to R.string.help_mic_correction,
         R.string.pref_show_scope to R.string.help_show_scope,
+        R.string.pref_show_tuner to R.string.help_show_tuner,
         R.string.pref_peak_count to R.string.help_peak_count,
         R.string.pref_waterfall_size to R.string.help_waterfall_size,
         R.string.pref_waterfall_time to R.string.help_waterfall_time,
+        R.string.pref_waterfall_subtract_background to R.string.help_waterfall_subtract_background,
         R.string.pref_colormap to R.string.help_colormap,
         R.string.pref_keep_screen_on to R.string.help_keep_screen_on,
         R.string.pref_save_capture to R.string.help_save_capture,
         R.string.pref_save_stats to R.string.help_save_stats,
+        R.string.pref_triggered_recording to R.string.help_triggered_recording,
+        R.string.pref_trigger_threshold to R.string.help_triggered_recording,
+        R.string.pref_trigger_pre_roll to R.string.help_triggered_recording,
+        R.string.pref_trigger_post_roll to R.string.help_triggered_recording,
+        R.string.pref_segment_duration to R.string.help_segment_recording,
+        R.string.pref_segment_size to R.string.help_segment_recording,
+        R.string.pref_segment_retention to R.string.help_segment_recording,
+        R.string.pref_extended_stats to R.string.help_extended_stats,
         R.string.pref_record_only to R.string.help_record_only,
         R.string.pref_codec to R.string.help_codec,
         R.string.pref_cache_files to R.string.help_cache_files,
@@ -228,6 +255,9 @@ class SettingsActivity : Activity() {
 
         section(list, R.string.section_display)
         toggle(list, R.string.pref_log_scale, cfg.logScale) { v -> update { it.copy(logScale = v) } }
+        toggle(list, R.string.pref_auto_range, cfg.autoRange) { v ->
+            update { it.copy(autoRange = v) }
+        }
         toggle(list, R.string.pref_max_hold, cfg.maxHold) { v -> update { it.copy(maxHold = v) } }
         toggle(list, R.string.pref_smooth_curve, cfg.smoothCurve) { v ->
             update { it.copy(smoothCurve = v) }
@@ -246,6 +276,39 @@ class SettingsActivity : Activity() {
             loudnessMethods.map { UiLabels.loudnessMethod(this, it) },
             loudnessMethods.indexOf(cfg.loudnessMethod).coerceAtLeast(0),
         ) { index -> update { it.copy(loudnessMethod = loudnessMethods[index]) } }
+        toggle(list, R.string.pref_show_weighting, cfg.showWeighting) { v ->
+            update { it.copy(showWeighting = v) }
+        }
+        val weightings = AcousticWeighting.entries
+        spinner(
+            list,
+            R.string.pref_weighting,
+            weightings.map { UiLabels.weighting(this, it) },
+            weightings.indexOf(cfg.weighting).coerceAtLeast(0),
+        ) { index -> update { it.copy(weighting = weightings[index]) } }
+        toggle(list, R.string.pref_show_spl_offset, cfg.showSplOffset) { v ->
+            update { it.copy(showSplOffset = v) }
+        }
+        numberInput(list, R.string.pref_spl_offset_db, cfg.splOffsetDb, -200f, 200f) { v ->
+            update { it.copy(splOffsetDb = v) }
+        }
+        toggle(list, R.string.pref_mic_correction, cfg.micCorrectionEnabled) { v ->
+            update { it.copy(micCorrectionEnabled = v) }
+            updateMicCorrectionStatus()
+        }
+        micCorrectionStatus = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(4), 0, 0)
+        }
+        list.addView(micCorrectionStatus)
+        list.addView(Button(this).apply {
+            text = getString(R.string.action_import_mic_correction)
+            isAllCaps = false
+            setTextColor(color(R.color.accent))
+            setOnClickListener { pickMicCorrectionFile() }
+        })
+        updateMicCorrectionStatus()
         val peakCounts = listOf(0, 2, 4, 6, 8, 10, 12)
         spinner(
             list,
@@ -254,6 +317,7 @@ class SettingsActivity : Activity() {
             peakCounts.indexOf(cfg.maxPeaks).coerceAtLeast(0),
         ) { index -> update { it.copy(maxPeaks = peakCounts[index]) } }
         toggle(list, R.string.pref_show_scope, cfg.showScope) { v -> update { it.copy(showScope = v) } }
+        toggle(list, R.string.pref_show_tuner, cfg.showTuner) { v -> update { it.copy(showTuner = v) } }
         val fractions = listOf(0.3f, 0.4f, 0.45f, 0.5f, 0.6f)
         spinner(
             list,
@@ -262,6 +326,11 @@ class SettingsActivity : Activity() {
             fractions.indexOfFirst { kotlin.math.abs(it - cfg.waterfallFraction) < 0.02f }.coerceAtLeast(0),
         ) { index -> update { it.copy(waterfallFraction = fractions[index]) } }
         timeSpanSlider(list, cfg.waterfallTimeSeconds)
+        toggle(
+            list,
+            R.string.pref_waterfall_subtract_background,
+            cfg.waterfallSubtractBackground,
+        ) { v -> update { it.copy(waterfallSubtractBackground = v) } }
         val colormaps = Colormap.all.toList()
         spinner(
             list,
@@ -288,6 +357,34 @@ class SettingsActivity : Activity() {
         }
         toggle(list, R.string.pref_save_stats, cfg.saveStats) { v ->
             update { it.copy(saveStats = v) }
+        }
+        toggle(list, R.string.pref_triggered_recording, cfg.triggeredRecording) { v ->
+            update { it.copy(triggeredRecording = v) }
+        }
+        numberInput(
+            list,
+            R.string.pref_trigger_threshold,
+            cfg.triggerThresholdDbfs,
+            -120f,
+            0f,
+        ) { v -> update { it.copy(triggerThresholdDbfs = v) } }
+        intInput(list, R.string.pref_trigger_pre_roll, cfg.triggerPreRollSeconds, 0, 60) { v ->
+            update { it.copy(triggerPreRollSeconds = v) }
+        }
+        intInput(list, R.string.pref_trigger_post_roll, cfg.triggerPostRollSeconds, 0, 60) { v ->
+            update { it.copy(triggerPostRollSeconds = v) }
+        }
+        intInput(list, R.string.pref_segment_duration, cfg.segmentDurationSeconds, 0, 86_400) { v ->
+            update { it.copy(segmentDurationSeconds = v) }
+        }
+        intInput(list, R.string.pref_segment_size, cfg.segmentMaxMegabytes, 0, 65_535) { v ->
+            update { it.copy(segmentMaxMegabytes = v) }
+        }
+        intInput(list, R.string.pref_segment_retention, cfg.segmentRetentionCount, 0, 10_000) { v ->
+            update { it.copy(segmentRetentionCount = v) }
+        }
+        toggle(list, R.string.pref_extended_stats, cfg.extendedStats) { v ->
+            update { it.copy(extendedStats = v) }
         }
         toggle(list, R.string.pref_record_only, cfg.recordOnly) { v ->
             update { it.copy(recordOnly = v) }
@@ -410,6 +507,93 @@ class SettingsActivity : Activity() {
         AppPrefs.save(this, cfg)
     }
 
+    private fun updateMicCorrectionStatus() {
+        val view = micCorrectionStatus ?: return
+        val csv = cfg.micCorrectionCsv
+        if (csv == null) {
+            view.text = getString(R.string.mic_correction_none)
+            return
+        }
+        val curve = runCatching { MicCorrectionCurve.parseCsv(csv) }
+            .getOrElse { error ->
+                view.text = getString(
+                    R.string.mic_correction_invalid,
+                    error.message ?: error.javaClass.simpleName,
+                )
+                return
+            }
+        val name = cfg.micCorrectionName ?: getString(R.string.pref_mic_correction)
+        view.text = getString(
+            R.string.mic_correction_status,
+            name,
+            curve.points.size,
+            curve.sha256.take(12),
+        )
+    }
+
+    private fun pickMicCorrectionFile() {
+        @Suppress("DEPRECATION")
+        startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*")
+                .putExtra(
+                    Intent.EXTRA_MIME_TYPES,
+                    arrayOf("text/csv", "text/plain", "application/csv", "text/comma-separated-values"),
+                ),
+            REQ_MIC_CORRECTION,
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_MIC_CORRECTION || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    out.write(buffer, 0, read)
+                    if (out.size() > MAX_MIC_CORRECTION_BYTES) {
+                        throw IllegalArgumentException("file is too large")
+                    }
+                }
+                out.toByteArray()
+            } ?: throw IllegalArgumentException("no input stream")
+            val text = String(bytes, Charsets.UTF_8)
+            MicCorrectionCurve.parseCsv(text)
+            cfg = cfg.copy(
+                micCorrectionEnabled = true,
+                micCorrectionCsv = text,
+                micCorrectionName = queryName(uri) ?: uri.lastPathSegment ?: "mic-correction.csv",
+            )
+            AppPrefs.save(this, cfg)
+            updateMicCorrectionStatus()
+            Toast.makeText(this, R.string.mic_correction_imported, Toast.LENGTH_SHORT).show()
+        } catch (t: Throwable) {
+            Toast.makeText(
+                this,
+                getString(R.string.mic_correction_invalid, t.message ?: t.javaClass.simpleName),
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    private fun queryName(uri: Uri): String? {
+        var name: String? = null
+        runCatching {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) name = cursor.getString(0)
+                }
+        }
+        return name
+    }
+
     private fun section(parent: LinearLayout, titleRes: Int) {
         parent.addView(TextView(this).apply {
             text = getString(titleRes)
@@ -501,6 +685,109 @@ class SettingsActivity : Activity() {
         ))
     }
 
+    private fun numberInput(
+        parent: LinearLayout,
+        labelRes: Int,
+        value: Float,
+        min: Float,
+        max: Float,
+        onValue: (Float) -> Unit,
+    ) {
+        rowLabel(parent, labelRes)
+        val field = EditText(this).apply {
+            setText(value.toString())
+            inputType = InputType.TYPE_CLASS_NUMBER or
+                InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                InputType.TYPE_NUMBER_FLAG_SIGNED
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        }
+        field.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (loading) return
+                val parsed = s?.toString()?.trim()?.replace(',', '.')?.toFloatOrNull() ?: return
+                if (!parsed.isFinite()) return
+                onValue(parsed.coerceIn(min, max))
+            }
+        })
+        field.setOnEditorActionListener { view, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                view.clearFocus()
+                true
+            } else {
+                false
+            }
+        }
+        field.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus || loading) return@setOnFocusChangeListener
+            val parsed = field.text?.toString()?.trim()?.replace(',', '.')?.toFloatOrNull()
+            val clamped = (parsed ?: value).takeIf { it.isFinite() }?.coerceIn(min, max) ?: min
+            field.setText(clamped.toString())
+            field.setSelection(field.text?.length ?: 0)
+        }
+        parent.addView(
+            field,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4) },
+        )
+    }
+
+    private fun intInput(
+        parent: LinearLayout,
+        labelRes: Int,
+        value: Int,
+        min: Int,
+        max: Int,
+        onValue: (Int) -> Unit,
+    ) {
+        rowLabel(parent, labelRes)
+        val field = EditText(this).apply {
+            setText(value.toString())
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        }
+        field.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (loading) return
+                val parsed = s?.toString()?.trim()?.toIntOrNull() ?: return
+                onValue(parsed.coerceIn(min, max))
+            }
+        })
+        field.setOnEditorActionListener { view, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                view.clearFocus()
+                true
+            } else {
+                false
+            }
+        }
+        field.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus || loading) return@setOnFocusChangeListener
+            val parsed = field.text?.toString()?.trim()?.toIntOrNull()
+            val clamped = (parsed ?: value).coerceIn(min, max)
+            field.setText(clamped.toString())
+            field.setSelection(field.text?.length ?: 0)
+        }
+        parent.addView(
+            field,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4) },
+        )
+    }
+
     private fun helpIcon(titleRes: Int, helpRes: Int): TextView = TextView(this).apply {
         text = "?"
         contentDescription = getString(R.string.action_help)
@@ -512,11 +799,33 @@ class SettingsActivity : Activity() {
         isClickable = true
         isFocusable = true
         setOnClickListener {
-            AlertDialog.Builder(this@SettingsActivity)
-                .setTitle(titleRes)
-                .setMessage(helpRes)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            val diagram = HelpDiagramView.forHelp(this@SettingsActivity, helpRes)
+            val builder = AlertDialog.Builder(this@SettingsActivity).setTitle(titleRes)
+            if (diagram == null) {
+                builder.setMessage(helpRes)
+            } else {
+                val content = LinearLayout(this@SettingsActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(20), dp(8), dp(20), dp(8))
+                }
+                content.addView(TextView(this@SettingsActivity).apply {
+                    text = getString(helpRes)
+                    setTextColor(color(R.color.text_primary))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                })
+                content.addView(
+                    diagram,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        dp(116),
+                    ).apply { topMargin = dp(10) },
+                )
+                val scroll = ScrollView(this@SettingsActivity).apply {
+                    addView(content)
+                }
+                builder.setView(scroll)
+            }
+            builder.setPositiveButton(android.R.string.ok, null).show()
         }
     }
 
@@ -688,6 +997,8 @@ class SettingsActivity : Activity() {
 
     private companion object {
         const val SLIDER_STEPS = 1000
+        const val REQ_MIC_CORRECTION = 301
+        const val MAX_MIC_CORRECTION_BYTES = 1_000_000
         val LN_MIN = ln(5.0)
         val LN_MAX = ln(3600.0)
     }

@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import dev.spectralog.core.dsp.AnalysisMode
+import dev.spectralog.core.dsp.AcousticWeighting
 import dev.spectralog.core.dsp.BandSpectrumAnalyzer
 import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.DisplayMap
@@ -20,24 +21,34 @@ import dev.spectralog.core.dsp.LevelSnapshot
 import dev.spectralog.core.dsp.LevelStats
 import dev.spectralog.core.dsp.LoudnessMeter
 import dev.spectralog.core.dsp.LoudnessSnapshot
+import dev.spectralog.core.dsp.MicCorrectionCurve
 import dev.spectralog.core.dsp.PeakDetector
+import dev.spectralog.core.dsp.PitchDetector
+import dev.spectralog.core.dsp.PitchResult
 import dev.spectralog.core.dsp.ScopeMath
 import dev.spectralog.core.dsp.SpectrumAnalyzer
 import dev.spectralog.core.dsp.SpectrumAverager
 import dev.spectralog.core.dsp.SpectrumFrame
 import dev.spectralog.core.dsp.SpectrumStatistics
 import dev.spectralog.core.dsp.ThirdOctave
+import dev.spectralog.core.dsp.WeightingMeter
+import dev.spectralog.core.format.SplgMetadata
 import dev.spectralog.core.format.SplgReader
 import dev.spectralog.core.format.SplgWriter
 import dev.spectralog.core.format.StatsCsvWriter
 import dev.spectralog.core.format.WavCodec
 import dev.spectralog.core.signal.TestSignalGenerator
+import dev.spectralog.BuildConfig
 import dev.spectralog.fft.NativeFft
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -56,6 +67,8 @@ object AnalysisSession {
         fun onWaveform(samples: FloatArray) {}
         /** Latest loudness, RMS and true-peak readings (unfiltered input). */
         fun onLoudness(loudness: LoudnessSnapshot) {}
+        /** Latest monophonic pitch estimate from the unfiltered input (~10/s). */
+        fun onPitch(pitch: PitchResult) {}
         /** Smoothed analysis load and delivered display rate. */
         fun onPerformance(performance: PerformanceSnapshot) {}
         fun onStatus(state: State, message: String?)
@@ -69,6 +82,23 @@ object AnalysisSession {
 
     private val main = Handler(Looper.getMainLooper())
     private val observers = ArrayList<(State, String?) -> Unit>()
+
+    private const val WORKER_STOP_TIMEOUT_MS = 2500L
+    private const val TUNER_WINDOW_SAMPLES = 4096
+    private const val TUNER_MAX_ANALYSES_PER_SECOND = 10
+
+    /**
+     * Scope for waiting on stopped workers. Waiting must never block the
+     * caller (MainActivity and CaptureService stop from the main thread).
+     */
+    private val stopScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val stopWaiter = WorkerStopWaiter(stopScope, WORKER_STOP_TIMEOUT_MS)
+
+    /**
+     * Detached workers that may still be shutting down and releasing their
+     * audio/file resources. Guarded by the AnalysisSession monitor.
+     */
+    private val retiring = ArrayList<Thread>()
 
     @Volatile
     var state: State = State.IDLE
@@ -104,17 +134,66 @@ object AnalysisSession {
         val budgetMs: Float,
     )
 
+    private data class PendingPitch(
+        val generation: Long,
+        val pitch: PitchResult,
+    )
+
     private val pending = AtomicReference<PendingFrame?>(null)
     private val pendingPerformance = AtomicReference<PendingPerformance?>(null)
+    private val pendingPitch = AtomicReference<PendingPitch?>(null)
     private val drainScheduled = AtomicBoolean(false)
+    private val sessionGeneration = AtomicLong(0)
     private var deliveredSincePerf = 0
     private var perfBaselineMs = 0L
 
     @Volatile
     private var waveformEnabled = false
 
+    @Volatile
+    private var tunerEnabled = false
+
+    @Volatile
+    private var weightingEnabled = false
+
+    @Volatile
+    private var weightingMode = AcousticWeighting.A
+
+    @Volatile
+    private var micCorrection: MicCorrectionCurve? = null
+
     fun setWaveformEnabled(enabled: Boolean) {
         waveformEnabled = enabled
+    }
+
+    /**
+     * Turns pitch analysis on or off. Safe to call from any thread: the worker
+     * reads the flag on its next block and never runs the detector while the
+     * tuner is disabled. Disabling drops any pending pitch result.
+     */
+    fun setTunerEnabled(enabled: Boolean) {
+        tunerEnabled = enabled
+        if (!enabled) pendingPitch.set(null)
+    }
+
+    /**
+     * Toggles the optional A/C/Z-weighted level readout without restarting the
+     * worker. The meter sees the same raw unfiltered samples as loudness.
+     */
+    fun setWeightingEnabled(enabled: Boolean) {
+        weightingEnabled = enabled
+    }
+
+    fun setWeightingMode(mode: AcousticWeighting) {
+        weightingMode = mode
+    }
+
+    /**
+     * Sets the microphone response correction used only for display, peaks and
+     * CSV statistics. Raw PCM written to SPLG is never modified.
+     */
+    fun setMicCorrection(curve: MicCorrectionCurve?) {
+        micCorrection = curve
     }
 
     fun setListener(l: Listener?) {
@@ -140,12 +219,22 @@ object AnalysisSession {
     fun startCapture(context: Context, cfg: AnalysisConfig, recording: Boolean = false) {
         stopWorker()
         resetPerformance()
+        tunerEnabled = cfg.showTuner
+        weightingEnabled = cfg.showWeighting
+        weightingMode = cfg.weighting
+        micCorrection = AppPrefs.micCorrectionCurve(cfg)
+        val generation = sessionGeneration.get()
         val cancel = AtomicBoolean(false)
         cancelFlag = cancel
         val app = context.applicationContext
         this.recording = recording
         setState(State.CAPTURING, null)
-        val thread = Thread({ runCapture(app, cfg, cancel, recording) }, "spectralog-capture")
+        retiring.removeAll { !it.isAlive }
+        val previous = retiring.toList()
+        val thread = Thread({
+            awaitRetiringWorkers(previous, cancel)
+            if (!cancel.get()) runCapture(app, cfg, cancel, recording, generation)
+        }, "spectralog-capture")
         worker = thread
         thread.start()
     }
@@ -155,11 +244,21 @@ object AnalysisSession {
     fun playFile(context: Context, file: File, cfg: AnalysisConfig) {
         stopWorker()
         resetPerformance()
+        tunerEnabled = cfg.showTuner
+        weightingEnabled = cfg.showWeighting
+        weightingMode = cfg.weighting
+        micCorrection = AppPrefs.micCorrectionCurve(cfg)
+        val generation = sessionGeneration.get()
         val cancel = AtomicBoolean(false)
         cancelFlag = cancel
         val app = context.applicationContext
         setState(State.REPLAYING, app.getString(R.string.status_replaying))
-        val thread = Thread({ runReplay(app, file, cfg, cancel) }, "spectralog-replay")
+        retiring.removeAll { !it.isAlive }
+        val previous = retiring.toList()
+        val thread = Thread({
+            awaitRetiringWorkers(previous, cancel)
+            if (!cancel.get()) runReplay(app, file, cfg, cancel, generation)
+        }, "spectralog-replay")
         worker = thread
         thread.start()
     }
@@ -167,29 +266,69 @@ object AnalysisSession {
     /** Stops only microphone capture; a replay is left untouched. */
     @Synchronized
     fun stopCapture() {
-        if (state == State.CAPTURING) stopWorker()
+        if (state == State.CAPTURING) {
+            stopWorker()
+            setState(State.IDLE, null)
+        }
     }
 
     @Synchronized
     fun stop() {
         stopWorker()
+        if (state != State.IDLE || statusMessage != null) setState(State.IDLE, null)
     }
 
     private fun stopWorker() {
         cancelFlag?.set(true)
         cancelFlag = null
         recording = false
+        sessionGeneration.incrementAndGet()
+        pending.set(null)
         pendingPerformance.set(null)
+        pendingPitch.set(null)
         val thread = worker
         worker = null
-        thread?.interrupt()
-        if (thread != null && thread !== Thread.currentThread()) {
-            try {
-                thread.join(2500)
-            } catch (_: InterruptedException) {
+        if (thread == null) return
+        retiring.add(thread)
+        thread.interrupt()
+        // Detach and wait on a coroutine; never join on the calling thread.
+        // The logical state transitions to IDLE immediately; the waiter only
+        // retires the worker so a later start waits before opening audio.
+        stopWaiter.await(thread) { terminated ->
+            synchronized(this@AnalysisSession) {
+                if (terminated) {
+                    retiring.remove(thread)
+                } else {
+                    // A timed-out worker may still hold the microphone. Keep it
+                    // in the retirement list so later starts check it again;
+                    // only prune workers that have since ended.
+                    retiring.removeAll { !it.isAlive }
+                }
             }
         }
-        if (state != State.IDLE) setState(State.IDLE, null)
+    }
+
+    /**
+     * Runs on a freshly started worker thread, before it opens any audio or
+     * file resources, so a quick stop→start / stop→play never lets the old
+     * worker and the new worker hold the microphone at the same time. The wait
+     * is bounded and happens off the caller's (main) thread.
+     */
+    private fun awaitRetiringWorkers(previous: List<Thread>, cancel: AtomicBoolean) {
+        val deadlineNs = System.nanoTime() + WORKER_STOP_TIMEOUT_MS * 1_000_000L
+        for (thread in previous) {
+            if (thread === Thread.currentThread()) continue
+            while (!cancel.get() && thread.isAlive) {
+                val remainingMs = (deadlineNs - System.nanoTime()) / 1_000_000L
+                if (remainingMs <= 0L) return
+                try {
+                    thread.join(remainingMs)
+                } catch (_: InterruptedException) {
+                    return
+                }
+            }
+            if (cancel.get()) return
+        }
     }
 
     private fun setState(newState: State, message: String?) {
@@ -212,6 +351,11 @@ object AnalysisSession {
         scheduleDrain()
     }
 
+    private fun publishPitch(generation: Long, pitch: PitchResult) {
+        pendingPitch.set(PendingPitch(generation, pitch))
+        scheduleDrain()
+    }
+
     private fun resetPerformance() {
         pendingPerformance.set(null)
         deliveredSincePerf = 0
@@ -224,12 +368,18 @@ object AnalysisSession {
             drainScheduled.set(false)
             val p = pending.getAndSet(null)
             val perf = pendingPerformance.getAndSet(null)
+            val pitch = pendingPitch.getAndSet(null)
             val l = listener
             if (p != null && l != null) {
                 l.onFrame(p.frame, p.level)
                 p.waveform?.let { l.onWaveform(it) }
                 p.loudness?.let { l.onLoudness(it) }
                 deliveredSincePerf++
+            }
+            if (pitch != null && l != null && tunerEnabled && isActive() &&
+                pitch.generation == sessionGeneration.get()
+            ) {
+                l.onPitch(pitch.pitch)
             }
             if (perf != null && l != null) {
                 deliverPerformance(l, perf)
@@ -271,6 +421,7 @@ object AnalysisSession {
         cfg: AnalysisConfig,
         cancel: AtomicBoolean,
         recording: Boolean,
+        generation: Long,
     ) {
         val rate = cfg.sampleRate
         val fftSize = cfg.fftSize
@@ -286,7 +437,20 @@ object AnalysisSession {
         // the automatic live monitor keeps rendering the spectrum.
         val recordOnly = cfg.recordOnly && recording
         val saveCapture = recording && cfg.saveCapture
-        val saveStats = recording && cfg.saveStats
+        val triggeredMode = recording && cfg.triggeredRecording
+        val saveStats = recording && cfg.saveStats && !triggeredMode
+        val segmentLimits = if (
+            saveCapture && !triggeredMode &&
+            (cfg.segmentDurationSeconds > 0 || cfg.segmentMaxMegabytes > 0)
+        ) {
+            SegmentLimits(
+                maxFrames = cfg.segmentDurationSeconds.toLong() * rate,
+                maxBytes = cfg.segmentMaxMegabytes.toLong() * 1024L * 1024L,
+                keepCount = cfg.segmentRetentionCount,
+            )
+        } else {
+            null
+        }
         val loudness = if (recordOnly) null else LoudnessMeter(rate)
         val spectrumAverager = SpectrumAverager(
             mode = cfg.spectrumAveraging,
@@ -296,6 +460,12 @@ object AnalysisSession {
         var record: AudioRecord? = null
         var writer: SplgWriter? = null
         var csv: StatsCsvWriter? = null
+        var triggerGate: TriggeredCaptureGate? = null
+        var segmentRotation: SegmentRotation? = null
+        var segmentBaseFrames = 0L
+        var tuner: TunerFeed? = null
+        var weighting: WeightingMeter? = null
+        var weightingKind: AcousticWeighting? = null
         var lastCsvMs = 0L
         var startWallMs = 0L
         var analyzer: SpectrumAnalyzer? = null
@@ -305,6 +475,9 @@ object AnalysisSession {
         var perfEwmaNs = 0.0
         var perfWindowStartNs = 0L
         try {
+            if (triggeredMode && !saveCapture) {
+                throw IllegalStateException(app.getString(R.string.error_trigger_requires_capture))
+            }
             if (recording && !saveCapture && !saveStats) {
                 throw IllegalStateException(app.getString(R.string.recording_outputs_disabled))
             }
@@ -328,25 +501,70 @@ object AnalysisSession {
             }
             val statusRes = if (recording) R.string.status_capturing else R.string.status_listening
             setState(State.CAPTURING, app.getString(statusRes, sourceName))
-            if (saveCapture || saveStats) {
-                val dir = AppPrefs.capturesDir(app)
-                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-                var stem = "capture-$stamp"
+            val outputDir = if (saveCapture || saveStats) AppPrefs.capturesDir(app) else null
+            fun uniqueStem(prefix: String, atMs: Long): String {
+                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(atMs))
+                var stem = "$prefix-$stamp"
                 var suffix = 1
-                while (File(dir, "$stem.splg").exists() || File(dir, "$stem.csv").exists()) {
-                    stem = "capture-$stamp-${suffix++}"
+                while (File(outputDir!!, "$stem.splg").exists() ||
+                    File(outputDir, "$stem.csv").exists()
+                ) {
+                    stem = "$prefix-$stamp-${suffix++}"
                 }
-                if (saveCapture) {
-                    writer = SplgWriter(
-                        file = File(dir, "$stem.splg"),
+                return stem
+            }
+            fun createWriter(stem: String, startMs: Long): SplgWriter {
+                val metadata = if (cfg.showSplOffset || micCorrection != null) {
+                    SplgMetadata(
+                        audioSource = sourceName,
                         sampleRate = rate,
+                        channels = 1,
+                        bitsPerSample = 16,
                         codec = cfg.codec,
                         blockFrames = 4096,
+                        startTimeMs = startMs,
+                        calibrationOffsetDb = if (cfg.showSplOffset) {
+                            cfg.splOffsetDb.toDouble()
+                        } else {
+                            null
+                        },
+                        appVersion = BuildConfig.VERSION_NAME,
+                        micCorrectionSha256 = micCorrection?.sha256,
                     )
+                } else {
+                    null
+                }
+                return SplgWriter(
+                    file = File(outputDir!!, "$stem.splg"),
+                    sampleRate = rate,
+                    codec = cfg.codec,
+                    blockFrames = 4096,
+                    startTimeMillis = startMs,
+                    metadata = metadata,
+                )
+            }
+            val captureStartMs = System.currentTimeMillis()
+            if (saveCapture || saveStats) {
+                val normalStem = if (!triggeredMode) uniqueStem("capture", captureStartMs) else null
+                if (saveCapture) {
+                    if (triggeredMode) {
+                        triggerGate = TriggeredCaptureGate(
+                            sampleRate = rate,
+                            thresholdDbfs = cfg.triggerThresholdDbfs,
+                            preRollSeconds = cfg.triggerPreRollSeconds,
+                            postRollSeconds = cfg.triggerPostRollSeconds,
+                        )
+                    } else {
+                        val w = createWriter(normalStem!!, captureStartMs)
+                        writer = w
+                        val rotation = segmentLimits?.let { SegmentRotation(it) }
+                        segmentRotation = rotation
+                        rotation?.onOpened(w.file)
+                    }
                 }
                 if (saveStats) {
-                    csv = StatsCsvWriter(File(dir, "$stem.csv"))
-                    startWallMs = System.currentTimeMillis()
+                    csv = StatsCsvWriter(File(outputDir!!, "$normalStem.csv"))
+                    startWallMs = captureStartMs
                 }
             }
             val generator = if (cfg.useTestSignal) TestSignalGenerator(rate) else null
@@ -389,13 +607,84 @@ object AnalysisSession {
                     for (i in 0 until hop) floatBuf[i] = shortBuf[i] / 32768f
                 }
                 val workStartNs = SystemClock.elapsedRealtimeNanos()
+                // Pitch sees the raw, unfiltered input before filter.process
+                // overwrites floatBuf; the audio/capture path is unchanged.
+                if (tunerEnabled) {
+                    val feed = tuner ?: TunerFeed(rate).also { tuner = it }
+                    feed.process(floatBuf, hop)?.let { publishPitch(generation, it) }
+                } else if (tuner != null) {
+                    tuner.close()
+                    tuner = null
+                }
+                val desiredWeighting = if (loudness != null && weightingEnabled) weightingMode else null
+                if (desiredWeighting != weightingKind) {
+                    weighting = desiredWeighting?.let { WeightingMeter(rate, it) }
+                    weightingKind = desiredWeighting
+                }
+                weighting?.add(floatBuf, hop)
                 // The file keeps the unfiltered PCM. Filters shape only the
                 // analysis path (spectrum, waterfall, levels and CSV stats);
                 // loudness and true peak always see the unfiltered input.
                 loudness?.add(floatBuf)
                 filter.process(floatBuf)
                 if (waveformEnabled) appendWaveform(waveformRing, floatBuf, hop)
-                writer?.writePcm16(shortBuf)
+                if (triggeredMode) {
+                    when (val chunk = triggerGate!!.process(shortBuf)) {
+                        is TriggeredChunk.Begin -> {
+                            val startMs =
+                                System.currentTimeMillis() -
+                                    (chunk.preRoll.size + chunk.current.size) * 1000L / rate
+                            val w = createWriter(uniqueStem("trigger", startMs), startMs)
+                            writer = w
+                            if (chunk.preRoll.isNotEmpty()) w.writePcm16(chunk.preRoll)
+                            w.writePcm16(chunk.current)
+                            if (chunk.closeAfterCurrent) {
+                                w.close()
+                                writer = null
+                            }
+                        }
+                        is TriggeredChunk.Continue -> {
+                            writer?.writePcm16(chunk.samples)
+                            if (chunk.closesSegment) {
+                                writer?.close()
+                                writer = null
+                            }
+                        }
+                        TriggeredChunk.Skip -> {}
+                    }
+                } else {
+                    val current = writer
+                    if (current != null) {
+                        current.writePcm16(shortBuf)
+                        val rotation = segmentRotation
+                        if (rotation != null &&
+                            rotation.shouldRotate(current.framesWritten, current.bytesWritten)
+                        ) {
+                            runCatching { csv?.close() }
+                            csv = null
+                            if (saveStats) {
+                                // Start the next CSV at the same boundary as the
+                                // next segment instead of carrying a partial row
+                                // across the split.
+                                secondStats.takeSnapshot()
+                                lastCsvMs = SystemClock.elapsedRealtime()
+                            }
+                            current.close()
+                            writer = null
+                            rotation.onClosed(current.file)
+                            segmentBaseFrames += current.framesWritten
+                            val nextStartMs = captureStartMs + segmentBaseFrames * 1000L / rate
+                            val nextStem = uniqueStem("capture", nextStartMs)
+                            val nextWriter = createWriter(nextStem, nextStartMs)
+                            writer = nextWriter
+                            rotation.onOpened(nextWriter.file)
+                            if (saveStats) {
+                                csv = StatsCsvWriter(File(outputDir!!, "$nextStem.csv"))
+                                startWallMs = nextStartMs
+                            }
+                        }
+                    }
+                }
                 secondStats.addNormalized(floatBuf)
                 level.addNormalized(floatBuf)
                 ringSamples += hop
@@ -409,7 +698,7 @@ object AnalysisSession {
                             lastCsvMs = now
                             val frame = spectrumAverager.process(
                                 spectrumAnalyzer!!.analyze(ring, now),
-                            )
+                            ).let { micCorrection?.apply(it) ?: it }
                             val sec = secondStats.takeSnapshot()
                             writeCsvRow(csv!!, frame, sec, rate, startWallMs)
                         }
@@ -424,9 +713,13 @@ object AnalysisSession {
                 }
                 if (frame != null) {
                     val averaged = spectrumAverager.process(frame)
+                        .let { micCorrection?.apply(it) ?: it }
                     val levelSnap = level.takeSnapshot()
                     val waveform = if (waveformEnabled) waveformRing.copyOf() else null
-                    publish(averaged, levelSnap, waveform, loudness?.snapshot())
+                    val loudnessSnap = loudness?.snapshot()?.let { snap ->
+                        snap.copy(weighting = weighting?.snapshot())
+                    }
+                    publish(averaged, levelSnap, waveform, loudnessSnap)
                     if (saveStats && now - lastCsvMs >= 1000L) {
                         lastCsvMs = now
                         val sec = secondStats.takeSnapshot()
@@ -457,6 +750,7 @@ object AnalysisSession {
             runCatching { record?.release() }
             runCatching { analyzer?.close() }
             runCatching { bandAnalyzer?.close() }
+            runCatching { tuner?.close() }
             runCatching { writer?.close() }
             runCatching { csv?.close() }
             if (!cancel.get() && state == State.CAPTURING) setState(State.IDLE, null)
@@ -503,11 +797,20 @@ object AnalysisSession {
         }
     }
 
-    private fun runReplay(app: Context, source: File, cfg: AnalysisConfig, cancel: AtomicBoolean) {
+    private fun runReplay(
+        app: Context,
+        source: File,
+        cfg: AnalysisConfig,
+        cancel: AtomicBoolean,
+        generation: Long,
+    ) {
         var cached: File? = null
         var reader: SplgReader? = null
         var analyzer: SpectrumAnalyzer? = null
         var bandAnalyzer: BandSpectrumAnalyzer? = null
+        var tuner: TunerFeed? = null
+        var weighting: WeightingMeter? = null
+        var weightingKind: AcousticWeighting? = null
         try {
             var file = source
             val magic = ByteArray(4).also { m -> source.inputStream().use { it.read(m) } }
@@ -570,6 +873,21 @@ object AnalysisSession {
                     off += n
                     if (pendingIndex == hop) {
                         pendingIndex = 0
+                        // Feed the tuner from the raw block before the filter
+                        // changes floatBuf in place.
+                        if (tunerEnabled) {
+                            val feed = tuner ?: TunerFeed(rate).also { tuner = it }
+                            feed.process(floatBuf, hop)?.let { publishPitch(generation, it) }
+                        } else if (tuner != null) {
+                            tuner.close()
+                            tuner = null
+                        }
+                        val desiredWeighting = if (weightingEnabled) weightingMode else null
+                        if (desiredWeighting != weightingKind) {
+                            weighting = desiredWeighting?.let { WeightingMeter(rate, it) }
+                            weightingKind = desiredWeighting
+                        }
+                        weighting?.add(floatBuf, hop)
                         loudness.add(floatBuf)
                         filter.process(floatBuf)
                         if (waveformEnabled) appendWaveform(waveformRing, floatBuf, hop)
@@ -585,13 +903,20 @@ object AnalysisSession {
                         } else {
                             bandAnalyzer!!.analyze(floatBuf, 0, hop, ringSamples * 1000L / rate)
                         }
-                        val frame = rawFrame?.let { spectrumAverager.process(it) }
+                        val frame = rawFrame?.let {
+                            spectrumAverager.process(it).let { averaged ->
+                                micCorrection?.apply(averaged) ?: averaged
+                            }
+                        }
                         if (frame != null) {
+                            val loudnessSnap = loudness.snapshot().copy(
+                                weighting = weighting?.snapshot(),
+                            )
                             publish(
                                 frame,
                                 level.takeSnapshot(),
                                 if (waveformEnabled) waveformRing.copyOf() else null,
-                                loudness.snapshot(),
+                                loudnessSnap,
                             )
                         }
                         total++
@@ -615,7 +940,56 @@ object AnalysisSession {
             cached?.let { ReplayCache.clearActive(it) }
             runCatching { analyzer?.close() }
             runCatching { bandAnalyzer?.close() }
+            runCatching { tuner?.close() }
             if (!cancel.get() && state == State.REPLAYING) setState(State.IDLE, null)
+        }
+    }
+
+    /**
+     * Accumulates raw (unfiltered) mono samples into a sliding window and runs
+     * a [PitchDetector] on it at most about ten times per second. Owned by a
+     * single worker thread; the detector is created lazily only while enabled
+     * and released by [close] when the worker exits or the tuner is turned off.
+     */
+    private class TunerFeed(private val sampleRate: Int) : AutoCloseable {
+        private val windowSize = maxOf(
+            TUNER_WINDOW_SAMPLES,
+            PitchDetector.minimumFrameSize(sampleRate),
+        )
+        private val stride = maxOf(windowSize, sampleRate / TUNER_MAX_ANALYSES_PER_SECOND)
+        private val ring = FloatArray(windowSize)
+        private var filled = 0
+        private var sinceAnalysis = 0
+        private var detector: PitchDetector? = null
+
+        /** Returns a result once a full window and a stride are available, else null. */
+        fun process(samples: FloatArray, count: Int): PitchResult? {
+            if (count <= 0) return null
+            if (count >= ring.size) {
+                System.arraycopy(samples, count - ring.size, ring, 0, ring.size)
+                filled = ring.size
+            } else {
+                ring.shiftAppend(samples, count)
+                filled = minOf(ring.size, filled + count)
+            }
+            sinceAnalysis += count
+            if (filled < ring.size || sinceAnalysis < stride) return null
+            sinceAnalysis = 0
+            val active = detector ?: PitchDetector(sampleRate).also { detector = it }
+            return try {
+                // Non-finite input, silence, short frames and out-of-range
+                // pitches are reported by the detector as NOT_APPLICABLE.
+                active.detect(ring)
+            } catch (_: Exception) {
+                // Pitch analysis must never take down the capture/replay worker.
+                PitchResult.NOT_APPLICABLE
+            }
+        }
+
+        override fun close() {
+            val d = detector
+            detector = null
+            if (d != null) runCatching { d.close() }
         }
     }
 

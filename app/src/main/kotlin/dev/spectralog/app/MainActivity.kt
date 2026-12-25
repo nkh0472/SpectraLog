@@ -4,7 +4,6 @@ import dev.spectralog.R
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.Intent
@@ -26,21 +25,32 @@ import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.LevelSnapshot
 import dev.spectralog.core.dsp.LoudnessSnapshot
+import dev.spectralog.core.dsp.PitchResult
+import dev.spectralog.core.dsp.PitchStatus
 import dev.spectralog.core.dsp.ScopeMath
 import dev.spectralog.core.dsp.SpectrumFrame
 import dev.spectralog.core.dsp.ThirdOctave
+import dev.spectralog.core.dsp.WeightingStats
+import dev.spectralog.core.dsp.WindowFunction
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-class MainActivity : Activity(), AnalysisSession.Listener {
+class MainActivity : ComponentActivity(), AnalysisSession.Listener {
+    private val viewModel: MainViewModel by viewModels()
     private lateinit var spectrum: SpectrumView
     private lateinit var scope: ScopeView
     private lateinit var divider: View
@@ -50,6 +60,8 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     private lateinit var waterfallOverlay: WaterfallGestureOverlay
     private lateinit var waterfallTimeLabel: TextView
     private lateinit var statusText: TextView
+    private lateinit var tunerReadout: TextView
+    private lateinit var tunerFormatter: TunerReadoutFormatter
     private lateinit var perfWarning: TextView
     private lateinit var blackoutButton: Button
     private lateinit var blackoutOverlay: View
@@ -69,6 +81,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     private var inspectDb = Float.NaN
     private var lastLevel: LevelSnapshot? = null
     private var lastLoudness: LoudnessSnapshot? = null
+    private var lastPitch: PitchResult? = null
     private var lastPerformance: AnalysisSession.PerformanceSnapshot? = null
     private var blackoutActive = false
     private var savedStatusBarColor = 0
@@ -76,10 +89,19 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     private var savedScreenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
     private var lastFooterUpdate = 0L
     private var resetRangeOnNextFrame = true
+    private val autoDbRange = AutoDbRange()
+    private var spectrumAutoRangeSuspended = false
+    private var lastFrame: SpectrumFrame? = null
+    private var baselineFrame: SpectrumFrame? = null
+    private var baselineSampleRate = 0
+    private var baselineFftSize = 0
+    private var baselineWindow = WindowFunction.VON_HANN
+    private var baselineAnalysisMode = AnalysisMode.FFT
+    private var baselineSubtractDc = true
+    private var baselineWarnSignature: String? = null
     private var timeGestureActive = false
     private var pendingTimeSpanSeconds = 30f
     private var backCallback: Any? = null
-    private var recordingUi = false
     private var pendingRecording = false
     private var autoPermissionRequested = false
     private var permissionRequestInFlight = false
@@ -89,6 +111,11 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         config = AppPrefs.load(this)
+        tunerFormatter = TunerReadoutFormatter(
+            okTemplate = getString(R.string.tuner_ok),
+            lowConfidenceTemplate = getString(R.string.tuner_low_confidence),
+            notApplicableText = getString(R.string.tuner_not_applicable),
+        )
         ReplayCache.trim(this, config.cacheFileLimit, cleanupTemps = true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val callback = OnBackInvokedCallback {
@@ -102,9 +129,19 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         }
         buildUi()
         appliedConfig = config
-        applyConfig()
-        updateRunState()
-        updateFooter()
+        viewModel.syncSession()
+        val state = viewModel.uiState.value
+        applyConfig(state)
+        updateRunState(state)
+        updateFooter(state)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.uiState.collect { uiState ->
+                    applyConfig(uiState)
+                    updateRunState(uiState)
+                }
+            }
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -172,6 +209,21 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         scopeControls.addView(scopeCursorButton)
         root.addView(
             scopeControls,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+
+        tunerReadout = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.MONOSPACE
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            visibility = View.GONE
+        }
+        root.addView(
+            tunerReadout,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -334,19 +386,145 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             bottomDb = -120f,
         )
         spectrum.onMapChanged = { newMap ->
+            val dbChanged = kotlin.math.abs(newMap.topDb - viewMap.topDb) > 0.05f ||
+                kotlin.math.abs(newMap.bottomDb - viewMap.bottomDb) > 0.05f
             viewMap = newMap
+            if (dbChanged) spectrumAutoRangeSuspended = true
             waterfall.setDisplayMap(newMap)
+        }
+        spectrum.onViewReset = {
+            autoDbRange.reset()
+            spectrumAutoRangeSuspended = false
         }
         spectrum.onInspect = { freq, db ->
             inspectFrequency = freq
             inspectDb = db
             updateFooter()
         }
+        spectrum.onLongPress = { showBaselineDialog() }
         spectrum.updateMap(viewMap)
         wireDivider()
         waterfallOverlay.onTimeSpanScale = { ratio, finished ->
             onWaterfallTimeScale(ratio, finished)
         }
+    }
+
+    private fun baselineMatchesConfig(): Boolean =
+        baselineFrame != null &&
+            baselineSampleRate == config.sampleRate &&
+            baselineFftSize == config.fftSize &&
+            baselineWindow == config.window &&
+            baselineAnalysisMode == config.analysisMode &&
+            baselineSubtractDc == config.subtractDc
+
+    private fun buildDifferenceFrame(
+        frame: SpectrumFrame,
+        baseline: SpectrumFrame,
+    ): SpectrumFrame? {
+        if (frame.binsDb.size != baseline.binsDb.size) return null
+        val difference = FloatArray(frame.binsDb.size) { index ->
+            frame.binsDb[index] - baseline.binsDb[index]
+        }
+        return frame.copy(
+            binsDb = difference,
+            binFrequenciesHz = frame.binFrequenciesHz?.copyOf(),
+        )
+    }
+
+    private fun updateBaselineDifference(frame: SpectrumFrame) {
+        val baseline = baselineFrame
+        if (baseline == null || !baselineMatchesConfig() ||
+            frame.sampleRate != baselineSampleRate ||
+            frame.fftSize != baselineFftSize ||
+            frame.analysisMode != baselineAnalysisMode
+        ) {
+            spectrum.setDifferenceFrame(null)
+            return
+        }
+        spectrum.setDifferenceFrame(buildDifferenceFrame(frame, baseline))
+    }
+
+    private fun refreshBaseline(showWarning: Boolean) {
+        val baseline = baselineFrame
+        if (baseline == null) {
+            spectrum.setDifferenceFrame(null)
+            return
+        }
+        val frame = lastFrame
+        if (baselineMatchesConfig() && frame != null &&
+            frame.sampleRate == baselineSampleRate &&
+            frame.fftSize == baselineFftSize &&
+            frame.analysisMode == baselineAnalysisMode
+        ) {
+            baselineWarnSignature = null
+            spectrum.setDifferenceFrame(buildDifferenceFrame(frame, baseline))
+            return
+        }
+        spectrum.setDifferenceFrame(null)
+        if (!baselineMatchesConfig() && showWarning) {
+            val signature = "${config.sampleRate}/${config.fftSize}/${config.window}/" +
+                "${config.analysisMode}/${config.subtractDc}"
+            if (baselineWarnSignature != signature) {
+                baselineWarnSignature = signature
+                Toast.makeText(this, R.string.baseline_invalid_settings, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun showBaselineDialog() {
+        val items = arrayOf(
+            getString(R.string.baseline_save),
+            getString(R.string.baseline_clear),
+            getString(R.string.action_cancel),
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.baseline_title)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> saveBaseline()
+                    1 -> clearBaseline()
+                }
+            }
+            .show()
+    }
+
+    private fun saveBaseline() {
+        val frame = lastFrame
+        if (frame == null ||
+            frame.sampleRate != config.sampleRate ||
+            frame.fftSize != config.fftSize ||
+            frame.analysisMode != config.analysisMode
+        ) {
+            Toast.makeText(this, R.string.baseline_no_spectrum, Toast.LENGTH_SHORT).show()
+            return
+        }
+        baselineFrame = frame.copy(
+            binsDb = frame.binsDb.copyOf(),
+            binFrequenciesHz = frame.binFrequenciesHz?.copyOf(),
+        )
+        baselineSampleRate = config.sampleRate
+        baselineFftSize = config.fftSize
+        baselineWindow = config.window
+        baselineAnalysisMode = config.analysisMode
+        baselineSubtractDc = config.subtractDc
+        baselineWarnSignature = null
+        refreshBaseline(showWarning = false)
+        updateFooter()
+        Toast.makeText(this, R.string.baseline_saved, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun clearBaseline() {
+        baselineFrame = null
+        baselineWarnSignature = null
+        spectrum.setDifferenceFrame(null)
+        updateFooter()
+        Toast.makeText(this, R.string.baseline_cleared, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun baselineStatusLine(): String = when {
+        baselineFrame == null -> ""
+        baselineMatchesConfig() -> getString(R.string.footer_baseline)
+        else -> getString(R.string.footer_baseline_invalid)
     }
 
     private fun toolButton(labelRes: Int, accent: Boolean = false, onClick: () -> Unit): Button =
@@ -628,7 +806,9 @@ class MainActivity : Activity(), AnalysisSession.Listener {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val fraction = (startFraction + (event.rawY - startY) / area).coerceIn(0.2f, 0.7f)
+                    // The divider sits above the waterfall: moving it down
+                    // grows the spectrum and shrinks the waterfall.
+                    val fraction = (startFraction - (event.rawY - startY) / area).coerceIn(0.2f, 0.7f)
                     if (fraction != config.waterfallFraction) {
                         config = config.copy(waterfallFraction = fraction)
                         applyWeights(fraction)
@@ -692,6 +872,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         when (AnalysisSession.state) {
             AnalysisSession.State.REPLAYING -> {
                 AnalysisSession.stop()
+                viewModel.syncSession()
                 updateRunState()
             }
             AnalysisSession.State.CAPTURING -> {
@@ -742,12 +923,16 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         resetRangeOnNextFrame = true
         lastLevel = null
         lastLoudness = null
+        lastPitch = null
         lastPerformance = null
+        lastFrame = null
+        spectrum.setDifferenceFrame(null)
         inspectDb = Float.NaN
-        recordingUi = recording
         waterfall.clear()
+        viewModel.syncSession()
         applyConfig()
         CaptureService.start(this, recording)
+        viewModel.syncSession()
         statusText.text = getString(R.string.status_starting)
         updateRunState()
         updateFooter()
@@ -756,7 +941,8 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     private fun stopEverything() {
         AnalysisSession.stopCapture()
         stopService(Intent(this, CaptureService::class.java))
-        recordingUi = false
+        lastPitch = null
+        viewModel.syncSession()
         applyConfig()
         updateRunState()
         updateFooter()
@@ -764,7 +950,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
 
     override fun onRequestPermissionsResult(
         requestCode: Int,
-        permissions: Array<out String>,
+        permissions: Array<String>,
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -800,10 +986,18 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         if (oldConfig != null && oldConfig.sampleRate != newConfig.sampleRate) {
             viewMap = viewMap.copy(maxHz = minOf(24000f, newConfig.sampleRate / 2f))
         }
+        if (oldConfig != null && oldConfig.autoRange != newConfig.autoRange) {
+            autoDbRange.reset()
+            spectrumAutoRangeSuspended = false
+            if (!newConfig.autoRange) {
+                viewMap = viewMap.copy(topDb = 0f, bottomDb = -120f)
+            }
+        }
         val recording = AnalysisSession.state == AnalysisSession.State.CAPTURING &&
             AnalysisSession.recording
-        recordingUi = recording
+        viewModel.syncSession()
         applyConfig()
+        refreshBaseline(showWarning = true)
         if (oldConfig != null && oldConfig.requiresRestart(newConfig) &&
             AnalysisSession.state == AnalysisSession.State.CAPTURING
         ) {
@@ -811,6 +1005,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             resetRangeOnNextFrame = true
             waterfall.clear()
             CaptureService.start(this, recording)
+            viewModel.syncSession()
         }
         appliedConfig = newConfig
         // Live monitoring starts automatically whenever the analyzer is in the
@@ -825,9 +1020,10 @@ class MainActivity : Activity(), AnalysisSession.Listener {
                 requestCapturePermissions()
             }
         }
-        updateRunState()
-        updateFooter()
-        updatePerformanceWarning()
+        val state = viewModel.uiState.value
+        updateRunState(state)
+        updateFooter(state)
+        updatePerformanceWarning(state)
         maybeShowGestureGuide()
     }
 
@@ -848,9 +1044,9 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             .show()
     }
 
-    private fun applyConfig() {
+    private fun applyConfig(state: MainUiState = viewModel.uiState.value) {
         val limit = minOf(24000f, config.sampleRate / 2f)
-        val recordOnly = config.recordOnly && recordingUi
+        val recordOnly = config.recordOnly && state.isRecording
         spectrum.visibility = if (recordOnly) View.GONE else View.VISIBLE
         divider.visibility = if (recordOnly) View.GONE else View.VISIBLE
         waterfallHolder.visibility = if (recordOnly) View.GONE else View.VISIBLE
@@ -860,6 +1056,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         spectrum.maxPeaks = config.maxPeaks
         spectrum.showHarmonics = config.showHarmonics
         spectrum.smoothCurve = config.smoothCurve
+        spectrum.analysisWindow = config.window
         val scopeVisible = !recordOnly && config.showScope
         scope.visibility = if (scopeVisible) View.VISIBLE else View.GONE
         scopeControls.visibility = if (scopeVisible) View.VISIBLE else View.GONE
@@ -876,9 +1073,20 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             cursorsEnabled = config.scopeCursors,
         )
         AnalysisSession.setWaveformEnabled(scopeVisible)
+        AnalysisSession.setTunerEnabled(config.showTuner)
+        if (!config.showTuner) lastPitch = null
+        AnalysisSession.setWeightingEnabled(config.showWeighting)
+        AnalysisSession.setWeightingMode(config.weighting)
+        AnalysisSession.setMicCorrection(AppPrefs.micCorrectionCurve(config))
+        if (!config.showWeighting ||
+            lastLoudness?.weighting?.weighting != config.weighting
+        ) {
+            lastLoudness = lastLoudness?.copy(weighting = null)
+        }
         waterfall.colormap = config.colormap
         waterfall.intervalMs = config.intervalMs
         waterfall.timeSpanSeconds = config.waterfallTimeSeconds.toFloat()
+        waterfall.setBackgroundSubtraction(config.waterfallSubtractBackground)
         val updated = viewMap.copy(
             logScale = config.logScale,
             maxHz = viewMap.maxHz.coerceAtMost(limit),
@@ -890,8 +1098,9 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         updateWaterfallTimeLabel()
         rootKeepScreenOn(config.keepScreenOn)
         updateScopeButtons()
-        updateFooter()
-        updatePerformanceWarning()
+        updateFooter(state)
+        updatePerformanceWarning(state)
+        updateTunerReadout(state)
     }
 
     private fun rootKeepScreenOn(enabled: Boolean) {
@@ -992,18 +1201,21 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             if (AnalysisSession.state == AnalysisSession.State.CAPTURING) stopEverything()
             resumeMonitorAfterReplay = true
             resetRangeOnNextFrame = true
+            lastPitch = null
+            lastFrame = null
+            spectrum.setDifferenceFrame(null)
             waterfall.clear()
             AnalysisSession.playFile(this, file, config)
+            viewModel.syncSession()
             updateRunState()
         }
     }
 
-    private fun updateRunState() {
-        val capturing = AnalysisSession.state == AnalysisSession.State.CAPTURING
-        val recording = capturing && recordingUi
+    private fun updateRunState(state: MainUiState = viewModel.uiState.value) {
+        val recording = state.isRecording
         blackoutButton.visibility = if (recording) View.VISIBLE else View.GONE
         if (!recording && blackoutActive) exitBlackout()
-        startButton.text = when (AnalysisSession.state) {
+        startButton.text = when (state.sessionState) {
             AnalysisSession.State.REPLAYING -> getString(R.string.action_stop_playback)
             AnalysisSession.State.CAPTURING -> if (recording) {
                 getString(R.string.action_stop)
@@ -1012,7 +1224,8 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             }
             else -> getString(R.string.action_start)
         }
-        updatePerformanceWarning()
+        updatePerformanceWarning(state)
+        updateTunerReadout(state)
     }
 
     override fun onDestroy() {
@@ -1039,15 +1252,21 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         // Status callbacks are posted to the main queue, so a newer state may
         // already be active when an older one is delivered.
         val current = AnalysisSession.state
-        val wasRecording = recordingUi
-        recordingUi = current == AnalysisSession.State.CAPTURING && AnalysisSession.recording
+        // Session UI state (buttons, record-only layout, footer) is rendered by
+        // the StateFlow collector after the observer registered by MainViewModel
+        // has published the current session values; onStatus only handles
+        // one-shot side effects that touch the views' transient data directly.
         if (!AnalysisSession.isActive()) {
             lastLevel = null
             lastLoudness = null
+            lastPitch = null
             lastPerformance = null
             inspectDb = Float.NaN
+            if (::tunerReadout.isInitialized) {
+                tunerReadout.visibility = View.GONE
+                tunerReadout.text = ""
+            }
         }
-        if (wasRecording != recordingUi) applyConfig()
         if (resumeMonitorAfterReplay && current != AnalysisSession.State.REPLAYING) {
             resumeMonitorAfterReplay = false
             if (current == AnalysisSession.State.IDLE &&
@@ -1056,15 +1275,18 @@ class MainActivity : Activity(), AnalysisSession.Listener {
                 beginCapture(recording = false)
             }
         }
-        updateRunState()
-        updateFooter()
     }
 
     override fun onFrame(frame: SpectrumFrame, level: LevelSnapshot) {
+        // A stopped worker may still have a frame queued on the main queue.
+        // Do not let it repopulate the UI after the IDLE transition cleared it.
+        if (!AnalysisSession.isActive()) return
         val limit = minOf(24000f, frame.sampleRate / 2f)
         if (spectrum.maxHzLimit != limit) spectrum.maxHzLimit = limit
         if (resetRangeOnNextFrame) {
             resetRangeOnNextFrame = false
+            autoDbRange.reset()
+            spectrumAutoRangeSuspended = false
             viewMap = viewMap.copy(maxHz = limit)
             spectrum.updateMap(viewMap)
             waterfall.setDisplayMap(viewMap)
@@ -1073,7 +1295,17 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             spectrum.updateMap(viewMap)
             waterfall.setDisplayMap(viewMap)
         }
+        if (config.autoRange && !spectrumAutoRangeSuspended) {
+            val range = autoDbRange.update(frame)
+            if (viewMap.topDb != range.topDb || viewMap.bottomDb != range.bottomDb) {
+                viewMap = viewMap.copy(topDb = range.topDb, bottomDb = range.bottomDb)
+                spectrum.updateMap(viewMap)
+                waterfall.setDisplayMap(viewMap)
+            }
+        }
         lastLevel = level
+        lastFrame = frame
+        updateBaselineDifference(frame)
         spectrum.setFrame(frame)
         inspectFrequency = spectrum.inspectedFrequency
         inspectDb = spectrum.inspectedDb
@@ -1086,10 +1318,18 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     }
 
     override fun onWaveform(samples: FloatArray) {
+        if (!AnalysisSession.isActive()) return
         if (config.showScope) scope.setSamples(samples)
     }
 
+    override fun onPitch(pitch: PitchResult) {
+        if (!AnalysisSession.isActive() || !config.showTuner) return
+        lastPitch = pitch
+        updateTunerReadout()
+    }
+
     override fun onLoudness(loudness: LoudnessSnapshot) {
+        if (!AnalysisSession.isActive()) return
         lastLoudness = loudness
         val now = System.currentTimeMillis()
         if (now - lastFooterUpdate >= 200) {
@@ -1099,17 +1339,45 @@ class MainActivity : Activity(), AnalysisSession.Listener {
     }
 
     override fun onPerformance(performance: AnalysisSession.PerformanceSnapshot) {
+        if (!AnalysisSession.isActive()) return
         lastPerformance = performance
         updatePerformanceWarning()
     }
 
-    private fun updatePerformanceWarning() {
+    private fun updateTunerReadout(state: MainUiState = viewModel.uiState.value) {
+        if (!::tunerReadout.isInitialized) return
+        if (!config.showTuner || !state.isActive) {
+            lastPitch = null
+            tunerReadout.visibility = View.GONE
+            tunerReadout.text = ""
+            return
+        }
+        tunerReadout.visibility = View.VISIBLE
+        val pitch = lastPitch
+        if (pitch == null) {
+            tunerReadout.text = ""
+            tunerReadout.setTextColor(color(R.color.text_secondary))
+            return
+        }
+        tunerReadout.text = tunerFormatter.format(pitch)
+        tunerReadout.setTextColor(
+            color(
+                when (pitch.status) {
+                    PitchStatus.OK -> R.color.accent
+                    PitchStatus.LOW_CONFIDENCE -> R.color.peak
+                    PitchStatus.NOT_APPLICABLE -> R.color.text_secondary
+                },
+            ),
+        )
+    }
+
+    private fun updatePerformanceWarning(state: MainUiState = viewModel.uiState.value) {
         if (!::perfWarning.isInitialized) return
         val perf = lastPerformance
         val show = perf != null &&
             perf.overloaded &&
-            AnalysisSession.state == AnalysisSession.State.CAPTURING &&
-            !(config.recordOnly && recordingUi)
+            state.sessionState == AnalysisSession.State.CAPTURING &&
+            !(config.recordOnly && state.isRecording)
         if (!show) {
             perfWarning.visibility = View.GONE
             return
@@ -1123,7 +1391,7 @@ class MainActivity : Activity(), AnalysisSession.Listener {
         perfWarning.visibility = View.VISIBLE
     }
 
-    private fun updateFooter() {
+    private fun updateFooter(state: MainUiState = viewModel.uiState.value) {
         val base = when (config.analysisMode) {
             AnalysisMode.FFT -> getString(
                 R.string.footer_params,
@@ -1163,20 +1431,46 @@ class MainActivity : Activity(), AnalysisSession.Listener {
                 inspectDb,
             )
         }
-        val message = AnalysisSession.statusMessage ?: when (AnalysisSession.state) {
+        val message = state.statusMessage ?: when (state.sessionState) {
             AnalysisSession.State.CAPTURING -> getString(R.string.status_capturing_generic)
             AnalysisSession.State.REPLAYING -> getString(R.string.status_replaying)
             else -> getString(R.string.status_idle)
         }
-        statusText.text = if (config.recordOnly && recordingUi) {
+        statusText.text = if (config.recordOnly && state.isRecording) {
             "$message\n${getString(R.string.record_only_note)}"
         } else {
+            val baselineText = baselineStatusLine()
             val loudnessLine = if (config.showLoudness) loudnessLine(lastLoudness) else ""
+            val weightingText = if (config.showWeighting) {
+                weightingLine(lastLoudness?.weighting)
+            } else {
+                ""
+            }
+            val splOffsetText = if (config.showSplOffset) {
+                val offset = config.splOffsetDb
+                if (level != null && !inspectDb.isNaN()) {
+                    getString(
+                        R.string.footer_spl_offset,
+                        offset,
+                        level.rmsDb + offset,
+                        level.peakDb + offset,
+                        inspectFrequency,
+                        inspectDb + offset,
+                    )
+                } else {
+                    getString(R.string.footer_spl_offset_none, offset)
+                }
+            } else {
+                ""
+            }
             buildString {
                 append(message).append('\n')
                 append(base).append('\n')
                 append(levelLine)
+                if (baselineText.isNotEmpty()) append('\n').append(baselineText)
+                if (splOffsetText.isNotEmpty()) append('\n').append(splOffsetText)
                 if (loudnessLine.isNotEmpty()) append('\n').append(loudnessLine)
+                if (weightingText.isNotEmpty()) append('\n').append(weightingText)
             }
         }
     }
@@ -1202,6 +1496,26 @@ class MainActivity : Activity(), AnalysisSession.Listener {
             formatDecimal(loudness.truePeakDb),
         )
     }
+
+    private fun weightingLine(weighting: WeightingStats?): String {
+        val label = config.weighting.name
+        if (weighting == null) {
+            return getString(R.string.footer_weighting_none, label)
+        }
+        return getString(
+            R.string.footer_weighting,
+            label,
+            formatDecimal(weighting.leqDb),
+            formatNullableDecimal(weighting.l10Db),
+            formatNullableDecimal(weighting.l50Db),
+            formatNullableDecimal(weighting.l90Db),
+            formatDecimal(weighting.crestDb),
+            formatNullableDecimal(weighting.lraLikeDb),
+        )
+    }
+
+    private fun formatNullableDecimal(value: Float?): String =
+        if (value == null) "—" else formatDecimal(value)
 
     private fun formatDecimal(value: Float): String =
         if (value.isNaN()) "—" else String.format(Locale.getDefault(), "%.1f", value)

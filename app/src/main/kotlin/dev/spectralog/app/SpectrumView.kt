@@ -16,6 +16,7 @@ import android.view.View
 import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.PeakDetector
 import dev.spectralog.core.dsp.SpectrumFrame
+import dev.spectralog.core.dsp.WindowFunction
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.ln
@@ -39,8 +40,12 @@ class SpectrumView @JvmOverloads constructor(
     var showHarmonics = false
     /** Display-only smoothing of the instantaneous trace; measurements stay raw. */
     var smoothCurve = false
+    /** Analysis window, used for window-dependent peak confidence hints. */
+    var analysisWindow: WindowFunction = WindowFunction.VON_HANN
     var onMapChanged: ((DisplayMap) -> Unit)? = null
+    var onViewReset: (() -> Unit)? = null
     var onInspect: ((Float, Float) -> Unit)? = null
+    var onLongPress: (() -> Unit)? = null
 
     /** Currently inspected frequency, clamped to the visible map. */
     val inspectedFrequency: Float get() = inspectFrequency
@@ -49,6 +54,7 @@ class SpectrumView @JvmOverloads constructor(
     val inspectedDb: Float get() = inspectDb
 
     private var frame: SpectrumFrame? = null
+    private var differenceFrame: SpectrumFrame? = null
     private var maxHold = FloatArray(0)
     private var traceDb = FloatArray(0)
     private var smoothDb = FloatArray(0)
@@ -63,6 +69,7 @@ class SpectrumView @JvmOverloads constructor(
     private var lastDy = 0f
     private val density = resources.displayMetrics.density
     private val scaledDensity = resources.displayMetrics.scaledDensity
+    private val axisLock = GestureAxisLock(lockThresholdPx = 8f * density, forcedLockPx = 24f * density)
 
     private val bgPaint = Paint().apply { color = context.getColor(R.color.bg) }
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -77,6 +84,13 @@ class SpectrumView @JvmOverloads constructor(
     private val tracePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.trace)
         strokeWidth = 2f * density
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val differencePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.baseline)
+        strokeWidth = 1.8f * density
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
@@ -130,6 +144,10 @@ class SpectrumView @JvmOverloads constructor(
                 resetView()
                 return true
             }
+
+            override fun onLongPress(e: MotionEvent) {
+                onLongPress?.invoke()
+            }
         },
     )
 
@@ -142,6 +160,12 @@ class SpectrumView @JvmOverloads constructor(
         frame = newFrame
         inspectFrequency = inspectFrequency.coerceIn(map.minHz, map.maxHz)
         inspectDb = newFrame.dbAtFrequency(inspectFrequency)
+        invalidate()
+    }
+
+    /** Optional current-minus-baseline frame, drawn as a second trace. */
+    fun setDifferenceFrame(diff: SpectrumFrame?) {
+        differenceFrame = diff
         invalidate()
     }
 
@@ -161,6 +185,7 @@ class SpectrumView @JvmOverloads constructor(
         )
         inspectFrequency = inspectFrequency.coerceIn(map.minHz, map.maxHz)
         onMapChanged?.invoke(map)
+        onViewReset?.invoke()
         invalidate()
     }
 
@@ -187,7 +212,12 @@ class SpectrumView @JvmOverloads constructor(
             if (showHarmonics) drawHarmonics(canvas, w, h)
             return
         }
-        if (map != holdMap) {
+        val previousHoldMap = holdMap
+        if (previousHoldMap == null ||
+            previousHoldMap.logScale != map.logScale ||
+            previousHoldMap.minHz != map.minHz ||
+            previousHoldMap.maxHz != map.maxHz
+        ) {
             holdMap = map
             maxHold = FloatArray((w + pixelStep - 1) / pixelStep) { Float.NEGATIVE_INFINITY }
         }
@@ -274,6 +304,17 @@ class SpectrumView @JvmOverloads constructor(
         }
         canvas.drawPath(path, tracePaint)
         if (maxHoldEnabled) canvas.drawPath(holdPath, holdPaint)
+        val diff = differenceFrame
+        if (diff != null) {
+            path.rewind()
+            for (i in 0 until cols) {
+                val x = (i * pixelStep).toFloat()
+                val db = map.dbForColumn(diff, i, cols)
+                val y = map.dbToY(db) * h
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            canvas.drawPath(path, differencePaint)
+        }
     }
 
     private fun drawInspect(canvas: Canvas, w: Int, h: Int) {
@@ -294,6 +335,7 @@ class SpectrumView @JvmOverloads constructor(
             minHz = map.minHz,
             maxHz = map.maxHz,
             maxPeaks = maxPeaks.coerceAtLeast(0),
+            window = analysisWindow,
         )
         var index = 1
         val placedLabels = ArrayList<RectF>(peaks.size)
@@ -365,6 +407,7 @@ class SpectrumView @JvmOverloads constructor(
             MotionEvent.ACTION_POINTER_DOWN -> {
                 if (event.pointerCount >= 2) {
                     multiTouch = true
+                    axisLock.reset()
                     captureGestureState(event)
                 }
             }
@@ -374,19 +417,38 @@ class SpectrumView @JvmOverloads constructor(
                     val midY = (event.getY(0) + event.getY(1)) / 2f
                     val dx = abs(event.getX(0) - event.getX(1))
                     val dy = abs(event.getY(0) - event.getY(1))
-                    val scaleX = if (lastDx > 2f && dx > 2f) dx / lastDx else 1f
-                    val scaleY = if (lastDy > 2f && dy > 2f) dy / lastDy else 1f
+                    val axis = axisLock.update(
+                        panDx = midX - lastMidX,
+                        panDy = midY - lastMidY,
+                        spanDx = dx - lastDx,
+                        spanDy = dy - lastDy,
+                    )
+                    val rawScaleX = if (lastDx > 2f && dx > 2f) dx / lastDx else 1f
+                    val rawScaleY = if (lastDy > 2f && dy > 2f) dy / lastDy else 1f
                     if (width > 0 && height > 0) {
-                        val transformed = transformMap(
-                            map = map,
-                            maxHzLimit = maxHzLimit,
-                            scaleX = scaleX.coerceIn(0.7f, 1.4f),
-                            scaleY = scaleY.coerceIn(0.7f, 1.4f),
-                            fromX = lastMidX / width,
-                            fromY = lastMidY / height,
-                            toX = midX / width,
-                            toY = midY / height,
-                        )
+                        val transformed = when (axis) {
+                            GestureAxis.HORIZONTAL -> transformMap(
+                                map = map,
+                                maxHzLimit = maxHzLimit,
+                                scaleX = dampScale(rawScaleX),
+                                scaleY = 1f,
+                                fromX = lastMidX / width,
+                                fromY = lastMidY / height,
+                                toX = midX / width,
+                                toY = lastMidY / height,
+                            )
+                            GestureAxis.VERTICAL -> transformMap(
+                                map = map,
+                                maxHzLimit = maxHzLimit,
+                                scaleX = 1f,
+                                scaleY = dampScale(rawScaleY),
+                                fromX = lastMidX / width,
+                                fromY = lastMidY / height,
+                                toX = lastMidX / width,
+                                toY = midY / height,
+                            )
+                            GestureAxis.NONE -> map
+                        }
                         if (transformed != map) {
                             map = transformed
                             onMapChanged?.invoke(map)
@@ -399,15 +461,27 @@ class SpectrumView @JvmOverloads constructor(
                 }
             }
             MotionEvent.ACTION_POINTER_UP -> {
-                if (event.pointerCount <= 2) multiTouch = false
+                if (event.pointerCount <= 2) {
+                    multiTouch = false
+                    axisLock.reset()
+                }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 multiTouch = false
+                axisLock.reset()
                 parent?.requestDisallowInterceptTouchEvent(false)
             }
         }
         return true
     }
+
+    /**
+     * Dampens pinch scale per motion event. Panning keeps its natural 1:1
+     * distance, but a pinch should not jump the axis by several octaves on one
+     * noisy finger-separation sample.
+     */
+    private fun dampScale(raw: Float): Float =
+        (1f + (raw - 1f) * 0.65f).coerceIn(0.92f, 1.08f)
 
     private fun captureGestureState(event: MotionEvent) {
         lastMidX = (event.getX(0) + event.getX(1)) / 2f

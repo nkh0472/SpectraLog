@@ -19,8 +19,14 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.HorizontalScrollView
+import dev.spectralog.BuildConfig
+import dev.spectralog.core.format.ExtendedStatsCsv
+import dev.spectralog.core.format.SessionArchive
+import dev.spectralog.core.format.SessionArchiveRequest
 import dev.spectralog.core.format.WavCodec
 import java.io.File
+import java.io.InputStream
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -32,6 +38,9 @@ class FilesActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private var pendingExport: File? = null
     private var pendingExportWav = false
+    private var pendingExportExtendedStats = false
+    private var pendingExportArchive = false
+    private var pendingArchiveScreenshots: List<Uri> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -173,6 +182,8 @@ class FilesActivity : Activity() {
             actions.addView(smallButton(getString(R.string.action_export_wav)) {
                 pendingExport = file
                 pendingExportWav = true
+                pendingExportExtendedStats = false
+                pendingExportArchive = false
                 val name = file.nameWithoutExtension + ".wav"
                 @Suppress("DEPRECATION")
                 startActivityForResult(
@@ -183,11 +194,59 @@ class FilesActivity : Activity() {
                     REQ_EXPORT,
                 )
             })
+            if (AppPrefs.load(this).extendedStats) {
+                actions.addView(smallButton(getString(R.string.action_export_extended_stats)) {
+                    pendingExport = file
+                    pendingExportWav = false
+                    pendingExportExtendedStats = true
+                    pendingExportArchive = false
+                    val name = file.nameWithoutExtension + "-extended.csv"
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(
+                        Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("text/csv")
+                            .putExtra(Intent.EXTRA_TITLE, name),
+                        REQ_EXPORT,
+                    )
+                })
+            }
+            actions.addView(smallButton(getString(R.string.action_export_archive)) {
+                pendingExport = file
+                pendingExportWav = false
+                pendingExportExtendedStats = false
+                pendingExportArchive = true
+                pendingArchiveScreenshots = emptyList()
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.archive_screenshot_title)
+                    .setItems(
+                        arrayOf(
+                            getString(R.string.archive_screenshot_none),
+                            getString(R.string.archive_screenshot_pick),
+                        ),
+                    ) { _, which ->
+                        if (which == 0) {
+                            startArchiveExport(file, emptyList())
+                        } else {
+                            @Suppress("DEPRECATION")
+                            startActivityForResult(
+                                Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                    .addCategory(Intent.CATEGORY_OPENABLE)
+                                    .setType("image/*")
+                                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
+                                REQ_ARCHIVE_SCREENSHOTS,
+                            )
+                        }
+                    }
+                    .show()
+            })
         }
         if (ext != "csv") {
             actions.addView(smallButton(if (ext == "splg") "SPLG" else getString(R.string.action_export)) {
                 pendingExport = file
                 pendingExportWav = false
+                pendingExportExtendedStats = false
+                pendingExportArchive = false
                 @Suppress("DEPRECATION")
                 startActivityForResult(
                     Intent(Intent.ACTION_CREATE_DOCUMENT)
@@ -201,6 +260,8 @@ class FilesActivity : Activity() {
             actions.addView(smallButton(getString(R.string.action_export)) {
                 pendingExport = file
                 pendingExportWav = false
+                pendingExportExtendedStats = false
+                pendingExportArchive = false
                 @Suppress("DEPRECATION")
                 startActivityForResult(
                     Intent(Intent.ACTION_CREATE_DOCUMENT)
@@ -221,8 +282,49 @@ class FilesActivity : Activity() {
                 .setNegativeButton(R.string.action_cancel, null)
                 .show()
         })
-        column.addView(actions)
+        column.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(actions)
+        })
         return column
+    }
+
+    private fun startArchiveExport(file: File, screenshots: List<Uri>) {
+        pendingExport = file
+        pendingExportWav = false
+        pendingExportExtendedStats = false
+        pendingExportArchive = true
+        pendingArchiveScreenshots = screenshots
+        val name = file.nameWithoutExtension + "-session.zip"
+        @Suppress("DEPRECATION")
+        startActivityForResult(
+            Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/zip")
+                .putExtra(Intent.EXTRA_TITLE, name),
+            REQ_EXPORT,
+        )
+    }
+
+    private fun screenshotFileName(uri: Uri, index: Int): String =
+        archiveScreenshotName(queryName(uri), contentResolver.getType(uri), index)
+
+    private fun copyScreenshot(input: InputStream, target: File) {
+        var written = 0L
+        input.use { source ->
+            target.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = source.read(buffer)
+                    if (read < 0) break
+                    written += read
+                    if (written > SessionArchive.MAX_SCREENSHOT_BYTES) {
+                        error("Screenshot exceeds size limit")
+                    }
+                    output.write(buffer, 0, read)
+                }
+            }
+        }
     }
 
     private fun formatSize(bytes: Long): String = when {
@@ -253,16 +355,101 @@ class FilesActivity : Activity() {
                     }
                 }
             }
+            REQ_ARCHIVE_SCREENSHOTS -> {
+                val uris = ArrayList<Uri>()
+                data?.clipData?.let { clip ->
+                    for (i in 0 until clip.itemCount) {
+                        clip.getItemAt(i).uri?.let { uris.add(it) }
+                    }
+                }
+                if (uris.isEmpty()) data?.data?.let { uris.add(it) }
+                if (uris.isEmpty()) return
+                if (uris.size > SessionArchive.MAX_SCREENSHOTS) {
+                    Toast.makeText(this, R.string.files_export_failed, Toast.LENGTH_SHORT).show()
+                    return
+                }
+                for (uri in uris) {
+                    runCatching {
+                        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                }
+                val file = pendingExport ?: return
+                startArchiveExport(file, uris)
+            }
             REQ_EXPORT -> {
                 val uri = data?.data ?: return
                 val file = pendingExport ?: return
                 val asWav = pendingExportWav
+                val asExtendedStats = pendingExportExtendedStats
+                val asArchive = pendingExportArchive
+                val archiveScreenshots = if (asArchive) pendingArchiveScreenshots else emptyList()
+                pendingArchiveScreenshots = emptyList()
+                val cfg = AppPrefs.load(this)
                 Toast.makeText(this, R.string.files_exporting, Toast.LENGTH_SHORT).show()
                 executor.execute {
                     val ok = runCatching {
                         contentResolver.openOutputStream(uri)?.use { out ->
                             if (asWav) {
                                 WavCodec.export(file, out)
+                            } else if (asExtendedStats) {
+                                ExtendedStatsCsv.write(
+                                    file,
+                                    out,
+                                    ExtendedStatsCsv.Options(
+                                        fftSize = cfg.fftSize,
+                                        window = cfg.window,
+                                        subtractDc = cfg.subtractDc,
+                                        micCorrection = AppPrefs.micCorrectionCurve(cfg),
+                                    ),
+                                )
+                            } else if (asArchive) {
+                                val stem = file.nameWithoutExtension
+                                val dir = file.parentFile
+                                val tempDir = if (archiveScreenshots.isEmpty()) {
+                                    null
+                                } else {
+                                    File(cacheDir, "archive-shots-${System.nanoTime()}").apply { mkdirs() }
+                                }
+                                try {
+                                    val screenshots = if (tempDir == null) {
+                                        emptyList()
+                                    } else {
+                                        var totalBytes = 0L
+                                        archiveScreenshots.mapIndexed { index, screenshotUri ->
+                                            val target = File(tempDir, screenshotFileName(screenshotUri, index))
+                                            val input = contentResolver.openInputStream(screenshotUri)
+                                                ?: error("No screenshot input stream")
+                                            copyScreenshot(input, target)
+                                            totalBytes += target.length()
+                                            if (totalBytes > SessionArchive.MAX_TOTAL_SCREENSHOT_BYTES) {
+                                                error("Screenshots exceed total size limit")
+                                            }
+                                            target
+                                        }
+                                    }
+                                    SessionArchive.write(
+                                        SessionArchiveRequest(
+                                            splgFile = file,
+                                            statsCsv = dir?.let { File(it, "$stem.csv") }
+                                                ?.takeIf { sidecar -> sidecar.isFile },
+                                            extendedCsv = dir?.let { File(it, "$stem-extended.csv") }
+                                                ?.takeIf { sidecar -> sidecar.isFile },
+                                            screenshots = screenshots,
+                                            appVersion = BuildConfig.VERSION_NAME,
+                                        ),
+                                        out,
+                                    )
+                                } finally {
+                                    tempDir?.deleteRecursively()
+                                    archiveScreenshots.forEach { screenshotUri ->
+                                        runCatching {
+                                            contentResolver.releasePersistableUriPermission(
+                                                screenshotUri,
+                                                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                                            )
+                                        }
+                                    }
+                                }
                             } else {
                                 file.inputStream().use { input -> input.copyTo(out) }
                             }
@@ -300,5 +487,6 @@ class FilesActivity : Activity() {
         const val EXTRA_PLAY_PATH = "play_path"
         private const val REQ_IMPORT = 201
         private const val REQ_EXPORT = 202
+        private const val REQ_ARCHIVE_SCREENSHOTS = 203
     }
 }

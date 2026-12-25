@@ -2,7 +2,10 @@ package dev.spectralog.app
 
 import android.content.Context
 import android.net.Uri
+import dev.spectralog.BuildConfig
 import dev.spectralog.core.format.SplgFormat
+import dev.spectralog.core.format.SplgMetadata
+import dev.spectralog.core.format.SplgSourceMetadata
 import dev.spectralog.core.format.WavCodec
 import java.io.File
 import java.io.FileOutputStream
@@ -50,7 +53,33 @@ object Imports {
                         context.contentResolver.openInputStream(uri)?.use { input ->
                             FileOutputStream(temp).use { output -> input.copyTo(output) }
                         } ?: error("no input stream")
-                        WavCodec.import(temp, out, SplgFormat.Codec.PCM16_RAW)
+                        val info = WavCodec.info(temp)
+                        val metadata = SplgMetadata(
+                            audioSource = "wav",
+                            sampleRate = info.sampleRate,
+                            channels = 1,
+                            bitsPerSample = 16,
+                            codec = SplgFormat.Codec.PCM16_RAW,
+                            blockFrames = 4096,
+                            startTimeMs = System.currentTimeMillis(),
+                            appVersion = BuildConfig.VERSION_NAME,
+                            micCorrectionSha256 = AppPrefs.micCorrectionCurve(
+                                AppPrefs.load(context),
+                            )?.sha256,
+                            source = SplgSourceMetadata(
+                                channels = info.channels,
+                                bitsPerSample = info.bitsPerSample,
+                                sampleRate = info.sampleRate,
+                                rf64 = info.rf64,
+                                downmix = if (info.channels > 1) "arithmetic_mean" else "none",
+                            ),
+                        )
+                        WavCodec.import(
+                            temp,
+                            out,
+                            SplgFormat.Codec.PCM16_RAW,
+                            metadata = metadata,
+                        )
                         out
                     } finally {
                         ReplayCache.clearActive(temp)

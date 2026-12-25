@@ -19,7 +19,12 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
 ) : View(context, attrs) {
     var onTimeSpanScale: ((scale: Float, finished: Boolean) -> Unit)? = null
     private var multiTouch = false
+    private var lastDx = 0f
     private var lastDy = 0f
+    private var lastMidX = 0f
+    private var lastMidY = 0f
+    private val density = resources.displayMetrics.density
+    private val axisLock = GestureAxisLock(lockThresholdPx = 10f * density, forcedLockPx = 28f * density)
 
     init {
         contentDescription = context.getString(R.string.waterfall_time_gesture)
@@ -32,26 +37,49 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
             MotionEvent.ACTION_POINTER_DOWN -> {
                 if (event.pointerCount >= 2) {
                     multiTouch = true
+                    axisLock.reset()
+                    lastDx = abs(event.getX(0) - event.getX(1))
                     lastDy = abs(event.getY(0) - event.getY(1))
+                    lastMidX = (event.getX(0) + event.getX(1)) / 2f
+                    lastMidY = (event.getY(0) + event.getY(1)) / 2f
                     parent?.requestDisallowInterceptTouchEvent(true)
                 }
             }
             MotionEvent.ACTION_MOVE -> {
                 if (multiTouch && event.pointerCount >= 2) {
+                    val midX = (event.getX(0) + event.getX(1)) / 2f
+                    val midY = (event.getY(0) + event.getY(1)) / 2f
+                    val dx = abs(event.getX(0) - event.getX(1))
                     val dy = abs(event.getY(0) - event.getY(1))
-                    if (lastDy > 2f && dy > 2f) {
+                    val axis = axisLock.update(
+                        panDx = midX - lastMidX,
+                        panDy = midY - lastMidY,
+                        spanDx = dx - lastDx,
+                        spanDy = dy - lastDy,
+                    )
+                    if (axis == GestureAxis.VERTICAL && lastDy > 2f && dy > 2f) {
                         val ratio = dy / lastDy
-                        if (abs(ratio - 1f) > 0.002f) {
-                            onTimeSpanScale?.invoke(ratio.coerceIn(0.5f, 2f), false)
-                            lastDy = dy
+                        val damped = (1f + (ratio - 1f) * 0.55f).coerceIn(0.94f, 1.06f)
+                        if (abs(ratio - 1f) > 0.004f) {
+                            onTimeSpanScale?.invoke(damped, false)
                         }
                     }
+                    lastDx = dx
+                    lastDy = dy
+                    lastMidX = midX
+                    lastMidY = midY
                 }
             }
             MotionEvent.ACTION_POINTER_UP -> {
-                if (multiTouch && event.pointerCount <= 2) finishGesture()
+                if (multiTouch && event.pointerCount <= 2) {
+                    axisLock.reset()
+                    finishGesture()
+                }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> finishGesture()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                axisLock.reset()
+                finishGesture()
+            }
         }
         return true
     }

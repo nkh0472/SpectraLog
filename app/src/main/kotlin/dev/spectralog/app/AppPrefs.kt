@@ -5,6 +5,8 @@ import dev.spectralog.R
 import android.content.Context
 import android.media.MediaRecorder
 import android.os.Environment
+import dev.spectralog.core.dsp.AcousticWeighting
+import dev.spectralog.core.dsp.MicCorrectionCurve
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.SpectrumAveraging
@@ -30,11 +32,18 @@ data class AnalysisConfig(
     val showHarmonics: Boolean = false,
     val showLoudness: Boolean = true,
     val loudnessMethod: LoudnessMethod = LoudnessMethod.LUFS,
+    val showWeighting: Boolean = false,
+    val weighting: AcousticWeighting = AcousticWeighting.A,
+    val showSplOffset: Boolean = false,
+    val splOffsetDb: Float = 0f,
     val maxPeaks: Int = 6,
+    val autoRange: Boolean = true,
     val waterfallFraction: Float = 0.45f,
     val waterfallTimeSeconds: Int = 30,
+    val waterfallSubtractBackground: Boolean = false,
     val colormap: Int = Colormap.ROSEUS,
     val showScope: Boolean = false,
+    val showTuner: Boolean = false,
     val scopeTimePerDivMs: Float = 2f,
     val scopeRange: ScopeRange = ScopeRange.AUTO,
     val scopeTriggerLevel: Float = 0f,
@@ -46,6 +55,17 @@ data class AnalysisConfig(
     val recordOnly: Boolean = false,
     val saveCapture: Boolean = true,
     val saveStats: Boolean = true,
+    val triggeredRecording: Boolean = false,
+    val triggerThresholdDbfs: Float = -30f,
+    val triggerPreRollSeconds: Int = 5,
+    val triggerPostRollSeconds: Int = 5,
+    val segmentDurationSeconds: Int = 0,
+    val segmentMaxMegabytes: Int = 0,
+    val segmentRetentionCount: Int = 0,
+    val extendedStats: Boolean = false,
+    val micCorrectionEnabled: Boolean = false,
+    val micCorrectionCsv: String? = null,
+    val micCorrectionName: String? = null,
     val smoothCurve: Boolean = false,
     val spectrumAveraging: SpectrumAveraging = SpectrumAveraging.NONE,
     val spectrumAverageFrames: Int = 8,
@@ -70,7 +90,16 @@ data class AnalysisConfig(
             recordOnly != other.recordOnly ||
             spectrumAveraging != other.spectrumAveraging ||
             spectrumAverageFrames != other.spectrumAverageFrames ||
-            spectrumAverageTauMs != other.spectrumAverageTauMs
+            spectrumAverageTauMs != other.spectrumAverageTauMs ||
+            triggeredRecording != other.triggeredRecording ||
+            triggerThresholdDbfs != other.triggerThresholdDbfs ||
+            triggerPreRollSeconds != other.triggerPreRollSeconds ||
+            triggerPostRollSeconds != other.triggerPostRollSeconds ||
+            segmentDurationSeconds != other.segmentDurationSeconds ||
+            segmentMaxMegabytes != other.segmentMaxMegabytes ||
+            segmentRetentionCount != other.segmentRetentionCount ||
+            micCorrectionEnabled != other.micCorrectionEnabled ||
+            micCorrectionCsv != other.micCorrectionCsv
 }
 
 object AppPrefs {
@@ -122,6 +151,9 @@ object AppPrefs {
         val loudnessMethod = runCatching {
             LoudnessMethod.valueOf(p.getString("loudnessMethod", defaults.loudnessMethod.name)!!)
         }.getOrDefault(defaults.loudnessMethod)
+        val weighting = runCatching {
+            AcousticWeighting.valueOf(p.getString("weighting", defaults.weighting.name)!!)
+        }.getOrDefault(defaults.weighting)
         val spectrumAveraging = runCatching {
             SpectrumAveraging.valueOf(
                 p.getString("spectrumAveraging", defaults.spectrumAveraging.name)!!,
@@ -147,11 +179,21 @@ object AppPrefs {
             showHarmonics = p.getBoolean("showHarmonics", defaults.showHarmonics),
             showLoudness = p.getBoolean("showLoudness", defaults.showLoudness),
             loudnessMethod = loudnessMethod,
+            showWeighting = p.getBoolean("showWeighting", defaults.showWeighting),
+            weighting = weighting,
+            showSplOffset = p.getBoolean("showSplOffset", defaults.showSplOffset),
+            splOffsetDb = p.getFloat("splOffsetDb", defaults.splOffsetDb),
             maxPeaks = p.getInt("maxPeaks", defaults.maxPeaks),
+            autoRange = p.getBoolean("autoRange", defaults.autoRange),
             waterfallFraction = p.getFloat("waterfallFraction", defaults.waterfallFraction),
             waterfallTimeSeconds = p.getInt("waterfallTimeSeconds", defaults.waterfallTimeSeconds),
+            waterfallSubtractBackground = p.getBoolean(
+                "waterfallSubtractBackground",
+                defaults.waterfallSubtractBackground,
+            ),
             colormap = p.getInt("colormap", defaultColormap),
             showScope = p.getBoolean("showScope", defaults.showScope),
+            showTuner = p.getBoolean("showTuner", defaults.showTuner),
             scopeTimePerDivMs = p.getFloat("scopeTimePerDivMs", defaults.scopeTimePerDivMs),
             scopeRange = scopeRange,
             scopeTriggerLevel = p.getFloat("scopeTriggerLevel", defaults.scopeTriggerLevel),
@@ -163,6 +205,23 @@ object AppPrefs {
             recordOnly = p.getBoolean("recordOnly", defaults.recordOnly),
             saveCapture = p.getBoolean("saveCapture", defaults.saveCapture),
             saveStats = p.getBoolean("saveStats", defaults.saveStats),
+            triggeredRecording = p.getBoolean("triggeredRecording", defaults.triggeredRecording),
+            triggerThresholdDbfs = p.getFloat("triggerThresholdDbfs", defaults.triggerThresholdDbfs),
+            triggerPreRollSeconds = p.getInt("triggerPreRollSeconds", defaults.triggerPreRollSeconds),
+            triggerPostRollSeconds = p.getInt("triggerPostRollSeconds", defaults.triggerPostRollSeconds),
+            segmentDurationSeconds = p.getInt(
+                "segmentDurationSeconds",
+                defaults.segmentDurationSeconds,
+            ),
+            segmentMaxMegabytes = p.getInt("segmentMaxMegabytes", defaults.segmentMaxMegabytes),
+            segmentRetentionCount = p.getInt(
+                "segmentRetentionCount",
+                defaults.segmentRetentionCount,
+            ),
+            extendedStats = p.getBoolean("extendedStats", defaults.extendedStats),
+            micCorrectionEnabled = p.getBoolean("micCorrectionEnabled", defaults.micCorrectionEnabled),
+            micCorrectionCsv = p.getString("micCorrectionCsv", defaults.micCorrectionCsv),
+            micCorrectionName = p.getString("micCorrectionName", defaults.micCorrectionName),
             smoothCurve = p.getBoolean("smoothCurve", defaults.smoothCurve),
             spectrumAveraging = spectrumAveraging,
             spectrumAverageFrames = p.getInt(
@@ -182,8 +241,23 @@ object AppPrefs {
                 cacheFileLimit = if (cfg.cacheFileLimit in cacheFileOptions) cfg.cacheFileLimit else 1,
                 scopeTimePerDivMs = cfg.scopeTimePerDivMs.coerceIn(0.2f, 10f),
                 scopeTriggerLevel = cfg.scopeTriggerLevel.coerceIn(-1f, 1f),
+                splOffsetDb = if (cfg.splOffsetDb.isFinite()) {
+                    cfg.splOffsetDb.coerceIn(-200f, 200f)
+                } else {
+                    0f
+                },
                 spectrumAverageFrames = cfg.spectrumAverageFrames.coerceIn(2, 32),
                 spectrumAverageTauMs = cfg.spectrumAverageTauMs.coerceIn(50, 10000),
+                triggerThresholdDbfs = if (cfg.triggerThresholdDbfs.isFinite()) {
+                    cfg.triggerThresholdDbfs.coerceIn(-120f, 0f)
+                } else {
+                    -30f
+                },
+                triggerPreRollSeconds = cfg.triggerPreRollSeconds.coerceIn(0, 60),
+                triggerPostRollSeconds = cfg.triggerPostRollSeconds.coerceIn(0, 60),
+                segmentDurationSeconds = cfg.segmentDurationSeconds.coerceIn(0, 86_400),
+                segmentMaxMegabytes = cfg.segmentMaxMegabytes.coerceIn(0, 65_535),
+                segmentRetentionCount = cfg.segmentRetentionCount.coerceIn(0, 10_000),
             )
         }
     }
@@ -205,11 +279,18 @@ object AppPrefs {
             .putBoolean("showHarmonics", cfg.showHarmonics)
             .putBoolean("showLoudness", cfg.showLoudness)
             .putString("loudnessMethod", cfg.loudnessMethod.name)
+            .putBoolean("showWeighting", cfg.showWeighting)
+            .putString("weighting", cfg.weighting.name)
+            .putBoolean("showSplOffset", cfg.showSplOffset)
+            .putFloat("splOffsetDb", cfg.splOffsetDb)
             .putInt("maxPeaks", cfg.maxPeaks)
+            .putBoolean("autoRange", cfg.autoRange)
             .putFloat("waterfallFraction", cfg.waterfallFraction)
             .putInt("waterfallTimeSeconds", cfg.waterfallTimeSeconds)
+            .putBoolean("waterfallSubtractBackground", cfg.waterfallSubtractBackground)
             .putInt("colormap", cfg.colormap)
             .putBoolean("showScope", cfg.showScope)
+            .putBoolean("showTuner", cfg.showTuner)
             .putFloat("scopeTimePerDivMs", cfg.scopeTimePerDivMs)
             .putString("scopeRange", cfg.scopeRange.name)
             .putFloat("scopeTriggerLevel", cfg.scopeTriggerLevel)
@@ -221,6 +302,17 @@ object AppPrefs {
             .putBoolean("recordOnly", cfg.recordOnly)
             .putBoolean("saveCapture", cfg.saveCapture)
             .putBoolean("saveStats", cfg.saveStats)
+            .putBoolean("triggeredRecording", cfg.triggeredRecording)
+            .putFloat("triggerThresholdDbfs", cfg.triggerThresholdDbfs)
+            .putInt("triggerPreRollSeconds", cfg.triggerPreRollSeconds)
+            .putInt("triggerPostRollSeconds", cfg.triggerPostRollSeconds)
+            .putInt("segmentDurationSeconds", cfg.segmentDurationSeconds)
+            .putInt("segmentMaxMegabytes", cfg.segmentMaxMegabytes)
+            .putInt("segmentRetentionCount", cfg.segmentRetentionCount)
+            .putBoolean("extendedStats", cfg.extendedStats)
+            .putBoolean("micCorrectionEnabled", cfg.micCorrectionEnabled)
+            .putString("micCorrectionCsv", cfg.micCorrectionCsv)
+            .putString("micCorrectionName", cfg.micCorrectionName)
             .putBoolean("smoothCurve", cfg.smoothCurve)
             .putString("spectrumAveraging", cfg.spectrumAveraging.name)
             .putInt("spectrumAverageFrames", cfg.spectrumAverageFrames)
@@ -229,7 +321,15 @@ object AppPrefs {
     }
 
     /** True when a recording would produce at least one file. */
-    fun hasRecordingOutput(cfg: AnalysisConfig): Boolean = cfg.saveCapture || cfg.saveStats
+    fun hasRecordingOutput(cfg: AnalysisConfig): Boolean =
+        cfg.saveCapture || (!cfg.triggeredRecording && cfg.saveStats)
+
+    /** Parsed curve for display/statistics use, or null when disabled/unavailable/invalid. */
+    fun micCorrectionCurve(cfg: AnalysisConfig): MicCorrectionCurve? {
+        if (!cfg.micCorrectionEnabled) return null
+        val csv = cfg.micCorrectionCsv ?: return null
+        return runCatching { MicCorrectionCurve.parseCsv(csv) }.getOrNull()
+    }
 
     fun gestureGuideSeen(context: Context): Boolean =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)

@@ -3,6 +3,7 @@ package dev.spectralog.app
 import dev.spectralog.R
 
 import android.content.Context
+import dev.spectralog.core.dsp.AcousticWeighting
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.SpectrumAveraging
@@ -68,6 +69,14 @@ object UiLabels {
         when (method) {
             LoudnessMethod.LUFS -> R.string.loudness_lufs
             LoudnessMethod.RMS -> R.string.loudness_rms
+        },
+    )
+
+    fun weighting(context: Context, weighting: AcousticWeighting): String = context.getString(
+        when (weighting) {
+            AcousticWeighting.A -> R.string.weighting_a
+            AcousticWeighting.C -> R.string.weighting_c
+            AcousticWeighting.Z -> R.string.weighting_z
         },
     )
 

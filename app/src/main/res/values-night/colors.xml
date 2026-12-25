@@ -14,6 +14,7 @@
     <color name="peak">#FFFFEE58</color>
     <color name="inspect">#FF4DD0E1</color>
     <color name="harmonic">#FF69F0AE</color>
+    <color name="baseline">#FFB39DDB</color>
     <color name="divider">#FF334155</color>
     <color name="waterfall_bg">#FF0B0E14</color>
     <color name="ic_launcher_background">#FF111827</color>
