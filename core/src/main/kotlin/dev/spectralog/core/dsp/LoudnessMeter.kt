@@ -34,6 +34,8 @@ data class LoudnessSnapshot(
     val rmsShortTermDb: Float,
     /** Maximum true peak since reset in dBTP, or NaN when no samples were seen. */
     val truePeakDb: Float = Float.NaN,
+    /** Optional A/C/Z-weighted level summary over the same unfiltered input. */
+    val weighting: WeightingStats? = null,
 )
 
 class LoudnessMeter(
