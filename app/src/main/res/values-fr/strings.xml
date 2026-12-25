@@ -62,8 +62,8 @@
     <string name="tuner_ok">Accordeur : %1$s · %2$s Hz · %3$s cents</string>
     <string name="tuner_low_confidence">Accordeur : fiabilité faible · estimation %1$s · %2$s Hz · %3$s cents</string>
     <string name="tuner_not_applicable">Accordeur : non applicable (aucune hauteur claire)</string>
-    <string name="pref_tuner_mode">Mode accordeur uniquement</string>
-    <string name="help_tuner_mode">Mode accordeur dédié avec un écran simplifié et une analyse de hauteur légère (rééchantillonnée à environ 12 kHz, environ 8 détections par seconde). Il n’exécute aucune analyse de spectre, de cascade ni de CSV, n’enregistre pas et est indépendant du réglage de lecture de l’accordeur. Activez ou quittez ce mode via le bouton Accordeur de la barre d’outils ou ce réglage.</string>
+    <string name="pref_tuner_mode">Mode accordeur</string>
+    <string name="help_tuner_mode">Mode accordeur avec un écran simplifié et une analyse de hauteur légère (rééchantillonnée à environ 12 kHz, environ 8 détections par seconde). Il n’exécute aucune analyse de spectre, de cascade ni de CSV, n’enregistre pas et est indépendant du réglage de lecture de l’accordeur. Activez ou quittez ce mode via le bouton Accordeur de la barre d’outils ou ce réglage.</string>
     <string name="action_tuner_mode">Accordeur</string>
     <string name="action_exit_tuner_mode">Quitter l’accordeur</string>
     <string name="action_tuner_start">Démarrer l’accordeur</string>

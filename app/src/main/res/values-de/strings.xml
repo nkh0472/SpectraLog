@@ -62,8 +62,8 @@
     <string name="tuner_ok">Stimmgerät: %1$s · %2$s Hz · %3$s Cent</string>
     <string name="tuner_low_confidence">Stimmgerät: geringe Zuverlässigkeit · Schätzung %1$s · %2$s Hz · %3$s Cent</string>
     <string name="tuner_not_applicable">Stimmgerät: nicht anwendbar (kein klarer Ton)</string>
-    <string name="pref_tuner_mode">Nur-Stimmgerät-Modus</string>
-    <string name="help_tuner_mode">Eigener Stimmgerät-Modus mit vereinfachter Anzeige und leichter Tonhöhenanalyse (auf etwa 12 kHz heruntergesampelt, etwa 8 Erkennungen pro Sekunde). Es laufen keine Spektrum-, Wasserfall- oder CSV-Analysen, es wird nicht aufgenommen, und der Modus ist unabhängig von der Einstellung der Stimmgerät-Anzeige. Über die Schaltfläche „Stimmgerät“ in der Symbolleiste oder diese Einstellung ein- und aussteigen.</string>
+    <string name="pref_tuner_mode">Stimmgerät-Modus</string>
+    <string name="help_tuner_mode">Stimmgerät-Modus mit vereinfachter Anzeige und leichter Tonhöhenanalyse (auf etwa 12 kHz heruntergesampelt, etwa 8 Erkennungen pro Sekunde). Es laufen keine Spektrum-, Wasserfall- oder CSV-Analysen, es wird nicht aufgenommen, und der Modus ist unabhängig von der Einstellung der Stimmgerät-Anzeige. Über die Schaltfläche „Stimmgerät“ in der Symbolleiste oder diese Einstellung ein- und aussteigen.</string>
     <string name="action_tuner_mode">Stimmgerät</string>
     <string name="action_exit_tuner_mode">Stimmgerät beenden</string>
     <string name="action_tuner_start">Stimmgerät starten</string>

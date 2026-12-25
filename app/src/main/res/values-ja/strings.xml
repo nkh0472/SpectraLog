@@ -62,8 +62,8 @@
     <string name="tuner_ok">チューナー：%1$s · %2$s Hz · %3$s セント</string>
     <string name="tuner_low_confidence">チューナー：信頼度が低い · 推定 %1$s · %2$s Hz · %3$s セント</string>
     <string name="tuner_not_applicable">チューナー：対象外（明確なピッチなし）</string>
-    <string name="pref_tuner_mode">チューナー専用モード</string>
-    <string name="help_tuner_mode">専用のチューナーモードです。簡素な画面と軽量なピッチ解析（約 12 kHz に間引き、1 秒に約 8 回検出）を使用します。スペクトラム、ウォーターフォール、CSV の解析は行わず、録音もせず、チューナー表示設定とは独立しています。ツールバーのチューナーボタンまたはこの設定から入退室できます。</string>
+    <string name="pref_tuner_mode">チューナーモード</string>
+    <string name="help_tuner_mode">チューナーモードです。簡素な画面と軽量なピッチ解析（約 12 kHz に間引き、1 秒に約 8 回検出）を使用します。スペクトラム、ウォーターフォール、CSV の解析は行わず、録音もせず、チューナー表示設定とは独立しています。ツールバーのチューナーボタンまたはこの設定から入退室できます。</string>
     <string name="action_tuner_mode">チューナー</string>
     <string name="action_exit_tuner_mode">チューナー終了</string>
     <string name="action_tuner_start">チューナー開始</string>

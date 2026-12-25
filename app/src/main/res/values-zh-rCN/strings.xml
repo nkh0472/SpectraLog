@@ -63,8 +63,8 @@
     <string name="tuner_ok">调音器：%1$s · %2$s Hz · %3$s 音分</string>
     <string name="tuner_low_confidence">调音器：低置信度 · 估计 %1$s · %2$s Hz · %3$s 音分</string>
     <string name="tuner_not_applicable">调音器：不适用（无明确音高）</string>
-    <string name="pref_tuner_mode">调音器专属模式</string>
-    <string name="help_tuner_mode">专用的调音器模式：简化界面并采用轻量音高分析（降采样至约 12 kHz，每秒约 8 次检测）。不运行频谱、瀑布图或 CSV 分析，不录音，且独立于调音器读数设置。可通过主工具栏的“调音器”按钮或此设置进入和退出。</string>
+    <string name="pref_tuner_mode">调音器模式</string>
+    <string name="help_tuner_mode">调音器模式：简化界面并采用轻量音高分析（降采样至约 12 kHz，每秒约 8 次检测）。不运行频谱、瀑布图或 CSV 分析，不录音，且独立于调音器读数设置。可通过主工具栏的“调音器”按钮或此设置进入和退出。</string>
     <string name="action_tuner_mode">调音器</string>
     <string name="action_exit_tuner_mode">退出调音器</string>
     <string name="action_tuner_start">启动调音器</string>

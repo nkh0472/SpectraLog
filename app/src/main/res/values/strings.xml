@@ -94,8 +94,8 @@
     <string name="tuner_ok">Tuner: %1$s · %2$s Hz · %3$s cents</string>
     <string name="tuner_low_confidence">Tuner: low confidence · estimate %1$s · %2$s Hz · %3$s cents</string>
     <string name="tuner_not_applicable">Tuner: not applicable (no clear pitch)</string>
-    <string name="pref_tuner_mode">Tuner-only mode</string>
-    <string name="help_tuner_mode">Dedicated tuner mode with a simplified screen and lightweight pitch analysis (decimated to about 12 kHz, about 8 detections per second). It does not run spectrum, waterfall or CSV analysis, does not record, and is independent of the tuner readout setting. Enter or exit it from the Tuner button on the main toolbar or the setting here.</string>
+    <string name="pref_tuner_mode">Tuner mode</string>
+    <string name="help_tuner_mode">Tuner mode with a simplified screen and lightweight pitch analysis (decimated to about 12 kHz, about 8 detections per second). It does not run spectrum, waterfall or CSV analysis, does not record, and is independent of the tuner readout setting. Enter or exit it from the Tuner button on the main toolbar or the setting here.</string>
     <string name="action_tuner_mode">Tuner</string>
     <string name="action_exit_tuner_mode">Exit tuner</string>
     <string name="action_tuner_start">Start tuner</string>
