@@ -22,21 +22,18 @@ import dev.spectralog.core.dsp.LevelStats
 import dev.spectralog.core.dsp.LoudnessMeter
 import dev.spectralog.core.dsp.LoudnessSnapshot
 import dev.spectralog.core.dsp.MicCorrectionCurve
-import dev.spectralog.core.dsp.PeakDetector
 import dev.spectralog.core.dsp.PitchDetector
 import dev.spectralog.core.dsp.PitchResult
 import dev.spectralog.core.dsp.ScopeMath
 import dev.spectralog.core.dsp.SpectrumAnalyzer
 import dev.spectralog.core.dsp.SpectrumAverager
 import dev.spectralog.core.dsp.SpectrumFrame
-import dev.spectralog.core.dsp.SpectrumStatistics
 import dev.spectralog.core.dsp.ThirdOctave
 import dev.spectralog.core.dsp.TunerPitchAnalyzer
 import dev.spectralog.core.dsp.WeightingMeter
 import dev.spectralog.core.format.SplgMetadata
 import dev.spectralog.core.format.SplgReader
 import dev.spectralog.core.format.SplgWriter
-import dev.spectralog.core.format.StatsCsvWriter
 import dev.spectralog.core.format.WavCodec
 import dev.spectralog.core.signal.TestSignalGenerator
 import dev.spectralog.BuildConfig
@@ -467,7 +464,6 @@ object AnalysisSession {
         val shortBuf = ShortArray(hop)
         val floatBuf = FloatArray(hop)
         val level = LevelStats()
-        val secondStats = LevelStats()
         // Record-only only applies while a recording is actually being saved;
         // the automatic live monitor keeps rendering the spectrum.
         val recordOnly = cfg.recordOnly && recording
@@ -494,15 +490,11 @@ object AnalysisSession {
         )
         var record: AudioRecord? = null
         var writer: SplgWriter? = null
-        var csv: StatsCsvWriter? = null
+        var segments: SegmentWriter? = null
         var triggerGate: TriggeredCaptureGate? = null
-        var segmentRotation: SegmentRotation? = null
-        var segmentBaseFrames = 0L
         var tuner: TunerFeed? = null
         var weighting: WeightingMeter? = null
         var weightingKind: AcousticWeighting? = null
-        var lastCsvMs = 0L
-        var startWallMs = 0L
         var analyzer: SpectrumAnalyzer? = null
         var bandAnalyzer: BandSpectrumAnalyzer? = null
         val periodNs = hop.toLong() * 1_000_000_000L / rate
@@ -586,28 +578,26 @@ object AnalysisSession {
                 )
             }
             val captureStartMs = System.currentTimeMillis()
-            if (saveCapture || saveStats) {
-                val normalStem = if (!triggeredMode) uniqueStem("capture", captureStartMs) else null
-                if (saveCapture) {
-                    if (triggeredMode) {
-                        triggerGate = TriggeredCaptureGate(
-                            sampleRate = rate,
-                            thresholdDbfs = cfg.triggerThresholdDbfs,
-                            preRollSeconds = cfg.triggerPreRollSeconds,
-                            postRollSeconds = cfg.triggerPostRollSeconds,
-                        )
-                    } else {
-                        val w = createWriter(normalStem!!, captureStartMs)
-                        writer = w
-                        val rotation = segmentLimits?.let { SegmentRotation(it) }
-                        segmentRotation = rotation
-                        rotation?.onOpened(w.file)
-                    }
-                }
-                if (saveStats) {
-                    csv = StatsCsvWriter(File(outputDir!!, "$normalStem.csv"))
-                    startWallMs = captureStartMs
-                }
+            if (saveCapture && triggeredMode) {
+                triggerGate = TriggeredCaptureGate(
+                    sampleRate = rate,
+                    thresholdDbfs = cfg.triggerThresholdDbfs,
+                    preRollSeconds = cfg.triggerPreRollSeconds,
+                    postRollSeconds = cfg.triggerPostRollSeconds,
+                )
+            } else if (!triggeredMode && (saveCapture || saveStats)) {
+                val normalStem = uniqueStem("capture", captureStartMs)
+                segments = SegmentWriter(
+                    outputDir = outputDir!!,
+                    rate = rate,
+                    limits = segmentLimits,
+                    saveCapture = saveCapture,
+                    saveStats = saveStats,
+                    captureStartMs = captureStartMs,
+                    initialStem = normalStem,
+                    uniqueStem = { prefix, atMs -> uniqueStem(prefix, atMs) },
+                    createWriter = { stem, startMs -> createWriter(stem, startMs) },
+                )
             }
             val generator = if (cfg.useTestSignal) TestSignalGenerator(rate) else null
             if (generator == null) {
@@ -696,54 +686,24 @@ object AnalysisSession {
                         TriggeredChunk.Skip -> {}
                     }
                 } else {
-                    val current = writer
-                    if (current != null) {
-                        current.writePcm16(shortBuf)
-                        val rotation = segmentRotation
-                        if (rotation != null &&
-                            rotation.shouldRotate(current.framesWritten, current.bytesWritten)
-                        ) {
-                            runCatching { csv?.close() }
-                            csv = null
-                            if (saveStats) {
-                                // Start the next CSV at the same boundary as the
-                                // next segment instead of carrying a partial row
-                                // across the split.
-                                secondStats.takeSnapshot()
-                                lastCsvMs = SystemClock.elapsedRealtime()
-                            }
-                            current.close()
-                            writer = null
-                            rotation.onClosed(current.file)
-                            segmentBaseFrames += current.framesWritten
-                            val nextStartMs = captureStartMs + segmentBaseFrames * 1000L / rate
-                            val nextStem = uniqueStem("capture", nextStartMs)
-                            val nextWriter = createWriter(nextStem, nextStartMs)
-                            writer = nextWriter
-                            rotation.onOpened(nextWriter.file)
-                            if (saveStats) {
-                                csv = StatsCsvWriter(File(outputDir!!, "$nextStem.csv"))
-                                startWallMs = nextStartMs
-                            }
-                        }
-                    }
+                    segments?.writePcm16(shortBuf)
                 }
-                secondStats.addNormalized(floatBuf)
                 level.addNormalized(floatBuf)
                 ringSamples += hop
                 ring.shiftAppend(floatBuf, hop)
                 if (recordOnly) {
                     // One spectrum per second keeps the CSV statistics honest while
                     // skipping the per-hop FFT, waterfall, scope and UI redraws.
-                    if (saveStats) {
+                    segments?.let { segmentWriter ->
                         val now = SystemClock.elapsedRealtime()
-                        if (ringSamples >= fftSize && now - lastCsvMs >= 1000L) {
-                            lastCsvMs = now
-                            val frame = spectrumAverager.process(
-                                spectrumAnalyzer!!.analyze(ring, now),
-                            ).let { micCorrection?.apply(it) ?: it }
-                            val sec = secondStats.takeSnapshot()
-                            writeCsvRow(csv!!, frame, sec, rate, startWallMs)
+                        segmentWriter.afterHop(floatBuf, now) {
+                            if (ringSamples >= fftSize) {
+                                spectrumAverager.process(
+                                    spectrumAnalyzer!!.analyze(ring, now),
+                                ).let { micCorrection?.apply(it) ?: it }
+                            } else {
+                                null
+                            }
                         }
                     }
                     continue
@@ -763,11 +723,9 @@ object AnalysisSession {
                         snap.copy(weighting = weighting?.snapshot())
                     }
                     publish(averaged, levelSnap, waveform, loudnessSnap)
-                    if (saveStats && now - lastCsvMs >= 1000L) {
-                        lastCsvMs = now
-                        val sec = secondStats.takeSnapshot()
-                        writeCsvRow(csv!!, averaged, sec, rate, startWallMs)
-                    }
+                    segments?.afterHop(floatBuf, now) { averaged }
+                } else {
+                    segments?.afterHop(floatBuf, now) { null }
                 }
                 val workEndNs = SystemClock.elapsedRealtimeNanos()
                 val workNs = (workEndNs - workStartNs).toDouble()
@@ -795,7 +753,7 @@ object AnalysisSession {
             runCatching { bandAnalyzer?.close() }
             runCatching { tuner?.close() }
             runCatching { writer?.close() }
-            runCatching { csv?.close() }
+            runCatching { segments?.close() }
             if (!cancel.get() && state == State.CAPTURING) setState(State.IDLE, null)
             if (worker === Thread.currentThread()) this.recording = false
         }
@@ -1136,29 +1094,6 @@ object AnalysisSession {
         AnalysisMode.THIRD_OCTAVE -> ThirdOctave.create(cfg.sampleRate)
         AnalysisMode.CQT -> ConstantQ.create(cfg.sampleRate)
         AnalysisMode.FFT -> error("FFT mode does not use a band analyzer")
-    }
-
-    private fun writeCsvRow(
-        csv: StatsCsvWriter,
-        frame: SpectrumFrame,
-        second: LevelSnapshot,
-        rate: Int,
-        startWallMs: Long,
-    ) {
-        val peaks = PeakDetector.findPeaks(
-            frame,
-            minHz = 40f,
-            maxHz = rate / 2f,
-            maxPeaks = 1,
-        )
-        csv.write(
-            timestampMs = System.currentTimeMillis() - startWallMs,
-            rmsDb = second.rmsDb,
-            peakDb = second.peakDb,
-            noiseFloorDb = SpectrumStatistics.noiseFloorDb(frame, 40f, rate / 2f),
-            peakFrequencyHz = peaks.firstOrNull()?.frequencyHz ?: 0f,
-            peakDbAtFrequency = peaks.firstOrNull()?.db ?: -160f,
-        )
     }
 
     private fun appendWaveform(ring: FloatArray, samples: FloatArray, count: Int) {
