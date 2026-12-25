@@ -1148,7 +1148,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         spectrum.showHarmonics = config.showHarmonics
         spectrum.snapToPeak = config.snapToPeak
         spectrum.smoothCurve = config.smoothCurve
-        spectrum.analysisWindow = config.window
         if (recordOnly) {
             spectrum.suppressMarkers = false
             if (spectrum.isRangeSelectMode) spectrum.setRangeSelectMode(false)
@@ -1585,12 +1584,11 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     private fun topSignalsLine(): String {
         val frame = lastFrame ?: return getString(R.string.footer_top_peaks_none)
-        val peaks = PeakDetector.findPeaks(
+        val peaks = PeakDetector.findDisplayPeaks(
             frame,
             minHz = viewMap.minHz,
             maxHz = viewMap.maxHz,
             maxPeaks = 3,
-            window = config.window,
         )
         if (peaks.isEmpty()) return getString(R.string.footer_top_peaks_none)
         val strongest = peaks.maxOf { it.db }
@@ -1632,12 +1630,11 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             }
             if (config.showPeaks && config.maxPeaks > 0) {
                 lastFrame?.let { frame ->
-                    val peaks = PeakDetector.findPeaks(
+                    val peaks = PeakDetector.findDisplayPeaks(
                         frame,
                         minHz = viewMap.minHz,
                         maxHz = viewMap.maxHz,
                         maxPeaks = config.maxPeaks,
-                        window = config.window,
                     )
                     for (peak in peaks) {
                         if (abs(peak.frequencyHz - cursor) > 1f) guides.add(peak.frequencyHz)

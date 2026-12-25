@@ -26,16 +26,19 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
     var onInteractionChange: ((interacting: Boolean) -> Unit)? = null
     var displayMap: DisplayMap? = null
         set(value) {
+            if (field == value) return
             field = value
             invalidate()
         }
     var cursorFrequencyHz: Float? = null
         set(value) {
+            if (field == value) return
             field = value
             invalidate()
         }
     var guideFrequenciesHz: List<Float> = emptyList()
         set(value) {
+            if (field == value) return
             field = value
             invalidate()
         }

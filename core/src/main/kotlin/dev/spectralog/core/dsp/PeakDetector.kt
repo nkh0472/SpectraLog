@@ -257,6 +257,43 @@ object PeakDetector {
         return candidates.subList(0, maxPeaks)
     }
 
+    /**
+     * Lightweight peak list for per-frame display paths.
+     *
+     * Returns the same bins, frequencies, levels and ordering as [findPeaks],
+     * but leaves [SpectrumPeak.confidence] at its default and skips the
+     * neighbourhood, shoulder-width and noise-floor scans used only by the
+     * confidence report. UI drawing, footer summaries and waterfall guides do
+     * not display confidence, so this avoids doing that work on every frame.
+     */
+    fun findDisplayPeaks(
+        frame: SpectrumFrame,
+        minHz: Float = 0f,
+        maxHz: Float = frame.sampleRate / 2f,
+        maxPeaks: Int = 8,
+        minDb: Float = frame.binsDb.minOrNull() ?: -140f,
+    ): List<SpectrumPeak> {
+        val db = frame.binsDb
+        val n = db.size
+        val range = frame.binsForRange(
+            minHz.coerceAtLeast(0f),
+            maxHz.coerceAtMost(frame.sampleRate / 2f),
+        ) ?: return emptyList()
+        val lo = range.first
+        val hi = range.last
+        if (hi - lo < 2) return emptyList()
+        val candidates = ArrayList<SpectrumPeak>()
+        for (b in max(1, lo + 1)..minOf(hi - 1, n - 2)) {
+            val v = db[b]
+            if (v >= minDb && v > db[b - 1] && v >= db[b + 1]) {
+                candidates += SpectrumPeak(b, refineFrequency(frame, b), v)
+            }
+        }
+        candidates.sortByDescending { it.db }
+        if (candidates.size <= maxPeaks) return candidates
+        return candidates.subList(0, maxPeaks)
+    }
+
     private data class RawPeak(
         val bin: Int,
         val frequencyHz: Float,

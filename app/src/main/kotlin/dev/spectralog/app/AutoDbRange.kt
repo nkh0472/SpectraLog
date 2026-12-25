@@ -6,7 +6,8 @@ internal data class DbRange(val topDb: Float, val bottomDb: Float)
 
 /**
  * Fits the visible dB range to the extrema observed inside the visible
- * frequency window.
+ * frequency window. Bins whose centre is outside the window (including the
+ * DC/0 Hz bin, which an FFT frame floors) are ignored.
  *
  * Statistics start after a short warm-up so a transient at stream start does
  * not permanently widen the range. The running peak and floor inside the
@@ -58,6 +59,8 @@ internal class AutoDbRange(
         if (nowMs - startedAtMs < warmupMs) return range
         val bins = frame.binsForRange(minHz, maxHz) ?: return range
         for (index in bins) {
+            val frequency = frame.frequencyOfBin(index)
+            if (frequency <= 0f || frequency < minHz || frequency > maxHz) continue
             val value = frame.binsDb[index]
             if (!value.isFinite()) continue
             if (value > observedPeak) observedPeak = value

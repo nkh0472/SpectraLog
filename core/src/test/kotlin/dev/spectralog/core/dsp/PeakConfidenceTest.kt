@@ -194,6 +194,52 @@ class PeakConfidenceTest {
         assertTrue("confidence=${peak.confidence}", peak.confidence < 0.1f)
     }
 
+    @Test
+    fun displayPeaksMatchFullPeaksForUiFields() {
+        val bins = floorFrame(size = 300, floorDb = -100f).also { values ->
+            for (i in 0 until 10) values[20 + i * 26] = -i * 4f
+        }
+        val full = PeakDetector.findPeaks(
+            frame(bins),
+            minHz = 100f,
+            maxHz = 4000f,
+            maxPeaks = 5,
+        )
+        val display = PeakDetector.findDisplayPeaks(
+            frame(bins),
+            minHz = 100f,
+            maxHz = 4000f,
+            maxPeaks = 5,
+        )
+
+        assertEquals(
+            full.map { Triple(it.bin, it.frequencyHz, it.db) },
+            display.map { Triple(it.bin, it.frequencyHz, it.db) },
+        )
+        assertTrue(display.all { it.confidence == 1f && it.resolvability == PeakResolvability.RESOLVED })
+    }
+
+    @Test
+    fun displayPeaksHandleNonUniformBandFrames() {
+        val bandFrame = SpectrumFrame(
+            sampleRate = 48000,
+            fftSize = 0,
+            binsDb = floatArrayOf(-60f, -30f, -80f),
+            timestampMs = 0L,
+            binFrequenciesHz = floatArrayOf(100f, 1000f, 10000f),
+            analysisMode = AnalysisMode.THIRD_OCTAVE,
+        )
+        val peak = PeakDetector.findDisplayPeaks(
+            bandFrame,
+            minHz = 50f,
+            maxHz = 20000f,
+            maxPeaks = 1,
+        ).single()
+
+        assertEquals(1, peak.bin)
+        assertEquals(1000f, peak.frequencyHz, 0.001f)
+    }
+
     private fun frame(
         binsDb: FloatArray,
         sampleRate: Int = 8192,

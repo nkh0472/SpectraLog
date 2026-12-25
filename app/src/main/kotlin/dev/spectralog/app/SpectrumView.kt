@@ -16,7 +16,6 @@ import android.view.View
 import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.PeakDetector
 import dev.spectralog.core.dsp.SpectrumFrame
-import dev.spectralog.core.dsp.WindowFunction
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.ln
@@ -52,8 +51,6 @@ class SpectrumView @JvmOverloads constructor(
         }
     /** Display-only smoothing of the instantaneous trace; measurements stay raw. */
     var smoothCurve = false
-    /** Analysis window, used for window-dependent peak confidence hints. */
-    var analysisWindow: WindowFunction = WindowFunction.VON_HANN
     var onMapChanged: ((DisplayMap) -> Unit)? = null
     var onViewReset: (() -> Unit)? = null
     var onInspect: ((Float, Float) -> Unit)? = null
@@ -305,12 +302,11 @@ class SpectrumView @JvmOverloads constructor(
     }
 
     private fun rememberPeaks(newFrame: SpectrumFrame) {
-        val peaks = PeakDetector.findPeaks(
+        val peaks = PeakDetector.findDisplayPeaks(
             newFrame,
             minHz = map.minHz,
             maxHz = map.maxHz,
             maxPeaks = maxOf(maxPeaks, 6),
-            window = analysisWindow,
         )
         for (peak in peaks) {
             val frequency = peak.frequencyHz
@@ -475,12 +471,11 @@ class SpectrumView @JvmOverloads constructor(
     }
 
     private fun drawPeaks(canvas: Canvas, w: Int, h: Int, f: SpectrumFrame) {
-        val peaks = PeakDetector.findPeaks(
+        val peaks = PeakDetector.findDisplayPeaks(
             f,
             minHz = map.minHz,
             maxHz = map.maxHz,
             maxPeaks = maxPeaks.coerceAtLeast(0),
-            window = analysisWindow,
         )
         var index = 1
         val placedLabels = ArrayList<RectF>(peaks.size)

@@ -86,6 +86,42 @@ class AutoDbRangeTest {
     }
 
     @Test
+    fun uniformFftSkipsDcBinAtZeroHz() {
+        val bins = FloatArray(513) { -80f }
+        bins[0] = -140f
+        bins[100] = -20f
+        val frame = SpectrumFrame(
+            sampleRate = 48000,
+            fftSize = 1024,
+            binsDb = bins,
+            timestampMs = 0L,
+        )
+        val auto = AutoDbRange().apply { reset(0L) }
+        val range = auto.update(frame, 20f, 24000f, nowMs = 1000L)
+        assertEquals(-14f, range.topDb, 0.001f)
+        assertEquals(-86f, range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun uniformFftIgnoresBinCentresOutsideVisibleWindow() {
+        val bins = FloatArray(65) { -90f }
+        bins[0] = -140f
+        bins[2] = -150f
+        bins[8] = -20f
+        val frame = SpectrumFrame(
+            sampleRate = 48000,
+            fftSize = 128,
+            binsDb = bins,
+            timestampMs = 0L,
+        )
+        val auto = AutoDbRange().apply { reset(0L) }
+        // bin 2 is 750 Hz, just below the visible 1000 Hz boundary.
+        val range = auto.update(frame, 1000f, 6000f, nowMs = 1000L)
+        assertEquals(-14f, range.topDb, 0.001f)
+        assertEquals(-96f, range.bottomDb, 0.001f)
+    }
+
+    @Test
     fun resetRestartsWarmup() {
         val auto = AutoDbRange()
         auto.reset(nowMs = 0L)
