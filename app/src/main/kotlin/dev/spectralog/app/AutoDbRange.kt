@@ -1,44 +1,73 @@
 package dev.spectralog.app
 
 import dev.spectralog.core.dsp.SpectrumFrame
-import kotlin.math.max
-import kotlin.math.min
 
 internal data class DbRange(val topDb: Float, val bottomDb: Float)
 
 /**
- * Fits the visible spectrum and waterfall colour range to the signal.
+ * Fits the visible dB range to the extrema observed inside the visible
+ * frequency window.
  *
- * The range tracks the peak and the observed floor with smoothing so noise does
- * not make the display jump, while keeping a useful minimum span and enough
- * headroom above the strongest bin.
+ * Statistics start after a short warm-up so a transient at stream start does
+ * not permanently widen the range. The running peak and floor inside the
+ * current X window are retained until the frequency window changes, which
+ * avoids per-frame jumping while keeping slow level changes visible.
  */
 internal class AutoDbRange(
     private val minSpanDb: Float = 45f,
     private val maxSpanDb: Float = 120f,
     private val marginDb: Float = 6f,
-    private val smoothing: Float = 0.25f,
+    private val warmupMs: Long = 1000L,
 ) {
     var range: DbRange = DbRange(DEFAULT_TOP_DB, DEFAULT_BOTTOM_DB)
         private set
 
-    private var initialized = false
+    private var startedAtMs = 0L
+    private var started = false
+    private var hasSamples = false
+    private var observedPeak = Float.NEGATIVE_INFINITY
+    private var observedFloor = Float.POSITIVE_INFINITY
 
-    fun reset() {
-        initialized = false
+    /** Resets the range and starts a new warm-up period at [nowMs]. */
+    fun reset(nowMs: Long = 0L) {
+        started = true
+        startedAtMs = nowMs
+        hasSamples = false
+        observedPeak = Float.NEGATIVE_INFINITY
+        observedFloor = Float.POSITIVE_INFINITY
         range = DbRange(DEFAULT_TOP_DB, DEFAULT_BOTTOM_DB)
     }
 
-    fun update(frame: SpectrumFrame): DbRange {
-        var peak = Float.NEGATIVE_INFINITY
-        var floor = Float.POSITIVE_INFINITY
-        for (value in frame.binsDb) {
-            if (!value.isFinite()) continue
-            if (value > peak) peak = value
-            if (value < floor) floor = value
-        }
-        if (!peak.isFinite() || !floor.isFinite()) return range
+    /** Clears accumulated extrema without restarting the initial warm-up. */
+    fun resetStats() {
+        hasSamples = false
+        observedPeak = Float.NEGATIVE_INFINITY
+        observedFloor = Float.POSITIVE_INFINITY
+    }
 
+    /**
+     * Adds the finite bins in [minHz, maxHz] to the running extrema and returns
+     * the fitted range. Before the warm-up completes, or when the visible window
+     * contains no finite bins, the current range is left unchanged.
+     */
+    fun update(frame: SpectrumFrame, minHz: Float, maxHz: Float, nowMs: Long): DbRange {
+        if (!started) {
+            started = true
+            startedAtMs = nowMs
+        }
+        if (nowMs - startedAtMs < warmupMs) return range
+        val bins = frame.binsForRange(minHz, maxHz) ?: return range
+        for (index in bins) {
+            val value = frame.binsDb[index]
+            if (!value.isFinite()) continue
+            if (value > observedPeak) observedPeak = value
+            if (value < observedFloor) observedFloor = value
+            hasSamples = true
+        }
+        if (!hasSamples) return range
+
+        val peak = observedPeak
+        val floor = observedFloor
         val span = (peak - floor + marginDb * 2f).coerceIn(minSpanDb, maxSpanDb)
         var top = (peak + marginDb).coerceAtMost(0f)
         var bottom = (top - span).coerceAtLeast(FLOOR_DB)
@@ -48,16 +77,7 @@ internal class AutoDbRange(
         if (top - bottom > maxSpanDb) {
             bottom = top - maxSpanDb
         }
-        val target = DbRange(top, bottom)
-        if (!initialized) {
-            initialized = true
-            range = target
-            return range
-        }
-        range = DbRange(
-            topDb = range.topDb + (target.topDb - range.topDb) * smoothing,
-            bottomDb = range.bottomDb + (target.bottomDb - range.bottomDb) * smoothing,
-        )
+        range = DbRange(top, bottom)
         return range
     }
 

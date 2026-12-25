@@ -16,6 +16,7 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.process.ExecOperations
 import java.io.File
+import java.time.LocalDate
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import javax.inject.Inject
@@ -301,6 +302,9 @@ fun deriveAppVersion(): Pair<String, Int> {
 }
 
 val appVersion = deriveAppVersion()
+val appGitHash = gitOutput("rev-parse", "--short=7", "HEAD") ?: "unknown"
+val appBuildDate = gitOutput("show", "-s", "--format=%cs", "HEAD")
+    ?: LocalDate.now().toString()
 
 android {
     namespace = "dev.spectralog"
@@ -315,6 +319,8 @@ android {
         targetSdk = 36
         versionCode = appVersion.second
         versionName = appVersion.first
+        buildConfigField("String", "GIT_HASH", "\"$appGitHash\"")
+        buildConfigField("String", "BUILD_DATE", "\"$appBuildDate\"")
         resourceConfigurations += listOf(
             "en",
             "zh-rCN",

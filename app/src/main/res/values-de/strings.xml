@@ -74,7 +74,7 @@
     <string name="source_microphone">Mikrofon</string>
     <string name="source_voice_recognition">Spracherkennung</string>
     <string name="source_voice_communication">Sprachkommunikation</string>
-    <string name="source_unprocessed">Unverarbeitet</string>
+    <string name="source_unprocessed">Unverarbeitet (Rohaudio)</string>
     <string name="source_camcorder">Camcorder</string>
     <string name="source_test_signal">Testsignal</string>
 
@@ -82,11 +82,11 @@
     <string name="window_hamming">Hamming</string>
     <string name="window_blackman">Blackman</string>
     <string name="window_blackman_harris">Blackman–Harris</string>
-    <string name="window_flat_top">Flachgipfel</string>
-    <string name="window_rectangular">Rechteckig</string>
-    <string name="window_triangular">Dreieckig</string>
+    <string name="window_flat_top">Flat top</string>
+    <string name="window_rectangular">Rectangular</string>
+    <string name="window_triangular">Triangular</string>
     <string name="window_welch">Welch</string>
-    <string name="window_cosine">Kosinus</string>
+    <string name="window_cosine">Cosine</string>
 <string name="analysis_mode_fft">FFT</string>
 <string name="analysis_mode_third_octave">1/3-Oktave</string>
 <string name="analysis_mode_cqt">Constant-Q</string>
@@ -131,8 +131,13 @@
     <string name="notification_capturing">Audio wird aufgenommen und analysiert</string>
 
     <string name="about_title">Über SpectraLog</string>
-    <string name="about_button">Über und Lizenzen</string>
-    <string name="about_message">SpectraLog %1$s\n\nEchtzeit-Analysator für Audiospektrum und Wasserfall. Der Wasserfallverlauf nutzt eine begrenzte 12-stufige Zeitpyramide (ca. 3 MiB), damit der Speicher bei langen Aufnahmen nicht unbegrenzt wächst.\n\nLizenz: MIT + NO CLAUDE License (MITNC-1.0), Copyright nkh0472.\n\nDrittanbieter-Komponenten: PFFFT 1.3.2 (BSD-Stil), sse2neon (MIT), JTransforms 3.1 (BSD-2-Clause), Apache Commons Math 3.5 (Apache-2.0), JLargeArrays 1.5 (BSD-2-Clause). JUnit wird nur für Tests verwendet (EPL). Farbverlaufs-Credits: Viridis, Magma, Inferno und Plasma sind CC0 (mpl-colormaps von Nathaniel J. Smith und Stefan van der Walt, mit Eric Firing für Viridis); Roseus ist MIT, Copyright (c) 2021 Myungchul Keum. Vollständige Texte stehen in LICENSE und NOTICE im Quell-Repository.</string>
+    <string name="about_button">Über</string>
+    <string name="about_version">Version %1$s · %2$s · %3$s</string>
+    <string name="about_github">GitHub-Repository</string>
+    <string name="about_license">Lizenz</string>
+    <string name="about_notice">Drittanbieterhinweise</string>
+    <string name="action_close">Schließen</string>
+    <string name="about_message">Echtzeit-Analysator für Audiospektrum und Wasserfall.</string>
     <string name="action_black_screen">Bildschirm aus</string>
     <string name="action_help">Hilfe</string>
     <string name="footer_loudness_lufs">Lautheit I %1$s · S %2$s · M %3$s LUFS</string>

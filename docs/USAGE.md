@@ -132,8 +132,9 @@ harmonics and waterfall.
 | Extended statistics | Extended statistics export on (adds a Files action) | Nothing runs in the background; analysis runs only when you export and uses the current FFT size/window/DC removal and mic correction |
 | Baseline comparison | Save SPLG + CSV on for both states | The baseline overlay is not written to files; captures let you revisit the comparison with other settings |
 
-dB range: Auto dB range fits the visible span (45–120 dB, smoothed) with a few dB of headroom
-above the strongest bin. A vertical two-finger pinch suspends automatic tracking, and a
+dB range: Auto dB range fits the running extrema of the visible frequency span after a 1 s
+warm-up (45–120 dB span, no smoothing), with a few dB of headroom above the strongest bin.
+Changing the frequency range clears the statistics. A vertical two-finger pinch suspends automatic tracking, and a
 double-tap resets the view and re-enables it. For comparisons, turn Auto off (defaults to
 0 to −120 dBFS) and use the same top and bottom for every run.
 
@@ -405,7 +406,8 @@ them only to see something else, and compare against None before drawing conclus
   columns and does not change peaks, inspection, CSV or waterfall. Analyzer-level spectrum
   averaging is different: it changes the displayed spectrum, peaks, CSV and waterfall rows,
   but not the SPLG audio. Band modes have their own smoothing.
-- **Auto range vs manual range.** Auto dB range fits the visible span (45–120 dB, smoothed) and
+- **Auto range vs manual range.** Auto dB range fits the running extrema of the visible span
+  after a 1 s warm-up (45–120 dB, no smoothing), resets when the frequency range changes, and
   follows the observed floor; it changes the view, not the data. Any manual vertical gesture
   suspends it; double-tap re-enables it and resets the frequency view. Auto range on different
   frames can make two screenshots look different even when the data is similar; use a fixed

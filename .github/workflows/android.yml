@@ -20,8 +20,8 @@
 #   - ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:signReleaseV31V32
 #     (the post-sign task keeps K0 for v2/v3 and API 24-32 and adds v3.1 for
 #     API 33+ and v3.2 hybrid for Android 17+)
-#   - publishes the APK together with LICENSE and NOTICE via
-#     softprops/action-gh-release (GITHUB_TOKEN)
+#   - publishes the APK via softprops/action-gh-release (GITHUB_TOKEN);
+#     LICENSE and NOTICE are bundled in the app and shown from About
 #
 # No step pushes to any mirror. The wrapper distributionUrl is rewritten in the
 # runner only (Tencent mirror -> official services.gradle.org) because GitHub
@@ -248,7 +248,6 @@ jobs:
               exit 1
             fi
           done
-          cp LICENSE NOTICE dist/
           ls -l dist
 
       - name: Verify release APK signature
@@ -279,8 +278,6 @@ jobs:
         with:
           files: |
             dist/SpectraLog-*.apk
-            dist/LICENSE
-            dist/NOTICE
           fail_on_unmatched_files: true
           generate_release_notes: true
           draft: false

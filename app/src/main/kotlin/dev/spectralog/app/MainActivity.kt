@@ -12,6 +12,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var tunerReadout: TextView
     private lateinit var tunerFormatter: TunerReadoutFormatter
     private lateinit var perfWarning: TextView
+    private lateinit var perfWarningRow: LinearLayout
     private lateinit var blackoutButton: Button
     private lateinit var blackoutOverlay: View
     private lateinit var rootContainer: FrameLayout
@@ -83,6 +85,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private var lastLoudness: LoudnessSnapshot? = null
     private var lastPitch: PitchResult? = null
     private var lastPerformance: AnalysisSession.PerformanceSnapshot? = null
+    private var perfWarningDismissed = false
     private var blackoutActive = false
     private var savedStatusBarColor = 0
     private var savedNavigationBarColor = 0
@@ -237,17 +240,17 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         }
         val handle = View(this).apply {
             background = GradientDrawable().apply {
-                cornerRadius = dp(2).toFloat()
+                cornerRadius = dp(1).toFloat()
                 setColor(color(R.color.accent))
             }
         }
         (divider as FrameLayout).addView(
             handle,
-            FrameLayout.LayoutParams(dp(44), dp(4), Gravity.CENTER),
+            FrameLayout.LayoutParams(dp(44), dp(3), Gravity.CENTER),
         )
         root.addView(
             divider,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(14)),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)),
         )
 
         waterfallHolder = FrameLayout(this).apply {
@@ -304,12 +307,37 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             setTextColor(color(R.color.peak))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(dp(10), 0, dp(10), dp(6))
-            visibility = View.GONE
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
             }
         }
-        root.addView(perfWarning)
+        perfWarningRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        perfWarningRow.addView(
+            perfWarning,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        perfWarningRow.addView(
+            TextView(this).apply {
+                text = "×"
+                contentDescription = getString(R.string.action_close)
+                setTextColor(color(R.color.text_secondary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                setPadding(dp(12), 0, dp(12), dp(4))
+                setOnClickListener {
+                    perfWarningDismissed = true
+                    perfWarningRow.visibility = View.GONE
+                }
+            },
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        root.addView(perfWarningRow)
         blackoutButton = Button(this).apply {
             text = getString(R.string.action_black_screen)
             setTextColor(color(R.color.accent))
@@ -386,14 +414,18 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             bottomDb = -120f,
         )
         spectrum.onMapChanged = { newMap ->
+            val xChanged = abs(newMap.minHz - viewMap.minHz) > 0.01f ||
+                abs(newMap.maxHz - viewMap.maxHz) > 0.01f ||
+                newMap.logScale != viewMap.logScale
             val dbChanged = kotlin.math.abs(newMap.topDb - viewMap.topDb) > 0.05f ||
                 kotlin.math.abs(newMap.bottomDb - viewMap.bottomDb) > 0.05f
             viewMap = newMap
             if (dbChanged) spectrumAutoRangeSuspended = true
+            if (xChanged) autoDbRange.resetStats()
             waterfall.setDisplayMap(newMap)
         }
         spectrum.onViewReset = {
-            autoDbRange.reset()
+            autoDbRange.reset(SystemClock.elapsedRealtime())
             spectrumAutoRangeSuspended = false
         }
         spectrum.onInspect = { freq, db ->
@@ -981,13 +1013,14 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         waterfall.onHostResume()
         val oldConfig = appliedConfig
         val newConfig = AppPrefs.load(this)
+        if (oldConfig != null && oldConfig != newConfig) perfWarningDismissed = false
         config = newConfig
         ReplayCache.trim(this, newConfig.cacheFileLimit)
         if (oldConfig != null && oldConfig.sampleRate != newConfig.sampleRate) {
             viewMap = viewMap.copy(maxHz = minOf(24000f, newConfig.sampleRate / 2f))
         }
         if (oldConfig != null && oldConfig.autoRange != newConfig.autoRange) {
-            autoDbRange.reset()
+            autoDbRange.reset(SystemClock.elapsedRealtime())
             spectrumAutoRangeSuspended = false
             if (!newConfig.autoRange) {
                 viewMap = viewMap.copy(topDb = 0f, bottomDb = -120f)
@@ -1285,7 +1318,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         if (spectrum.maxHzLimit != limit) spectrum.maxHzLimit = limit
         if (resetRangeOnNextFrame) {
             resetRangeOnNextFrame = false
-            autoDbRange.reset()
+            autoDbRange.reset(SystemClock.elapsedRealtime())
             spectrumAutoRangeSuspended = false
             viewMap = viewMap.copy(maxHz = limit)
             spectrum.updateMap(viewMap)
@@ -1296,7 +1329,12 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             waterfall.setDisplayMap(viewMap)
         }
         if (config.autoRange && !spectrumAutoRangeSuspended) {
-            val range = autoDbRange.update(frame)
+            val range = autoDbRange.update(
+                frame = frame,
+                minHz = viewMap.minHz,
+                maxHz = viewMap.maxHz,
+                nowMs = SystemClock.elapsedRealtime(),
+            )
             if (viewMap.topDb != range.topDb || viewMap.bottomDb != range.bottomDb) {
                 viewMap = viewMap.copy(topDb = range.topDb, bottomDb = range.bottomDb)
                 spectrum.updateMap(viewMap)
@@ -1372,14 +1410,15 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun updatePerformanceWarning(state: MainUiState = viewModel.uiState.value) {
-        if (!::perfWarning.isInitialized) return
+        if (!::perfWarningRow.isInitialized) return
         val perf = lastPerformance
         val show = perf != null &&
             perf.overloaded &&
+            !perfWarningDismissed &&
             state.sessionState == AnalysisSession.State.CAPTURING &&
             !(config.recordOnly && state.isRecording)
         if (!show) {
-            perfWarning.visibility = View.GONE
+            perfWarningRow.visibility = View.GONE
             return
         }
         val textRes = if (config.analysisMode == AnalysisMode.FFT) {
@@ -1388,7 +1427,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             R.string.perf_warning_band
         }
         perfWarning.text = getString(textRes, perf.analysisLoadPercent, perf.fps)
-        perfWarning.visibility = View.VISIBLE
+        perfWarningRow.visibility = View.VISIBLE
     }
 
     private fun updateFooter(state: MainUiState = viewModel.uiState.value) {

@@ -74,19 +74,19 @@
     <string name="source_microphone">Микрофон</string>
     <string name="source_voice_recognition">Распознавание речи</string>
     <string name="source_voice_communication">Голосовая связь</string>
-    <string name="source_unprocessed">Без обработки</string>
+    <string name="source_unprocessed">Не обработано (исходный звук)</string>
     <string name="source_camcorder">Видеокамера</string>
     <string name="source_test_signal">Тестовый сигнал</string>
 
     <string name="window_von_hann">von Hann</string>
-    <string name="window_hamming">Хэмминга</string>
-    <string name="window_blackman">Блэкмана</string>
-    <string name="window_blackman_harris">Блэкмана–Харриса</string>
-    <string name="window_flat_top">Плоская вершина</string>
-    <string name="window_rectangular">Прямоугольное</string>
-    <string name="window_triangular">Треугольное</string>
+    <string name="window_hamming">Hamming</string>
+    <string name="window_blackman">Blackman</string>
+    <string name="window_blackman_harris">Blackman–Harris</string>
+    <string name="window_flat_top">Flat top</string>
+    <string name="window_rectangular">Rectangular</string>
+    <string name="window_triangular">Triangular</string>
     <string name="window_welch">Welch</string>
-    <string name="window_cosine">Косинус</string>
+    <string name="window_cosine">Cosine</string>
 <string name="analysis_mode_fft">FFT</string>
 <string name="analysis_mode_third_octave">1/3 октавы</string>
 <string name="analysis_mode_cqt">Constant-Q</string>
@@ -131,8 +131,13 @@
     <string name="notification_capturing">Запись и анализ аудио</string>
 
     <string name="about_title">О программе SpectraLog</string>
-    <string name="about_button">О программе и лицензии</string>
-    <string name="about_message">SpectraLog %1$s\n\nАнализатор спектра звука и водопада в реальном времени. История водопада использует ограниченную 12-уровневую временную пирамиду (около 3 МиБ), поэтому при длительной записи память не растёт без ограничений.\n\nЛицензия: MIT + NO CLAUDE License (MITNC-1.0), авторские права nkh0472.\n\nСторонние компоненты: PFFFT 1.3.2 (в стиле BSD), sse2neon (MIT), JTransforms 3.1 (BSD-2-Clause), Apache Commons Math 3.5 (Apache-2.0), JLargeArrays 1.5 (BSD-2-Clause). JUnit используется только для тестов (EPL). Авторы цветовых карт: Viridis, Magma, Inferno и Plasma — CC0 (mpl-colormaps: Nathaniel J. Smith, Stefan van der Walt, для Viridis — Eric Firing); Roseus — MIT, Copyright (c) 2021 Myungchul Keum. Полные тексты — в LICENSE и NOTICE в исходном репозитории.</string>
+    <string name="about_button">О приложении</string>
+    <string name="about_version">Версия %1$s · %2$s · %3$s</string>
+    <string name="about_github">Репозиторий GitHub</string>
+    <string name="about_license">Лицензия</string>
+    <string name="about_notice">Уведомления о сторонних компонентах</string>
+    <string name="action_close">Закрыть</string>
+    <string name="about_message">Анализатор спектра и водопада аудиосигнала в реальном времени.</string>
     <string name="action_black_screen">Чёрный экран</string>
     <string name="action_help">Справка</string>
     <string name="footer_loudness_lufs">Громкость I %1$s · S %2$s · M %3$s LUFS</string>

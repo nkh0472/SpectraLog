@@ -6,52 +6,98 @@ import org.junit.Test
 
 class AutoDbRangeTest {
     private fun frame(vararg bins: Float): SpectrumFrame =
-        SpectrumFrame(sampleRate = 48000, fftSize = 1024, binsDb = bins, timestampMs = 0L)
+        SpectrumFrame(
+            sampleRate = 48000,
+            fftSize = 1024,
+            binsDb = bins,
+            timestampMs = 0L,
+            binFrequenciesHz = floatArrayOf(100f, 1000f, 5000f),
+        )
 
     @Test
-    fun firstFrameFitsPeakAndFloorWithMargin() {
+    fun waitsForWarmupThenFitsVisibleBins() {
         val auto = AutoDbRange()
-        val range = auto.update(frame(-100f, -40f, -70f))
+        auto.reset(nowMs = 0L)
+        val defaultRange = DbRange(AutoDbRange.DEFAULT_TOP_DB, AutoDbRange.DEFAULT_BOTTOM_DB)
+        assertEquals(
+            defaultRange,
+            auto.update(frame(-100f, -40f, -70f), 100f, 5000f, nowMs = 999L),
+        )
+        val range = auto.update(frame(-100f, -40f, -70f), 100f, 5000f, nowMs = 1000L)
         assertEquals(-34f, range.topDb, 0.001f)
         assertEquals(-106f, range.bottomDb, 0.001f)
     }
 
     @Test
+    fun onlyBinsInsideXWindowContribute() {
+        val auto = AutoDbRange()
+        auto.reset(nowMs = 0L)
+        val range = auto.update(frame(-10f, -80f, -60f), 500f, 2000f, nowMs = 1000L)
+        assertEquals(-74f, range.topDb, 0.001f)
+        assertEquals(-119f, range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun keepsRunningExtremaUntilStatsReset() {
+        val auto = AutoDbRange()
+        auto.reset(nowMs = 0L)
+        val first = auto.update(frame(-100f, -40f, -70f), 100f, 5000f, nowMs = 1000L)
+        assertEquals(-34f, first.topDb, 0.001f)
+        assertEquals(-106f, first.bottomDb, 0.001f)
+        val wider = auto.update(frame(-120f, -20f, -70f), 100f, 5000f, nowMs = 1025L)
+        assertEquals(-14f, wider.topDb, 0.001f)
+        assertEquals(-126f, wider.bottomDb, 0.001f)
+        val unchanged = auto.update(frame(-110f, -40f, -60f), 100f, 5000f, nowMs = 1050L)
+        assertEquals(wider, unchanged)
+
+        auto.resetStats()
+        val reset = auto.update(frame(-80f, -30f, -60f), 100f, 5000f, nowMs = 1075L)
+        assertEquals(-24f, reset.topDb, 0.001f)
+        assertEquals(-86f, reset.bottomDb, 0.001f)
+    }
+
+    @Test
     fun enforcesMinimumAndMaximumSpan() {
-        val narrow = AutoDbRange().update(frame(-50f, -40f))
+        val narrow = AutoDbRange().apply { reset(0L) }
+            .update(frame(-50f, -40f, -50f), 100f, 5000f, nowMs = 1000L)
         assertEquals(45f, narrow.topDb - narrow.bottomDb, 0.001f)
         assertEquals(-34f, narrow.topDb, 0.001f)
 
-        val wide = AutoDbRange().update(frame(-150f, 0f))
+        val wide = AutoDbRange().apply { reset(0L) }
+            .update(frame(-150f, 0f, -70f), 100f, 5000f, nowMs = 1000L)
         assertEquals(120f, wide.topDb - wide.bottomDb, 0.001f)
         assertEquals(0f, wide.topDb, 0.001f)
         assertEquals(-120f, wide.bottomDb, 0.001f)
     }
 
     @Test
-    fun subsequentFramesSmoothTowardTarget() {
-        val auto = AutoDbRange()
-        auto.update(frame(-100f, -40f))
-        val range = auto.update(frame(-80f, -20f))
-        assertEquals(-29f, range.topDb, 0.001f)
-        assertEquals(-101f, range.bottomDb, 0.001f)
-    }
-
-    @Test
     fun ignoresNonFiniteBinsAndHandlesSilence() {
-        val auto = AutoDbRange()
-        val range = auto.update(frame(Float.NaN, Float.NEGATIVE_INFINITY))
-        assertEquals(DbRange(AutoDbRange.DEFAULT_TOP_DB, AutoDbRange.DEFAULT_BOTTOM_DB), range)
+        val auto = AutoDbRange().apply { reset(0L) }
+        val range = auto.update(
+            frame(Float.NaN, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY),
+            100f,
+            5000f,
+            nowMs = 1000L,
+        )
+        assertEquals(
+            DbRange(AutoDbRange.DEFAULT_TOP_DB, AutoDbRange.DEFAULT_BOTTOM_DB),
+            range,
+        )
     }
 
     @Test
-    fun resetRestartsSmoothing() {
+    fun resetRestartsWarmup() {
         val auto = AutoDbRange()
-        auto.update(frame(-100f, -40f))
-        auto.update(frame(-80f, -20f))
-        auto.reset()
-        val range = auto.update(frame(-80f, -20f))
-        assertEquals(-14f, range.topDb, 0.001f)
-        assertEquals(-86f, range.bottomDb, 0.001f)
+        auto.reset(nowMs = 0L)
+        auto.update(frame(-100f, -40f, -70f), 100f, 5000f, nowMs = 1000L)
+        auto.reset(nowMs = 2000L)
+        val waiting = auto.update(frame(-80f, -20f, -60f), 100f, 5000f, nowMs = 2500L)
+        assertEquals(
+            DbRange(AutoDbRange.DEFAULT_TOP_DB, AutoDbRange.DEFAULT_BOTTOM_DB),
+            waiting,
+        )
+        val ready = auto.update(frame(-80f, -20f, -60f), 100f, 5000f, nowMs = 3000L)
+        assertEquals(-14f, ready.topDb, 0.001f)
+        assertEquals(-86f, ready.bottomDb, 0.001f)
     }
 }

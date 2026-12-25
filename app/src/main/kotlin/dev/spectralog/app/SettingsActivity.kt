@@ -17,15 +17,12 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
-import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -465,11 +462,7 @@ class SettingsActivity : Activity() {
             }
             stateListAnimator = null
             setOnClickListener {
-                AlertDialog.Builder(this@SettingsActivity)
-                    .setTitle(R.string.about_title)
-                    .setMessage(getString(R.string.about_message, BuildConfig.VERSION_NAME))
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
+                showAboutDialog()
             }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -594,6 +587,81 @@ class SettingsActivity : Activity() {
         return name
     }
 
+    private fun showAboutDialog() {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        content.addView(TextView(this).apply {
+            text = getString(
+                R.string.about_version,
+                BuildConfig.VERSION_NAME,
+                BuildConfig.BUILD_DATE,
+                BuildConfig.GIT_HASH,
+            )
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.MONOSPACE
+        })
+        content.addView(TextView(this).apply {
+            text = getString(R.string.about_message)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(0, dp(10), 0, dp(4))
+        })
+        content.addView(aboutButton("GitHub · nkh0472/SpectraLog") {
+            runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/nkh0472/SpectraLog")))
+            }
+        })
+        content.addView(aboutButton(getString(R.string.about_license)) {
+            showTextAsset("LICENSE", R.string.about_license)
+        })
+        content.addView(aboutButton(getString(R.string.about_notice)) {
+            showTextAsset("NOTICE", R.string.about_notice)
+        })
+        AlertDialog.Builder(this)
+            .setTitle(R.string.about_title)
+            .setView(ScrollView(this).apply { addView(content) })
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun aboutButton(label: String, onClick: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            setOnClickListener { onClick() }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(6) }
+        }
+
+    private fun showTextAsset(assetName: String, titleRes: Int) {
+        val text = runCatching {
+            assets.open(assetName).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrNull() ?: getString(R.string.about_message)
+        AlertDialog.Builder(this)
+            .setTitle(titleRes)
+            .setMessage(text)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
     private fun section(parent: LinearLayout, titleRes: Int) {
         parent.addView(TextView(this).apply {
             text = getString(titleRes)
@@ -630,27 +698,41 @@ class SettingsActivity : Activity() {
         options: List<String>,
         selectedIndex: Int,
         onSelected: (Int) -> Unit,
-    ) {
+    ): TextView {
         rowLabel(parent, labelRes)
-        val spinner = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@SettingsActivity,
-                android.R.layout.simple_spinner_item,
-                options,
-            ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-            setSelection(selectedIndex, false)
-            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    if (!loading) onSelected(position)
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
+        var selected = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
+        val view = TextView(this).apply {
+            text = if (options.isEmpty()) "" else "${options[selected]} ▾"
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isClickable = true
+            isFocusable = true
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            setOnClickListener {
+                if (options.isEmpty()) return@setOnClickListener
+                AlertDialog.Builder(this@SettingsActivity)
+                    .setTitle(labelRes)
+                    .setSingleChoiceItems(options.toTypedArray(), selected) { dialog, which ->
+                        selected = which
+                        text = "${options[selected]} ▾"
+                        if (!loading) onSelected(selected)
+                        dialog.dismiss()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
             }
         }
         val lp = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = dp(4) }
-        parent.addView(spinner, lp)
+        parent.addView(view, lp)
+        return view
     }
 
     private fun toggle(parent: LinearLayout, labelRes: Int, checked: Boolean, onChange: (Boolean) -> Unit) {

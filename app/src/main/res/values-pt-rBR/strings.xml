@@ -74,7 +74,7 @@
     <string name="source_microphone">Microfone</string>
     <string name="source_voice_recognition">Reconhecimento de voz</string>
     <string name="source_voice_communication">Comunicação de voz</string>
-    <string name="source_unprocessed">Não processado</string>
+    <string name="source_unprocessed">Não processado (áudio original)</string>
     <string name="source_camcorder">Filmadora</string>
     <string name="source_test_signal">Sinal de teste</string>
 
@@ -82,11 +82,11 @@
     <string name="window_hamming">Hamming</string>
     <string name="window_blackman">Blackman</string>
     <string name="window_blackman_harris">Blackman–Harris</string>
-    <string name="window_flat_top">Topo plano</string>
-    <string name="window_rectangular">Retangular</string>
+    <string name="window_flat_top">Flat top</string>
+    <string name="window_rectangular">Rectangular</string>
     <string name="window_triangular">Triangular</string>
     <string name="window_welch">Welch</string>
-    <string name="window_cosine">Cosseno</string>
+    <string name="window_cosine">Cosine</string>
 <string name="analysis_mode_fft">FFT</string>
 <string name="analysis_mode_third_octave">1/3 de oitava</string>
 <string name="analysis_mode_cqt">Constant-Q</string>
@@ -131,8 +131,13 @@
     <string name="notification_capturing">Gravando e analisando áudio</string>
 
     <string name="about_title">Sobre o SpectraLog</string>
-    <string name="about_button">Sobre e licenças</string>
-    <string name="about_message">SpectraLog %1$s\n\nAnalisador em tempo real de espectro de áudio e waterfall. O histórico do waterfall usa uma pirâmide temporal limitada de 12 níveis (cerca de 3 MiB), de modo que capturas longas nunca fazem a memória crescer sem limite.\n\nLicença: MIT + NO CLAUDE License (MITNC-1.0), copyright nkh0472.\n\nComponentes de terceiros: PFFFT 1.3.2 (estilo BSD), sse2neon (MIT), JTransforms 3.1 (BSD-2-Clause), Apache Commons Math 3.5 (Apache-2.0), JLargeArrays 1.5 (BSD-2-Clause). JUnit é usado apenas para testes (EPL). Créditos dos mapas de cor: Viridis, Magma, Inferno e Plasma são CC0 (mpl-colormaps, por Nathaniel J. Smith e Stefan van der Walt, com Eric Firing para Viridis); Roseus é MIT, Copyright (c) 2021 Myungchul Keum. Os textos completos estão em LICENSE e NOTICE no repositório de origem.</string>
+    <string name="about_button">Sobre</string>
+    <string name="about_version">Versão %1$s · %2$s · %3$s</string>
+    <string name="about_github">Repositório no GitHub</string>
+    <string name="about_license">Licença</string>
+    <string name="about_notice">Avisos de terceiros</string>
+    <string name="action_close">Fechar</string>
+    <string name="about_message">Analisador em tempo real de espectro de áudio e cascata.</string>
     <string name="action_black_screen">Tela preta</string>
     <string name="action_help">Ajuda</string>
     <string name="footer_loudness_lufs">Loudness I %1$s · S %2$s · M %3$s LUFS</string>
