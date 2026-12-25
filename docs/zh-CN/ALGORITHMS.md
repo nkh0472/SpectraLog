@@ -2,11 +2,22 @@
 
 # 频谱分析算法——实用指南
 
-SpectraLog 把麦克风采集的声音实时变成频谱图和滚动瀑布图。本文说明每个分析选项的作用、它会怎样改变你看到的结果，以及用手机排查噪声时哪些参数是合适的起点。本文同时面向使用者和开发者；下面给出的数值都与当前实现一致。
+[窗函数](#1-窗函数) · [分辨率](#2-fft-大小采样率与时间分辨率) · [电平](#4-读数dbfs底噪平均与最大值保持) · [瀑布图](#6-瀑布图参数) · [滤波器](#8-滤波器) · [术语](#11-术语表) · [参考文献](#12-参考文献)
 
-> **信号链路。** 麦克风 → `AudioRecord`（单声道 PCM 16 位）→ 未滤波的 `LoudnessMeter`（LUFS/RMS/真峰值）与 SPLG 采集；同一路数据进入可选的时域滤波器 → 长度 `N` 的帧，每次前进 `hop` 个样本 → 可选的去直流 → 加窗 → FFT 或频带分析器 → 可选的 `SpectrumAverager` → dBFS → 频谱曲线、峰值、CSV 与瀑布图。最大值保持与仅用于显示的曲线平滑都只是显示叠加层。采集文件（SPLG，以及由它导出的 WAV）在滤波器**之前**写出，始终包含未滤波的音频；频谱、CSV 统计、频带分析与波形条使用滤波后的信号，而响度与真峰值使用未滤波信号。dBFS 是相对数字满刻度的分贝值，**不是**经过校准的声压级。
+SpectraLog 把麦克风采集的声音实时变成频谱图和滚动瀑布图。本文说明每个分析选项的作用、它会怎样改变你看到的结果，以及用手机排查噪声时哪些参数是合适的起点。本文同时面向使用者和开发者；数值示例的适用条件见各节说明。
+
+> **信号链路。** 麦克风 → `AudioRecord`（单声道 PCM 16 位）→ 未滤波的 `LoudnessMeter`（LUFS/RMS/真峰值）与 SPLG 采集；同一路数据进入可选的时域滤波器 → FFT 分支（长度 `N` 的帧加窗后可选减均值，再做 FFT）或频带分支（逐跳步输入滤波器组） → 可选的 `SpectrumAverager` → dBFS → 频谱曲线、峰值、CSV 与瀑布图。最大值保持与仅用于显示的曲线平滑都只是显示叠加层。采集文件（SPLG，以及由它导出的 WAV）在滤波器**之前**写出，始终包含未滤波的音频；频谱、CSV 统计、频带分析与波形条使用滤波后的信号，而响度与真峰值使用未滤波信号。dBFS 是相对数字满刻度的分贝值，**不是**经过校准的声压级。
 
 开发者可参考实现代码：[WindowFunction.kt](../../core/src/main/kotlin/dev/spectralog/core/dsp/WindowFunction.kt)、[SpectrumAnalyzer.kt](../../core/src/main/kotlin/dev/spectralog/core/dsp/SpectrumAnalyzer.kt)、[PeakDetector.kt](../../core/src/main/kotlin/dev/spectralog/core/dsp/PeakDetector.kt)、[SignalFilter.kt](../../core/src/main/kotlin/dev/spectralog/core/dsp/SignalFilter.kt)、[DisplayMap.kt](../../core/src/main/kotlin/dev/spectralog/core/dsp/DisplayMap.kt)、[Waterfall.kt](../../app/src/main/kotlin/dev/spectralog/app/Waterfall.kt)、[AnalysisSession.kt](../../app/src/main/kotlin/dev/spectralog/app/AnalysisSession.kt)。
+
+### 不同估计量的比较条件
+
+[测量复核](VALIDATION.md) 提供受控输入、理论读数与参考方法。比较读数前应区分以下操作。
+
+- **去直流。** 令 `y = wx`。在精确算术下，减去 `mean(y)` 只会改变 DFT 的零频点，因为常数在其他整数频点的 DFT 为零。传感器偏置 `b` 加窗后产生 `bW[k]`，其中非零频点的泄漏仍会保留。排查低频偏置时可试用时域隔直滤波器，并等待滤波器瞬态衰减。
+- **分辨率。** 正弦分量相对频点偏移 δ 时，响应由平移的窗频谱 `W(k−δ)` 与负频率镜像共同决定。主瓣零点间距描述单个分量的响应。两分量能否区分还取决于幅度比、相位和噪声。亚频点插值无法证明存在第二个分量。
+- **功率平均。** 两个等时长观测值为 −20 与 −40 dBFS 时，功率平均为 `10 log10((0.01 + 0.0001)/2) ≈ −22.97 dBFS`。直接平均 dB 数值得 −30 dBFS。各帧最强峰的频率可能不同，对 CSV 的频谱峰值做上述任一平均均无法重建宽带等效连续电平。
+- **差值显示。** 相同参考下，+6 dB 约对应幅度加倍或功率变成四倍。电平相减表示比值，不能分离声源。只有在背景稳定、信号互不相关且残差为正等假设下，才适合在线性域估计功率差。总电平仅升高 1 dB 时，残余功率约为背景的 `10^0.1 − 1 ≈ 0.259` 倍，基线小幅漂移就会明显影响结果。
 
 ### 信号模型与归一化约定
 
@@ -50,7 +61,7 @@ FFT 假定一帧数据会无限周期重复，所以如果一帧里不是整数�
 
 ### 各列含义
 
-- **主瓣宽度（零点到零点）**：中心峰在 FFT 频点上的宽度。两个音要能显示成两个峰，间隔大致需要达到这个宽度。换算成 Hz 要乘以 `fs / N`（Hann 的 4 个 bin 在 4096 点 / 48 kHz 下是 46.9 Hz）。
+- **主瓣宽度（零点到零点）**：中心峰在 FFT 频点上的宽度。该宽度描述单音响应，不直接用作双音分辨阈值。换算成 Hz 要乘以 `fs / N`（Hann 的 4 个 bin 在 4096 点 / 48 kHz 下是 46.9 Hz）。
 - **最高旁瓣**：一个强音在远处泄漏出来的电平上限。这就是为什么用 Hann 看不到的杂散，换成 Blackman–Harris 就能看见。
 - **扇贝损失**：纯音落在两个频点正中间时读数低于真实电平的最大值（在频点正中心时为 0 dB）。应用补偿的是**相干增益**，不是扇贝损失——见下文。
 - **相干增益**：窗函数让平稳音的总幅度降低的倍数（Hann 为 −6 dB）。应用会把每个幅度除以窗系数之和，所以无论用哪种窗，位于频点中心、满刻度的正弦都读作 0 dBFS。如果没有这个归一化，Hann 窗下的音会少读约 6 dB。
@@ -319,7 +330,7 @@ CSV 的 `noiseFloorDb` 列是频谱中 40 Hz 到奈奎斯特之间所有频点�
 
 置信度由周期性（`1 - CMND`）、基于 `PeakDetector` 的谐波序列拟合、缺失基频惩罚和分块 RMS 平稳性因子相乘得到。谐波拟合统计落在 `max(0.25 bin, 0.5 % × n·f0)` 容差内的谱峰功率占比；未匹配到 1 次谐波时基频惩罚乘以 0.25；分块 RMS 的变异系数从 0.10 升到 0.45 时，平稳性因子从 1 降到 0.2。置信度达到 0.6 时状态为 `OK`。频率范围为 40 Hz 到 `min(2000 Hz, 0.45 fs)`；短于 `2 * (ceil(fs / 40) + 1) + 1` 个采样的帧以及静音/直流帧为 `NOT_APPLICABLE`。在低采样率接近频率上限时，YIN 的亚采样插值不可靠，置信度会降低。精确的谐波序列混合（例如 440 + 880 Hz）与单音无法区分，可能报告 `OK`；`LOW_CONFIDENCE` 结果仍带有估计值，调用方必须显示状态，而不能当作可信读数。应用内调谐器默认关闭、用户可切换；`LOW_CONFIDENCE` 和 `NOT_APPLICABLE` 会显示为状态文字，而不是可信读数。
 
-`TunerPitchAnalyzer` 是专属调音器模式使用的轻量路径。它先用 4 阶 Butterworth 低通滤波器（两个双二次节，Q = 0.54119610 和 1.30656296，截止频率为分析率的 0.4 倍）滤除带外频率，再按 `round(inputRate / 12000)` 抽取到 8–16 kHz 的分析率（8 kHz 采样率下为 8000 Hz；44.1 kHz 下为 11025 Hz；48 kHz 与 96 kHz 下为 12000 Hz）。滑动窗口为 `max(2048, minimumFrameSize(outputRate))` 个样本，每新增 `outputRate × 125 / 1000` 个抽取样本运行一次检测（约 8 Hz）。置信度低于 0.5 的结果报告为 `LOW_CONFIDENCE`；非有限输入在滤波前按静音处理。参数配置（`TunerPitchProfile`）会校验分析率（8000–16000 Hz）、间隔（100–200 ms）、窗口与阈值（0–1）。该路径不产生 FFT 频谱帧。
+`TunerPitchAnalyzer` 是调音器模式使用的轻量路径。它先用 4 阶 Butterworth 低通滤波器（两个双二次节，Q = 0.54119610 和 1.30656296，截止频率为分析率的 0.4 倍）滤除带外频率，再按 `round(inputRate / 12000)` 抽取到 8–16 kHz 的分析率（8 kHz 采样率下为 8000 Hz；44.1 kHz 下为 11025 Hz；48 kHz 与 96 kHz 下为 12000 Hz）。滑动窗口为 `max(2048, minimumFrameSize(outputRate))` 个样本，每新增 `outputRate × 125 / 1000` 个抽取样本运行一次检测（约 8 Hz）。置信度低于 0.5 的结果报告为 `LOW_CONFIDENCE`；非有限输入在滤波前按静音处理。参数配置（`TunerPitchProfile`）会校验分析率（8000–16000 Hz）、间隔（100–200 ms）、窗口与阈值（0–1）。该路径不产生 FFT 频谱帧。
 
 ### 谐波族候选（核心）
 
@@ -491,7 +502,7 @@ CSV 的 `noiseFloorDb` 列是频谱中 40 Hz 到奈奎斯特之间所有频点�
 - **手机麦克风不是测量麦克风。** 频响不平坦，低端和/或高端常有滚降，自身噪声限制了可检测的最弱信号。手机看到的"底噪"是手机麦克风和采集链路的底噪，不是房间的真实底噪。96 kHz 模式在 24 kHz 以上可能仍然看不到什么，因为麦克风和面向语音的采集链路有带宽限制。
 - **AGC、降噪与处理。** `DEFAULT`、`MIC`、`VOICE_COMMUNICATION`、`CAMCORDER` 音频源可能在应用拿到样本前施加自动增益控制、降噪、高通或去直流。AGC 会让底噪和峰值随响度移动；能用时优先 `UNPROCESSED`，并留意底噪是否"抽动"。切换音频源会改变增益，请重新建立基线。
 - **设置会改变数值。** 每频点宽带电平按 `fs/N` 和窗的 ENBW 缩放；`N` 翻倍每个频点降低约 3 dB，`fs` 翻倍升高约 3 dB。单音电平经过相干增益补偿，但没有扇贝补偿。请用相同的设置比较。
-- **最大值保持会向上偏。** 它永不衰减，会按统计规律高于平均底噪（约 100 个独立帧后 +7 dB，1000 个后 +9 dB）。它是间歇事件的检波器，不是底噪估计器。平移/缩放或双击重置、视图宽度变化会清除它；只改变 FFT 点数/窗函数/滤波器则不会。
+- **最大值保持会向上偏。** 未启用衰减时，它会按统计规律高于平均底噪（约 100 个独立帧后 +7 dB，1000 个后 +9 dB）。它是间歇事件的检波器，不是底噪估计器。平移/缩放或双击重置、视图宽度变化会清除它；只改变 FFT 点数/窗函数/滤波器则不会。
 - **瀑布图分辨率有限。** 时间被行时间桶量化（默认 30 s 跨度下 100 ms；3600 s 下 12.8 s）；每个格子是最大值而不是平均；512 列会量化频率（精确频率请用频谱的峰值读数）；缺失数据画成背景。
 - **插值与谐波标记只是辅助。** 抛物线插值假设峰孤立且已被分辨清楚；标记假设被检视的峰是基频。两者都是需要验证的假设，不是测量结果。
 - **滤波器会改变被测对象。** IIR 陷波/高通/低通具有非线性相位且会振铃；它们在 FFT 和统计之前运行。采集文件是未滤波的，是最安全保留的数据。
@@ -545,7 +556,7 @@ CSV 的 `noiseFloorDb` 列是频谱中 40 Hz 到奈奎斯特之间所有频点�
 4. SciPy 文档，`scipy.signal.windows.flattop`。https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.windows.flattop.html
 5. SciPy 文档，`scipy.signal.iirnotch`。https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.iirnotch.html
 6. J. O. Smith III, *Spectral Audio Signal Processing* (W3K, 2011), "Quadratic Interpolation of Spectral Peaks." https://ccrma.stanford.edu/~jos/sasp/Quadratic_Interpolation_Spectral_Peaks.html
-7. R. Bristow-Johnson, "Audio EQ Cookbook." https://webaudio.github.io/Audio-EQ-Cookbook/audio-eq-cookbook.html
+7. R. Bristow-Johnson, "Audio EQ Cookbook." https://www.w3.org/TR/audio-eq-cookbook/
 8. National Instruments, "Understanding FFTs and Windowing." https://www.ni.com/en/shop/data-acquisition/measurement-fundamentals/analog-fundamentals/understanding-ffts-and-windowing.html
 9. Matplotlib, "Choosing Colormaps in Matplotlib." https://matplotlib.org/stable/users/explain/colors/colormaps.html
 10. P. Kovesi, "Good Colour Maps: How to Design Them," arXiv:1509.03700, 2015. https://arxiv.org/abs/1509.03700

@@ -2,7 +2,27 @@
 
 简体中文 | [English](../DEVELOPMENT.md)
 
-面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。最新发布版本为 **v1.4.4**（2026-12-25）；`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过（285 个核心测试、71 个应用测试）。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次手势引导、LeakCanary 与 Android 13+ 应用内语言选择；API 37.2 的 release 构建会注册前台内存预算。签名的 v1.4.4 release APK 已在本地与 GitHub 上验证（包名 `dev.spectralog`、版本 1.4.4、versionCode 104040、APK Signature Scheme v2/v3/v3.1/v3.2）；上次模拟器验证之后新增的功能尚未在设备上手动验证。早期 v1.3.0 的 v3.1/v3.2 混合签名 APK 也已在本地验证，并在 API 37 模拟器上从 K0 基线覆盖升级后启动成功。GitHub Actions 的 “Test core” 任务（run 51777340321）与 `v1.4.4` 标签的 release 任务（run 51777367603）均已成功。详见 [README](../../README.zh-CN.md)；尚未实现或尚未验证的工作见 [TODO.md](TODO.md)。
+[性能规程](#复现交互与性能问题) · [工具链](#1-工具链) · [命令](#2-常用命令) · [测试](#6-测试) · [常见问题](#10-常见问题)
+
+面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。历史发布验证记录对应 **v1.4.4**（2026-12-25）；`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过（273 个核心测试、61 个应用测试）。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次手势引导、LeakCanary 与 Android 13+ 应用内语言选择；API 37.2 的 release 构建会注册前台内存预算。签名的 v1.4.4 release APK 已在本地与 GitHub 上验证（包名 `dev.spectralog`、版本 1.4.4、versionCode 104040、APK Signature Scheme v2/v3/v3.1/v3.2）；上次模拟器验证之后新增的功能尚未在设备上手动验证。早期 v1.3.0 的 v3.1/v3.2 混合签名 APK 也已在本地验证，并在 API 37 模拟器上从 K0 基线覆盖升级后启动成功。GitHub Actions 的 “Test core” 任务（run 51777340321）与 `v1.4.4` 标签的 release 任务（run 51777367603）均已成功。详见 [README](../../README.zh-CN.md)；尚未实现或尚未验证的工作见 [TODO.md](TODO.md)。
+
+## 复现交互与性能问题
+
+上方为历史发布记录。新测量应关联具体提交和设备。[工作计划](TODO.md) 使用下列规程。采用合成输入或获授权的样本，公开跟踪记录前检查并移除敏感的文件名、路径和音频。
+
+1. **成对构建。** 固定工具链、发布优化、签名方式、ABI 集合、设备、刷新率、电源模式和输入。记录 Android 版本、原生或 JVM 后端、可用空间和温度状态。调试构建用于定位，LeakCanary 和调试器可能干扰比较。
+2. **固定负载。** 先用[参考信号](VALIDATION.md)，48 kHz、4096 点 Hann、25 ms、默认瀑布图，关闭可选叠加。预热 30 s，每个版本各测三轮，每轮 120 s，交替运行并留出冷却时间。按相同节奏重复目标操作。再用真实输入检查路由和读写。保留各轮数据。
+3. **区分耗时。** `Benchmark.run` 衡量代表性分析循环，未涵盖设备读取、文件写入和绘制。用[系统跟踪](https://developer.android.com/topic/performance/tracing)检查调度与阻塞，用[帧时间](https://developer.android.com/topic/performance/vitals/render)检查界面，另开一轮采集内存分配。GL 工作与 View 帧耗时分开检查。无法取得的指标标为未测。
+4. **报告慢帧。** 各轮分别记录输入就绪后工作耗时的 p50/p95/p99、有效跳步、错过绘制截止时间的帧数、每秒交付帧数、分配速率、预热后内存趋势、校验通过的 PCM 时长与异常。60 Hz 帧周期为 16.67 ms，120 Hz 为 8.33 ms，均与分析跳步独立。比较三轮摘要的中位数并保留异常轮次。差异落在轮次波动范围内时暂不下结论。
+5. **核对包体。** 使用 [APK Analyzer](https://developer.android.com/tools/apkanalyzer) 的 `apkanalyzer apk file-size <apk>` 和 `apkanalyzer apk compare <before.apk> <after.apk>`。报告签名通用包字节数，并按 DEX、各 ABI 原生库、资源和资产拆分差值。实际对照应使用相同条件重新构建的父提交。
+
+| 修改类型 | 除第 6 节对应测试外的最低验证材料 |
+| --- | --- |
+| 显示或手势 | 屏幕尺寸、字号、主题、语言、改前改后操作、TalkBack 焦点顺序、复位与取消。核对 [Android View 无障碍指南](https://developer.android.com/guide/topics/ui/accessibility/views/apps-views)中的 48 dp 触控目标等要求。 |
+| 录音或导出 | 输入长度、输出帧数、严格校验、配套 CSV 边界、停止重启与失败路径。对[系统文档提供方](https://developer.android.com/training/data-storage/shared/documents-files)测试取消与授权失效。 |
+| DSP | 输入样本、参考公式、单位、容差依据、可用时的两种 FFT 后端以及对现有 CSV 使用方的影响。 |
+
+仅修改文档时检查相对链接和锚点、双语对应页、表格与变更差异。历史测试结果注明所属版本。
 
 ## 1. 工具链
 
@@ -310,7 +330,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 
 `MicCorrectionTest` 覆盖修正曲线 CSV 解析、SHA-256 标识、对数频率插值、钳位与写时复制式频谱修正；`SessionArchiveTest` 覆盖固定顺序本地 ZIP 布局、原样条目、确定性时间戳、无效输入拒绝与报告生成。
 
-调试 APK 已在模拟器上验证（麦克风权限与自动监看、测试信号采集、开始/停止录制、SPLG 与 CSV 输出分离、回放、WAV 与压缩音频导入、响度、真峰值显示、频谱平均、显示平滑、仅采集模式、黑屏遮罩、示波器、首次手势引导、LeakCanary 与应用内语言切换）。上次验证之后新增的功能（自适应范围、基线、背景减法、计权、调音器读数、专属调音器模式、SPL 偏移、麦克风校正、触发/分段录制与归档导出）尚未在设备上手动验证。签名的 release APK 已在本地独立验证（较早版本为 v2/v3 签名；v1.3.0、v1.4.0、v1.4.1 与 v1.4.4 为 v2、v3、v3.1 与 v3.2，K0 证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`）；v1.1.0 的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1、v1.3.0、v1.4.0、v1.4.1、v1.4.3 与 v1.4.4 universal release APK 已在本地验证，并已在 API 37 模拟器上安装以进行界面与性能检查；真实麦克风输入与 `armeabi-v7a` 的运行时行为仍未验证。v3.1/v3.2 混合开发版 APK（从 K0 基线覆盖升级为混合 APK）已在 API 37 模拟器上安装并启动，并会注册 256 MiB 前台内存预算。`:core` 有 285 个测试、`:app` 有 71 个 JVM 测试，全部通过。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 均在本地通过。CI 在 push/PR/手动触发时运行 `:core:test`、`:app:testDebugUnitTest` 与 `:app:lintDebug`，不发布调试 APK。
+调试 APK 已在模拟器上验证（麦克风权限与自动监看、测试信号采集、开始/停止录制、SPLG 与 CSV 输出分离、回放、WAV 与压缩音频导入、响度、真峰值显示、频谱平均、显示平滑、仅采集模式、黑屏遮罩、示波器、首次手势引导、LeakCanary 与应用内语言切换）。上次验证之后新增的功能（自适应范围、基线、背景减法、计权、调音器读数、调音器模式、SPL 偏移、麦克风校正、触发/分段录制与归档导出）尚未在设备上手动验证。签名的 release APK 已在本地独立验证（较早版本为 v2/v3 签名；v1.3.0、v1.4.0、v1.4.1 与 v1.4.4 为 v2、v3、v3.1 与 v3.2，K0 证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`）；v1.1.0 的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1、v1.3.0、v1.4.0、v1.4.1、v1.4.3 与 v1.4.4 universal release APK 已在本地验证，并已在 API 37 模拟器上安装以进行界面与性能检查；真实麦克风输入与 `armeabi-v7a` 的运行时行为仍未验证。v3.1/v3.2 混合开发版 APK（从 K0 基线覆盖升级为混合 APK）已在 API 37 模拟器上安装并启动，并会注册 256 MiB 前台内存预算。`:core` 有 285 个测试、`:app` 有 71 个 JVM 测试，全部通过。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 均在本地通过。CI 在 push/PR/手动触发时运行 `:core:test`、`:app:testDebugUnitTest` 与 `:app:lintDebug`，不发布调试 APK。
 
 ## 7. 架构概览
 
@@ -340,7 +360,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 ## 8. 文件格式与数据
 
 - **SPLG v1**：小端的只追加采集容器。32 字节文件头（`"SPLG"`、版本、编码、采样率、声道数、位深、每块帧数、起始时间、CRC32）+ 若干数据块（`"BLK1"`、payload 长度、帧数、flags、块时间戳、payload CRC32）+ 正常关闭时写入的 12 字节结束标记（`"END1"` + 总帧数）。payload 为 PCM16 原始字节；在 `PCM16_DEFLATE` 模式下若 zlib（RFC 1950）压缩能严格缩小体积，则该块改用压缩 payload（否则仍写原始 payload）。完整字段偏移与恢复规则见 [FORMAT.md](FORMAT.md)。
-- **WAV / RF64**：导出为 PCM16 单声道 WAV；数据量超过 4 GiB（`0xffffffff`）时写 RF64（含 `ds64` 块）。导入支持 PCM 8/16/24/32 位与 32 位 float、1–8 声道，多声道取均值下混为单声道 PCM16。
+- **WAV / RF64**：导出为 PCM16 单声道 WAV；数据或 RIFF 长度超过4 GiB（`0xffffffff`）时写 RF64（含 `ds64` 块）。导入支持 PCM 8/16/24/32 位与 32 位 float、1–8 声道，多声道取均值下混为单声道 PCM16。
 - **统计 CSV**：UTF-8，表头为 `timestamp_ms,rms_dbfs,peak_dbfs,noise_floor_dbfs,peak_hz,peak_db`，数值使用 `Locale.US` 格式化并逐行 flush。
 - 字段级格式、CRC32、编码与崩溃恢复详见 [FORMAT.md](FORMAT.md)。
 

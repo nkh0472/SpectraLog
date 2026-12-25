@@ -4,7 +4,7 @@
 
 本文档给出 `:core` 模块实际实现（`core/src/main/kotlin/dev/spectralog/core/format/`）中的文件格式细节：
 
-- [SPLG v1](#splg-v1) —— 只追加、抗崩溃的采集容器（`SplgFormat.kt`）
+- [SPLG v1](#splg-v1) —— 只追加、前缀可恢复的采集容器（`SplgFormat.kt`）
 - [统计 CSV](#统计-csv) —— 每秒电平统计（`StatsCsvWriter.kt`）
 - [WAV / RF64](#wav--rf64) —— 导入与导出（`WavCodec.kt`）
 - [会话归档（ZIP）](#会话归档zip) —— 确定性的本地摘要包（`SessionArchive.kt`）
@@ -258,8 +258,26 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
   ```
 
   即 `timestampMs`（整数毫秒）、`rmsDb`、`peakDb`、`noiseFloorDb`、`peakFrequencyHz`、`peakDbAtFrequency`（均保留两位小数，不添加千分位）。
-- 每写一行立即 `flush()`；按设计以一秒为间隔写入一行，因此崩溃最多丢失当前这一秒。
+- 每写一行立即 `flush()`；按设计以一秒为间隔写入一行，因此崩溃数据损失可控。
 - 行结束符由 `BufferedWriter.newLine()` 决定（在 Android/Linux 上为 `\n`）。
+
+### Android 写入端的行语义
+
+| 字段 | 取样方式 |
+| --- | --- |
+| `timestamp_ms` | 写行时的系统日历时间减去本段起点，单位 ms。调度使用单调时钟。第一帧满足条件时可能不足 1000 ms 就写出首行。 |
+| `rms_dbfs`、`peak_dbfs` | 从上次电平快照或重置后累计的滤波后时域样本。结尾未满一个周期的部分不一定生成一行。 |
+| `noise_floor_dbfs`、`peak_hz`、`peak_db` | 取一个满足条件的分析帧，包含已启用的频谱平均与校正。标称搜索范围从 40 Hz 至奈奎斯特频率。无峰时末两列为 `0.00,-160.00`，该值表示未检出峰，不能解释为直流测量。 |
+
+[AnalysisSession](../../app/src/main/kotlin/dev/spectralog/app/AnalysisSession.kt) 在普通录制时使用选定分析器。仅录制时只在到达写行时间且样本足够时执行一次 FFT。因此八帧滑动平均覆盖约每秒更新一次的八帧，与普通模式下连续八个跳步的时间尺度不同。触发录制不写此 CSV。扩展统计另行分析文件。
+
+例如前两行可能出现在 86 和 1094 ms。两帧之间持续 100 ms 的突发声可能提高第二行的时域峰值，却不影响其频谱峰值。不要擅自补行或按行数计算时长。当前分段轮转会先把跨界跳步写入即将关闭的 SPLG，重置统计后才累加该跳步电平。在 [C2](TODO.md) 完成前，应避免在分段边界按样本精确关联两者。时长按已验证的 PCM 帧数除以采样率计算。
+
+### 互操作检查
+
+- 每个压缩块独立使用 [RFC 1950 的 zlib 封装](https://www.rfc-editor.org/rfc/rfc1950)，内部为 [RFC 1951 的 DEFLATE](https://www.rfc-editor.org/rfc/rfc1951)。分别检查存储载荷的 CRC 和流内的 Adler-32。按声明的 PCM 字节数限制输出，严格验证时拒绝多余压缩输入。
+- 读取 [WAVE](https://www.loc.gov/preservation/digital/formats/fdd/fdd000001.shtml) 时按块及其填充遍历，避免假定固定 44 字节文件头。导出前后核对样本数与采样率。48 kHz 单声道 PCM16 的 60 s 音频对应 2,880,000 帧、5,760,000 字节，不含容器开销。
+- 保留受损原件，报告有效前缀长度、已知的首个失败偏移和结束标记状态。前缀可播放不能证明文件完整。核心层提供校验及修复接口，不代表“文件”界面提供修复按钮。
 
 ### 扩展统计 CSV
 
@@ -321,7 +339,7 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 
 - 仅支持**单声道** SPLG（文件头 `channels == 1`），否则 `require` 失败。
 - 总帧数取自 `SplgReader.countFrames`（会走 `END1` 快速路径或回退扫描），`dataBytes = frames * 2`。
-- 当 `dataBytes > 0xFFFFFFFF`（超过 4 GiB）时输出 RF64，否则输出普通 RIFF WAV；样本始终是**小端 PCM16**，数据按 SPLG 块顺序流式写出。
+- 当 `dataBytes > 0xFFFFFFFF`（超过 4 GiB）或 `36 + listChunk.size + dataBytes` 超过 `0xFFFFFFFF`时输出 RF64，否则输出普通 RIFF WAV；样本始终是**小端 PCM16**，数据按 SPLG 块顺序流式写出。
 - 普通 RIFF 头（44 字节）：`"RIFF"`、`riffSize = 36 + dataBytes`（u32）、`"WAVE"`、`"fmt "`（size 16，PCM=1，声道数 1，采样率，`byteRate = sampleRate * 2`，`blockAlign = 2`，bits = 16）、`"data"`、`dataBytes`（u32）。
 - RF64 头（80 字节）：`"RF64"`、`0xFFFFFFFF`、`"WAVE"`、`"ds64"`（size 28，`riffSize = 72 + dataBytes`、`dataSize = dataBytes`、`sampleCount = frames`、`tableLength = 0`）、与上面相同的 16 字节 `fmt ` 块、`"data"`、`0xFFFFFFFF`。
 - 传入 `WavCodec.ListInfo(software, comment, date)` 时，在 `fmt ` 与 `data` 之间写入 `LIST/INFO` 块，非空的 `ISFT`、`ICMT`、`ICRD` 按 UTF-8 写入并零填充到偶数长度；RIFF/RF64 大小字段包含该 list 块。`listInfo = null` 时保持旧版头字节与 PCM 数据不变。
