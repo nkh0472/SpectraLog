@@ -131,6 +131,10 @@
     <string name="files_title">Файлы</string>
     <string name="files_empty">Записей пока нет. Нажмите «Начать запись» для записи или импортируйте файл WAV/SPLG.</string>
     <string name="files_delete_confirm">Удалить %1$s?</string>
+    <string name="files_writing">Запись…</string>
+    <string name="files_active_blocked">Этот файл ещё записывается.</string>
+    <string name="files_action_stale">Файл изменился или больше не существует.</string>
+    <string name="files_delete_failed">Не удалось удалить файл.</string>
     <string name="files_importing">Импорт…</string>
     <string name="files_import_done">%1$s импортирован</string>
     <string name="files_import_failed">Неподдерживаемый или повреждённый файл</string>

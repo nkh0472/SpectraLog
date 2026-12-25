@@ -132,6 +132,20 @@ object AnalysisSession {
     var recording: Boolean = false
         private set
 
+    /**
+     * Files whose capture writers are open right now, including active CSV
+     * sidecars and the current rotated segment. Cleared only by the worker
+     * that opened them, after its writers have closed, so a stopped or failed
+     * session keeps protecting its outputs until the worker has released them.
+     */
+    @Volatile
+    internal var activeOutputs: ActiveOutputs = ActiveOutputs.NONE
+        private set
+
+    private val activeOutputLock = Any()
+    private val activeOutputsByWorker = HashMap<Thread, ActiveOutputs>()
+    private val outputObservers = ArrayList<() -> Unit>()
+
     @Volatile
     var statusMessage: String? = null
         private set
@@ -283,6 +297,39 @@ object AnalysisSession {
 
     fun removeTriggerObserver(o: (TriggerPhase) -> Unit) {
         synchronized(triggerObservers) { triggerObservers.remove(o) }
+    }
+
+    /** Notified on the main thread when [activeOutputs] changes. */
+    fun addOutputObserver(o: () -> Unit) {
+        synchronized(outputObservers) {
+            if (!outputObservers.contains(o)) outputObservers.add(o)
+        }
+    }
+
+    fun removeOutputObserver(o: () -> Unit) {
+        synchronized(outputObservers) { outputObservers.remove(o) }
+    }
+
+    private fun publishActiveOutputs(owner: Thread, files: Set<File>) {
+        val changed: Boolean
+        synchronized(activeOutputLock) {
+            if (files.isEmpty()) {
+                activeOutputsByWorker.remove(owner)
+            } else {
+                activeOutputsByWorker[owner] = ActiveOutputs.of(files)
+            }
+            val merged = activeOutputsByWorker.values.fold(ActiveOutputs.NONE) { all, next ->
+                all + next
+            }
+            changed = merged != activeOutputs
+            if (changed) activeOutputs = merged
+        }
+        if (changed) {
+            main.post {
+                val snapshot = synchronized(outputObservers) { outputObservers.toList() }
+                snapshot.forEach { it() }
+            }
+        }
     }
 
     private fun publishTriggerPhase(phase: TriggerPhase) {
@@ -716,6 +763,9 @@ object AnalysisSession {
                     initialStem = normalStem,
                     uniqueStem = { prefix, atMs -> uniqueStem(prefix, atMs) },
                     createWriter = { stem, startMs -> createWriter(stem, startMs) },
+                    onActiveOutputs = { files ->
+                        publishActiveOutputs(Thread.currentThread(), files)
+                    },
                 )
             }
             val generator = if (cfg.useTestSignal) TestSignalGenerator(rate) else null
@@ -798,11 +848,13 @@ object AnalysisSession {
                                     (chunk.preRoll.size + chunk.current.size) * 1000L / rate
                             val w = createWriter(uniqueStem("trigger", startMs), startMs)
                             writer = w
+                            publishActiveOutputs(Thread.currentThread(), setOf(w.file))
                             if (chunk.preRoll.isNotEmpty()) w.writePcm16(chunk.preRoll)
                             w.writePcm16(chunk.current)
                             if (chunk.closeAfterCurrent) {
                                 w.close()
                                 writer = null
+                                publishActiveOutputs(Thread.currentThread(), emptySet())
                                 publishTriggerPhase(TriggerPhase.ARMED)
                             }
                         }
@@ -811,6 +863,7 @@ object AnalysisSession {
                             if (chunk.closesSegment) {
                                 writer?.close()
                                 writer = null
+                                publishActiveOutputs(Thread.currentThread(), emptySet())
                                 publishTriggerPhase(TriggerPhase.ARMED)
                             }
                         }
@@ -956,6 +1009,7 @@ object AnalysisSession {
             runCatching { tuner?.close() }
             runCatching { writer?.close() }
             runCatching { segments?.close() }
+            publishActiveOutputs(Thread.currentThread(), emptySet())
             if (!cancel.get() && state == State.CAPTURING) setState(State.IDLE, null)
             if (worker === Thread.currentThread()) this.recording = false
         }

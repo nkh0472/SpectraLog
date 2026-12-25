@@ -249,6 +249,10 @@
     <string name="files_title">Files</string>
     <string name="files_empty">No captures yet. Press Start recording to record, or import a WAV/SPLG file.</string>
     <string name="files_delete_confirm">Delete %1$s?</string>
+    <string name="files_writing">Writing…</string>
+    <string name="files_active_blocked">This file is still being written.</string>
+    <string name="files_action_stale">The file changed or no longer exists.</string>
+    <string name="files_delete_failed">Could not delete the file.</string>
     <string name="files_importing">Importing…</string>
     <string name="files_import_done">Imported %1$s</string>
     <string name="files_import_failed">Unsupported or corrupt file</string>

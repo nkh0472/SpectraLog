@@ -37,10 +37,14 @@ class FilesActivity : Activity() {
     private lateinit var emptyText: TextView
     private val executor = Executors.newSingleThreadExecutor()
     private var pendingExport: File? = null
+    private var pendingExportIdentity: FileIdentity? = null
     private var pendingExportWav = false
     private var pendingExportExtendedStats = false
     private var pendingExportArchive = false
     private var pendingArchiveScreenshots: List<Uri> = emptyList()
+    private val outputObserver: () -> Unit = {
+        if (!isFinishing && !isDestroyed) refresh()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -134,28 +138,70 @@ class FilesActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        AnalysisSession.addOutputObserver(outputObserver)
         refresh()
     }
 
+    override fun onPause() {
+        AnalysisSession.removeOutputObserver(outputObserver)
+        super.onPause()
+    }
+
     private fun refresh() {
+        if (isFinishing || isDestroyed) return
         content.removeAllViews()
+        val active = AnalysisSession.activeOutputs
         val files = AppPrefs.capturesDir(this).listFiles()
             ?.filter { it.isFile && !it.name.startsWith(".") && it.extension in setOf("splg", "wav", "csv") }
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()
         emptyText.visibility = if (files.isEmpty()) View.VISIBLE else View.GONE
         content.addView(emptyText)
-        for (file in files) content.addView(fileRow(file))
+        for (file in files) content.addView(fileRow(file, active))
     }
 
-    private fun fileRow(file: File): View {
+    private fun toast(message: Int) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Rechecks the live writer snapshot and the identity prepared for [file]
+     * right before an action touches it. Rotation, retention or a dialog left
+     * open can make a rendered row stale in the meantime.
+     */
+    private fun revalidate(file: File, prepared: FileIdentity?): Boolean =
+        when (FileActionPolicy.check(file, prepared, AnalysisSession.activeOutputs)) {
+            FileActionBlock.ALLOWED -> true
+            FileActionBlock.ACTIVE_OUTPUT -> {
+                toast(R.string.files_active_blocked)
+                false
+            }
+            FileActionBlock.MISSING, FileActionBlock.STALE -> {
+                toast(R.string.files_action_stale)
+                refresh()
+                false
+            }
+        }
+
+    private fun fileRow(file: File, active: ActiveOutputs): View {
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(2), dp(10), dp(2), dp(10))
         }
-        val meta = "${formatSize(file.length())} · ${
-            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(file.lastModified()))
-        }"
+        val identity = FileIdentity.of(file)
+        val writing = active.contains(file)
+        val meta = buildString {
+            append(formatSize(file.length()))
+            append(" · ")
+            append(
+                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                    .format(Date(file.lastModified())),
+            )
+            if (writing) {
+                append(" · ")
+                append(getString(R.string.files_writing))
+            }
+        }
         column.addView(TextView(this).apply {
             text = file.name
             setTextColor(color(R.color.text_primary))
@@ -171,6 +217,10 @@ class FilesActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(6), 0, 0)
         }
+        fun guardedButton(text: String, onClick: () -> Unit): Button =
+            smallButton(text) {
+                if (revalidate(file, identity)) onClick()
+            }.apply { isEnabled = !writing }
         val ext = file.extension.lowercase()
         if (ext == "splg" || ext == "wav") {
             actions.addView(smallButton(getString(R.string.action_play)) {
@@ -179,8 +229,9 @@ class FilesActivity : Activity() {
             })
         }
         if (ext == "splg") {
-            actions.addView(smallButton(getString(R.string.action_export_wav)) {
+            actions.addView(guardedButton(getString(R.string.action_export_wav)) {
                 pendingExport = file
+                pendingExportIdentity = identity
                 pendingExportWav = true
                 pendingExportExtendedStats = false
                 pendingExportArchive = false
@@ -195,8 +246,9 @@ class FilesActivity : Activity() {
                 )
             })
             if (AppPrefs.load(this).extendedStats) {
-                actions.addView(smallButton(getString(R.string.action_export_extended_stats)) {
+                actions.addView(guardedButton(getString(R.string.action_export_extended_stats)) {
                     pendingExport = file
+                    pendingExportIdentity = identity
                     pendingExportWav = false
                     pendingExportExtendedStats = true
                     pendingExportArchive = false
@@ -211,8 +263,9 @@ class FilesActivity : Activity() {
                     )
                 })
             }
-            actions.addView(smallButton(getString(R.string.action_export_archive)) {
+            actions.addView(guardedButton(getString(R.string.action_export_archive)) {
                 pendingExport = file
+                pendingExportIdentity = identity
                 pendingExportWav = false
                 pendingExportExtendedStats = false
                 pendingExportArchive = true
@@ -226,8 +279,8 @@ class FilesActivity : Activity() {
                         ),
                     ) { _, which ->
                         if (which == 0) {
-                            startArchiveExport(file, emptyList())
-                        } else {
+                            startArchiveExport(file, identity, emptyList())
+                        } else if (revalidate(file, identity)) {
                             @Suppress("DEPRECATION")
                             startActivityForResult(
                                 Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -242,8 +295,9 @@ class FilesActivity : Activity() {
             })
         }
         if (ext != "csv") {
-            actions.addView(smallButton(if (ext == "splg") "SPLG" else getString(R.string.action_export)) {
+            actions.addView(guardedButton(if (ext == "splg") "SPLG" else getString(R.string.action_export)) {
                 pendingExport = file
+                pendingExportIdentity = identity
                 pendingExportWav = false
                 pendingExportExtendedStats = false
                 pendingExportArchive = false
@@ -260,8 +314,9 @@ class FilesActivity : Activity() {
             actions.addView(smallButton(getString(R.string.action_preview)) {
                 previewCsv(file)
             })
-            actions.addView(smallButton(getString(R.string.action_export)) {
+            actions.addView(guardedButton(getString(R.string.action_export)) {
                 pendingExport = file
+                pendingExportIdentity = identity
                 pendingExportWav = false
                 pendingExportExtendedStats = false
                 pendingExportArchive = false
@@ -275,11 +330,16 @@ class FilesActivity : Activity() {
                 )
             })
         }
-        actions.addView(smallButton(getString(R.string.action_delete)) {
+        actions.addView(guardedButton(getString(R.string.action_delete)) {
             AlertDialog.Builder(this)
                 .setMessage(getString(R.string.files_delete_confirm, file.name))
                 .setPositiveButton(R.string.action_delete) { _, _ ->
-                    file.delete()
+                    if (revalidate(file, identity)) {
+                        val deleted = file.delete()
+                        if (!deleted && file.exists()) {
+                            toast(R.string.files_delete_failed)
+                        }
+                    }
                     refresh()
                 }
                 .setNegativeButton(R.string.action_cancel, null)
@@ -353,8 +413,10 @@ class FilesActivity : Activity() {
         }
     }
 
-    private fun startArchiveExport(file: File, screenshots: List<Uri>) {
+    private fun startArchiveExport(file: File, identity: FileIdentity?, screenshots: List<Uri>) {
+        if (!revalidate(file, identity)) return
         pendingExport = file
+        pendingExportIdentity = identity
         pendingExportWav = false
         pendingExportExtendedStats = false
         pendingExportArchive = true
@@ -438,20 +500,30 @@ class FilesActivity : Activity() {
                     }
                 }
                 val file = pendingExport ?: return
-                startArchiveExport(file, uris)
+                startArchiveExport(file, pendingExportIdentity, uris)
             }
             REQ_EXPORT -> {
                 val uri = data?.data ?: return
                 val file = pendingExport ?: return
+                val identity = pendingExportIdentity
                 val asWav = pendingExportWav
                 val asExtendedStats = pendingExportExtendedStats
                 val asArchive = pendingExportArchive
                 val archiveScreenshots = if (asArchive) pendingArchiveScreenshots else emptyList()
                 pendingArchiveScreenshots = emptyList()
+                if (!revalidate(file, identity)) return
                 val cfg = AppPrefs.load(this)
                 Toast.makeText(this, R.string.files_exporting, Toast.LENGTH_SHORT).show()
                 executor.execute {
                     val ok = runCatching {
+                        if (FileActionPolicy.check(
+                                file,
+                                identity,
+                                AnalysisSession.activeOutputs,
+                            ) != FileActionBlock.ALLOWED
+                        ) {
+                            error("capture file is no longer available")
+                        }
                         contentResolver.openOutputStream(uri)?.use { out ->
                             if (asWav) {
                                 WavCodec.export(file, out)

@@ -131,6 +131,10 @@
     <string name="files_title">檔案</string>
     <string name="files_empty">尚無擷取檔案。按「開始錄製」錄製，或匯入 WAV/SPLG 檔案。</string>
     <string name="files_delete_confirm">刪除 %1$s？</string>
+    <string name="files_writing">寫入中…</string>
+    <string name="files_active_blocked">此檔案仍在寫入中。</string>
+    <string name="files_action_stale">檔案已變更或不存在。</string>
+    <string name="files_delete_failed">無法刪除檔案。</string>
     <string name="files_importing">正在匯入…</string>
     <string name="files_import_done">已匯入 %1$s</string>
     <string name="files_import_failed">不支援或損毀的檔案</string>

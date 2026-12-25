@@ -131,6 +131,10 @@
     <string name="files_title">Dateien</string>
     <string name="files_empty">Noch keine Aufnahmen. Aufnahme starten drücken zum Aufnehmen oder eine WAV/SPLG-Datei importieren.</string>
     <string name="files_delete_confirm">%1$s löschen?</string>
+    <string name="files_writing">Wird geschrieben…</string>
+    <string name="files_active_blocked">Diese Datei wird noch geschrieben.</string>
+    <string name="files_action_stale">Die Datei wurde geändert oder existiert nicht mehr.</string>
+    <string name="files_delete_failed">Die Datei konnte nicht gelöscht werden.</string>
     <string name="files_importing">Wird importiert…</string>
     <string name="files_import_done">%1$s importiert</string>
     <string name="files_import_failed">Nicht unterstützte oder beschädigte Datei</string>

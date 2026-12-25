@@ -131,6 +131,10 @@
     <string name="files_title">Archivos</string>
     <string name="files_empty">Aún no hay capturas. Pulsa Iniciar grabación para grabar o importa un archivo WAV/SPLG.</string>
     <string name="files_delete_confirm">¿Eliminar %1$s?</string>
+    <string name="files_writing">Escribiendo…</string>
+    <string name="files_active_blocked">Este archivo aún se está escribiendo.</string>
+    <string name="files_action_stale">El archivo cambió o ya no existe.</string>
+    <string name="files_delete_failed">No se pudo eliminar el archivo.</string>
     <string name="files_importing">Importando…</string>
     <string name="files_import_done">%1$s importado</string>
     <string name="files_import_failed">Archivo no compatible o dañado</string>

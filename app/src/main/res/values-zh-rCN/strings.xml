@@ -132,6 +132,10 @@
     <string name="files_title">文件</string>
     <string name="files_empty">尚无采集文件。按“开始录制”录制，或导入 WAV/SPLG 文件。</string>
     <string name="files_delete_confirm">删除 %1$s？</string>
+    <string name="files_writing">写入中…</string>
+    <string name="files_active_blocked">此文件仍在写入中。</string>
+    <string name="files_action_stale">文件已更改或不存在。</string>
+    <string name="files_delete_failed">无法删除文件。</string>
     <string name="files_importing">正在导入…</string>
     <string name="files_import_done">已导入 %1$s</string>
     <string name="files_import_failed">文件格式不受支持或已损坏</string>

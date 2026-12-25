@@ -131,6 +131,10 @@
     <string name="files_title">ファイル</string>
     <string name="files_empty">キャプチャはまだありません。「録音開始」で録音するか、WAV/SPLG ファイルをインポートしてください。</string>
     <string name="files_delete_confirm">%1$s を削除しますか？</string>
+    <string name="files_writing">書き込み中…</string>
+    <string name="files_active_blocked">このファイルはまだ書き込み中です。</string>
+    <string name="files_action_stale">ファイルが変更されたか、存在しません。</string>
+    <string name="files_delete_failed">ファイルを削除できませんでした。</string>
     <string name="files_importing">インポート中…</string>
     <string name="files_import_done">%1$s をインポートしました</string>
     <string name="files_import_failed">サポートされていないか破損したファイルです</string>

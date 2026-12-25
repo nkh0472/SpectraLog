@@ -131,6 +131,10 @@
     <string name="files_title">Fichiers</string>
     <string name="files_empty">Aucune capture pour l’instant. Appuyez sur Démarrer l’enregistrement pour enregistrer ou importez un fichier WAV/SPLG.</string>
     <string name="files_delete_confirm">Supprimer %1$s ?</string>
+    <string name="files_writing">Écriture…</string>
+    <string name="files_active_blocked">Ce fichier est encore en cours d’écriture.</string>
+    <string name="files_action_stale">Le fichier a changé ou n’existe plus.</string>
+    <string name="files_delete_failed">Impossible de supprimer le fichier.</string>
     <string name="files_importing">Importation…</string>
     <string name="files_import_done">%1$s importé</string>
     <string name="files_import_failed">Fichier non pris en charge ou corrompu</string>

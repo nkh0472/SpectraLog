@@ -131,6 +131,10 @@
     <string name="files_title">파일</string>
     <string name="files_empty">캡처가 아직 없습니다. 녹음 시작을 눌러 녹음하거나 WAV/SPLG 파일을 가져오세요.</string>
     <string name="files_delete_confirm">%1$s을(를) 삭제할까요?</string>
+    <string name="files_writing">기록 중…</string>
+    <string name="files_active_blocked">이 파일은 아직 기록 중입니다.</string>
+    <string name="files_action_stale">파일이 변경되었거나 존재하지 않습니다.</string>
+    <string name="files_delete_failed">파일을 삭제하지 못했습니다.</string>
     <string name="files_importing">가져오는 중…</string>
     <string name="files_import_done">%1$s을(를) 가져왔습니다</string>
     <string name="files_import_failed">지원되지 않거나 손상된 파일</string>

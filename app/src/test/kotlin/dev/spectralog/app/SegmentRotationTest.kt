@@ -298,6 +298,66 @@ class SegmentRotationTest {
         }
     }
 
+    @Test
+    fun activeOutputsFollowTheOpenSegmentAndItsCsvSidecar() {
+        val dir = Files.createTempDirectory("segment-active-outputs").toFile()
+        val harness = CaptureHarness(
+            dir,
+            SegmentLimits(maxFrames = 3L * HOP, keepCount = 2),
+        )
+        val silence = ShortArray(HOP)
+        try {
+            assertEquals(
+                setOf("capture-0.splg", "capture-0.csv"),
+                harness.activeOutputs.last(),
+            )
+            harness.hop(silence, 1_000)
+            harness.hop(silence, 2_000)
+            harness.hop(ShortArray(HOP).also { it[4] = 32767 }, 3_000)
+            assertTrue(
+                "closing the rotated segment must clear its active outputs",
+                harness.activeOutputs.any { it.isEmpty() },
+            )
+            harness.hop(silence, 4_000)
+            assertEquals(
+                setOf("capture-3000.splg", "capture-3000.csv"),
+                harness.activeOutputs.last(),
+            )
+        } finally {
+            harness.close()
+        }
+        try {
+            assertEquals(emptySet<String>(), harness.activeOutputs.last())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun csvOnlyCapturePublishesItsActiveSidecarAndClearsOnClose() {
+        val dir = Files.createTempDirectory("segment-csv-active").toFile()
+        val harness = CaptureHarness(
+            dir,
+            limits = null,
+            saveCapture = false,
+            saveStats = true,
+        )
+        try {
+            assertEquals(setOf("capture-0.csv"), harness.activeOutputs.last())
+            harness.hop(ShortArray(HOP), 1_000)
+            harness.hop(ShortArray(HOP), 2_000)
+            assertEquals(setOf("capture-0.csv"), harness.activeOutputs.last())
+            assertFalse(File(dir, "capture-0.splg").exists())
+        } finally {
+            harness.close()
+        }
+        try {
+            assertEquals(emptySet<String>(), harness.activeOutputs.last())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     private fun assertWriterOrder(limits: SegmentLimits) {
         val dir = Files.createTempDirectory("segment-writer-order").toFile()
         val silence = ShortArray(HOP)
@@ -359,17 +419,20 @@ private class CaptureHarness(
     private val dir: File,
     limits: SegmentLimits?,
     blockFrames: Int = HOP,
+    saveCapture: Boolean = true,
+    saveStats: Boolean = true,
     createWriter: ((String, Long, File) -> SplgWriter)? = null,
 ) : Closeable {
     val openedFiles = mutableListOf<File>()
+    val activeOutputs = mutableListOf<Set<String>>()
     var wallClockMs = CAPTURE_START_MS
 
     private val segments = SegmentWriter(
         outputDir = dir,
         rate = RATE,
         limits = limits,
-        saveCapture = true,
-        saveStats = true,
+        saveCapture = saveCapture,
+        saveStats = saveStats,
         captureStartMs = CAPTURE_START_MS,
         initialStem = "capture-0",
         uniqueStem = { prefix, atMs -> "$prefix-${atMs - CAPTURE_START_MS}" },
@@ -384,6 +447,9 @@ private class CaptureHarness(
             )
         },
         wallClockMs = { wallClockMs },
+        onActiveOutputs = { files ->
+            activeOutputs.add(files.mapTo(LinkedHashSet()) { it.name })
+        },
     )
 
     fun hop(pcm: ShortArray, elapsedMs: Long) {

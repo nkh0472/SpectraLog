@@ -31,11 +31,13 @@ internal class SegmentWriter(
     private val createWriter: (stem: String, startMs: Long) -> SplgWriter,
     private val createCsv: (File) -> StatsCsvWriter = { StatsCsvWriter(it) },
     private val wallClockMs: () -> Long = { System.currentTimeMillis() },
+    private val onActiveOutputs: (Set<File>) -> Unit = {},
 ) : Closeable {
     private val rotation = limits?.let(::SegmentRotation)
     private val secondStats = LevelStats()
     private var writer: SplgWriter? = null
     private var csv: StatsCsvWriter? = null
+    private var csvFile: File? = null
     private var segmentBaseFrames = 0L
     private var nextStartMs = captureStartMs
     private var startWallMs = captureStartMs
@@ -46,8 +48,11 @@ internal class SegmentWriter(
         if (saveCapture) {
             openSegment(initialStem, captureStartMs)
         } else {
-            csv = createCsv(File(outputDir, "$initialStem.csv"))
+            val file = File(outputDir, "$initialStem.csv")
+            csv = createCsv(file)
+            csvFile = file
             startWallMs = captureStartMs
+            publishActiveOutputs()
         }
     }
 
@@ -80,6 +85,8 @@ internal class SegmentWriter(
         writer = null
         runCatching { csv?.close() }
         csv = null
+        csvFile = null
+        publishActiveOutputs()
     }
 
     private fun rotateIfDue(nowElapsedMs: Long) {
@@ -97,6 +104,7 @@ internal class SegmentWriter(
         current.close()
         writer = null
         rotation.onClosed(current.file)
+        publishActiveOutputs()
         segmentBaseFrames += current.framesWritten
         nextStartMs = captureStartMs + segmentBaseFrames * 1000L / rate
     }
@@ -112,15 +120,19 @@ internal class SegmentWriter(
         var newWriter: SplgWriter? = null
         try {
             newWriter = createWriter(stem, startMs)
-            val newCsv = if (saveStats) createCsv(File(outputDir, "$stem.csv")) else null
+            val newCsvFile = if (saveStats) File(outputDir, "$stem.csv") else null
+            val newCsv = if (newCsvFile != null) createCsv(newCsvFile) else null
             rotation?.onOpened(newWriter.file)
             writer = newWriter
             csv = newCsv
+            csvFile = newCsvFile
             startWallMs = startMs
+            publishActiveOutputs()
         } catch (t: Throwable) {
             runCatching { newWriter?.close() }
             runCatching { File(outputDir, "$stem.splg").delete() }
             runCatching { File(outputDir, "$stem.csv").delete() }
+            publishActiveOutputs()
             throw t
         }
     }
@@ -128,6 +140,14 @@ internal class SegmentWriter(
     private fun closeCsv() {
         runCatching { csv?.close() }
         csv = null
+        csvFile = null
+    }
+
+    private fun publishActiveOutputs() {
+        val active = ArrayList<File>(2)
+        writer?.file?.let { active.add(it) }
+        csvFile?.let { active.add(it) }
+        onActiveOutputs(active.toSet())
     }
 
     private fun writeCsvIfDue(nowElapsedMs: Long, frame: () -> SpectrumFrame?) {
