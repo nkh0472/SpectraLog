@@ -946,7 +946,11 @@ object AnalysisSession {
             var pendingIndex = 0
             var total = 0
             setState(State.REPLAYING, app.getString(R.string.status_replaying))
-            while (!cancel.get() && !Thread.currentThread().isInterrupted) {
+            // Absolute deadlines are measured from this monotonic origin in
+            // cumulative samples, so replay advances audio at the file's
+            // sample rate instead of sleeping the requested interval per hop.
+            val pacer = ReplayPacer(rate)
+            replay@ while (!cancel.get() && !Thread.currentThread().isInterrupted) {
                 val block = reader.readNext() ?: break
                 var off = 0
                 val samples = block.pcm16
@@ -994,6 +998,12 @@ object AnalysisSession {
                                 micCorrection?.apply(averaged) ?: averaged
                             }
                         }
+                        // Wait only for positive slack against the absolute
+                        // sample-clock deadline. If analysis is already late,
+                        // the hop is still published: no input is skipped to
+                        // catch up. A stop during this wait abandons the
+                        // unpublished hop and ends replay.
+                        if (!pacer.awaitSlot(hop) { cancel.get() }) break@replay
                         if (frame != null) {
                             val loudnessSnap = loudness.snapshot().copy(
                                 weighting = weighting?.snapshot(),
@@ -1006,11 +1016,6 @@ object AnalysisSession {
                             )
                         }
                         total++
-                        try {
-                            Thread.sleep(cfg.intervalMs.toLong())
-                        } catch (_: InterruptedException) {
-                            // stopRequested was set by stop()
-                        }
                     }
                 }
             }
