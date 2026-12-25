@@ -91,6 +91,7 @@ class SettingsActivity : Activity() {
         R.string.pref_mic_correction to R.string.help_mic_correction,
         R.string.pref_show_scope to R.string.help_show_scope,
         R.string.pref_show_tuner to R.string.help_show_tuner,
+        R.string.pref_tuner_mode to R.string.help_tuner_mode,
         R.string.pref_peak_count to R.string.help_peak_count,
         R.string.pref_waterfall_size to R.string.help_waterfall_size,
         R.string.pref_waterfall_time to R.string.help_waterfall_time,
@@ -351,6 +352,7 @@ class SettingsActivity : Activity() {
         }
         toggle(list, R.string.pref_show_scope, cfg.showScope) { v -> update { it.copy(showScope = v) } }
         toggle(list, R.string.pref_show_tuner, cfg.showTuner) { v -> update { it.copy(showTuner = v) } }
+        toggle(list, R.string.pref_tuner_mode, cfg.tunerMode) { v -> update { it.copy(tunerMode = v) } }
         val fractions = listOf(0.3f, 0.4f, 0.45f, 0.5f, 0.6f)
         spinner(
             list,

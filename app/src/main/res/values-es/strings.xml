@@ -62,6 +62,17 @@
     <string name="tuner_ok">Afinador: %1$s · %2$s Hz · %3$s cents</string>
     <string name="tuner_low_confidence">Afinador: baja confianza · estimación %1$s · %2$s Hz · %3$s cents</string>
     <string name="tuner_not_applicable">Afinador: no aplicable (sin tono claro)</string>
+    <string name="pref_tuner_mode">Modo solo afinador</string>
+    <string name="help_tuner_mode">Modo de afinador dedicado con una pantalla simplificada y análisis de tono ligero (diezmado a unos 12 kHz, unas 8 detecciones por segundo). No ejecuta análisis de espectro, cascada ni CSV, no graba y es independiente del ajuste de lectura del afinador. Entra o sal del modo con el botón Afinador de la barra de herramientas o este ajuste.</string>
+    <string name="action_tuner_mode">Afinador</string>
+    <string name="action_exit_tuner_mode">Salir del afinador</string>
+    <string name="action_tuner_start">Iniciar afinador</string>
+    <string name="action_tuner_stop">Detener afinador</string>
+    <string name="tuner_mode_frequency">Frecuencia: %1$s Hz</string>
+    <string name="tuner_mode_cents">Desviación: %1$s cents</string>
+    <string name="tuner_mode_level">Nivel: RMS %1$s dBFS · Pico %2$s dBFS</string>
+    <string name="tuner_mode_active">Escuchando</string>
+    <string name="tuner_mode_stopped">Afinador detenido</string>
     <string name="pref_peak_count">Número de marcadores de picos</string>
     <string name="pref_waterfall_size">Altura del waterfall</string>
     <string name="pref_waterfall_time">Intervalo temporal del historial de waterfall</string>

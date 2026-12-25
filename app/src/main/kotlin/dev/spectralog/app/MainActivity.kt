@@ -66,6 +66,15 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var statusText: TextView
     private lateinit var tunerReadout: TextView
     private lateinit var tunerFormatter: TunerReadoutFormatter
+    private lateinit var tunerEntryButton: Button
+    private lateinit var tunerPanel: LinearLayout
+    private lateinit var tunerNote: TextView
+    private lateinit var tunerFrequency: TextView
+    private lateinit var tunerCents: TextView
+    private lateinit var tunerLevel: TextView
+    private lateinit var tunerPanelStatus: TextView
+    private lateinit var tunerStartStopButton: Button
+    private lateinit var tunerExitButton: Button
     private lateinit var perfWarning: TextView
     private lateinit var perfWarningRow: LinearLayout
     private lateinit var blackoutButton: Button
@@ -85,6 +94,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private var inspectFrequency = 1000f
     private var inspectDb = Float.NaN
     private var lastLevel: LevelSnapshot? = null
+    private var lastTunerLevel: LevelSnapshot? = null
     private var lastLoudness: LoudnessSnapshot? = null
     private var lastPitch: PitchResult? = null
     private var lastPerformance: AnalysisSession.PerformanceSnapshot? = null
@@ -125,7 +135,11 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         ReplayCache.trim(this, config.cacheFileLimit, cleanupTemps = true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val callback = OnBackInvokedCallback {
-                if (blackoutActive) exitBlackout() else finish()
+                when {
+                    blackoutActive -> exitBlackout()
+                    config.tunerMode -> setTunerMode(false)
+                    else -> finish()
+                }
             }
             backCallback = callback
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
@@ -180,9 +194,11 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             @Suppress("DEPRECATION")
             startActivityForResult(Intent(this@MainActivity, FilesActivity::class.java), REQ_FILES)
         }
+        tunerEntryButton = toolButton(R.string.action_tuner_mode) { setTunerMode(true) }
         startButton = toolButton(R.string.action_start, accent = true) { toggleRun() }
         toolbar.addView(settingsButton)
         toolbar.addView(filesButton)
+        toolbar.addView(tunerEntryButton)
         toolbar.addView(startButton)
         root.addView(toolbar)
 
@@ -265,6 +281,67 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
+        )
+
+        tunerPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16), dp(24), dp(16), dp(16))
+            visibility = View.GONE
+        }
+        tunerNote = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 72f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            text = "—"
+        }
+        tunerFrequency = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+            typeface = Typeface.MONOSPACE
+            text = getString(R.string.tuner_mode_frequency, "—")
+        }
+        tunerCents = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            typeface = Typeface.MONOSPACE
+            text = getString(R.string.tuner_mode_cents, "—")
+        }
+        tunerLevel = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(16), 0, dp(4))
+            text = getString(R.string.tuner_mode_level, "—", "—")
+        }
+        tunerPanelStatus = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(0, dp(4), 0, dp(16))
+            text = getString(R.string.tuner_mode_stopped)
+        }
+        val tunerButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        tunerStartStopButton = toolButton(R.string.action_tuner_start) { toggleTunerRun() }
+        tunerExitButton = toolButton(R.string.action_exit_tuner_mode) { setTunerMode(false) }
+        tunerButtons.addView(tunerStartStopButton)
+        tunerButtons.addView(tunerExitButton)
+        tunerPanel.addView(tunerNote)
+        tunerPanel.addView(tunerFrequency)
+        tunerPanel.addView(tunerCents)
+        tunerPanel.addView(tunerLevel)
+        tunerPanel.addView(tunerPanelStatus)
+        tunerPanel.addView(tunerButtons)
+        root.addView(
+            tunerPanel,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
         )
 
         divider = FrameLayout(this).apply {
@@ -984,6 +1061,56 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         beginCapture(recording = true)
     }
 
+    private fun toggleTunerRun() {
+        if (AnalysisSession.isActive()) {
+            // Tuner mode never records, so stopping is unconditional.
+            stopEverything()
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingRecording = false
+            requestCapturePermissions()
+            return
+        }
+        beginCapture(recording = false)
+    }
+
+    /**
+     * Enters or leaves the dedicated tuner-only mode. The setting is persisted
+     * independently of `showTuner`; entering stops any replay/recording so the
+     * lightweight tuner path never writes files, and leaving restores the
+     * normal screen and live monitoring.
+     */
+    private fun setTunerMode(enabled: Boolean) {
+        if (config.tunerMode == enabled) return
+        val updated = config.copy(tunerMode = enabled)
+        config = updated
+        AppPrefs.save(this, updated)
+        appliedConfig = updated
+        AnalysisSession.stop()
+        stopService(Intent(this, CaptureService::class.java))
+        lastPitch = null
+        lastLevel = null
+        lastTunerLevel = null
+        lastLoudness = null
+        lastPerformance = null
+        lastFrame = null
+        inspectDb = Float.NaN
+        resetRangeOnNextFrame = true
+        waterfall.clear()
+        spectrum.setDifferenceFrame(null)
+        viewModel.syncSession()
+        applyConfig(viewModel.uiState.value)
+        updateRunState()
+        updateFooter()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            beginCapture(recording = false)
+        } else if (!permissionRequestInFlight) {
+            pendingRecording = false
+            requestCapturePermissions()
+        }
+    }
+
     private fun requestCapturePermissions() {
         val needed = ArrayList<String>()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -1006,6 +1133,9 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     private fun beginCapture(recording: Boolean) {
         if (AnalysisSession.state == AnalysisSession.State.REPLAYING) AnalysisSession.stop()
+        // Tuner mode never records; force the request off even if a caller
+        // still passes recording=true (for example after a permission result).
+        val effectiveRecording = recording && !config.tunerMode
         resumeMonitorAfterReplay = false
         resetRangeOnNextFrame = true
         lastLevel = null
@@ -1018,7 +1148,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         waterfall.clear()
         viewModel.syncSession()
         applyConfig()
-        CaptureService.start(this, recording)
+        CaptureService.start(this, effectiveRecording)
         viewModel.syncSession()
         statusText.text = getString(R.string.status_starting)
         updateRunState()
@@ -1071,6 +1201,20 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         if (oldConfig != null && oldConfig != newConfig) perfWarningDismissed = false
         config = newConfig
         ReplayCache.trim(this, newConfig.cacheFileLimit)
+        if (newConfig.tunerMode && AnalysisSession.state == AnalysisSession.State.REPLAYING) {
+            // Leaving a normal-mode replay behind would keep the full analysis
+            // running while the tuner screen is shown.
+            AnalysisSession.stop()
+        }
+        if (oldConfig != null && oldConfig.tunerMode != newConfig.tunerMode) {
+            lastPitch = null
+            lastTunerLevel = null
+            lastLevel = null
+            lastLoudness = null
+            lastPerformance = null
+            lastFrame = null
+            inspectDb = Float.NaN
+        }
         if (oldConfig != null && oldConfig.sampleRate != newConfig.sampleRate) {
             viewMap = viewMap.copy(maxHz = minOf(24000f, newConfig.sampleRate / 2f))
         }
@@ -1081,7 +1225,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
                 viewMap = viewMap.copy(topDb = 0f, bottomDb = -120f)
             }
         }
-        val recording = AnalysisSession.state == AnalysisSession.State.CAPTURING &&
+        val recording = !newConfig.tunerMode &&
+            AnalysisSession.state == AnalysisSession.State.CAPTURING &&
             AnalysisSession.recording
         viewModel.syncSession()
         applyConfig()
@@ -1116,6 +1261,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun maybeShowGestureGuide() {
+        if (config.tunerMode) return
         if (gestureGuideShowing || blackoutActive || AppPrefs.gestureGuideSeen(this)) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         gestureGuideShowing = true
@@ -1135,10 +1281,17 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private fun applyConfig(state: MainUiState = viewModel.uiState.value) {
         val limit = minOf(24000f, config.sampleRate / 2f)
         val recordOnly = config.recordOnly && state.isRecording
-        spectrumHolder.visibility = if (recordOnly) View.GONE else View.VISIBLE
-        zoomSelectionButton.visibility = if (recordOnly) View.GONE else View.VISIBLE
-        divider.visibility = if (recordOnly) View.GONE else View.VISIBLE
-        waterfallHolder.visibility = if (recordOnly) View.GONE else View.VISIBLE
+        val visibility = TunerModeState.visibility(config, state.isRecording)
+        spectrumHolder.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
+        zoomSelectionButton.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
+        divider.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
+        waterfallHolder.visibility = if (visibility.waterfall) View.VISIBLE else View.GONE
+        tunerPanel.visibility = if (visibility.tunerPanel) View.VISIBLE else View.GONE
+        settingsButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
+        filesButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
+        startButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
+        tunerEntryButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
+        statusText.visibility = if (visibility.footer) View.VISIBLE else View.GONE
         spectrum.maxHzLimit = limit
         spectrum.maxHoldEnabled = config.maxHold
         spectrum.maxHoldDecay = config.maxHoldDecay
@@ -1152,7 +1305,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             spectrum.suppressMarkers = false
             if (spectrum.isRangeSelectMode) spectrum.setRangeSelectMode(false)
         }
-        val scopeVisible = !recordOnly && config.showScope
+        val scopeVisible = visibility.scope
         scope.visibility = if (scopeVisible) View.VISIBLE else View.GONE
         scopeControls.visibility = if (scopeVisible) View.VISIBLE else View.GONE
         if (!scopeVisible) {
@@ -1168,8 +1321,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             cursorsEnabled = config.scopeCursors,
         )
         AnalysisSession.setWaveformEnabled(scopeVisible)
-        AnalysisSession.setTunerEnabled(config.showTuner)
-        if (!config.showTuner) lastPitch = null
+        AnalysisSession.setTunerEnabled(config.showTuner || config.tunerMode)
+        if (!config.showTuner && !config.tunerMode) lastPitch = null
         AnalysisSession.setWeightingEnabled(config.showWeighting)
         AnalysisSession.setWeightingMode(config.weighting)
         AnalysisSession.setMicCorrection(AppPrefs.micCorrectionCurve(config))
@@ -1199,6 +1352,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         updateFooter(state)
         updatePerformanceWarning(state)
         updateTunerReadout(state)
+        updateTunerPanel(state)
     }
 
     private fun rootKeepScreenOn(enabled: Boolean) {
@@ -1292,7 +1446,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQ_FILES && resultCode == RESULT_OK) {
+        if (requestCode == REQ_FILES && resultCode == RESULT_OK && !config.tunerMode) {
             val path = data?.getStringExtra(FilesActivity.EXTRA_PLAY_PATH) ?: return
             val file = File(path)
             if (!file.exists()) return
@@ -1311,8 +1465,9 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     private fun updateRunState(state: MainUiState = viewModel.uiState.value) {
         val recording = state.isRecording
-        blackoutButton.visibility = if (recording) View.VISIBLE else View.GONE
-        if (!recording && blackoutActive) exitBlackout()
+        val tunerMode = config.tunerMode
+        blackoutButton.visibility = if (recording && !tunerMode) View.VISIBLE else View.GONE
+        if ((!recording || tunerMode) && blackoutActive) exitBlackout()
         startButton.text = when (state.sessionState) {
             AnalysisSession.State.REPLAYING -> getString(R.string.action_stop_playback)
             AnalysisSession.State.CAPTURING -> if (recording) {
@@ -1324,6 +1479,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         }
         updatePerformanceWarning(state)
         updateTunerReadout(state)
+        updateTunerPanel(state)
     }
 
     override fun onDestroy() {
@@ -1340,6 +1496,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     override fun onBackPressed() {
         if (blackoutActive) {
             exitBlackout()
+        } else if (config.tunerMode) {
+            setTunerMode(false)
         } else {
             @Suppress("DEPRECATION")
             super.onBackPressed()
@@ -1356,6 +1514,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         // one-shot side effects that touch the views' transient data directly.
         if (!AnalysisSession.isActive()) {
             lastLevel = null
+            lastTunerLevel = null
             lastLoudness = null
             lastPitch = null
             lastPerformance = null
@@ -1364,6 +1523,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
                 tunerReadout.visibility = View.GONE
                 tunerReadout.text = ""
             }
+            updateTunerPanel()
         }
         if (resumeMonitorAfterReplay && current != AnalysisSession.State.REPLAYING) {
             resumeMonitorAfterReplay = false
@@ -1378,7 +1538,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     override fun onFrame(frame: SpectrumFrame, level: LevelSnapshot) {
         // A stopped worker may still have a frame queued on the main queue.
         // Do not let it repopulate the UI after the IDLE transition cleared it.
-        if (!AnalysisSession.isActive()) return
+        if (!AnalysisSession.isActive() || config.tunerMode) return
         val limit = minOf(24000f, frame.sampleRate / 2f)
         if (spectrum.maxHzLimit != limit) spectrum.maxHzLimit = limit
         if (resetRangeOnNextFrame) {
@@ -1423,18 +1583,24 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     override fun onWaveform(samples: FloatArray) {
-        if (!AnalysisSession.isActive()) return
+        if (!AnalysisSession.isActive() || config.tunerMode) return
         if (config.showScope) scope.setSamples(samples)
     }
 
     override fun onPitch(pitch: PitchResult) {
-        if (!AnalysisSession.isActive() || !config.showTuner) return
+        if (!AnalysisSession.isActive() || (!config.showTuner && !config.tunerMode)) return
         lastPitch = pitch
-        updateTunerReadout()
+        if (config.tunerMode) updateTunerPanel() else updateTunerReadout()
+    }
+
+    override fun onLevel(level: LevelSnapshot) {
+        if (!AnalysisSession.isActive() || !config.tunerMode) return
+        lastTunerLevel = level
+        updateTunerPanel()
     }
 
     override fun onLoudness(loudness: LoudnessSnapshot) {
-        if (!AnalysisSession.isActive()) return
+        if (!AnalysisSession.isActive() || config.tunerMode) return
         lastLoudness = loudness
         val now = System.currentTimeMillis()
         if (now - lastFooterUpdate >= 200) {
@@ -1451,6 +1617,11 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     private fun updateTunerReadout(state: MainUiState = viewModel.uiState.value) {
         if (!::tunerReadout.isInitialized) return
+        if (config.tunerMode) {
+            tunerReadout.visibility = View.GONE
+            tunerReadout.text = ""
+            return
+        }
         if (!config.showTuner || !state.isActive) {
             lastPitch = null
             tunerReadout.visibility = View.GONE
@@ -1476,12 +1647,57 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         )
     }
 
+    private fun updateTunerPanel(state: MainUiState = viewModel.uiState.value) {
+        if (!::tunerPanel.isInitialized) return
+        val visible = config.tunerMode
+        tunerPanel.visibility = if (visible) View.VISIBLE else View.GONE
+        if (!visible) return
+        val active = state.isActive && AnalysisSession.isActive()
+        val pitch = if (active) lastPitch else null
+        tunerNote.text = pitch?.noteName ?: "—"
+        tunerNote.setTextColor(
+            color(
+                when {
+                    pitch == null -> R.color.text_secondary
+                    pitch.status == PitchStatus.OK -> R.color.accent
+                    pitch.status == PitchStatus.LOW_CONFIDENCE -> R.color.peak
+                    else -> R.color.text_secondary
+                },
+            ),
+        )
+        tunerFrequency.text = getString(
+            R.string.tuner_mode_frequency,
+            pitch?.frequencyHz?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
+        )
+        tunerCents.text = getString(
+            R.string.tuner_mode_cents,
+            pitch?.centsOffset?.let { String.format(Locale.US, "%+d", it.roundToInt()) } ?: "—",
+        )
+        val level = if (active) lastTunerLevel else null
+        tunerLevel.text = getString(
+            R.string.tuner_mode_level,
+            level?.let { String.format(Locale.US, "%.1f", it.rmsDb) } ?: "—",
+            level?.let { String.format(Locale.US, "%.1f", it.peakDb) } ?: "—",
+        )
+        tunerPanelStatus.text = if (active) {
+            state.statusMessage ?: getString(R.string.tuner_mode_active)
+        } else {
+            getString(R.string.tuner_mode_stopped)
+        }
+        tunerStartStopButton.text = if (active) {
+            getString(R.string.action_tuner_stop)
+        } else {
+            getString(R.string.action_tuner_start)
+        }
+    }
+
     private fun updatePerformanceWarning(state: MainUiState = viewModel.uiState.value) {
         if (!::perfWarningRow.isInitialized) return
         val perf = lastPerformance
         val show = perf != null &&
             perf.overloaded &&
             !perfWarningDismissed &&
+            !config.tunerMode &&
             state.sessionState == AnalysisSession.State.CAPTURING &&
             !(config.recordOnly && state.isRecording)
         if (!show) {
@@ -1498,6 +1714,10 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun updateFooter(state: MainUiState = viewModel.uiState.value) {
+        if (config.tunerMode) {
+            statusText.text = ""
+            return
+        }
         val base = when (config.analysisMode) {
             AnalysisMode.FFT -> getString(
                 R.string.footer_params,

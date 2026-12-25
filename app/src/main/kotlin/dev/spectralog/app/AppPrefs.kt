@@ -48,6 +48,8 @@ data class AnalysisConfig(
     val colormap: Int = Colormap.ROSEUS,
     val showScope: Boolean = false,
     val showTuner: Boolean = false,
+    /** Dedicated tuner-only mode: simplified UI and lightweight pitch analysis. Independent of [showTuner]. */
+    val tunerMode: Boolean = false,
     val scopeTimePerDivMs: Float = 2f,
     val scopeRange: ScopeRange = ScopeRange.AUTO,
     val scopeTriggerLevel: Float = 0f,
@@ -103,7 +105,8 @@ data class AnalysisConfig(
             segmentMaxMegabytes != other.segmentMaxMegabytes ||
             segmentRetentionCount != other.segmentRetentionCount ||
             micCorrectionEnabled != other.micCorrectionEnabled ||
-            micCorrectionCsv != other.micCorrectionCsv
+            micCorrectionCsv != other.micCorrectionCsv ||
+            tunerMode != other.tunerMode
 }
 
 object AppPrefs {
@@ -208,6 +211,7 @@ object AppPrefs {
             colormap = p.getInt("colormap", defaultColormap),
             showScope = p.getBoolean("showScope", defaults.showScope),
             showTuner = p.getBoolean("showTuner", defaults.showTuner),
+            tunerMode = p.getBoolean("tunerMode", defaults.tunerMode),
             scopeTimePerDivMs = p.getFloat("scopeTimePerDivMs", defaults.scopeTimePerDivMs),
             scopeRange = scopeRange,
             scopeTriggerLevel = p.getFloat("scopeTriggerLevel", defaults.scopeTriggerLevel),
@@ -314,6 +318,7 @@ object AppPrefs {
             .putInt("colormap", cfg.colormap)
             .putBoolean("showScope", cfg.showScope)
             .putBoolean("showTuner", cfg.showTuner)
+            .putBoolean("tunerMode", cfg.tunerMode)
             .putFloat("scopeTimePerDivMs", cfg.scopeTimePerDivMs)
             .putString("scopeRange", cfg.scopeRange.name)
             .putFloat("scopeTriggerLevel", cfg.scopeTriggerLevel)

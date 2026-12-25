@@ -62,6 +62,17 @@
     <string name="tuner_ok">Тюнер: %1$s · %2$s Гц · %3$s центов</string>
     <string name="tuner_low_confidence">Тюнер: низкая достоверность · оценка %1$s · %2$s Гц · %3$s центов</string>
     <string name="tuner_not_applicable">Тюнер: неприменимо (нет явного тона)</string>
+    <string name="pref_tuner_mode">Режим только тюнера</string>
+    <string name="help_tuner_mode">Отдельный режим тюнера с упрощённым экраном и облегчённым анализом высоты тона (прореживание до ~12 кГц, ~8 определений в секунду). Анализ спектра, водопада и CSV не выполняется, запись не ведётся; режим не зависит от настройки показаний тюнера. Вход и выход — кнопкой «Тюнер» на панели или этой настройкой.</string>
+    <string name="action_tuner_mode">Тюнер</string>
+    <string name="action_exit_tuner_mode">Выйти из тюнера</string>
+    <string name="action_tuner_start">Запустить тюнер</string>
+    <string name="action_tuner_stop">Остановить тюнер</string>
+    <string name="tuner_mode_frequency">Частота: %1$s Гц</string>
+    <string name="tuner_mode_cents">Отклонение: %1$s центов</string>
+    <string name="tuner_mode_level">Уровень: RMS %1$s dBFS · Пик %2$s dBFS</string>
+    <string name="tuner_mode_active">Прослушивание</string>
+    <string name="tuner_mode_stopped">Тюнер остановлен</string>
     <string name="pref_peak_count">Количество маркеров пиков</string>
     <string name="pref_waterfall_size">Высота водопада</string>
     <string name="pref_waterfall_time">Временной диапазон истории водопада</string>

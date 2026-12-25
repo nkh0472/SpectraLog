@@ -31,6 +31,7 @@ import dev.spectralog.core.dsp.SpectrumAverager
 import dev.spectralog.core.dsp.SpectrumFrame
 import dev.spectralog.core.dsp.SpectrumStatistics
 import dev.spectralog.core.dsp.ThirdOctave
+import dev.spectralog.core.dsp.TunerPitchAnalyzer
 import dev.spectralog.core.dsp.WeightingMeter
 import dev.spectralog.core.format.SplgMetadata
 import dev.spectralog.core.format.SplgReader
@@ -69,6 +70,8 @@ object AnalysisSession {
         fun onLoudness(loudness: LoudnessSnapshot) {}
         /** Latest monophonic pitch estimate from the unfiltered input (~10/s). */
         fun onPitch(pitch: PitchResult) {}
+        /** Latest input level in the tuner-only path (no spectrum frames are produced there). */
+        fun onLevel(level: LevelSnapshot) {}
         /** Smoothed analysis load and delivered display rate. */
         fun onPerformance(performance: PerformanceSnapshot) {}
         fun onStatus(state: State, message: String?)
@@ -86,6 +89,8 @@ object AnalysisSession {
     private const val WORKER_STOP_TIMEOUT_MS = 2500L
     private const val TUNER_WINDOW_SAMPLES = 4096
     private const val TUNER_MAX_ANALYSES_PER_SECOND = 10
+    private const val TUNER_CAPTURE_HOP_MS = 20L
+    private const val TUNER_LEVEL_INTERVAL_MS = 100L
 
     /**
      * Scope for waiting on stopped workers. Waiting must never block the
@@ -139,9 +144,15 @@ object AnalysisSession {
         val pitch: PitchResult,
     )
 
+    private data class PendingLevel(
+        val generation: Long,
+        val level: LevelSnapshot,
+    )
+
     private val pending = AtomicReference<PendingFrame?>(null)
     private val pendingPerformance = AtomicReference<PendingPerformance?>(null)
     private val pendingPitch = AtomicReference<PendingPitch?>(null)
+    private val pendingLevel = AtomicReference<PendingLevel?>(null)
     private val drainScheduled = AtomicBoolean(false)
     private val sessionGeneration = AtomicLong(0)
     private var deliveredSincePerf = 0
@@ -173,7 +184,10 @@ object AnalysisSession {
      */
     fun setTunerEnabled(enabled: Boolean) {
         tunerEnabled = enabled
-        if (!enabled) pendingPitch.set(null)
+        if (!enabled) {
+            pendingPitch.set(null)
+            pendingLevel.set(null)
+        }
     }
 
     /**
@@ -219,7 +233,7 @@ object AnalysisSession {
     fun startCapture(context: Context, cfg: AnalysisConfig, recording: Boolean = false) {
         stopWorker()
         resetPerformance()
-        tunerEnabled = cfg.showTuner
+        tunerEnabled = cfg.showTuner || cfg.tunerMode
         weightingEnabled = cfg.showWeighting
         weightingMode = cfg.weighting
         micCorrection = AppPrefs.micCorrectionCurve(cfg)
@@ -227,13 +241,22 @@ object AnalysisSession {
         val cancel = AtomicBoolean(false)
         cancelFlag = cancel
         val app = context.applicationContext
-        this.recording = recording
+        // Tuner-only mode never records or writes CSV files, even if a caller
+        // still asks for a recording.
+        val effectiveRecording = recording && !cfg.tunerMode
+        this.recording = effectiveRecording
         setState(State.CAPTURING, null)
         retiring.removeAll { !it.isAlive }
         val previous = retiring.toList()
         val thread = Thread({
             awaitRetiringWorkers(previous, cancel)
-            if (!cancel.get()) runCapture(app, cfg, cancel, recording, generation)
+            if (!cancel.get()) {
+                if (cfg.tunerMode) {
+                    runTunerCapture(app, cfg, cancel, generation)
+                } else {
+                    runCapture(app, cfg, cancel, effectiveRecording, generation)
+                }
+            }
         }, "spectralog-capture")
         worker = thread
         thread.start()
@@ -244,7 +267,7 @@ object AnalysisSession {
     fun playFile(context: Context, file: File, cfg: AnalysisConfig) {
         stopWorker()
         resetPerformance()
-        tunerEnabled = cfg.showTuner
+        tunerEnabled = cfg.showTuner || cfg.tunerMode
         weightingEnabled = cfg.showWeighting
         weightingMode = cfg.weighting
         micCorrection = AppPrefs.micCorrectionCurve(cfg)
@@ -286,6 +309,7 @@ object AnalysisSession {
         pending.set(null)
         pendingPerformance.set(null)
         pendingPitch.set(null)
+        pendingLevel.set(null)
         val thread = worker
         worker = null
         if (thread == null) return
@@ -356,6 +380,11 @@ object AnalysisSession {
         scheduleDrain()
     }
 
+    private fun publishLevel(generation: Long, level: LevelSnapshot) {
+        pendingLevel.set(PendingLevel(generation, level))
+        scheduleDrain()
+    }
+
     private fun resetPerformance() {
         pendingPerformance.set(null)
         deliveredSincePerf = 0
@@ -369,6 +398,7 @@ object AnalysisSession {
             val p = pending.getAndSet(null)
             val perf = pendingPerformance.getAndSet(null)
             val pitch = pendingPitch.getAndSet(null)
+            val level = pendingLevel.getAndSet(null)
             val l = listener
             if (p != null && l != null) {
                 l.onFrame(p.frame, p.level)
@@ -380,6 +410,11 @@ object AnalysisSession {
                 pitch.generation == sessionGeneration.get()
             ) {
                 l.onPitch(pitch.pitch)
+            }
+            if (level != null && l != null && tunerEnabled && isActive() &&
+                level.generation == sessionGeneration.get()
+            ) {
+                l.onLevel(level.level)
             }
             if (perf != null && l != null) {
                 deliverPerformance(l, perf)
@@ -753,6 +788,91 @@ object AnalysisSession {
             runCatching { tuner?.close() }
             runCatching { writer?.close() }
             runCatching { csv?.close() }
+            if (!cancel.get() && state == State.CAPTURING) setState(State.IDLE, null)
+            if (worker === Thread.currentThread()) this.recording = false
+        }
+    }
+
+    /**
+     * Dedicated tuner-only capture loop. It decimates the input to 8-16 kHz and
+     * runs only pitch detection (see [TunerPitchAnalyzer]); it never builds
+     * spectrum frames, waterfall rows, recordings or CSV statistics. Audio comes
+     * from the built-in test signal or the device microphone, exactly like the
+     * normal capture path.
+     */
+    @SuppressLint("MissingPermission")
+    private fun runTunerCapture(
+        app: Context,
+        cfg: AnalysisConfig,
+        cancel: AtomicBoolean,
+        generation: Long,
+    ) {
+        val rate = cfg.sampleRate
+        val hop = (rate.toLong() * TUNER_CAPTURE_HOP_MS / 1000L).toInt().coerceAtLeast(64)
+        val shortBuf = ShortArray(hop)
+        val floatBuf = FloatArray(hop)
+        val level = LevelStats()
+        var record: AudioRecord? = null
+        var analyzer: TunerPitchAnalyzer? = null
+        val periodNs = hop.toLong() * 1_000_000_000L / rate
+        var nextSignalNs = SystemClock.elapsedRealtimeNanos()
+        var lastLevelMs = 0L
+        try {
+            val sourceName = if (cfg.useTestSignal) {
+                app.getString(R.string.source_test_signal)
+            } else {
+                AppPrefs.sourceLabel(app, cfg.source)
+            }
+            setState(State.CAPTURING, app.getString(R.string.status_listening, sourceName))
+            analyzer = TunerPitchAnalyzer(rate)
+            val generator = if (cfg.useTestSignal) TestSignalGenerator(rate) else null
+            if (generator == null) {
+                val pair = openAudioRecord(app, cfg)
+                record = pair.first
+                if (pair.second != null) setState(State.CAPTURING, pair.second)
+                record.startRecording()
+                if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                    throw IllegalStateException(app.getString(R.string.error_audio_start))
+                }
+            }
+
+            while (!cancel.get() && !Thread.currentThread().isInterrupted) {
+                if (generator != null) {
+                    val waitMs = (nextSignalNs - SystemClock.elapsedRealtimeNanos()) / 1_000_000L
+                    if (waitMs > 0) {
+                        try {
+                            Thread.sleep(waitMs)
+                        } catch (_: InterruptedException) {
+                            break
+                        }
+                    }
+                    generator.next(floatBuf)
+                    nextSignalNs += periodNs
+                    val nowNs = SystemClock.elapsedRealtimeNanos()
+                    if (nowNs - nextSignalNs > 500_000_000L) nextSignalNs = nowNs + periodNs
+                } else {
+                    val read = record!!.read(shortBuf, 0, hop, AudioRecord.READ_BLOCKING)
+                    if (read < 0) throw IllegalStateException("AudioRecord read error $read")
+                    if (read < hop) continue
+                    for (i in 0 until hop) floatBuf[i] = shortBuf[i] / 32768f
+                }
+                analyzer.process(floatBuf, hop)?.let { publishPitch(generation, it) }
+                level.addNormalized(floatBuf, 0, hop)
+                val now = SystemClock.elapsedRealtime()
+                if (lastLevelMs == 0L) lastLevelMs = now
+                if (now - lastLevelMs >= TUNER_LEVEL_INTERVAL_MS) {
+                    lastLevelMs = now
+                    publishLevel(generation, level.takeSnapshot())
+                }
+            }
+        } catch (t: Throwable) {
+            if (!cancel.get()) {
+                setState(State.ERROR, app.getString(R.string.error_capture, t.message ?: t.javaClass.simpleName))
+            }
+        } finally {
+            runCatching { record?.stop() }
+            runCatching { record?.release() }
+            runCatching { analyzer?.close() }
             if (!cancel.get() && state == State.CAPTURING) setState(State.IDLE, null)
             if (worker === Thread.currentThread()) this.recording = false
         }
