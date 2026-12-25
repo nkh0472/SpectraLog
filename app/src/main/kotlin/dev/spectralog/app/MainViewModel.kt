@@ -21,9 +21,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<MainUiState> = store.uiState
 
     private val observer: (AnalysisSession.State, String?) -> Unit = { _, _ -> syncSession() }
+    private val triggerObserver: (TriggerPhase) -> Unit = { syncSession() }
 
     init {
         AnalysisSession.addObserver(observer)
+        AnalysisSession.addTriggerObserver(triggerObserver)
     }
 
     /** Publishes the current session values into [uiState]. Main thread only. */
@@ -32,10 +34,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             state = AnalysisSession.state,
             recording = AnalysisSession.recording,
             statusMessage = AnalysisSession.statusMessage,
+            triggerPhase = AnalysisSession.triggerPhase,
         )
     }
 
     override fun onCleared() {
         AnalysisSession.removeObserver(observer)
+        AnalysisSession.removeTriggerObserver(triggerObserver)
     }
 }

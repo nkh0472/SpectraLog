@@ -52,6 +52,9 @@ class SettingsActivity : Activity() {
     private var benchmarkThread: Thread? = null
     private var benchmarkDialog: AlertDialog? = null
     private var micCorrectionStatus: TextView? = null
+    private var recordingSummary: TextView? = null
+    private var recordingValidation: TextView? = null
+    private var triggeredRecordingSwitch: Switch? = null
     private var activeSection: SettingsSection? = null
     private var activeSectionParent: LinearLayout? = null
     private var activeSectionStart = 0
@@ -391,12 +394,18 @@ class SettingsActivity : Activity() {
 
         section(list, R.string.section_recording)
         toggle(list, R.string.pref_save_capture, cfg.saveCapture) { v ->
-            update { it.copy(saveCapture = v) }
+            update { current ->
+                current.copy(
+                    saveCapture = v,
+                    triggeredRecording = if (v) current.triggeredRecording else false,
+                )
+            }
+            if (!v) triggeredRecordingSwitch?.isChecked = false
         }
         toggle(list, R.string.pref_save_stats, cfg.saveStats) { v ->
             update { it.copy(saveStats = v) }
         }
-        toggle(list, R.string.pref_triggered_recording, cfg.triggeredRecording) { v ->
+        triggeredRecordingSwitch = toggle(list, R.string.pref_triggered_recording, cfg.triggeredRecording) { v ->
             update { it.copy(triggeredRecording = v) }
         }
         numberInput(
@@ -427,6 +436,19 @@ class SettingsActivity : Activity() {
         toggle(list, R.string.pref_record_only, cfg.recordOnly) { v ->
             update { it.copy(recordOnly = v) }
         }
+        list.addView(TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(10), 0, 0)
+            recordingSummary = this
+        })
+        list.addView(TextView(this).apply {
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(6), 0, 0)
+            visibility = View.GONE
+            recordingValidation = this
+        })
         val codecs = SplgFormat.Codec.entries
         spinner(
             list,
@@ -515,6 +537,7 @@ class SettingsActivity : Activity() {
         setContentView(root)
         UiTheme.applySystemBars(this, root)
         loading = false
+        updateRecordingSummary()
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -540,6 +563,25 @@ class SettingsActivity : Activity() {
         if (loading) return
         cfg = transform(cfg)
         AppPrefs.save(this, cfg)
+        updateRecordingSummary()
+    }
+
+    private fun updateRecordingSummary() {
+        val previewConfig = if (cfg.tunerMode) cfg.copy(tunerMode = false) else cfg
+        val plan = CaptureOutputPlan.of(previewConfig, recording = true)
+        recordingSummary?.text =
+            SessionStatusUi.outputSummary(this, previewConfig, plan, SessionPhase.IDLE)
+        val validation = SessionStatusUi.validationMessage(this, previewConfig)
+        recordingValidation?.let { view ->
+            if (validation == null) {
+                view.text = ""
+                view.visibility = View.GONE
+            } else {
+                view.text = validation
+                view.visibility = View.VISIBLE
+            }
+        }
+        triggeredRecordingSwitch?.isEnabled = cfg.saveCapture && !cfg.tunerMode
     }
 
     private fun updateMicCorrectionStatus() {
@@ -805,7 +847,12 @@ class SettingsActivity : Activity() {
         return view
     }
 
-    private fun toggle(parent: LinearLayout, labelRes: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    private fun toggle(
+        parent: LinearLayout,
+        labelRes: Int,
+        checked: Boolean,
+        onChange: (Boolean) -> Unit,
+    ): Switch {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -835,6 +882,7 @@ class SettingsActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ))
+        return switch
     }
 
     private fun numberInput(

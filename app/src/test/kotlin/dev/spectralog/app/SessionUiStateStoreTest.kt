@@ -110,4 +110,24 @@ class SessionUiStateStoreTest {
         assertEquals(AnalysisSession.State.IDLE, seen.last().sessionState)
         assertFalse(seen.last().isRecording)
     }
+
+    @Test
+    fun triggerPhaseIsCarriedAndDefaultsOff() {
+        val store = SessionUiStateStore()
+        assertEquals(TriggerPhase.OFF, store.uiState.value.triggerPhase)
+        store.update(
+            AnalysisSession.State.CAPTURING,
+            recording = true,
+            statusMessage = "recording",
+            triggerPhase = TriggerPhase.ARMED,
+        )
+        assertEquals(TriggerPhase.ARMED, store.uiState.value.triggerPhase)
+        store.update(
+            AnalysisSession.State.CAPTURING,
+            recording = true,
+            statusMessage = "recording",
+            triggerPhase = TriggerPhase.WRITING_EVENT,
+        )
+        assertEquals(TriggerPhase.WRITING_EVENT, store.uiState.value.triggerPhase)
+    }
 }

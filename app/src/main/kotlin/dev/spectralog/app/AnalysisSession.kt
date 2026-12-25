@@ -82,6 +82,7 @@ object AnalysisSession {
 
     private val main = Handler(Looper.getMainLooper())
     private val observers = ArrayList<(State, String?) -> Unit>()
+    private val triggerObservers = ArrayList<(TriggerPhase) -> Unit>()
 
     private const val WORKER_STOP_TIMEOUT_MS = 2500L
     private const val TUNER_WINDOW_SAMPLES = 4096
@@ -113,6 +114,15 @@ object AnalysisSession {
 
     @Volatile
     var statusMessage: String? = null
+        private set
+
+    /**
+     * Published transition of the triggered-capture gate. The gate itself is
+     * owned by the capture worker, so only OFF / ARMED / WRITING_EVENT
+     * transitions are exposed, never ticking gate state.
+     */
+    @Volatile
+    var triggerPhase: TriggerPhase = TriggerPhase.OFF
         private set
 
     @Volatile
@@ -237,6 +247,23 @@ object AnalysisSession {
         synchronized(observers) { observers.remove(o) }
     }
 
+    fun addTriggerObserver(o: (TriggerPhase) -> Unit) {
+        synchronized(triggerObservers) { triggerObservers.add(o) }
+    }
+
+    fun removeTriggerObserver(o: (TriggerPhase) -> Unit) {
+        synchronized(triggerObservers) { triggerObservers.remove(o) }
+    }
+
+    private fun publishTriggerPhase(phase: TriggerPhase) {
+        if (triggerPhase == phase) return
+        triggerPhase = phase
+        main.post {
+            val snapshot = synchronized(triggerObservers) { triggerObservers.toList() }
+            snapshot.forEach { it(phase) }
+        }
+    }
+
     fun isActive(): Boolean = state == State.CAPTURING || state == State.REPLAYING
 
     /** Starts microphone (or test signal) capture on a worker thread. */
@@ -256,6 +283,13 @@ object AnalysisSession {
         // still asks for a recording.
         val effectiveRecording = recording && !cfg.tunerMode
         this.recording = effectiveRecording
+        publishTriggerPhase(
+            if (effectiveRecording && cfg.triggeredRecording && cfg.saveCapture) {
+                TriggerPhase.ARMED
+            } else {
+                TriggerPhase.OFF
+            },
+        )
         setState(State.CAPTURING, null)
         retiring.removeAll { !it.isAlive }
         val previous = retiring.toList()
@@ -315,6 +349,7 @@ object AnalysisSession {
     private fun stopWorker() {
         cancelFlag?.set(true)
         cancelFlag = null
+        publishTriggerPhase(TriggerPhase.OFF)
         recording = false
         sessionGeneration.incrementAndGet()
         pending.set(null)
@@ -690,6 +725,7 @@ object AnalysisSession {
                 if (triggeredMode) {
                     when (val chunk = triggerGate!!.process(shortBuf)) {
                         is TriggeredChunk.Begin -> {
+                            publishTriggerPhase(TriggerPhase.WRITING_EVENT)
                             val startMs =
                                 System.currentTimeMillis() -
                                     (chunk.preRoll.size + chunk.current.size) * 1000L / rate
@@ -700,6 +736,7 @@ object AnalysisSession {
                             if (chunk.closeAfterCurrent) {
                                 w.close()
                                 writer = null
+                                publishTriggerPhase(TriggerPhase.ARMED)
                             }
                         }
                         is TriggeredChunk.Continue -> {
@@ -707,6 +744,7 @@ object AnalysisSession {
                             if (chunk.closesSegment) {
                                 writer?.close()
                                 writer = null
+                                publishTriggerPhase(TriggerPhase.ARMED)
                             }
                         }
                         TriggeredChunk.Skip -> {}
@@ -817,6 +855,7 @@ object AnalysisSession {
                 setState(State.ERROR, app.getString(R.string.error_capture, t.message ?: t.javaClass.simpleName))
             }
         } finally {
+            publishTriggerPhase(TriggerPhase.OFF)
             runCatching { record?.stop() }
             runCatching { record?.release() }
             runCatching { analyzer?.close() }

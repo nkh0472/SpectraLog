@@ -6,14 +6,16 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Session snapshot rendered by the main screen. [sessionState], [isRecording]
- * and [statusMessage] are the only session-derived inputs the UI reads; the
- * configuration still lives in [AnalysisConfig] / AppPrefs and is owned by the
- * Activity, so configuration gestures never publish a new UI state.
+ * and [statusMessage], plus [triggerPhase] transitions from the trigger gate,
+ * are the only session-derived inputs the UI reads; the configuration still
+ * lives in [AnalysisConfig] / AppPrefs and is owned by the Activity, so
+ * configuration gestures never publish a new UI state.
  */
 data class MainUiState(
     val sessionState: AnalysisSession.State = AnalysisSession.State.IDLE,
     val isRecording: Boolean = false,
     val statusMessage: String? = null,
+    val triggerPhase: TriggerPhase = TriggerPhase.OFF,
 ) {
     val isCapturing: Boolean get() = sessionState == AnalysisSession.State.CAPTURING
     val isReplaying: Boolean get() = sessionState == AnalysisSession.State.REPLAYING
@@ -31,11 +33,17 @@ class SessionUiStateStore {
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     /** Publishes the current session snapshot, deriving the effective recording flag. */
-    fun update(state: AnalysisSession.State, recording: Boolean, statusMessage: String?) {
+    fun update(
+        state: AnalysisSession.State,
+        recording: Boolean,
+        statusMessage: String?,
+        triggerPhase: TriggerPhase = TriggerPhase.OFF,
+    ) {
         _uiState.value = MainUiState(
             sessionState = state,
             isRecording = deriveIsRecording(state, recording),
             statusMessage = statusMessage,
+            triggerPhase = triggerPhase,
         )
     }
 

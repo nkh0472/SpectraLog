@@ -21,25 +21,32 @@ import android.os.PowerManager
  */
 class CaptureService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
+    private var recordingRequested = false
+    private var foregroundActive = false
     private val observer: (AnalysisSession.State, String?) -> Unit = { state, _ ->
         if (state == AnalysisSession.State.ERROR) stopSelf()
     }
+    private val triggerObserver: (TriggerPhase) -> Unit = { refreshNotification() }
 
     override fun onCreate() {
         super.onCreate()
         createChannel()
         AnalysisSession.addObserver(observer)
+        AnalysisSession.addTriggerObserver(triggerObserver)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             AnalysisSession.stopCapture()
+            foregroundActive = false
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
         val recording = intent?.getBooleanExtra(EXTRA_RECORDING, false) ?: false
-        startForeground(1, buildNotification(recording))
+        recordingRequested = recording
+        startForeground(1, buildNotification())
+        foregroundActive = true
         if (wakeLock == null) {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SpectraLog:capture").apply {
@@ -53,6 +60,8 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         AnalysisSession.removeObserver(observer)
+        AnalysisSession.removeTriggerObserver(triggerObserver)
+        foregroundActive = false
         AnalysisSession.stopCapture()
         runCatching { wakeLock?.release() }
         wakeLock = null
@@ -76,7 +85,20 @@ class CaptureService : Service() {
         }
     }
 
-    private fun buildNotification(recording: Boolean): Notification {
+    private fun refreshNotification() {
+        if (!foregroundActive) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        runCatching { manager.notify(NOTIFICATION_ID, buildNotification()) }
+    }
+
+    private fun buildNotification(): Notification {
+        val config = AppPrefs.load(this)
+        val kind = SessionStatusModel.notificationKind(
+            state = AnalysisSession.state,
+            recording = recordingRequested,
+            triggerPhase = AnalysisSession.triggerPhase,
+            config = config,
+        )
         val open = PendingIntent.getActivity(
             this,
             0,
@@ -92,11 +114,7 @@ class CaptureService : Service() {
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_spectrum)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(
-                getString(
-                    if (recording) R.string.notification_capturing else R.string.notification_listening,
-                ),
-            )
+            .setContentText(SessionStatusUi.notificationText(this, kind))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
@@ -118,6 +136,7 @@ class CaptureService : Service() {
         const val ACTION_STOP = "dev.spectralog.action.STOP"
         const val EXTRA_RECORDING = "dev.spectralog.extra.RECORDING"
         const val CHANNEL_ID = "capture"
+        private const val NOTIFICATION_ID = 1
 
         fun start(context: Context, recording: Boolean = false) {
             val intent = Intent(context, CaptureService::class.java)

@@ -1127,6 +1127,13 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun startRecordingWithPermission() {
+        val validation = SessionStatusUi.validationMessage(this, config)
+        if (validation != null) {
+            Toast.makeText(this, validation, Toast.LENGTH_LONG).show()
+            updateRunState()
+            updateFooter()
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingRecording = true
             requestCapturePermissions()
@@ -1206,6 +1213,15 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun beginCapture(recording: Boolean) {
+        if (recording && !config.tunerMode) {
+            val validation = SessionStatusUi.validationMessage(this, config)
+            if (validation != null) {
+                Toast.makeText(this, validation, Toast.LENGTH_LONG).show()
+                updateRunState()
+                updateFooter()
+                return
+            }
+        }
         if (AnalysisSession.state == AnalysisSession.State.REPLAYING) AnalysisSession.stop()
         // Tuner mode never records; force the request off even if a caller
         // still passes recording=true (for example after a permission result).
@@ -1247,13 +1263,14 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQ_PERMISSIONS) return
         permissionRequestInFlight = false
-        val audioIndex = permissions.indexOf(Manifest.permission.RECORD_AUDIO)
         // When only the notification permission was requested, the audio
         // permission is already granted; don't make notification access block
         // live monitoring or recording.
-        val granted = audioIndex < 0 ||
-            grantResults.getOrElse(audioIndex) { PackageManager.PERMISSION_DENIED } ==
-            PackageManager.PERMISSION_GRANTED
+        val granted = SessionStatusModel.audioPermissionGranted(
+            permissions = permissions,
+            grantResults = grantResults,
+            audioPermission = Manifest.permission.RECORD_AUDIO,
+        )
         val recording = pendingRecording
         pendingRecording = false
         if (granted) {
@@ -1861,13 +1878,29 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
                 inspectDb,
             )
         }
-        val message = state.statusMessage ?: when (state.sessionState) {
-            AnalysisSession.State.CAPTURING -> getString(R.string.status_capturing_generic)
-            AnalysisSession.State.REPLAYING -> getString(R.string.status_replaying)
-            else -> getString(R.string.status_idle)
+        val phase = SessionStatusModel.phase(
+            state = state.sessionState,
+            recording = state.isRecording,
+            triggerPhase = state.triggerPhase,
+            config = config,
+        )
+        val headline = when (phase) {
+            SessionPhase.IDLE, SessionPhase.ERROR -> state.statusMessage
+                ?: SessionStatusUi.sessionPhaseLabel(this, phase)
+            else -> SessionStatusUi.sessionPhaseLabel(this, phase)
         }
+        val detail = state.statusMessage?.takeIf { it != headline }
+        val validation = SessionStatusUi.validationMessage(this, config)
+        val plan = CaptureOutputPlan.of(config, recording = true)
+        val outputs = SessionStatusUi.outputSummary(this, config, plan, phase)
         statusText.text = if (config.recordOnly && state.isRecording) {
-            "$message\n${getString(R.string.record_only_note)}"
+            buildString {
+                append(headline)
+                if (detail != null) append('\n').append(detail)
+                if (validation != null) append('\n').append(validation)
+                append('\n').append(outputs)
+                append('\n').append(getString(R.string.record_only_note))
+            }
         } else {
             val baselineText = baselineStatusLine()
             val loudnessLine = if (config.showLoudness) loudnessLine(lastLoudness) else ""
@@ -1894,7 +1927,10 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
                 ""
             }
             buildString {
-                append(message).append('\n')
+                append(headline)
+                if (detail != null) append('\n').append(detail)
+                if (validation != null) append('\n').append(validation)
+                append('\n').append(outputs).append('\n')
                 append(base).append('\n')
                 append(levelLine)
                 append('\n').append(topSignalsLine())
