@@ -190,21 +190,33 @@
     <string name="loudness_rms">RMS (невзвешенный dBFS)</string>
     <string name="perf_warning_fft">Не успевает (анализ %1$d%% · отображение %2$.0f fps). Нажмите для перехода в настройки: увеличьте интервал преобразования или уменьшите размер FFT, либо включите режим только записи и проанализируйте запись позже.</string>
     <string name="perf_warning_band">Не успевает (анализ %1$d%% · отображение %2$.0f fps). Нажмите для перехода в настройки: увеличьте интервал преобразования или переключитесь на FFT, либо включите режим только записи и проанализируйте запись позже.</string>
-    <string name="benchmark_note">Измеряется только стоимость анализа, без отрисовки и файлового ввода-вывода. Используйте результат как ориентир при выборе настроек.</string>
+    <string name="benchmark_note">Сначала проверяет выбранную конфигурацию, затем типовые тяжёлые случаи на синтетическом звуке. Измеряется только стоимость анализа на шаг — не загрузка ЦП, FPS экрана, отрисовка, файловый ввод-вывод или стабильность записи.</string>
     <string name="benchmark_run">Запустить бенчмарк</string>
     <string name="benchmark_running">Бенчмарк выполняется…</string>
-    <string name="benchmark_wait">Проверяются тяжёлые конфигурации анализа. Это может занять несколько секунд.</string>
+    <string name="benchmark_wait">Проверяются выбранная конфигурация и тяжёлые конфигурации анализа. Это может занять несколько секунд.</string>
     <string name="benchmark_result_title">Результат бенчмарка</string>
-    <string name="benchmark_backend">Нативный FFT-бэкенд: %1$s</string>
+    <string name="benchmark_backend">Движок FFT: %1$s</string>
     <string name="benchmark_backend_native">PFFFT (NEON)</string>
     <string name="benchmark_backend_jvm">JTransforms (JVM-резерв)</string>
-    <string name="benchmark_result_line">%1$s · %2$d мс: %3$.2f мс / %4$.2f мс бюджета (%5$d%%)</string>
-    <string name="benchmark_result_footer">Измерено при %1$.0f кГц. Значения выше 100%% нестабильны в реальном времени; используйте более длинный интервал, меньший размер FFT, FFT вместо Constant-Q или режим только записи + офлайн-анализ.</string>
+    <string name="benchmark_result_line">Стоимость: в среднем %1$.2f мс на шаг %2$.2f мс = %3$d%% бюджета</string>
+    <string name="benchmark_result_footer" formatted="false">Стоимость анализа на шаг только для синтетического звука. Значения выше 100% превышают бюджет шага; это не загрузка ЦП, не FPS экрана и не доказательство стабильной записи. Попробуйте более длинный интервал, меньший размер FFT, FFT вместо Constant-Q или режим только записи + офлайн-анализ.</string>
     <string name="benchmark_error">Ошибка бенчмарка: %1$s</string>
     <string name="benchmark_stop_first">Остановите запись или воспроизведение перед запуском бенчмарка.</string>
+    <string name="benchmark_result_scope">Синтетический звук, %1$d Гц. Выбранная конфигурация проверяется первой; для каждого случая указаны эффективный ритм и стоимость на шаг.</string>
+    <string name="benchmark_selected_label">[выбранные настройки] %1$s</string>
+    <string name="benchmark_case_fft_settings">Окно: %1$s · Вычитать DC: %2$s</string>
+    <string name="benchmark_case_timing_fft">Эффективный интервал: %1$.2f мс · %2$.2f обновлений/с · %3$.2f Гц/бин · кадр %4$.2f мс</string>
+    <string name="benchmark_case_timing_band">Эффективный интервал: %1$.2f мс · %2$.2f обновлений/с</string>
+    <string name="benchmark_interval_capped">Запрошено %1$d мс, но шаг ограничен %2$d отсчётами размером FFT: эффективный интервал %3$.2f мс (%4$.2f обновлений/с).</string>
+    <string name="benchmark_unmeasured_title">Не измеряется в этом синтетическом тесте:</string>
+    <string name="benchmark_unmeasured_item">· %1$s</string>
+    <string name="benchmark_stage_with_detail">%1$s (%2$s)</string>
+    <string name="benchmark_stage_audio_input">Аудиовход и генерация тестового сигнала</string>
+    <string name="benchmark_stage_file_io">Кодирование и запись файлов SPLG/CSV</string>
+    <string name="benchmark_stage_rendering">Отрисовка спектра/водопада и обновления интерфейса</string>
     <string name="section_performance">Производительность</string>
     <string name="pref_benchmark">Бенчмарк производительности</string>
-    <string name="help_benchmark" formatted="false">Запускает репрезентативные тяжёлые конфигурации FFT- и полосового анализа на синтетическом аудио и показывает измеренное время анализа на шаг относительно его бюджета. Если оно выше 100 %, запись в реальном времени не успевает; предупреждение анализатора предложит режим только записи с офлайн-анализом или изменение настроек. Сначала остановите запись, чтобы измерение было осмысленным.</string>
+    <string name="help_benchmark" formatted="false">Сначала проверяет выбранную конфигурацию, затем репрезентативные тяжёлые конфигурации FFT- и полосового анализа на синтетическом аудио и показывает измеренное время анализа на шаг относительно его бюджета. Значение выше 100 % означает лишь, что анализ занимает больше одного шага, а не что захват или запись нестабильны; предупреждение анализатора предложит режим только записи с офлайн-анализом или изменение настроек. Сначала остановите запись, чтобы измерение было осмысленным.</string>
     <string name="action_stop_playback">Остановить воспроизведение</string>
     <string name="status_listening">Прослушивание · %1$s</string>
     <string name="recording_outputs_disabled">Включите хотя бы один параметр сохранения в настройках перед записью.</string>

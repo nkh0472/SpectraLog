@@ -1037,6 +1037,7 @@ class SettingsActivity : Activity() {
         }
         if (benchmarkThread?.isAlive == true) return
         val c = cfg
+        val snapshot = Benchmark.Settings.fromConfig(c)
         val progressView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -1061,7 +1062,10 @@ class SettingsActivity : Activity() {
         var error: String? = null
         val thread = Thread {
             try {
-                result = Benchmark.run(c.sampleRate) { Thread.currentThread().isInterrupted }
+                result = Benchmark.run(
+                    settings = snapshot,
+                    isCancelled = { Thread.currentThread().isInterrupted },
+                )
             } catch (_: InterruptedException) {
                 // The activity is going away; there is no result to show.
             } catch (t: Throwable) {
@@ -1090,39 +1094,84 @@ class SettingsActivity : Activity() {
 
     private fun showBenchmarkResult(result: Benchmark.Result) {
         val text = StringBuilder()
-        text.append(
-            getString(
-                R.string.benchmark_backend,
-                getString(
-                    if (result.nativeBackend) {
-                        R.string.benchmark_backend_native
-                    } else {
-                        R.string.benchmark_backend_jvm
-                    },
-                ),
-            ),
-        )
+        text.append(getString(R.string.benchmark_result_scope, result.sampleRate))
         text.append("\n\n")
         for (entry in result.cases) {
-            val label = if (entry.analysisMode == AnalysisMode.FFT) {
+            val baseLabel = if (entry.analysisMode == AnalysisMode.FFT) {
                 "FFT ${entry.fftSize}"
             } else {
                 UiLabels.analysisMode(this, entry.analysisMode)
             }
+            val label = if (entry.selected) {
+                getString(R.string.benchmark_selected_label, baseLabel)
+            } else {
+                baseLabel
+            }
+            text.append(label).append('\n')
+            if (entry.analysisMode == AnalysisMode.FFT) {
+                text.append(
+                    getString(
+                        R.string.benchmark_case_fft_settings,
+                        UiLabels.window(this, entry.window),
+                        getString(if (entry.subtractDc) R.string.diagram_on else R.string.diagram_off),
+                    ),
+                ).append('\n')
+                text.append(
+                    getString(
+                        R.string.benchmark_case_timing_fft,
+                        entry.effectiveIntervalMs.toFloat(),
+                        entry.updatesPerSecond.toFloat(),
+                        (entry.binSpacingHz ?: 0.0).toFloat(),
+                        (entry.frameDurationMs ?: 0.0).toFloat(),
+                    ),
+                ).append('\n')
+            } else {
+                text.append(
+                    getString(
+                        R.string.benchmark_case_timing_band,
+                        entry.effectiveIntervalMs.toFloat(),
+                        entry.updatesPerSecond.toFloat(),
+                    ),
+                ).append('\n')
+            }
+            if (entry.hopSamples != Benchmark.requestedHop(entry.sampleRate, entry.intervalMs)) {
+                text.append(
+                    getString(
+                        R.string.benchmark_interval_capped,
+                        entry.intervalMs,
+                        entry.hopSamples,
+                        entry.effectiveIntervalMs.toFloat(),
+                        entry.updatesPerSecond.toFloat(),
+                    ),
+                ).append('\n')
+            }
+            if (entry.analysisMode == AnalysisMode.FFT) {
+                val engine = when (entry.backend) {
+                    Benchmark.FftBackend.NATIVE -> getString(R.string.benchmark_backend_native)
+                    Benchmark.FftBackend.JVM -> getString(R.string.benchmark_backend_jvm)
+                    Benchmark.FftBackend.NONE -> null
+                }
+                if (engine != null) {
+                    text.append(getString(R.string.benchmark_backend, engine)).append('\n')
+                }
+            }
             text.append(
                 getString(
                     R.string.benchmark_result_line,
-                    label,
-                    entry.intervalMs,
                     entry.averageMs.toFloat(),
                     entry.budgetMs.toFloat(),
                     entry.loadPercent,
                 ),
-            )
-            text.append('\n')
+            ).append("\n\n")
+        }
+        text.append(getString(R.string.benchmark_unmeasured_title)).append('\n')
+        for (stage in result.omittedStages) {
+            text.append(
+                getString(R.string.benchmark_unmeasured_item, benchmarkStageLabel(stage, result.settings)),
+            ).append('\n')
         }
         text.append('\n')
-        text.append(getString(R.string.benchmark_result_footer, result.sampleRate / 1000f))
+        text.append(getString(R.string.benchmark_result_footer))
         val view = TextView(this).apply {
             this.text = text.toString()
             setTextColor(color(R.color.text_primary))
@@ -1137,6 +1186,27 @@ class SettingsActivity : Activity() {
             .setView(scroll)
             .setPositiveButton(android.R.string.ok, null)
             .show()
+    }
+
+    private fun benchmarkStageLabel(stage: Benchmark.Stage, settings: Benchmark.Settings): String = when (stage) {
+        Benchmark.Stage.AUDIO_INPUT -> getString(R.string.benchmark_stage_audio_input)
+        Benchmark.Stage.FILTER -> getString(
+            R.string.benchmark_stage_with_detail,
+            getString(R.string.pref_filter),
+            UiLabels.filter(this, settings.filter),
+        )
+        Benchmark.Stage.SPECTRUM_AVERAGING -> getString(
+            R.string.benchmark_stage_with_detail,
+            getString(R.string.pref_spectrum_averaging),
+            UiLabels.spectrumAveraging(this, settings.spectrumAveraging),
+        )
+        Benchmark.Stage.MIC_CORRECTION -> getString(R.string.pref_mic_correction)
+        Benchmark.Stage.WEIGHTING -> getString(R.string.pref_show_weighting)
+        Benchmark.Stage.TUNER_PITCH -> getString(R.string.pref_show_tuner)
+        Benchmark.Stage.WAVEFORM -> getString(R.string.scope_label)
+        Benchmark.Stage.TRIGGERED_GATE -> getString(R.string.pref_triggered_recording)
+        Benchmark.Stage.FILE_IO -> getString(R.string.benchmark_stage_file_io)
+        Benchmark.Stage.RENDERING -> getString(R.string.benchmark_stage_rendering)
     }
 
     override fun onDestroy() {

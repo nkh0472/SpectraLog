@@ -190,21 +190,33 @@
     <string name="loudness_rms">RMS (비가중 dBFS)</string>
     <string name="perf_warning_fft">실시간으로 따라가지 못합니다(분석 %1$d%% · 표시 %2$.0f fps). 탭하여 설정을 여세요: 변환 간격을 늘리거나 FFT 크기를 줄이거나, 녹음 전용 모드를 사용해 나중에 캡처를 분석하세요.</string>
     <string name="perf_warning_band">실시간으로 따라가지 못합니다(분석 %1$d%% · 표시 %2$.0f fps). 탭하여 설정을 여세요: 변환 간격을 늘리거나 FFT로 전환하거나, 녹음 전용 모드를 사용해 나중에 캡처를 분석하세요.</string>
-    <string name="benchmark_note">분석 계산 비용만 측정하며 렌더링과 파일 I/O는 포함하지 않습니다. 설정을 고를 때 참고로 사용하세요.</string>
+    <string name="benchmark_note">합성 오디오로 선택한 설정을 먼저 시험한 뒤 대표적인 고부하 사례를 시험합니다. 홉당 분석 비용만 측정하며 CPU 사용률, 화면 FPS, 렌더링, 파일 I/O, 녹음 안정성은 포함하지 않습니다.</string>
     <string name="benchmark_run">벤치마크 실행</string>
     <string name="benchmark_running">벤치마크 실행 중…</string>
-    <string name="benchmark_wait">고부하 분석 구성을 테스트하는 중입니다. 몇 초 정도 걸릴 수 있습니다.</string>
+    <string name="benchmark_wait">선택한 설정과 고부하 분석 사례를 시험하는 중입니다. 몇 초 정도 걸릴 수 있습니다.</string>
     <string name="benchmark_result_title">벤치마크 결과</string>
-    <string name="benchmark_backend">네이티브 FFT 백엔드: %1$s</string>
+    <string name="benchmark_backend">FFT 엔진: %1$s</string>
     <string name="benchmark_backend_native">PFFFT(NEON)</string>
     <string name="benchmark_backend_jvm">JTransforms(JVM 폴백)</string>
-    <string name="benchmark_result_line">%1$s · %2$d ms: %3$.2f ms / %4$.2f ms 예산 (%5$d%%)</string>
-    <string name="benchmark_result_footer">%1$.0f kHz에서 측정했습니다. 100%%를 넘는 값은 실시간으로 불안정합니다. 더 긴 간격, 더 낮은 FFT 크기, Constant-Q 대신 FFT, 또는 녹음 전용 모드 + 오프라인 분석을 사용하세요.</string>
+    <string name="benchmark_result_line">비용: %1$.2f ms 평균 / %2$.2f ms 홉 = 예산의 %3$d%%</string>
+    <string name="benchmark_result_footer" formatted="false">합성 오디오에서 홉당 분석 비용만 측정한 값입니다. 100%를 넘는 값은 홉 예산을 초과한다는 뜻이며 CPU 사용률, 화면 FPS, 녹음 안정성을 보여 주지 않습니다. 더 긴 간격, 더 낮은 FFT 크기, Constant-Q 대신 FFT, 또는 녹음 전용 모드 + 오프라인 분석을 사용하세요.</string>
     <string name="benchmark_error">벤치마크 실패: %1$s</string>
     <string name="benchmark_stop_first">벤치마크를 실행하기 전에 녹음 또는 재생을 중지하세요.</string>
+    <string name="benchmark_result_scope">%1$d Hz 합성 오디오. 선택한 설정을 먼저 시험하며 각 사례의 실효 타이밍과 홉당 비용을 표시합니다.</string>
+    <string name="benchmark_selected_label">[선택한 설정] %1$s</string>
+    <string name="benchmark_case_fft_settings">창: %1$s · DC 제거: %2$s</string>
+    <string name="benchmark_case_timing_fft">실효 간격: %1$.2f ms · %2$.2f 업데이트/초 · %3$.2f Hz/빈 · 프레임 %4$.2f ms</string>
+    <string name="benchmark_case_timing_band">실효 간격: %1$.2f ms · %2$.2f 업데이트/초</string>
+    <string name="benchmark_interval_capped">요청 %1$d ms이지만 FFT 크기 때문에 홉이 %2$d 샘플로 제한됩니다: 실효 간격 %3$.2f ms(%4$.2f 업데이트/초).</string>
+    <string name="benchmark_unmeasured_title">이 합성 시험에서 측정하지 않음:</string>
+    <string name="benchmark_unmeasured_item">· %1$s</string>
+    <string name="benchmark_stage_with_detail">%1$s(%2$s)</string>
+    <string name="benchmark_stage_audio_input">오디오 입력 및 테스트 신호 생성</string>
+    <string name="benchmark_stage_file_io">SPLG/CSV 인코딩 및 파일 쓰기</string>
+    <string name="benchmark_stage_rendering">스펙트럼/워터폴 렌더링 및 UI 업데이트</string>
     <string name="section_performance">성능</string>
     <string name="pref_benchmark">성능 벤치마크</string>
-    <string name="help_benchmark" formatted="false">합성 오디오에서 대표적인 고부하 FFT 및 밴드 분석 구성을 실행하고, 홉당 측정된 분석 시간을 시간 예산과 비교해 보고합니다. 100%를 넘으면 실시간 캡처가 따라가지 못한다는 뜻입니다. 분석기의 경고는 녹음 전용 모드와 오프라인 분석 또는 설정 변경을 제안합니다. 측정이 의미 있으려면 먼저 녹음을 중지하세요.</string>
+    <string name="help_benchmark" formatted="false">합성 오디오로 선택한 설정을 먼저 시험한 뒤 대표적인 고부하 FFT 및 밴드 분석 구성을 시험하고, 홉당 측정된 분석 시간을 시간 예산과 비교해 표시합니다. 100%를 넘으면 분석이 한 홉보다 오래 걸린다는 뜻일 뿐 캡처나 녹음이 불안정하다는 뜻은 아닙니다. 분석기의 경고는 녹음 전용 모드와 오프라인 분석 또는 설정 변경을 제안합니다. 측정이 의미 있으려면 먼저 녹음을 중지하세요.</string>
     <string name="action_stop_playback">재생 중지</string>
     <string name="status_listening">모니터링 중 · %1$s</string>
     <string name="recording_outputs_disabled">녹음하기 전에 설정에서 저장 옵션을 하나 이상 사용 설정하세요.</string>

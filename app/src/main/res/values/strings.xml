@@ -49,18 +49,30 @@
     <string name="record_only_note">Record-only mode is on while recording: spectrum, waterfall and scope are hidden to save battery. Only the save options you enabled (SPLG capture and/or CSV statistics) are written.</string>
     <string name="perf_warning_fft">Cannot keep up (analysis %1$d%% · display %2$.0f fps). Tap for Settings: raise the transform interval or lower the FFT size, or use Record-only and analyze the capture later.</string>
     <string name="perf_warning_band">Cannot keep up (analysis %1$d%% · display %2$.0f fps). Tap for Settings: raise the transform interval or switch to FFT, or use Record-only and analyze the capture later.</string>
-    <string name="benchmark_note">Measures analysis cost only, not rendering or file I/O. Use the result as a guide when choosing settings.</string>
+    <string name="benchmark_note">Tests the selected configuration first, then representative high-load cases, on synthetic audio. Measures per-hop analysis cost only — not CPU utilization, display FPS, rendering, file I/O, or recording stability.</string>
     <string name="benchmark_run">Run benchmark</string>
     <string name="benchmark_running">Running benchmark…</string>
-    <string name="benchmark_wait">Testing high-load analysis configurations. This can take a few seconds.</string>
+    <string name="benchmark_wait">Testing the selected configuration and high-load analysis cases. This can take a few seconds.</string>
     <string name="benchmark_result_title">Benchmark result</string>
-    <string name="benchmark_backend">Native FFT backend: %1$s</string>
+    <string name="benchmark_backend">FFT engine: %1$s</string>
     <string name="benchmark_backend_native">PFFFT (NEON)</string>
     <string name="benchmark_backend_jvm">JTransforms (JVM fallback)</string>
-    <string name="benchmark_result_line">%1$s · %2$d ms: %3$.2f ms / %4$.2f ms budget (%5$d%%)</string>
-    <string name="benchmark_result_footer">Measured at %1$.0f kHz. Values above 100%% are unstable in real time; use a longer interval, a lower FFT size, FFT instead of Constant-Q, or Record-only + offline analysis.</string>
+    <string name="benchmark_result_line">Cost: %1$.2f ms mean per %2$.2f ms hop = %3$d%% of budget</string>
+    <string name="benchmark_result_footer" formatted="false">Per-hop analysis cost on synthetic audio only. Values above 100% exceed the hop budget; they are not CPU utilization, display FPS, or proof of stable recording. Try a longer interval, a lower FFT size, FFT instead of Constant-Q, or Record-only + offline analysis.</string>
     <string name="benchmark_error">Benchmark failed: %1$s</string>
     <string name="benchmark_stop_first">Stop recording or playback before running the benchmark.</string>
+    <string name="benchmark_result_scope">Synthetic audio at %1$d Hz. Selected configuration tested first; each case lists its effective timing and cost per hop.</string>
+    <string name="benchmark_selected_label">[selected settings] %1$s</string>
+    <string name="benchmark_case_fft_settings">Window: %1$s · Subtract DC: %2$s</string>
+    <string name="benchmark_case_timing_fft">Effective interval: %1$.2f ms · %2$.2f updates/s · %3$.2f Hz/bin · frame %4$.2f ms</string>
+    <string name="benchmark_case_timing_band">Effective interval: %1$.2f ms · %2$.2f updates/s</string>
+    <string name="benchmark_interval_capped">Requested %1$d ms, but the hop is limited to %2$d samples by the FFT size: effective interval %3$.2f ms (%4$.2f updates/s).</string>
+    <string name="benchmark_unmeasured_title">Not measured in this synthetic test:</string>
+    <string name="benchmark_unmeasured_item">· %1$s</string>
+    <string name="benchmark_stage_with_detail">%1$s (%2$s)</string>
+    <string name="benchmark_stage_audio_input">Audio input and test-signal generation</string>
+    <string name="benchmark_stage_file_io">SPLG/CSV encoding and file writing</string>
+    <string name="benchmark_stage_rendering">Spectrum/waterfall rendering and UI updates</string>
 
     <string name="title_settings">Settings</string>
     <string name="section_audio">Audio input</string>
@@ -158,7 +170,7 @@
     <string name="help_record_only">Skips the spectrum, waterfall, scope, and per-frame UI updates while recording, writing only the save outputs you enabled (SPLG capture and/or CSV statistics). Best for long, battery-sensitive recordings. Live monitoring before you press record is never record-only.</string>
     <string name="help_codec">Deflate is the default: it stores PCM16 losslessly and usually makes the file much smaller, at some CPU cost. Raw stores the same PCM16 without compression and is the fastest option, which can matter on long captures or slow devices.</string>
     <string name="help_cache_files">Decoded replay files (WAV, MP3, AAC, and others) live in the app cache and are reused when a source has the same path, size, and modification time. Keep one file to minimize storage; older entries are removed automatically. Android’s storage settings can clear the cache at any time.</string>
-    <string name="help_benchmark" formatted="false">Runs representative high-load FFT and band-analysis configurations on synthetic audio and reports the measured analysis time per hop against its time budget. Over 100% means real-time capture cannot keep up; the warning in the analyzer suggests Record-only and offline analysis or changing settings. Stop recording first so the measurement is meaningful.</string>
+    <string name="help_benchmark" formatted="false">Tests the selected configuration first, then representative high-load FFT and band-analysis cases, on synthetic audio. Reports the measured analysis time per hop against its time budget. Over 100% means the analysis takes longer than one hop, not that capture or recording is unstable; the analyzer warning suggests Record-only and offline analysis or changing settings. Stop recording first so the measurement is meaningful.</string>
 
     <string name="source_default">Default</string>
     <string name="source_microphone">Microphone</string>

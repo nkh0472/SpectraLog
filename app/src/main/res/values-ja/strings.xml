@@ -190,21 +190,33 @@
     <string name="loudness_rms">RMS（重み付けなし dBFS）</string>
     <string name="perf_warning_fft">リアルタイムに追従できません（解析 %1$d%% · 表示 %2$.0f fps）。タップして設定を開いてください：変換間隔を増やすか FFT サイズを下げる、または録音専用モードで後からキャプチャを解析してください。</string>
     <string name="perf_warning_band">リアルタイムに追従できません（解析 %1$d%% · 表示 %2$.0f fps）。タップして設定を開いてください：変換間隔を増やすか FFT に切り替える、または録音専用モードで後からキャプチャを解析してください。</string>
-    <string name="benchmark_note">解析の計算コストのみを測定し、描画やファイル I/O は含みません。設定を選ぶときの目安としてください。</string>
+    <string name="benchmark_note">選択した設定を最初に、続いて代表的な高負荷ケースを合成音声でテストします。測定するのはホップごとの解析コストのみで、CPU 使用率、画面 FPS、描画、ファイル I/O、録音の安定性は含みません。</string>
     <string name="benchmark_run">ベンチマークを実行</string>
     <string name="benchmark_running">ベンチマークを実行中…</string>
-    <string name="benchmark_wait">高負荷な解析構成をテストしています。数秒かかることがあります。</string>
+    <string name="benchmark_wait">選択した設定と高負荷の解析ケースをテストしています。数秒かかることがあります。</string>
     <string name="benchmark_result_title">ベンチマーク結果</string>
-    <string name="benchmark_backend">ネイティブ FFT バックエンド：%1$s</string>
+    <string name="benchmark_backend">FFT エンジン：%1$s</string>
     <string name="benchmark_backend_native">PFFFT（NEON）</string>
     <string name="benchmark_backend_jvm">JTransforms（JVM フォールバック）</string>
-    <string name="benchmark_result_line">%1$s · %2$d ms：%3$.2f ms / %4$.2f ms 予算（%5$d%%）</string>
-    <string name="benchmark_result_footer">%1$.0f kHz で測定。100%% を超える値はリアルタイムで不安定です。より長い間隔、低い FFT サイズ、Constant-Q の代わりに FFT、または録音専用モード + オフライン解析を使用してください。</string>
+    <string name="benchmark_result_line">コスト：%1$.2f ms 平均 / %2$.2f ms ホップ = 予算の %3$d%%</string>
+    <string name="benchmark_result_footer" formatted="false">合成音声でのホップごとの解析コストのみです。100% を超える値はホップ予算を超えていますが、CPU 使用率、画面 FPS、録音の安定性を示すものではありません。より長い間隔、低い FFT サイズ、Constant-Q の代わりに FFT、または録音専用モード + オフライン解析を使用してください。</string>
     <string name="benchmark_error">ベンチマークに失敗しました：%1$s</string>
     <string name="benchmark_stop_first">ベンチマークを実行する前に、録音または再生を停止してください。</string>
+    <string name="benchmark_result_scope">%1$d Hz の合成音声。選択した設定を最初にテストし、各ケースの実効タイミングとホップごとのコストを示します。</string>
+    <string name="benchmark_selected_label">[選択中の設定] %1$s</string>
+    <string name="benchmark_case_fft_settings">窓関数：%1$s · DC を減算：%2$s</string>
+    <string name="benchmark_case_timing_fft">実効間隔：%1$.2f ms · %2$.2f 更新/秒 · %3$.2f Hz/ビン · フレーム %4$.2f ms</string>
+    <string name="benchmark_case_timing_band">実効間隔：%1$.2f ms · %2$.2f 更新/秒</string>
+    <string name="benchmark_interval_capped">要求 %1$d ms ですが、ホップは FFT サイズにより %2$d サンプルに制限されます：実効間隔 %3$.2f ms（%4$.2f 更新/秒）。</string>
+    <string name="benchmark_unmeasured_title">この合成テストでは未測定：</string>
+    <string name="benchmark_unmeasured_item">· %1$s</string>
+    <string name="benchmark_stage_with_detail">%1$s（%2$s）</string>
+    <string name="benchmark_stage_audio_input">音声入力とテスト信号の生成</string>
+    <string name="benchmark_stage_file_io">SPLG/CSV のエンコードとファイル書き込み</string>
+    <string name="benchmark_stage_rendering">スペクトル/ウォーターフォールの描画と UI 更新</string>
     <string name="section_performance">パフォーマンス</string>
     <string name="pref_benchmark">パフォーマンスベンチマーク</string>
-    <string name="help_benchmark" formatted="false">代表的な高負荷の FFT とバンド解析構成を合成音声で実行し、1 ホップあたりの実測解析時間とその時間予算に対する比率を報告します。100% を超えるとリアルタイムキャプチャが追従できません。アナライザーの警告では録音専用モードとオフライン解析、または設定の変更が提案されます。測定を意味のあるものにするため、先に録音を停止してください。</string>
+    <string name="help_benchmark" formatted="false">選択した設定を最初に、続いて代表的な高負荷の FFT とバンド解析構成を合成音声でテストし、1 ホップあたりの実測解析時間とその時間予算に対する比率を表示します。100% を超える場合は 1 ホップより解析に時間がかかっているだけで、キャプチャや録音が不安定とは限りません。アナライザーの警告では録音専用モードとオフライン解析、または設定の変更が提案されます。測定を意味のあるものにするため、先に録音を停止してください。</string>
     <string name="action_stop_playback">再生停止</string>
     <string name="status_listening">モニター中 · %1$s</string>
     <string name="recording_outputs_disabled">録音する前に、設定で保存オプションを少なくとも 1 つ有効にしてください。</string>

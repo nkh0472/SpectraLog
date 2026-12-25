@@ -190,21 +190,33 @@
     <string name="loudness_rms">RMS (dBFS sin ponderación)</string>
     <string name="perf_warning_fft">No puede mantener el ritmo (análisis %1$d%% · visualización %2$.0f fps). Toca para abrir Ajustes: aumenta el intervalo de transformada o reduce el tamaño de FFT, o usa el modo solo grabación y analiza la captura más tarde.</string>
     <string name="perf_warning_band">No puede mantener el ritmo (análisis %1$d%% · visualización %2$.0f fps). Toca para abrir Ajustes: aumenta el intervalo de transformada o cambia a FFT, o usa el modo solo grabación y analiza la captura más tarde.</string>
-    <string name="benchmark_note">Solo mide el coste de análisis, no el renderizado ni la E/S de archivos. Usa el resultado como guía al elegir ajustes.</string>
+    <string name="benchmark_note">Prueba primero la configuración seleccionada y después casos representativos de alta carga con audio sintético. Mide solo el coste de análisis por salto, no el uso de CPU, los FPS de pantalla, el renderizado, la E/S de archivos ni la estabilidad de grabación.</string>
     <string name="benchmark_run">Ejecutar benchmark</string>
     <string name="benchmark_running">Ejecutando benchmark…</string>
-    <string name="benchmark_wait">Probando configuraciones de análisis de alta carga. Puede tardar unos segundos.</string>
+    <string name="benchmark_wait">Probando la configuración seleccionada y casos de análisis de alta carga. Puede tardar unos segundos.</string>
     <string name="benchmark_result_title">Resultado del benchmark</string>
-    <string name="benchmark_backend">Backend FFT nativo: %1$s</string>
+    <string name="benchmark_backend">Motor FFT: %1$s</string>
     <string name="benchmark_backend_native">PFFFT (NEON)</string>
     <string name="benchmark_backend_jvm">JTransforms (alternativa JVM)</string>
-    <string name="benchmark_result_line">%1$s · %2$d ms: %3$.2f ms / %4$.2f ms de presupuesto (%5$d%%)</string>
-    <string name="benchmark_result_footer">Medido a %1$.0f kHz. Los valores superiores al 100%% son inestables en tiempo real; usa un intervalo más largo, un tamaño de FFT menor, FFT en lugar de Constant-Q, o modo solo grabación + análisis sin conexión.</string>
+    <string name="benchmark_result_line">Coste: %1$.2f ms de media por salto de %2$.2f ms = %3$d%% del presupuesto</string>
+    <string name="benchmark_result_footer" formatted="false">Coste de análisis por salto solo con audio sintético. Los valores superiores al 100% superan el presupuesto del salto; no son uso de CPU, FPS de pantalla ni prueba de grabación estable. Prueba un intervalo más largo, un tamaño de FFT menor, FFT en lugar de Constant-Q, o modo solo grabación + análisis sin conexión.</string>
     <string name="benchmark_error">Error del benchmark: %1$s</string>
     <string name="benchmark_stop_first">Detén la grabación o la reproducción antes de ejecutar el benchmark.</string>
+    <string name="benchmark_result_scope">Audio sintético a %1$d Hz. La configuración seleccionada se prueba primero; cada caso muestra su temporización efectiva y su coste por salto.</string>
+    <string name="benchmark_selected_label">[configuración seleccionada] %1$s</string>
+    <string name="benchmark_case_fft_settings">Ventana: %1$s · Restar DC: %2$s</string>
+    <string name="benchmark_case_timing_fft">Intervalo efectivo: %1$.2f ms · %2$.2f actualizaciones/s · %3$.2f Hz/bin · trama %4$.2f ms</string>
+    <string name="benchmark_case_timing_band">Intervalo efectivo: %1$.2f ms · %2$.2f actualizaciones/s</string>
+    <string name="benchmark_interval_capped">Solicitado: %1$d ms, pero el salto está limitado a %2$d muestras por el tamaño de FFT: intervalo efectivo %3$.2f ms (%4$.2f actualizaciones/s).</string>
+    <string name="benchmark_unmeasured_title">No medido en esta prueba sintética:</string>
+    <string name="benchmark_unmeasured_item">· %1$s</string>
+    <string name="benchmark_stage_with_detail">%1$s (%2$s)</string>
+    <string name="benchmark_stage_audio_input">Entrada de audio y generación de la señal de prueba</string>
+    <string name="benchmark_stage_file_io">Codificación y escritura de archivos SPLG/CSV</string>
+    <string name="benchmark_stage_rendering">Renderizado de espectro/cascada y actualizaciones de la interfaz</string>
     <string name="section_performance">Rendimiento</string>
     <string name="pref_benchmark">Benchmark de rendimiento</string>
-    <string name="help_benchmark" formatted="false">Ejecuta configuraciones representativas de alta carga de análisis FFT y por bandas sobre audio sintético y muestra el tiempo de análisis medido por salto frente a su presupuesto de tiempo. Superar el 100% significa que la captura en tiempo real no puede mantener el ritmo; el aviso del analizador sugiere el modo solo grabación y análisis sin conexión, o cambiar los ajustes. Detén la grabación primero para que la medición sea significativa.</string>
+    <string name="help_benchmark" formatted="false">Prueba primero la configuración seleccionada y después casos representativos de alta carga de análisis FFT y por bandas sobre audio sintético. Muestra el tiempo de análisis medido por salto frente a su presupuesto de tiempo. Superar el 100 % significa que el análisis tarda más que un salto, no que la captura o la grabación sea inestable; el aviso del analizador sugiere el modo solo grabación y análisis sin conexión, o cambiar los ajustes. Detén la grabación primero para que la medición sea significativa.</string>
     <string name="action_stop_playback">Detener reproducción</string>
     <string name="status_listening">Escuchando · %1$s</string>
     <string name="recording_outputs_disabled">Activa al menos una opción de guardado en Ajustes antes de grabar.</string>

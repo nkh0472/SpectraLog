@@ -190,21 +190,33 @@
     <string name="loudness_rms">RMS (unbewertetes dBFS)</string>
     <string name="perf_warning_fft">Kommt nicht mit (Analyse %1$d%% · Anzeige %2$.0f fps). Tippen für Einstellungen: Transformationsintervall erhöhen oder FFT-Größe verringern oder den Nur-Aufnahme-Modus nutzen und die Aufzeichnung später analysieren.</string>
     <string name="perf_warning_band">Kommt nicht mit (Analyse %1$d%% · Anzeige %2$.0f fps). Tippen für Einstellungen: Transformationsintervall erhöhen oder auf FFT umschalten oder den Nur-Aufnahme-Modus nutzen und die Aufzeichnung später analysieren.</string>
-    <string name="benchmark_note">Misst nur die Analysekosten, nicht das Rendering oder Datei-E/A. Verwenden Sie das Ergebnis als Hilfestellung bei der Wahl der Einstellungen.</string>
+    <string name="benchmark_note">Testet zuerst die gewählte Konfiguration und danach repräsentative Hochlastfälle mit synthetischem Audio. Misst nur die Analysekosten pro Hop – nicht CPU-Auslastung, Anzeige-FPS, Rendering, Datei-E/A oder Aufnahmestabilität.</string>
     <string name="benchmark_run">Benchmark starten</string>
     <string name="benchmark_running">Benchmark läuft…</string>
-    <string name="benchmark_wait">High-Load-Analysekonfigurationen werden getestet. Das kann einige Sekunden dauern.</string>
+    <string name="benchmark_wait">Gewählte Konfiguration und Hochlast-Analysefälle werden getestet. Das kann einige Sekunden dauern.</string>
     <string name="benchmark_result_title">Benchmark-Ergebnis</string>
-    <string name="benchmark_backend">Natives FFT-Backend: %1$s</string>
+    <string name="benchmark_backend">FFT-Engine: %1$s</string>
     <string name="benchmark_backend_native">PFFFT (NEON)</string>
     <string name="benchmark_backend_jvm">JTransforms (JVM-Fallback)</string>
-    <string name="benchmark_result_line">%1$s · %2$d ms: %3$.2f ms / %4$.2f ms Budget (%5$d%%)</string>
-    <string name="benchmark_result_footer">Gemessen bei %1$.0f kHz. Werte über 100%% sind in Echtzeit instabil; verwenden Sie ein längeres Intervall, eine kleinere FFT-Größe, FFT statt Constant-Q oder Nur-Aufnahme-Modus + Offline-Analyse.</string>
+    <string name="benchmark_result_line">Kosten: %1$.2f ms im Mittel pro %2$.2f ms Hop = %3$d%% des Budgets</string>
+    <string name="benchmark_result_footer" formatted="false">Analysekosten pro Hop nur für synthetisches Audio. Werte über 100% überschreiten das Hop-Budget; sie sind keine CPU-Auslastung, keine Anzeige-FPS und kein Beleg für stabile Aufnahme. Verwenden Sie ein längeres Intervall, eine kleinere FFT-Größe, FFT statt Constant-Q oder Nur-Aufnahme-Modus + Offline-Analyse.</string>
     <string name="benchmark_error">Benchmark fehlgeschlagen: %1$s</string>
     <string name="benchmark_stop_first">Stoppen Sie die Aufnahme oder Wiedergabe, bevor Sie den Benchmark starten.</string>
+    <string name="benchmark_result_scope">Synthetisches Audio bei %1$d Hz. Die gewählte Konfiguration wird zuerst getestet; jeder Fall zeigt seine effektive Taktung und seine Kosten pro Hop.</string>
+    <string name="benchmark_selected_label">[gewählte Einstellungen] %1$s</string>
+    <string name="benchmark_case_fft_settings">Fenster: %1$s · DC abziehen: %2$s</string>
+    <string name="benchmark_case_timing_fft">Effektives Intervall: %1$.2f ms · %2$.2f Aktualisierungen/s · %3$.2f Hz/Bin · Rahmen %4$.2f ms</string>
+    <string name="benchmark_case_timing_band">Effektives Intervall: %1$.2f ms · %2$.2f Aktualisierungen/s</string>
+    <string name="benchmark_interval_capped">Angefordert: %1$d ms, aber der Hop ist durch die FFT-Größe auf %2$d Abtastwerte begrenzt: effektives Intervall %3$.2f ms (%4$.2f Aktualisierungen/s).</string>
+    <string name="benchmark_unmeasured_title">In diesem synthetischen Test nicht gemessen:</string>
+    <string name="benchmark_unmeasured_item">· %1$s</string>
+    <string name="benchmark_stage_with_detail">%1$s (%2$s)</string>
+    <string name="benchmark_stage_audio_input">Audioeingang und Erzeugung des Testsignals</string>
+    <string name="benchmark_stage_file_io">SPLG/CSV-Kodierung und Schreiben von Dateien</string>
+    <string name="benchmark_stage_rendering">Darstellung von Spektrum/Wasserfall und UI-Aktualisierungen</string>
     <string name="section_performance">Leistung</string>
     <string name="pref_benchmark">Leistungs-Benchmark</string>
-    <string name="help_benchmark" formatted="false">Führt repräsentative Hochlast-Konfigurationen der FFT- und Bandanalyse auf synthetischem Audio aus und zeigt die gemessene Analysezeit pro Hop im Verhältnis zu ihrem Zeitbudget. Über 100 % bedeutet, dass die Echtzeitaufnahme nicht mitkommt; die Warnung im Analysator empfiehlt den Nur-Aufnahme-Modus mit Offline-Analyse oder andere Einstellungen. Stoppen Sie zuerst die Aufnahme, damit die Messung aussagekräftig ist.</string>
+    <string name="help_benchmark" formatted="false">Testet zuerst die gewählte Konfiguration und danach repräsentative Hochlastfälle der FFT- und Bandanalyse auf synthetischem Audio. Zeigt die gemessene Analysezeit pro Hop im Verhältnis zu ihrem Zeitbudget. Über 100 % bedeutet, dass die Analyse länger als ein Hop dauert – nicht, dass die Aufnahme instabil ist; die Warnung im Analysator empfiehlt den Nur-Aufnahme-Modus mit Offline-Analyse oder andere Einstellungen. Stoppen Sie zuerst die Aufnahme, damit die Messung aussagekräftig ist.</string>
     <string name="action_stop_playback">Wiedergabe stoppen</string>
     <string name="status_listening">Überwachung · %1$s</string>
     <string name="recording_outputs_disabled">Aktivieren Sie vor der Aufnahme mindestens eine Speicheroption in den Einstellungen.</string>

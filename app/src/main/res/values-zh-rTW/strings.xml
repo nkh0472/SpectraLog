@@ -190,21 +190,33 @@
     <string name="loudness_rms">RMS（未加權 dBFS）</string>
     <string name="perf_warning_fft">無法即時跟上（分析佔 %1$d%% · 顯示 %2$.0f fps）。點擊進入設定：提高轉換間隔或降低 FFT 大小，或使用僅錄音模式，稍後再分析擷取檔案。</string>
     <string name="perf_warning_band">無法即時跟上（分析佔 %1$d%% · 顯示 %2$.0f fps）。點擊進入設定：提高轉換間隔或切換到 FFT，或使用僅錄音模式，稍後再分析擷取檔案。</string>
-    <string name="benchmark_note">僅量測分析運算成本，不包含繪製與檔案 I/O。結果可作為選擇設定時的參考。</string>
+    <string name="benchmark_note">先在合成音訊上測試目前設定，再測試典型高負載組態。僅量測每跳分析成本，不包含 CPU 使用率、螢幕畫面更新率、繪製、檔案 I/O 或錄音穩定性。</string>
     <string name="benchmark_run">執行效能測試</string>
     <string name="benchmark_running">正在執行效能測試…</string>
-    <string name="benchmark_wait">正在測試高負載分析組態，可能需要幾秒鐘。</string>
+    <string name="benchmark_wait">正在測試目前設定與高負載分析組態，可能需要幾秒鐘。</string>
     <string name="benchmark_result_title">效能測試結果</string>
-    <string name="benchmark_backend">原生 FFT 後端：%1$s</string>
+    <string name="benchmark_backend">FFT 引擎：%1$s</string>
     <string name="benchmark_backend_native">PFFFT（NEON）</string>
     <string name="benchmark_backend_jvm">JTransforms（JVM 備援）</string>
-    <string name="benchmark_result_line">%1$s · %2$d ms：%3$.2f ms / %4$.2f ms 預算（%5$d%%）</string>
-    <string name="benchmark_result_footer">在 %1$.0f kHz 下測得。超過 100%% 表示即時處理不穩定；請使用更長的間隔、較低的 FFT 大小、以 FFT 取代 Constant-Q，或使用僅錄音模式 + 離線分析。</string>
+    <string name="benchmark_result_line">成本：平均 %1$.2f ms / %2$.2f ms 一跳，占預算 %3$d%%</string>
+    <string name="benchmark_result_footer" formatted="false">僅是在合成音訊上量測的每跳分析成本。超過 100% 表示分析超過一個跳的時間預算，不代表 CPU 使用率、螢幕畫面更新率或錄音穩定性。可嘗試更長的間隔、較低的 FFT 大小、以 FFT 取代 Constant-Q，或使用僅錄音模式 + 離線分析。</string>
     <string name="benchmark_error">效能測試失敗：%1$s</string>
     <string name="benchmark_stop_first">請先停止錄製或播放，再執行效能測試。</string>
+    <string name="benchmark_result_scope">合成音訊，取樣率 %1$d Hz。先測試目前設定；每個案例都會列出有效時序與每跳成本。</string>
+    <string name="benchmark_selected_label">[目前設定] %1$s</string>
+    <string name="benchmark_case_fft_settings">窗函數：%1$s · 去除直流：%2$s</string>
+    <string name="benchmark_case_timing_fft">有效間隔：%1$.2f ms · %2$.2f 次更新/秒 · %3$.2f Hz/頻點 · 影格 %4$.2f ms</string>
+    <string name="benchmark_case_timing_band">有效間隔：%1$.2f ms · %2$.2f 次更新/秒</string>
+    <string name="benchmark_interval_capped">要求 %1$d ms，但跳長受 FFT 大小限制為 %2$d 個取樣點：有效間隔 %3$.2f ms（%4$.2f 次更新/秒）。</string>
+    <string name="benchmark_unmeasured_title">本合成測試未量測：</string>
+    <string name="benchmark_unmeasured_item">· %1$s</string>
+    <string name="benchmark_stage_with_detail">%1$s（%2$s）</string>
+    <string name="benchmark_stage_audio_input">音訊輸入與測試訊號產生</string>
+    <string name="benchmark_stage_file_io">SPLG/CSV 編碼與檔案寫入</string>
+    <string name="benchmark_stage_rendering">頻譜/瀑布圖繪製與介面更新</string>
     <string name="section_performance">效能</string>
     <string name="pref_benchmark">效能基準測試</string>
-    <string name="help_benchmark" formatted="false">以合成音訊執行具代表性的高負載 FFT 與頻帶分析組態，並回報每次跳步的實測分析時間相對於時間預算的比例。超過 100% 表示即時擷取無法跟上；分析器中的警告會建議使用僅錄音模式與離線分析，或變更設定。請先停止錄製，測量才有意義。</string>
+    <string name="help_benchmark" formatted="false">先在合成音訊上測試目前設定，再測試典型高負載 FFT 與頻帶分析組態，並回報每跳實測分析耗時占其時間預算的比例。超過 100% 表示分析耗時超過一個跳的時間，並不表示擷取或錄音不穩定；分析器中的警告會建議使用僅錄音模式與離線分析，或變更設定。請先停止錄製，測量才有意義。</string>
     <string name="action_stop_playback">停止播放</string>
     <string name="status_listening">監聽中 · %1$s</string>
     <string name="recording_outputs_disabled">錄製前請在設定中至少啟用一個儲存選項。</string>
