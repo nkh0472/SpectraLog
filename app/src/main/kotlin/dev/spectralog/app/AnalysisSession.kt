@@ -509,6 +509,13 @@ object AnalysisSession {
         var nextSignalNs = SystemClock.elapsedRealtimeNanos()
         var perfEwmaNs = 0.0
         var perfWindowStartNs = 0L
+        val pcmReader = PcmHopReader(
+            hop = hop,
+            read = { buffer, offset, length ->
+                record!!.read(buffer, offset, length, AudioRecord.READ_BLOCKING)
+            },
+            isCancelled = { cancel.get() },
+        )
         try {
             if (triggeredMode && !saveCapture) {
                 throw IllegalStateException(app.getString(R.string.error_trigger_requires_capture))
@@ -636,9 +643,10 @@ object AnalysisSession {
                             .coerceIn(-32768, 32767).toShort()
                     }
                 } else {
-                    val read = record!!.read(shortBuf, 0, hop, AudioRecord.READ_BLOCKING)
-                    if (read < 0) throw IllegalStateException("AudioRecord read error $read")
-                    if (read < hop) continue
+                    // A short read only fills part of the hop; keep reading at
+                    // the next offset so no PCM sample is skipped. An incomplete
+                    // tail on stop is dropped, never padded or submitted.
+                    if (!pcmReader.readHop(shortBuf)) break
                     for (i in 0 until hop) floatBuf[i] = shortBuf[i] / 32768f
                 }
                 val workStartNs = SystemClock.elapsedRealtimeNanos()
