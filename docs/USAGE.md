@@ -2,11 +2,47 @@
 
 English | [简体中文](zh-CN/USAGE.md)
 
+[Recording](#before-recording) · [Troubleshooting](#troubleshooting-by-observation) · [Settings](#3-recommended-starting-settings) · [Workflows](#4-step-by-step-workflows) · [Interpretation](#5-interpretation-pitfalls)
+
 SpectraLog analyses audio from the phone's microphone, a built-in test signal or an imported
 recording. This guide shows which mode to use for a measurement goal, sensible starting
 settings, step-by-step workflows for the main tasks, and the pitfalls that change how the
 numbers should be read. Definitions and implementation details are in
 [ALGORITHMS.md](ALGORITHMS.md) and [FORMAT.md](FORMAT.md).
+
+## Before recording
+
+| Output required | Settings and consequences |
+| --- | --- |
+| Replay and trends | Enable SPLG and CSV, disable triggered recording. Use ordinary display mode for band statistics. A short event may fall between CSV spectrum samples. |
+| Audio around a threshold crossing | Enable SPLG and triggered recording. Measure the quiet and active **unfiltered hop RMS** first with filters off. Place the threshold between them and test one event. No crossing can mean no file. CSV and ordinary segment rotation are inactive. |
+| Long continuous monitoring with saved audio | Use SPLG and record-only. With CSV enabled, spectral columns use a sparse FFT even if a band mode was selected. For comparable band trends leave record-only off. |
+
+At 48 kHz, mono PCM16 requires 96,000 bytes/s or 345.6 MB/h before headers. Eight hours is 2.765 GB of payload. Deflate size depends on the signal and can increase slightly. Allow space for the active file, temporary copies, exports and system needs. With 10-minute segments and a retention count of 6, opening segment 7 removes segment 1 and its matching CSV. Only five **complete** segments plus the active one may remain. Use zero retention count to disable this deletion.
+
+## Troubleshooting by observation
+
+| Observation | Check in order |
+| --- | --- |
+| Mic trace becomes flat | Check permission, system microphone switch, selected input and competing capture apps. [Android may deliver silence](https://developer.android.com/guide/topics/media/sharing-audio-input). Try the built-in signal, then switch back. A successful digital test isolates only the downstream path. |
+| Spectrum changes after zoom | Double-tap to reset and resume automatic range after manual dB adjustment. For comparisons fix the scale, disable background subtraction and wait for fresh waterfall rows after a frequency-axis change. Read values from the current spectrum. |
+| Display lags | Save a short baseline clip. Disable scope and difference overlays one at a time. Increase the transform interval within the frame duration. Export WAV and check audio continuity in a player. Record-only changes CSV sampling. |
+| Export cannot be opened | Keep the original. Try a local destination, check available space and reopen the copy. Confirm RF64 support for large exports. Compare duration and check both ends in a WAV player before deleting the source. |
+
+For expected levels and controlled comparisons see [Measurement checks](VALIDATION.md).
+
+## Interpreting the current benchmark
+
+The settings test runs eight fixed synthetic workloads at the selected sample rate. Match mode, FFT size and interval before comparing rows. Your complete configuration may have no matching row. A 6% result at a 25 ms effective interval means the measured work averaged about 1.5 ms per hop. It does not establish total CPU usage or predict the number of frames drawn.
+
+| Observation | Interpretation and next step |
+| --- | --- |
+| 25 ms interval, about 40 updates/s | With no hop cap this is the full analysis rate, even on a 120 Hz display. Keep the interval unless you need closer time sampling. |
+| Low synthetic cost but irregular animation | Compare the same test signal with the scope off, then test background subtraction separately. Keep the FFT unchanged. The current FPS value counts main-thread callbacks. Several can lead to a single redraw. |
+| High live load only during recording | Compare a short saved trial with monitoring under identical conditions. Live timing includes synchronous writes. Check storage and rotation before reducing resolution. |
+| High FFT cost even without recording | Try 25 → 30 ms if this increases the effective hop. At 48 kHz and 4096 samples, bin spacing stays 11.72 Hz while nominal update rate drops from 40 to 33.3/s. A shorter FFT changes resolution. |
+
+The footer normally refreshes at most about five times per second during continuous analysis. Readout cadence alone cannot establish animation or capture performance. The [proposed performance check](TODO.md#current-settings-performance-check) is planned work.
 
 ## 1. Scope, safety and accuracy
 
@@ -126,7 +162,7 @@ harmonics and waterfall.
 | Use | Recording settings | Why / notes |
 |---|---|---|
 | Routine capture for replay | Save SPLG capture on; Save CSV statistics on; Capture encoding Deflate (or PCM 16-bit raw) | Deflate is lossless and smaller; raw is simplest to read. SPLG is mono PCM16 and replay uses the file's sample rate |
-| Event capture | Triggered recording on; Save SPLG capture on; Trigger threshold −30 dBFS as a start (raise it a few dB above the observed floor); Pre-roll 5 s; Post-roll 5 s | A new `trigger-*.splg` opens only at the threshold and includes pre/post-roll; per-second CSV is disabled in triggered mode |
+| Event capture | Triggered recording on; Save SPLG capture on; Trigger threshold −30 dBFS as a start (set it a few dB above background RMS with filters disabled); Pre-roll 5 s; Post-roll 5 s | A new `trigger-*.splg` opens only at the threshold and includes pre/post-roll; per-second CSV is disabled in triggered mode |
 | Long unattended | Record-only mode on (applies while recording); Save SPLG + CSV on; Deflate; Segment duration 600–3600 s and/or Segment size 512–2048 MB; Segments to keep 8–24 | Rotation bounds each file; retention deletes the oldest completed segment and its CSV; 0 disables a limit |
 | Storage-limited | Deflate; Set a Segment duration/size and retention > 0; Extended statistics export off; CSV off if not needed | Deflate shrinks PCM; one CSV row per second is small but is extra data |
 | Extended statistics | Extended statistics export on (adds a Files action) | Nothing runs in the background; analysis runs only when you export and uses the current FFT size/window/DC removal and mic correction |
@@ -205,13 +241,13 @@ them only to see something else, and compare against None before drawing conclus
    dialog with the first 200 lines or about 120,000 characters (a note says when the preview is
    truncated). Exports open the system save dialog and leave the original in place.
 5. **Export WAV** writes mono PCM16 from the unfiltered capture, switching to RF64 when the data
-   exceeds 4 GiB. WAV has no SPLG metadata; it is not a rendering of the display.
+   or RIFF size exceeds the unsigned 32-bit limit. WAV has no SPLG metadata; it is not a rendering of the display.
 6. The per-second CSV has the fixed header
-   `timestamp_ms,rms_dbfs,peak_dbfs,noise_floor_dbfs,peak_hz,peak_db`: one row per second,
+   `timestamp_ms,rms_dbfs,peak_dbfs,noise_floor_dbfs,peak_hz,peak_db`: approximately one row per second,
    written as the recording runs. `rms_dbfs` and `peak_dbfs` are time-domain levels;
    `noise_floor_dbfs` is the 20th percentile of spectrum bins from 40 Hz to Nyquist; `peak_hz`
    and `peak_db` are the top spectrum peak. Spectrum averaging, the signal filter and Subtract
-   DC affect these spectrum-derived columns; microphone correction shifts them when enabled.
+   DC (FFT only) affect these spectrum-derived columns; microphone correction shifts them when enabled.
 7. **Extended statistics**: first enable **Extended statistics export** in Settings → Recording.
    Then on an SPLG row press **Extended stats**, choose a destination, and the app writes
    `<stem>-extended.csv`. It has one header and one data row (`schema_version` 1): Leq,
@@ -369,8 +405,8 @@ them only to see something else, and compare against None before drawing conclus
 6. Optional **Tuner readout (monophonic pitch)**: Settings → Display, off by default; it shows
    note, frequency and cents on the unfiltered input at about 10 updates per second. Silence,
    noise and chords show low confidence or "not applicable"; use it on a single steady tone.
-7. **Dedicated tuner mode** (independent of the tuner readout and of the normal analysis UI):
-   toggle **Tuner-only mode** in Settings → Display, or press **Tuner mode** in the toolbar. The
+7. **Tuner mode** (independent of the tuner readout and of the normal analysis UI):
+   toggle **Tuner mode** in Settings → Display, or press **Tuner mode** in the toolbar. The
    normal spectrum, waterfall, scope, readout, status footer and recording controls are hidden;
    a large note name, frequency, cents deviation, input level and a Start/Stop (plus Exit) button
    are shown instead. The mode persists separately from the tuner readout and does not enable the
@@ -393,7 +429,9 @@ them only to see something else, and compare against None before drawing conclus
    playback.
 3. Press **Play** on the SPLG row. The analyzer opens with the file's sample rate and the
    current Settings analysis options, and shows an analyzing status and then a finished status.
-   Playback is paced at the Transform interval (roughly real time, not as fast as possible).
+   Replay updates the analyzer without speaker output. Export WAV to listen in a player.
+   The worker waits the requested interval after processing each complete hop. If the hop
+   is capped by FFT size, elapsed time may substantially exceed the recording duration.
    The Start button becomes **Stop playback** while replaying.
 4. To try different analysis settings, press **Stop playback**, change Settings, and press
    **Play** again. Replay does not start recording or triggered capture; SPLG/CSV save options do
@@ -401,9 +439,9 @@ them only to see something else, and compare against None before drawing conclus
 5. Use a short Transform interval and a small FFT for transient detail; use Flat top for tone
    level; set the dB range before or during replay. The current filter, averaging, mic
    correction, loudness and weighting settings apply to the replay analysis.
-6. Decoded compressed files are kept in the app cache (`Cached replay files`: 1, 2, 4 or 8
-   files) and reused when the source is unchanged; Android may clear the cache. The source files
-   remain in Files.
+6. Import creates a local SPLG copy. Opening a non-SPLG file directly for analysis can create
+   a separate decoded cache entry (1, 2, 4 or 8 files). Android may evict cache entries.
+   Clearing this cache does not remove the imported SPLG.
 
 ## 5. Interpretation pitfalls
 
@@ -488,6 +526,8 @@ them only to see something else, and compare against None before drawing conclus
 - [ALGORITHMS.md](ALGORITHMS.md) — signal path, windows, loudness, weighting, peaks, trigger and
   correction details.
 - [FORMAT.md](FORMAT.md) — SPLG v1, CSV, WAV/RF64 and session ZIP formats.
+
+Simplified Chinese docs: [README.zh-CN.md](../README.zh-CN.md), [docs/zh-CN/ALGORITHMS.md](zh-CN/ALGORITHMS.md), [docs/zh-CN/FORMAT.md](zh-CN/FORMAT.md).
 
 The loudness meter follows the ITU-R BS.1770-4 style of K-weighting and gating; the A/C
 weighting uses the IEC 61672 prototype curves. These standards are referenced only for the

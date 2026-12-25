@@ -4,7 +4,7 @@ English | [简体中文](zh-CN/FORMAT.md)
 
 This document gives the file format details as implemented in the `:core` module (`core/src/main/kotlin/dev/spectralog/core/format/`):
 
-- [SPLG v1](#splg-v1) — append-only, crash-safe capture container (`SplgFormat.kt`)
+- [SPLG v1](#splg-v1) — append-only, prefix-recoverable capture container (`SplgFormat.kt`)
 - [Statistics CSV](#statistics-csv) — per-second level statistics (`StatsCsvWriter.kt`)
 - [WAV / RF64](#wav--rf64) — import and export (`WavCodec.kt`)
 - [Session archive (ZIP)](#session-archive-zip) — deterministic local summary bundle (`SessionArchive.kt`)
@@ -294,8 +294,26 @@ argument still produces that byte-identical legacy layout.
   ```
 
   i.e. `timestampMs` (integer milliseconds), `rmsDb`, `peakDb`, `noiseFloorDb`, `peakFrequencyHz`, `peakDbAtFrequency` (all with two decimals, no thousands separators).
-- Each line is `flush()`ed immediately; by design one line is written per second, so a crash loses at most the current second.
+- Each row is flushed immediately after writing; as designed, one row is written per second, so crash data loss is manageable.
 - The line terminator is determined by `BufferedWriter.newLine()` (`\n` on Android/Linux).
+
+### Interpreting a row from the Android writer
+
+| Fields | Sampling and limits |
+| --- | --- |
+| `timestamp_ms` | Wall clock at emission minus segment start, in ms. Scheduling uses monotonic elapsed time. The first eligible frame may yield a row before 1000 ms. A clock change can produce irregular or decreasing offsets. |
+| `rms_dbfs`, `peak_dbfs` | Filtered time samples accumulated since the preceding level snapshot or reset. The last partial interval need not produce a row. |
+| `noise_floor_dbfs`, `peak_hz`, `peak_db` | One eligible analysis frame, with configured spectrum averaging and correction. Nominal search range 40 Hz to Nyquist. No detected peak gives `0.00,-160.00` for the last pair. This sentinel does not indicate a DC measurement. |
+
+[AnalysisSession](../app/src/main/kotlin/dev/spectralog/app/AnalysisSession.kt) uses the selected analyzer in normal recording. In record-only it runs an FFT only when a row is due and enough samples exist. An eight-frame sliding average therefore covers eight updates roughly a second apart instead of eight closely spaced hops. Triggered capture writes no such CSV. Extended export reanalyses the file separately.
+
+For example, rows at 86 and 1094 ms are plausible. A 100 ms burst between those frames can raise the second sample peak without affecting its spectral peak. Do not synthesize missing rows or use row count as duration. At rotation the current implementation writes the crossing hop to the closing SPLG but adds its levels after resetting the accumulator. Avoid sample-exact joins at boundaries pending [C2](TODO.md). Use verified PCM frames divided by sample rate for duration.
+
+### Interoperability checks
+
+- Each compressed block uses its own [zlib wrapper, RFC 1950](https://www.rfc-editor.org/rfc/rfc1950) around [DEFLATE, RFC 1951](https://www.rfc-editor.org/rfc/rfc1951). Check the stored payload CRC separately from the stream Adler-32. Bound output by declared PCM size and reject extra compressed input in strict validation.
+- For [WAVE](https://www.loc.gov/preservation/digital/formats/fdd/fdd000001.shtml), traverse chunks with padding instead of assuming a 44-byte header. Verify sample count and rate across export. At 48 kHz, 60 s of mono PCM16 yields 2,880,000 frames and 5,760,000 audio bytes before container overhead.
+- Keep a damaged original unchanged. Report verified prefix length, first failing offset if known and footer status. A playable prefix does not establish completeness. Core verification and repair APIs do not imply a repair button in Files.
 
 ### Extended statistics CSV
 
@@ -357,7 +375,7 @@ argument still produces that byte-identical legacy layout.
 
 - Supports **mono** SPLG only (header `channels == 1`); otherwise `require` fails.
 - Total frames come from `SplgReader.countFrames` (using the `END1` fast path or falling back to scanning); `dataBytes = frames * 2`.
-- When `dataBytes > 0xFFFFFFFF` (over 4 GiB), RF64 is written; otherwise a regular RIFF WAV. Samples are always **little-endian PCM16**, streamed out in SPLG block order.
+- When either `dataBytes` or `36 + listChunk.size + dataBytes` exceeds `0xFFFFFFFF`, RF64 is written; otherwise a regular RIFF WAV. Samples are always **little-endian PCM16**, streamed out in SPLG block order.
 - Normal RIFF header (44 bytes): `"RIFF"`, `riffSize = 36 + dataBytes` (u32), `"WAVE"`, `"fmt "` (size 16, PCM=1, channels 1, sample rate, `byteRate = sampleRate * 2`, `blockAlign = 2`, bits = 16), `"data"`, `dataBytes` (u32).
 - RF64 header (80 bytes): `"RF64"`, `0xFFFFFFFF`, `"WAVE"`, `"ds64"` (size 28, `riffSize = 72 + dataBytes`, `dataSize = dataBytes`, `sampleCount = frames`, `tableLength = 0`), the same 16-byte `fmt ` chunk as above, `"data"`, `0xFFFFFFFF`.
 - Passing `WavCodec.ListInfo(software, comment, date)` inserts a `LIST/INFO` chunk between `fmt ` and `data` with non-null `ISFT`, `ICMT` and `ICRD` values (UTF-8, zero-padded to an even length). The RIFF/RF64 size fields include the list chunk. `listInfo = null` keeps the legacy header bytes and PCM data unchanged.
