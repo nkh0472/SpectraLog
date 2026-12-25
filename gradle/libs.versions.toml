@@ -1,14 +1,23 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"
+coroutines = "1.11.0"
+activity = "1.13.1"
+lifecycle = "2.11.1"
 jtransforms = "3.1"
 junit = "4.13.2"
 leakcanary = "2.14"
+insights-lint = "0.1.5"
 
 [libraries]
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activity" }
+androidx-lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
 jtransforms = { module = "com.github.wendykierp:JTransforms", version.ref = "jtransforms" }
 junit = { module = "junit:junit", version.ref = "junit" }
 leakcanary-android = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
+play-policy-insights-lint = { module = "com.google.play.policy.insights:insights-lint", version.ref = "insights-lint" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

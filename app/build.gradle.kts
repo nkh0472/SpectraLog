@@ -409,6 +409,15 @@ android {
             useLegacyPackaging = false
         }
     }
+
+    lint {
+        // insights-lint 0.1.5's LoginCredentials detector calls
+        // Context.getMainProject() during module analysis, which AGP 9.5.3
+        // reports as a LintError. The app has no account/login feature, so
+        // keep the remaining policy checks and disable this detector until a
+        // compatible release is available.
+        disable += "LoginCredentials"
+    }
 }
 
 kotlin {
@@ -419,6 +428,11 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.activity.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    lintChecks(libs.play.policy.insights.lint)
     testImplementation(libs.junit)
     debugImplementation(libs.leakcanary.android)
 }
