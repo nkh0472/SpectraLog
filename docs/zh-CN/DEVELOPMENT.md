@@ -2,7 +2,7 @@
 
 简体中文 | [English](../DEVELOPMENT.md)
 
-面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。最新发布版本为 **v1.4.1**（2026-12-25）；`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过（271 个核心测试、59 个应用测试）。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次手势引导、LeakCanary 与 Android 13+ 应用内语言选择；API 37.2 的 release 构建会注册前台内存预算。签名的 v1.4.1 release APK 已在本地与 GitHub 上验证（包名 `dev.spectralog`、版本 1.4.1、versionCode 104010、APK Signature Scheme v2/v3/v3.1/v3.2）；上次模拟器验证之后新增的功能尚未在设备上手动验证。早期 v1.3.0 的 v3.1/v3.2 混合签名 APK 也已在本地验证，并在 API 37 模拟器上从 K0 基线覆盖升级后启动成功。GitHub Actions 的 “Test core” 任务（run 51754624032）与 `v1.4.1` 标签的 release 任务（run 51754628968）均已成功。详见 [README](../../README.zh-CN.md)；尚未实现或尚未验证的工作见 [TODO.md](TODO.md)。
+面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。最新发布版本为 **v1.4.1**（2026-12-25）；`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过（273 个核心测试、61 个应用测试）。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次手势引导、LeakCanary 与 Android 13+ 应用内语言选择；API 37.2 的 release 构建会注册前台内存预算。签名的 v1.4.1 release APK 已在本地与 GitHub 上验证（包名 `dev.spectralog`、版本 1.4.1、versionCode 104010、APK Signature Scheme v2/v3/v3.1/v3.2）；上次模拟器验证之后新增的功能尚未在设备上手动验证。早期 v1.3.0 的 v3.1/v3.2 混合签名 APK 也已在本地验证，并在 API 37 模拟器上从 K0 基线覆盖升级后启动成功。GitHub Actions 的 “Test core” 任务（run 51754624032）与 `v1.4.1` 标签的 release 任务（run 51754628968）均已成功。详见 [README](../../README.zh-CN.md)；尚未实现或尚未验证的工作见 [TODO.md](TODO.md)。
 
 ## 1. 工具链
 
@@ -308,7 +308,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 
 `MicCorrectionTest` 覆盖修正曲线 CSV 解析、SHA-256 标识、对数频率插值、钳位与写时复制式频谱修正；`SessionArchiveTest` 覆盖固定顺序本地 ZIP 布局、原样条目、确定性时间戳、无效输入拒绝与报告生成。
 
-调试 APK 已在模拟器上验证（麦克风权限与自动监看、测试信号采集、开始/停止录制、SPLG 与 CSV 输出分离、回放、WAV 与压缩音频导入、响度、真峰值显示、频谱平均、显示平滑、仅采集模式、黑屏遮罩、示波器、首次手势引导、LeakCanary 与应用内语言切换）。上次验证之后新增的功能（自适应范围、基线、背景减法、计权、调音器、SPL 偏移、麦克风校正、触发/分段录制与归档导出）尚未在设备上手动验证。签名的 release APK 已在本地独立验证（较早版本为 v2/v3 签名；v1.3.0、v1.4.0 与 v1.4.1 为 v2、v3、v3.1 与 v3.2，K0 证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`）；v1.1.0 的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1、v1.3.0、v1.4.0 与 v1.4.1 universal release APK 已在本地验证，但未在模拟器上安装（当时没有设备连接），`armeabi-v7a` 的运行时行为也尚未验证。v3.1/v3.2 混合开发版 APK（从 K0 基线覆盖升级为混合 APK）已在 API 37 模拟器上安装并启动，并会注册 256 MiB 前台内存预算。`:core` 有 271 个测试、`:app` 有 59 个 JVM 测试，全部通过。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 均在本地通过。CI 在 push/PR/手动触发时运行 `:core:test`、`:app:testDebugUnitTest` 与 `:app:lintDebug`，不发布调试 APK。
+调试 APK 已在模拟器上验证（麦克风权限与自动监看、测试信号采集、开始/停止录制、SPLG 与 CSV 输出分离、回放、WAV 与压缩音频导入、响度、真峰值显示、频谱平均、显示平滑、仅采集模式、黑屏遮罩、示波器、首次手势引导、LeakCanary 与应用内语言切换）。上次验证之后新增的功能（自适应范围、基线、背景减法、计权、调音器、SPL 偏移、麦克风校正、触发/分段录制与归档导出）尚未在设备上手动验证。签名的 release APK 已在本地独立验证（较早版本为 v2/v3 签名；v1.3.0、v1.4.0 与 v1.4.1 为 v2、v3、v3.1 与 v3.2，K0 证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`）；v1.1.0 的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1、v1.3.0、v1.4.0 与 v1.4.1 universal release APK 已在本地验证，但未在模拟器上安装（当时没有设备连接），`armeabi-v7a` 的运行时行为也尚未验证。v3.1/v3.2 混合开发版 APK（从 K0 基线覆盖升级为混合 APK）已在 API 37 模拟器上安装并启动，并会注册 256 MiB 前台内存预算。`:core` 有 273 个测试、`:app` 有 61 个 JVM 测试，全部通过。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 均在本地通过。CI 在 push/PR/手动触发时运行 `:core:test`、`:app:testDebugUnitTest` 与 `:app:lintDebug`，不发布调试 APK。
 
 ## 7. 架构概览
 
