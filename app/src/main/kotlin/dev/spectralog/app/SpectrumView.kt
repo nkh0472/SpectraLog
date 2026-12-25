@@ -704,40 +704,91 @@ class SpectrumView @JvmOverloads constructor(
             toX: Float,
             toY: Float,
         ): DisplayMap {
-            val fAt = map.xToFrequency(fromX.coerceIn(0f, 1f))
+            // A pinch can emit many move events in one gesture. Keep every
+            // intermediate calculation finite and inside the display limits so
+            // long zoom-outs cannot produce an invalid DisplayMap.
+            val sx = scaleX.takeIf { it.isFinite() && it > 0f } ?: 1f
+            val sy = scaleY.takeIf { it.isFinite() && it > 0f } ?: 1f
+            val lower = 10.0
+            val upper = maxHzLimit.toDouble()
+                .takeIf { it.isFinite() }
+                ?.coerceAtLeast(lower * 1.5)
+                ?: 24000.0
+            val anchorX = fromX.coerceIn(0f, 1f)
+            val targetX = toX.coerceIn(0f, 1f)
+            val fAt = map.xToFrequency(anchorX).toDouble()
+                .takeIf { it.isFinite() && it > 0.0 }
+                ?.coerceIn(lower, upper)
+                ?: lower
+            val minRatio = 1.5
             var newMin: Double
             var newMax: Double
             if (map.logScale) {
-                val span = ln((map.maxHz / map.minHz).toDouble()) / scaleX
-                val logMin = ln(fAt.toDouble()) - toX.coerceIn(0f, 1f) * span
+                val oldSpan = ln((map.maxHz / map.minHz).toDouble())
+                val span = (oldSpan / sx.toDouble())
+                    .coerceIn(ln(minRatio), ln(upper / lower))
+                val lowerLog = ln(lower)
+                val upperLog = ln(upper)
+                var logMin = ln(fAt) - targetX * span
+                var logMax = logMin + span
+                if (logMin < lowerLog) {
+                    logMax += lowerLog - logMin
+                    logMin = lowerLog
+                }
+                if (logMax > upperLog) {
+                    logMin -= logMax - upperLog
+                    logMax = upperLog
+                }
                 newMin = lnToFreq(logMin)
-                newMax = lnToFreq(logMin + span)
+                newMax = lnToFreq(logMax)
             } else {
-                val span = (map.maxHz - map.minHz).toDouble() / scaleX
-                newMin = fAt - toX.coerceIn(0f, 1f) * span
+                val oldSpan = (map.maxHz - map.minHz).toDouble()
+                val span = (oldSpan / sx.toDouble()).coerceIn(0.0, upper - lower)
+                newMin = fAt - targetX * span
                 newMax = newMin + span
+                if (newMin < lower) {
+                    val shift = lower - newMin
+                    newMin = lower
+                    newMax += shift
+                }
+                if (newMax > upper) {
+                    val shift = newMax - upper
+                    newMax = upper
+                    newMin -= shift
+                }
+                if (newMin > 0.0 && newMax / newMin < minRatio) {
+                    val center = kotlin.math.sqrt(newMin * newMax)
+                    newMin = center / kotlin.math.sqrt(minRatio)
+                    newMax = center * kotlin.math.sqrt(minRatio)
+                    if (newMin < lower) {
+                        val shift = lower - newMin
+                        newMin = lower
+                        newMax += shift
+                    }
+                    if (newMax > upper) {
+                        val shift = newMax - upper
+                        newMax = upper
+                        newMin -= shift
+                    }
+                }
             }
-            val minRatio = 1.5f
-            if (newMax / newMin < minRatio) {
-                val center = (newMin * newMax).let { kotlin.math.sqrt(it) }
-                newMin = center / kotlin.math.sqrt(minRatio.toDouble())
-                newMax = center * kotlin.math.sqrt(minRatio.toDouble())
+            newMin = newMin.coerceIn(lower, upper)
+            newMax = newMax.coerceIn(lower, upper)
+            if (newMax <= newMin) {
+                // Defensive fallback; normally unreachable because of the
+                // ratio/limit clamps above.
+                val center = kotlin.math.sqrt(newMin * newMax)
+                    .takeIf { it.isFinite() && it > 0.0 } ?: lower
+                newMin = (center / kotlin.math.sqrt(minRatio)).coerceAtLeast(lower)
+                newMax = (center * kotlin.math.sqrt(minRatio)).coerceAtMost(upper)
+                if (newMax <= newMin) {
+                    newMin = lower
+                    newMax = upper
+                }
             }
-            if (newMin < 10.0) {
-                val shift = 10.0 - newMin
-                newMin += shift
-                newMax += shift
-            }
-            if (newMax > maxHzLimit) {
-                val shift = newMax - maxHzLimit
-                newMin -= shift
-                newMax -= shift
-            }
-            if (newMin < 10.0) newMin = 10.0
-            if (newMax > maxHzLimit) newMax = maxHzLimit.toDouble()
 
             val oldSpanDb = map.topDb - map.bottomDb
-            val newSpanDb = (oldSpanDb / scaleY).coerceIn(20f, 150f)
+            val newSpanDb = (oldSpanDb / sy).coerceIn(20f, 150f)
             val dbAt = map.yToDb(fromY.coerceIn(0f, 1f))
             var newTop = dbAt + toY.coerceIn(0f, 1f) * newSpanDb
             var newBottom = newTop - newSpanDb

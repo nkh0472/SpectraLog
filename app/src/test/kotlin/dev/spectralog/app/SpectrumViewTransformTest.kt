@@ -94,4 +94,80 @@ class SpectrumViewTransformTest {
         assertTrue(out.topDb <= 20f + 0.01f)
         assertTrue(out.bottomDb >= -160f - 0.01f)
     }
+
+    @Test
+    fun repeatedExtremePinchStaysInsideDisplayLimits() {
+        for (logScale in listOf(true, false)) {
+            var map = DisplayMap(
+                logScale = logScale,
+                minHz = 20f,
+                maxHz = maxHz,
+                topDb = 0f,
+                bottomDb = -120f,
+            )
+            repeat(500) {
+                map = SpectrumView.transformMap(
+                    map = map,
+                    maxHzLimit = maxHz,
+                    scaleX = 0.92f,
+                    scaleY = 1f,
+                    fromX = 0.9f,
+                    fromY = 0.5f,
+                    toX = 0.5f,
+                    toY = 0.5f,
+                )
+                assertTrue(outBounds(map))
+            }
+        }
+    }
+
+    @Test
+    fun linearZoomOutNearUpperEdgeStaysValid() {
+        val map = DisplayMap(
+            logScale = false,
+            minHz = 100f,
+            maxHz = maxHz,
+            topDb = 0f,
+            bottomDb = -120f,
+        )
+        val out = SpectrumView.transformMap(
+            map = map,
+            maxHzLimit = maxHz,
+            scaleX = 0.92f,
+            scaleY = 1f,
+            fromX = 1f,
+            fromY = 0.5f,
+            toX = 1f,
+            toY = 0.5f,
+        )
+        assertTrue(outBounds(out))
+    }
+
+    @Test
+    fun invalidScaleDoesNotProduceInvalidMap() {
+        val map = logMap()
+        for (scale in listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY)) {
+            val out = SpectrumView.transformMap(
+                map = map,
+                maxHzLimit = maxHz,
+                scaleX = scale,
+                scaleY = scale,
+                fromX = 0.5f,
+                fromY = 0.5f,
+                toX = 0.5f,
+                toY = 0.5f,
+            )
+            assertTrue(outBounds(out))
+        }
+    }
+
+    private fun outBounds(map: DisplayMap): Boolean =
+        map.minHz >= 10f &&
+            map.maxHz <= maxHz + 0.01f &&
+            map.maxHz > map.minHz &&
+            map.minHz.isFinite() &&
+            map.maxHz.isFinite() &&
+            map.topDb.isFinite() &&
+            map.bottomDb.isFinite() &&
+            map.topDb > map.bottomDb
 }
