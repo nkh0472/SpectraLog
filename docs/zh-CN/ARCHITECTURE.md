@@ -3,7 +3,7 @@
 简体中文 | [English](../ARCHITECTURE.md)
 
 > 本文档描述 SpectraLog 的模块划分、核心 DSP 管线与应用层结构。  
-> **状态说明**：`:core` 模块已实现，273 个 JUnit 4 单元测试（`:core:test`）通过；`:app:testDebugUnitTest`（61 个应用测试）、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次启动手势引导、LeakCanary 与 Android 13+ 应用内语言选择；API 37.2 的 release 构建会注册前台内存预算。签名的 v1.4.1 release APK 已在本地与 GitHub 上验证（包名 `dev.spectralog`、版本 1.4.1、versionCode 104010、APK Signature Scheme v2/v3/v3.1/v3.2）。v1.4.1 已于 2026-12-25 发布（签名的 universal APK，951,152 字节，`LICENSE` 与 `NOTICE` 已随应用打包）。GitHub Actions 的 “Test core” 任务（run 51754624032）与 `v1.4.1` 标签的 release 任务（run 51754628968）均已成功；CI 不发布调试 APK。上次模拟器验证之后新增的功能尚未在设备上手动验证。尚未实现或尚未验证的工作以明确清单记录在 [TODO.md](TODO.md)。
+> **状态说明**：`:core` 模块已实现，273 个 JUnit 4 单元测试（`:core:test`）通过；`:app:testDebugUnitTest`（61 个应用测试）、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次启动手势引导、LeakCanary 与 Android 13+ 应用内语言选择；API 37.2 的 release 构建会注册前台内存预算。签名的 v1.4.4 release APK 已在本地与 GitHub 上验证（包名 `dev.spectralog`、版本 1.4.4、versionCode 104040、APK Signature Scheme v2/v3/v3.1/v3.2；SHA-256 `FC382C0AD303478389FECB8EAB4522EAC0FBFE967282DABADAF9924C6C1E4002`）。v1.4.4 已于 2026-12-25 发布（签名的 universal APK，963,440 字节，`LICENSE` 与 `NOTICE` 已随应用打包）。GitHub Actions 的 “Test core” 任务（run 51777340321）与 `v1.4.4` 标签的 release 任务（run 51777367603）均已成功；CI 不发布调试 APK。上次模拟器验证之后新增的功能尚未在设备上手动验证。尚未实现或尚未验证的工作以明确清单记录在 [TODO.md](TODO.md)。
 
 ## 1. 模块划分
 
@@ -188,7 +188,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 
 ## 4. 应用层结构（`:app`）
 
-> 下面按当前开发树中 `app/src` 的实现描述应用层。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）、应用内语言元数据与界面实现；`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过，调试 APK 已在模拟器上验证可用，签名的 universal release APK 已作为 v1.4.1 发布。
+> 下面按当前开发树中 `app/src` 的实现描述应用层。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）、应用内语言元数据与界面实现；`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过，调试 APK 已在模拟器上验证可用，签名的 universal release APK 已作为 v1.4.4 发布。
 
 ### 4.1 音频采集与前台服务
 

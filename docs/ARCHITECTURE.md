@@ -3,7 +3,7 @@
 English | [简体中文](zh-CN/ARCHITECTURE.md)
 
 > This document describes SpectraLog's module breakdown, core DSP pipeline and app-layer structure.  
-> **Status:** `:core` is implemented and its 273 JUnit 4 unit tests (`:core:test`) pass; `:app:testDebugUnitTest` (61 app tests), `:app:assembleDebug`, `:app:lintDebug` (0 errors), `:app:assembleRelease` and `:app:signReleaseV31V32` pass locally. The debug APK has been validated on an emulator for capture, playback, import, loudness/true peak, spectrum averaging, the oscilloscope, the first-launch gesture guide, LeakCanary and Android 13+ per-app language selection; the API 37.2 release build registers its foreground memory budget. The signed v1.4.1 release APK was verified locally and on GitHub (package `dev.spectralog`, version 1.4.1, versionCode 104010, APK Signature Scheme v2, v3, v3.1 and v3.2). v1.4.1 is published (2026-12-25) as a signed universal APK (951,152 bytes); `LICENSE` and `NOTICE` are bundled in the app. The GitHub Actions "Test core" job (run 51754624032) and the release job on tag `v1.4.1` (run 51754628968) succeeded; CI publishes no debug APK. Features added after the last emulator validation pass have not been manually validated on a device. Remaining unimplemented and unverified work is tracked in [TODO.md](TODO.md).
+> **Status:** `:core` is implemented and its 273 JUnit 4 unit tests (`:core:test`) pass; `:app:testDebugUnitTest` (61 app tests), `:app:assembleDebug`, `:app:lintDebug` (0 errors), `:app:assembleRelease` and `:app:signReleaseV31V32` pass locally. The debug APK has been validated on an emulator for capture, playback, import, loudness/true peak, spectrum averaging, the oscilloscope, the first-launch gesture guide, LeakCanary and Android 13+ per-app language selection; the API 37.2 release build registers its foreground memory budget. The signed v1.4.4 release APK was verified locally and on GitHub (package `dev.spectralog`, version 1.4.4, versionCode 104040, APK Signature Scheme v2, v3, v3.1 and v3.2; SHA-256 `FC382C0AD303478389FECB8EAB4522EAC0FBFE967282DABADAF9924C6C1E4002`). v1.4.4 is published (2026-12-25) as a signed universal APK (963,440 bytes); `LICENSE` and `NOTICE` are bundled in the app. The GitHub Actions "Test core" job (run 51777340321) and the release job on tag `v1.4.4` (run 51777367603) succeeded; CI publishes no debug APK. Features added after the last emulator validation pass have not been manually validated on a device. Remaining unimplemented and unverified work is tracked in [TODO.md](TODO.md).
 
 ## 1. Modules
 
@@ -189,7 +189,7 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 
 ## 4. App-layer structure (`:app`)
 
-> The following describes the app layer as implemented in `app/src` in the current development tree. The app layer has a manifest, resources (English and 9 translated `values-*` string sets), per-app language metadata and UI implementations; `:app:assembleDebug` and `:app:testDebugUnitTest` pass, the debug APK has been validated on an emulator, and a signed universal release APK has been published as v1.4.1.
+> The following describes the app layer as implemented in `app/src` in the current development tree. The app layer has a manifest, resources (English and 9 translated `values-*` string sets), per-app language metadata and UI implementations; `:app:assembleDebug` and `:app:testDebugUnitTest` pass, the debug APK has been validated on an emulator, and a signed universal release APK has been published as v1.4.4.
 
 ### 4.1 Audio capture and foreground service
 
