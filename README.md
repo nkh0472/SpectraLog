@@ -42,6 +42,51 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 | Why did the CSV miss a short chirp? | Its spectral columns sample individual frames. Keep SPLG for replay. [Files and timestamps](docs/FORMAT.md) |
 | Can I tune a single instrument? | Enable the optional tuner readout, or open tuner mode for a simplified pitch-only screen with note, frequency and cents. [Field guide](docs/USAGE.md) |
 
+<details>
+<summary>Full feature list</summary>
+
+#### Spectrum and waterfall
+
+- Three analysis modes: linear **FFT** magnitude spectrum, **1/3-octave** band levels, and **Constant-Q** (24 bands per octave).
+- 9 FFT window functions, adjustable FFT size and transform interval, optional DC removal, peak markers, harmonic markers, max-hold trace, and log or linear frequency axis.
+- Optional analyzer-level spectrum power averaging (sliding window or time-based exponential) applied before display, peak detection and CSV statistics, plus a display-only moving-average smoothing that never affects recorded audio or measurements.
+- Waterfall with an adjustable history from **5 seconds to 1 hour**, 7 color palettes, and light/dark themes.
+- Tap a frequency to inspect its level; two-finger gestures lock to the frequency or dB axis while zooming and panning, and double-tap resets the view. Optional automatic dB range (45–120 dB span) keeps quiet signals visible while preserving manual control. Use the floating **⤢** button to box-select a frequency range and zoom it into view; the footer lists up to three strongest visible peaks, and an optional beta snap moves inspection to a nearby recent peak.
+- Max hold can optionally decay at a configurable rate. Tap or drag the waterfall to move the inspected frequency; optional dashed peak/harmonic guides appear there (hidden while interacting), and spectrum peak/harmonic markers pause during waterfall interaction.
+- Long-press the spectrum to save a **baseline** and show current − baseline. Optional **waterfall background subtraction** (a per-column recent median) improves event contrast without changing captured audio or statistics.
+
+#### Levels, loudness and filters
+
+- Footer readouts for RMS and peak level (dBFS), loudness measured either as **LUFS** (ITU-R BS.1770-4) or unweighted **RMS**, and **true peak** (dBTP, 4× oversampling). Loudness and true peak use the unfiltered input before the analysis filter.
+- Optional **A/C/Z frequency weighting** readings (dBFS, not dB SPL) and a **tuner** readout (YIN pitch, note and cents, with explicit low-confidence/not-applicable states).
+- Independent **tuner mode**: a simplified note/frequency/cents/level screen with its own lightweight pitch-only analysis (low-pass filter, decimation to 8–16 kHz, ~8 Hz detection), without enabling the normal spectrum/waterfall analysis and without recording SPLG/CSV.
+- An optional approximate **dB SPL offset** display (uncalibrated, −200 to +200 dB, clearly labelled); captured audio and dBFS readouts are unchanged.
+- Optional **oscilloscope mode**: an 8×4 gridded time-domain view with adjustable time/div and vertical range, edge trigger (level and rising/falling slope), run/hold, draggable A/B time cursors (ΔT and 1/ΔT), and Vpp/RMS/frequency readouts. It is for audio frequencies only (microphone/analysis input, no voltage probes or RF).
+- Optional analysis-only filter chain (DC blocker, high-pass, low-pass, speech band, notch and mains-hum presets); your capture and the loudness/true-peak measurements are never filtered.
+- Noise-floor estimate and per-second statistics written to a CSV file.
+
+#### Capturing and replaying
+
+- Live microphone analysis starts automatically on launch once the microphone permission is granted; monitoring needs no files.
+- **Start recording** / **Stop recording** on the main toolbar save a capture while live analysis continues. Saving the SPLG capture (for replay) and saving the CSV statistics file are independent options in Settings.
+- Captures use **SPLG**, an append-only, prefix-recoverable container with CRC32 checks; choose raw PCM16 or lossless Deflate encoding (default: **Deflate**).
+- Capture keeps running with the screen off through a foreground service.
+- **Record-only** mode (used while recording) skips the spectrum, waterfall and scope to save battery while still writing the SPLG capture and one CSV statistics row per second; live monitoring still shows the spectrum.
+- Optional **triggered recording** opens a separate SPLG file per event using a configurable RMS threshold with pre-roll and post-roll. Raw PCM is unchanged and the per-second CSV is disabled in this mode.
+- Optional **segmented recording** rotates normal captures by duration or size and can keep only the newest N segments (SPLG plus matching CSV), never deleting the active segment.
+- **Black screen** button hides the display while recording continues.
+- **Files** screen: import audio with the system file picker, play a file through the analyzer, preview CSV statistics, export captures (SPLG and WAV), export extended statistics CSV, create a session ZIP (SPLG, sidecar CSVs and optional screenshots, with an on-device Markdown report), and export or delete CSV statistics.
+- Replay **SPLG**, **WAV / RF64**, and **MP3 / M4A / AAC / FLAC** decoded by the platform media decoders. Decoded replays are cached and reused.
+
+#### Settings and performance
+
+- Settings for analysis mode, FFT size and window, spectrum averaging, display range, waterfall background subtraction, A/C/Z weighting, tuner readout, tuner mode, approximate SPL offset, loudness meter, oscilloscope, triggered and segmented recording, microphone correction CSV, waterfall height and time span, palettes, keep-screen-on, record-only, capture encoding and replay cache size. Every option has a "?" help popup.
+- Previews in Settings for the window shape (with coherent gain and ENBW) and each color palette.
+- A real-time overload warning appears if analysis cannot keep up, with suggestions; a built-in benchmark measures analysis cost for representative configurations.
+- Native PFFFT FFT with a JVM fallback. Interface in English plus 9 translations: Simplified and Traditional Chinese, Japanese, Korean, Spanish, French, German, Russian and Brazilian Portuguese. On Android 13 and newer, the system per-app language picker lists all supported locales.
+
+</details>
+
 ### Permissions and storage
 
 The app requests no `INTERNET` permission and has no accounts, ads or telemetry. A foreground service and wake lock support screen-off capture. Android’s file picker handles imports and exports. A cloud provider you choose may transfer data. Uninstalling can remove app-specific files, so export important recordings and verify the exported copies first.
