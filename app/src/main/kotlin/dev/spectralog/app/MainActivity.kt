@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var blackoutButton: Button
     private lateinit var copyReadingRow: LinearLayout
     private lateinit var copyReadingButton: Button
+    private lateinit var bandPowerButton: Button
     private var copyReadingAvailable: Boolean? = null
     private lateinit var replayPauseButton: Button
     private lateinit var blackoutOverlay: View
@@ -555,6 +556,18 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             )
         }
         copyReadingRow.addView(copyReadingButton)
+        bandPowerButton = toolButton(R.string.action_band_power) {
+            onBandPowerClick()
+        }.apply {
+            minimumHeight = dp(48)
+            minHeight = dp(48)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = dp(6) }
+        }
+        copyReadingRow.addView(bandPowerButton)
         root.addView(copyReadingRow)
 
         statusText = TextView(this).apply {
@@ -785,7 +798,10 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             }
         }
         spectrum.onLongPress = { showBaselineDialog() }
-        spectrum.onRangeSelectionChanged = { updateZoomSelectionButton() }
+        spectrum.onRangeSelectionChanged = {
+            updateZoomSelectionButton()
+            updateBandPowerAvailability()
+        }
         scope.onResetRequest = { resetScopeSettings() }
         spectrum.updateMap(viewMap)
         waterfallOverlay.displayMap = viewMap
@@ -807,6 +823,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         }
         updateWaterfallGuides()
         updateZoomSelectionButton()
+        updateBandPowerAvailability()
     }
 
     /**
@@ -1718,6 +1735,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         updateScopeButtons()
         updateWaterfallGuides()
         updateZoomSelectionButton()
+        updateBandPowerAvailability()
         updateFooter(state)
         updatePerformanceWarning(state)
         updateTunerReadout(state)
@@ -2387,6 +2405,90 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         Toast.makeText(this, R.string.reading_copy_copied, Toast.LENGTH_SHORT).show()
     }
 
+    private fun bandPowerLabels(): BandPowerLabels = BandPowerLabels(
+        confirmTemplate = getString(R.string.band_power_confirm_message),
+        resultTemplate = getString(R.string.band_power_result_message),
+        unavailableNoSelection = getString(R.string.band_power_unavailable_no_selection),
+        unavailableNoFrame = getString(R.string.band_power_unavailable_no_frame),
+        unavailableBandFrame = getString(R.string.band_power_unavailable_band_frame),
+        unavailableEdges = getString(R.string.band_power_unavailable_edges),
+        unavailableEmpty = getString(R.string.band_power_unavailable_empty),
+        unavailableNoLevel = getString(R.string.band_power_unavailable_no_level),
+    )
+
+    private fun updateBandPowerAvailability() {
+        if (!::bandPowerButton.isInitialized || !::spectrum.isInitialized) return
+        val range = spectrum.selectedRangeHz
+        val state = BandPowerQuery.actionState(range, config.tunerMode)
+        val enabled = state == BandPowerActionState.ENABLED
+        bandPowerButton.isEnabled = enabled
+        bandPowerButton.alpha = if (enabled) 1f else 0.45f
+        val locale = resources.configuration.locales[0]
+        val stateText = if (enabled && range != null) {
+            getString(
+                R.string.a11y_band_power_ready,
+                BandPowerFormat.frequencyText(range.start, locale),
+                BandPowerFormat.frequencyText(range.endInclusive, locale),
+            )
+        } else {
+            getString(R.string.a11y_band_power_unavailable)
+        }
+        bandPowerButton.setAccessibleLabelAndState(getString(R.string.action_band_power), stateText)
+    }
+
+    private fun onBandPowerClick() {
+        val labels = bandPowerLabels()
+        val planResult = BandPowerQuery.plan(
+            frame = lastFrame,
+            window = config.window,
+            rangeHz = spectrum.selectedRangeHz,
+            active = AnalysisSession.isActive() && !config.tunerMode,
+            activeSessionToken = AnalysisSession.sessionId,
+        )
+        when (planResult) {
+            is BandPowerPlanResult.Unavailable -> {
+                showBandPowerMessage(BandPowerFormat.unavailableMessage(planResult.reason, labels))
+                updateBandPowerAvailability()
+            }
+            is BandPowerPlanResult.Ready -> {
+                val plan = planResult.plan
+                val locale = resources.configuration.locales[0]
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.action_band_power)
+                    .setMessage(BandPowerFormat.confirmMessage(plan, labels, locale))
+                    .setPositiveButton(R.string.band_power_confirm) { _, _ ->
+                        val result = BandPowerQuery.integrate(
+                            plan = plan,
+                            active = AnalysisSession.isActive() && !config.tunerMode,
+                            activeSessionToken = AnalysisSession.sessionId,
+                        )
+                        val message = when (result) {
+                            is BandPowerResult.Available -> BandPowerFormat.resultMessage(
+                                reading = result.reading,
+                                labels = labels,
+                                locale = locale,
+                            )
+                            is BandPowerResult.Unavailable -> BandPowerFormat.unavailableMessage(
+                                reason = result.reason,
+                                labels = labels,
+                            )
+                        }
+                        showBandPowerMessage(message)
+                    }
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .show()
+            }
+        }
+    }
+
+    private fun showBandPowerMessage(message: String) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.action_band_power)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
     private fun updateFooter(state: MainUiState = viewModel.uiState.value) {
         if (::spectrum.isInitialized) {
             spectrum.baselineStatus = baselineStatusLine().takeIf { it.isNotBlank() }
@@ -2595,6 +2697,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         if (spectrum.hasSelection) {
             if (spectrum.zoomToSelection()) {
                 updateZoomSelectionButton()
+                updateBandPowerAvailability()
                 updateWaterfallGuides()
             }
             return
@@ -2602,6 +2705,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         val enable = !spectrum.isRangeSelectMode
         spectrum.setRangeSelectMode(enable)
         updateZoomSelectionButton()
+        updateBandPowerAvailability()
         if (enable) {
             Toast.makeText(this, getString(R.string.hint_select_range), Toast.LENGTH_SHORT).show()
         }
