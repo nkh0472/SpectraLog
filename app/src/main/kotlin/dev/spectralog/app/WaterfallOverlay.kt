@@ -67,13 +67,16 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
     }
     private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.inspect)
-        strokeWidth = 1.2f * density
+        strokeWidth = 1f * density
         style = Paint.Style.STROKE
     }
     private val cursorHandlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.inspect)
         style = Paint.Style.FILL
     }
+    private val cursorHalfGap = 4f * density
+    private val cursorHandleRadius = 2.5f * density
+    private val cursorHandleY = 12f * density
 
     init {
         contentDescription = context.getString(R.string.waterfall_label)
@@ -204,13 +207,18 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
             }
         }
         val frequency = cursorFrequencyHz ?: return
-        if (frequency < map.minHz || frequency > map.maxHz) return
+        if (!frequency.isFinite() || frequency < map.minHz || frequency > map.maxHz) return
         val x = map.frequencyToX(frequency).coerceIn(0f, 1f) * width
-        val handleY = 12f * density
-        val gap = 5f * density
-        canvas.drawLine(x, 0f, x, (handleY - gap).coerceAtLeast(0f), cursorPaint)
-        canvas.drawLine(x, handleY + gap, x, height.toFloat(), cursorPaint)
-        canvas.drawCircle(x, handleY, 3f * density, cursorHandlePaint)
+        // Two thin lines flank the selected frequency so the waterfall content
+        // at the selection itself is not covered by a center line.
+        val (leftX, rightX) = WaterfallCursorGeometry.flankingXs(
+            centerX = x,
+            width = width.toFloat(),
+            halfGapPx = cursorHalfGap,
+        )
+        canvas.drawLine(leftX, 0f, leftX, height.toFloat(), cursorPaint)
+        canvas.drawLine(rightX, 0f, rightX, height.toFloat(), cursorPaint)
+        canvas.drawCircle(x, cursorHandleY, cursorHandleRadius, cursorHandlePaint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
