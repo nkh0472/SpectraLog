@@ -141,6 +141,7 @@ object AppPrefs {
     private const val KEY_CAPABILITY_CHECK_SEEN = "capabilityCheckSeen"
     private const val KEY_TUNER_INSTRUMENT = "tunerInstrument"
     private const val KEY_TUNER_VIOLIN_STRING = "tunerViolinString"
+    private const val KEY_APP_LANGUAGE = "appLanguage"
 
     fun capturesDir(context: Context): File {
         val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
@@ -460,6 +461,18 @@ object AppPrefs {
     fun saveTunerViolinString(context: Context, choice: ViolinStringChoice) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString(KEY_TUNER_VIOLIN_STRING, choice.prefValue)
+            .apply()
+    }
+
+    /** Persisted display-language code; empty means follow the system language. */
+    fun storedLanguageCode(context: Context): String =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY_APP_LANGUAGE, AppLanguages.SYSTEM_CODE)
+            .orEmpty()
+
+    fun storeLanguageCode(context: Context, code: String) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_APP_LANGUAGE, code)
             .apply()
     }
 }

@@ -40,6 +40,10 @@
     <string name="footer_inspect">%1$.0f Hz：%2$.1f dB</string>
 
     <string name="title_settings">设置</string>
+    <string name="section_language">语言</string>
+    <string name="pref_language">应用语言</string>
+    <string name="language_system_default">跟随系统</string>
+    <string name="language_hint">立即应用于整个应用。跟随系统时使用设备语言。</string>
     <string name="section_audio">音频输入</string>
     <string name="section_analysis">变换</string>
     <string name="section_display">显示</string>

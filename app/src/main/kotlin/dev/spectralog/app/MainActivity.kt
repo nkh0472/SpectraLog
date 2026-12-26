@@ -39,7 +39,6 @@ import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
-import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -67,7 +66,7 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-class MainActivity : ComponentActivity(), AnalysisSession.Listener {
+class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private data class DisplayFrame(val frame: SpectrumFrame, val level: LevelSnapshot, val sequence: Long)
 
     private val viewModel: MainViewModel by viewModels()
@@ -1773,6 +1772,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     override fun onResume() {
         super.onResume()
+        if (recreateIfLocaleStale()) return
         AnalysisSession.setListener(this)
         clearPerformanceEvidence()
         waterfall.onHostResume()

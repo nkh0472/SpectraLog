@@ -78,6 +78,10 @@
     <string name="benchmark_stage_rendering">Spectrum/waterfall rendering and UI updates</string>
 
     <string name="title_settings">Settings</string>
+    <string name="section_language">Language</string>
+    <string name="pref_language">App language</string>
+    <string name="language_system_default">System default</string>
+    <string name="language_hint">Applies to the app immediately. System default follows the device language.</string>
     <string name="section_audio">Audio input</string>
     <string name="section_analysis">Transform</string>
     <string name="section_display">Display</string>

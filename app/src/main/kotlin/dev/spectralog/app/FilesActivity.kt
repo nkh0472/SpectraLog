@@ -2,7 +2,6 @@ package dev.spectralog.app
 
 import dev.spectralog.R
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -42,7 +41,7 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
-class FilesActivity : Activity() {
+class FilesActivity : LocalizedActivity() {
     private lateinit var listView: ListView
     private lateinit var emptyText: TextView
     private lateinit var fileListAdapter: FileListAdapter
@@ -222,6 +221,7 @@ class FilesActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (recreateIfLocaleStale()) return
         resumed = true
         AnalysisSession.addOutputObserver(outputObserver)
         refresh()

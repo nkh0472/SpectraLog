@@ -40,6 +40,10 @@
     <string name="footer_inspect">%1$.0f Hz: %2$.1f dB</string>
 
     <string name="title_settings">Einstellungen</string>
+    <string name="section_language">Sprache</string>
+    <string name="pref_language">App-Sprache</string>
+    <string name="language_system_default">Systemstandard</string>
+    <string name="language_hint">Gilt sofort für die App. Der Systemstandard folgt der Gerätesprache.</string>
     <string name="section_audio">Audioeingang</string>
     <string name="section_analysis">Transformation</string>
     <string name="section_display">Anzeige</string>

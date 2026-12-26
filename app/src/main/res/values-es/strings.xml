@@ -40,6 +40,10 @@
     <string name="footer_inspect">%1$.0f Hz: %2$.1f dB</string>
 
     <string name="title_settings">Ajustes</string>
+    <string name="section_language">Idioma</string>
+    <string name="pref_language">Idioma de la aplicación</string>
+    <string name="language_system_default">Predeterminado del sistema</string>
+    <string name="language_hint">Se aplica de inmediato a la aplicación. El valor predeterminado del sistema sigue el idioma del dispositivo.</string>
     <string name="section_audio">Entrada de audio</string>
     <string name="section_analysis">Transformada</string>
     <string name="section_display">Visualización</string>

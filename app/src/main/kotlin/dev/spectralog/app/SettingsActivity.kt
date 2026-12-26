@@ -3,12 +3,12 @@ package dev.spectralog.app
 import dev.spectralog.R
 
 import android.Manifest
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.net.Uri
 import android.text.Editable
@@ -50,7 +50,7 @@ import java.util.UUID
  * audio/FFT changes take effect when capture is restarted (MainActivity restarts
  * an active capture when returning from this screen).
  */
-class SettingsActivity : Activity() {
+class SettingsActivity : LocalizedActivity() {
     private var cfg = AnalysisConfig()
     private var slotLibrary = ConfigSlotLibrary()
     private var slotStatus: TextView? = null
@@ -209,6 +209,30 @@ class SettingsActivity : Activity() {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(8), 0, 0)
+        })
+
+        section(list, R.string.section_language)
+        val languageLabels = listOf(getString(R.string.language_system_default)) +
+            AppLanguages.options.map { it.endonym }
+        spinner(
+            list,
+            R.string.pref_language,
+            languageLabels,
+            AppLanguages.selectionIndex(AppLocales.effectiveCode(this)),
+        ) { index ->
+            val code = AppLanguages.codeAtSelection(index)
+            if (code != AppLocales.effectiveCode(this)) {
+                AppLocales.setLanguage(this, AppLanguages.fromCode(code))
+                // Android 13+ recreates activities itself when the per-app
+                // locale changes; older releases need this activity to reload.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) recreate()
+            }
+        }
+        list.addView(TextView(this).apply {
+            text = getString(R.string.language_hint)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(6), 0, 0)
         })
 
         section(list, R.string.section_slots)
@@ -723,6 +747,7 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (recreateIfLocaleStale()) return
         if (initialResumeDone && !loading) {
             // Re-read the destination when returning to this screen so a
             // volume change before starting a recording is not shown stale.

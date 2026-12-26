@@ -40,6 +40,10 @@
     <string name="footer_inspect">%1$.0f Hz : %2$.1f dB</string>
 
     <string name="title_settings">Paramètres</string>
+    <string name="section_language">Langue</string>
+    <string name="pref_language">Langue de l’application</string>
+    <string name="language_system_default">Par défaut du système</string>
+    <string name="language_hint">S’applique immédiatement à l’application. Par défaut du système suit la langue de l’appareil.</string>
     <string name="section_audio">Entrée audio</string>
     <string name="section_analysis">Transformée</string>
     <string name="section_display">Affichage</string>

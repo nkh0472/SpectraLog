@@ -1,7 +1,6 @@
 package dev.spectralog.app
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -28,7 +27,7 @@ import java.util.Locale
  * audio handle immediately and only touch one temporary probe file that is
  * removed. The activity can be re-run at any time and never changes settings.
  */
-class CapabilityCheckActivity : Activity() {
+class CapabilityCheckActivity : LocalizedActivity() {
     private var summary: TextView? = null
     private var rowsContainer: LinearLayout? = null
     private var statusText: TextView? = null
@@ -46,6 +45,11 @@ class CapabilityCheckActivity : Activity() {
         text = AndroidCapabilityStrings(this)
         buildUi()
         runChecks()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (recreateIfLocaleStale()) return
     }
 
     override fun onDestroy() {

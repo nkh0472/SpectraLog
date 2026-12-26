@@ -40,6 +40,10 @@
     <string name="footer_inspect">%1$.0f Hz: %2$.1f dB</string>
 
     <string name="title_settings">Настройки</string>
+    <string name="section_language">Язык</string>
+    <string name="pref_language">Язык приложения</string>
+    <string name="language_system_default">Язык системы</string>
+    <string name="language_hint">Применяется к приложению сразу. При выборе языка системы используется язык устройства.</string>
     <string name="section_audio">Вход аудио</string>
     <string name="section_analysis">Преобразование</string>
     <string name="section_display">Отображение</string>

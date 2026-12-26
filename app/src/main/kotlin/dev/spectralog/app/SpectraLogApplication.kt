@@ -1,6 +1,7 @@
 package dev.spectralog.app
 
 import android.app.Application
+import android.content.Context
 import dev.spectralog.BuildConfig
 
 /**
@@ -8,6 +9,10 @@ import dev.spectralog.BuildConfig
  * intentionally do not register the release memory-budget constraint.
  */
 class SpectraLogApplication : Application() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLocales.wrap(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
         if (!BuildConfig.DEBUG) {
