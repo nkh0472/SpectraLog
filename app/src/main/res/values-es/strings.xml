@@ -327,6 +327,19 @@
     <string name="pref_segment_size">Tamaño del segmento (MB)</string>
     <string name="pref_segment_retention">Segmentos a conservar</string>
     <string name="help_segment_recording">Divide las grabaciones SPLG al alcanzar el límite de duración o tamaño (0 desactiva un límite). Los segmentos completados más antiguos se eliminan automáticamente; el segmento activo nunca se elimina. Establece 0 en segmentos a conservar para mantener todos. La grabación por disparo ignora la segmentación.</string>
+    <string name="storage_reference">Referencia PCM16 mono (sin comprimir, MB decimales: 1 MB = 1.000.000 bytes): %1$s MB cada 10 min · %2$s MB por hora.</string>
+    <string name="storage_reference_deflate">La codificación de captura es Deflate: almacena PCM16 sin pérdidas y suele ser menor que esta referencia sin comprimir; el tamaño real no se estima.</string>
+    <string name="storage_triggered_unknown">Grabación activada por disparo: el ciclo de trabajo del disparo es desconocido, así que no se pueden estimar el tamaño ni la duración totales de la sesión. La referencia es por tiempo de audio grabado, y el modo disparado ignora la segmentación y la retención.</string>
+    <string name="storage_reference_csv_only">Solo CSV: no se escribe audio SPLG, por lo que no se aplica ninguna referencia de tamaño de audio PCM16 (el tamaño del CSV no se estima).</string>
+    <string name="storage_reference_none">No hay salidas de grabación seleccionadas, por lo que no se aplica ninguna referencia de tamaño.</string>
+    <string name="storage_retention_keep">La retención conserva como máximo %1$d segmentos, incluido el segmento activo; los segmentos completados más antiguos se eliminan primero.</string>
+    <string name="storage_retention_all">La retención es 0: se conservan todos los segmentos y se desactiva la eliminación basada en el recuento.</string>
+    <string name="storage_retention_inactive">No hay límite de duración ni de tamaño de segmento, por lo que la retención no elimina ningún segmento.</string>
+    <string name="storage_size_limit">Límite de tamaño de segmento: %1$d MiB (1 MiB = 1.048.576 bytes; distinto de los MB decimales anteriores). La rotación se comprueba entre saltos de audio; un segmento puede superar el límite como máximo en un bloque PCM16 de 4096 tramas más el pie (%2$d bytes).</string>
+    <string name="storage_free_space">Espacio libre en el destino: %1$s MB (MB decimales).</string>
+    <string name="storage_free_space_fallback">El almacenamiento externo no está disponible; las capturas usan el almacenamiento interno de la aplicación. Espacio libre en el destino: %1$s MB (MB decimales).</string>
+    <string name="storage_free_space_unavailable">Espacio libre en el destino: no disponible — no se pudo leer el volumen de destino; no se muestra ninguna estimación de espacio libre.</string>
+    <string name="storage_free_space_note">El espacio libre es solo informativo y nunca activa una eliminación automática; la eliminación por retención depende únicamente del recuento configurado de segmentos a conservar.</string>
     <string name="error_trigger_requires_capture">La grabación por disparo requiere Guardar captura</string>
     <string name="pref_max_hold_decay">Desvanecer la traza de máximo mantenimiento</string>
     <string name="pref_max_hold_decay_rate">Tasa de caída (dB/s)</string>

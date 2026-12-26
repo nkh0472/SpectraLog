@@ -327,6 +327,19 @@
     <string name="pref_segment_size">세그먼트 크기(MB)</string>
     <string name="pref_segment_retention">보관할 세그먼트 수</string>
     <string name="help_segment_recording">길이 또는 크기 제한에 도달하면 SPLG 녹음을 분할합니다(0이면 제한 없음). 완료된 세그먼트 중 가장 오래된 것부터 자동 삭제되며 현재 세그먼트는 삭제되지 않습니다. 보관 수를 0으로 두면 모두 보관합니다. 트리거 녹음은 분할을 무시합니다.</string>
+    <string name="storage_reference">모노 PCM16 기준(비압축, 10진 MB: 1 MB = 1,000,000바이트): 10분당 %1$s MB · 시간당 %2$s MB.</string>
+    <string name="storage_reference_deflate">캡처 인코딩은 Deflate입니다. PCM16을 손실 없이 저장하며 보통 이 비압축 기준보다 작습니다. 실제 크기는 예측하지 않습니다.</string>
+    <string name="storage_triggered_unknown">트리거 녹음: 트리거 듀티 사이클을 알 수 없어 세션 전체 크기와 시간을 추정할 수 없습니다. 기준은 녹음된 오디오 시간당이며, 트리거 모드는 분할과 보존을 무시합니다.</string>
+    <string name="storage_reference_csv_only">CSV만: SPLG 오디오를 쓰지 않으므로 PCM16 오디오 크기 기준이 적용되지 않습니다(CSV 크기는 추정하지 않습니다).</string>
+    <string name="storage_reference_none">선택된 녹음 출력이 없어 크기 기준이 적용되지 않습니다.</string>
+    <string name="storage_retention_keep">보존은 활성 세그먼트를 포함해 최대 %1$d개 세그먼트를 유지합니다. 가장 오래된 완료 세그먼트부터 삭제됩니다.</string>
+    <string name="storage_retention_all">보존이 0이므로 모든 세그먼트를 유지하며 개수 기반 삭제가 비활성화됩니다.</string>
+    <string name="storage_retention_inactive">세그먼트 길이 또는 크기 제한이 없으므로 보존이 세그먼트를 삭제하지 않습니다.</string>
+    <string name="storage_size_limit">세그먼트 크기 제한: %1$d MiB(1 MiB = 1,048,576바이트, 위의 10진 MB와 다름). 회전은 오디오 홉 사이에 확인되므로 세그먼트는 최대 4,096프레임 PCM16 블록 하나와 푸터만큼 제한을 초과할 수 있습니다(%2$d바이트).</string>
+    <string name="storage_free_space">대상 볼륨의 여유 공간: %1$s MB(10진 MB).</string>
+    <string name="storage_free_space_fallback">외부 저장소를 사용할 수 없어 캡처가 앱 내부 저장소로 대체됩니다. 대상 볼륨의 여유 공간: %1$s MB(10진 MB).</string>
+    <string name="storage_free_space_unavailable">대상 볼륨의 여유 공간: 사용할 수 없음 — 대상 볼륨을 읽지 못해 여유 공간 추정치를 표시하지 않습니다.</string>
+    <string name="storage_free_space_note">여유 공간은 참고용이며 자동 삭제를 일으키지 않습니다. 보존 삭제는 설정된 보존 세그먼트 수에만 따릅니다.</string>
     <string name="error_trigger_requires_capture">트리거 녹음에는 캡처 저장이 필요합니다</string>
     <string name="pref_max_hold_decay">최대 유지 트레이스 감쇠</string>
     <string name="pref_max_hold_decay_rate">감쇠 속도 (dB/s)</string>

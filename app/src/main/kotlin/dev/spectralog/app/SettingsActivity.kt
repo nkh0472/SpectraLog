@@ -53,8 +53,12 @@ class SettingsActivity : Activity() {
     private var benchmarkDialog: AlertDialog? = null
     private var micCorrectionStatus: TextView? = null
     private var recordingSummary: TextView? = null
+    private var storageEstimate: TextView? = null
     private var recordingValidation: TextView? = null
     private var triggeredRecordingSwitch: Switch? = null
+    private var storageSnapshot: StorageSnapshot? = null
+    private var storageSnapshotKey: StorageConfigKey? = null
+    private var initialResumeDone = false
     private var activeSection: SettingsSection? = null
     private var activeSectionParent: LinearLayout? = null
     private var activeSectionStart = 0
@@ -456,6 +460,12 @@ class SettingsActivity : Activity() {
             codecs.map { UiLabels.codec(this, it) },
             codecs.indexOf(cfg.codec).coerceAtLeast(0),
         ) { index -> update { it.copy(codec = codecs[index]) } }
+        list.addView(TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(10), 0, 0)
+            storageEstimate = this
+        })
         val cacheLimits = AppPrefs.cacheFileOptions
         spinner(
             list,
@@ -537,7 +547,17 @@ class SettingsActivity : Activity() {
         setContentView(root)
         UiTheme.applySystemBars(this, root)
         loading = false
-        updateRecordingSummary()
+        updateRecordingSummary(refreshStorage = true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (initialResumeDone && !loading) {
+            // Re-read the destination when returning to this screen so a
+            // volume change before starting a recording is not shown stale.
+            updateRecordingSummary(refreshStorage = true)
+        }
+        initialResumeDone = true
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -561,12 +581,13 @@ class SettingsActivity : Activity() {
 
     private fun update(transform: (AnalysisConfig) -> AnalysisConfig) {
         if (loading) return
+        val previous = cfg
         cfg = transform(cfg)
         AppPrefs.save(this, cfg)
-        updateRecordingSummary()
+        updateRecordingSummary(refreshStorage = storageKey(previous) != storageKey(cfg))
     }
 
-    private fun updateRecordingSummary() {
+    private fun updateRecordingSummary(refreshStorage: Boolean = false) {
         val previewConfig = if (cfg.tunerMode) cfg.copy(tunerMode = false) else cfg
         val plan = CaptureOutputPlan.of(previewConfig, recording = true)
         recordingSummary?.text =
@@ -582,7 +603,48 @@ class SettingsActivity : Activity() {
             }
         }
         triggeredRecordingSwitch?.isEnabled = cfg.saveCapture && !cfg.tunerMode
+        updateStorageEstimate(previewConfig, plan, refreshStorage)
     }
+
+    private fun updateStorageEstimate(
+        config: AnalysisConfig,
+        plan: CaptureOutputPlan,
+        refreshStorage: Boolean,
+    ) {
+        val view = storageEstimate ?: return
+        val key = storageKey(config)
+        if (refreshStorage || key != storageSnapshotKey) {
+            storageSnapshotKey = key
+            storageSnapshot = DestinationStorage.snapshot(this)
+        }
+        view.text = StorageEstimateUi.text(this, config, plan, storageSnapshot)
+    }
+
+    private fun storageKey(config: AnalysisConfig): StorageConfigKey = StorageConfigKey(
+        sampleRate = config.sampleRate,
+        saveCapture = config.saveCapture,
+        saveStats = config.saveStats,
+        triggered = config.triggeredRecording,
+        triggerPreRollSeconds = config.triggerPreRollSeconds,
+        triggerPostRollSeconds = config.triggerPostRollSeconds,
+        codec = config.codec,
+        segmentDurationSeconds = config.segmentDurationSeconds,
+        segmentMaxMegabytes = config.segmentMaxMegabytes,
+        segmentRetentionCount = config.segmentRetentionCount,
+    )
+
+    private data class StorageConfigKey(
+        val sampleRate: Int,
+        val saveCapture: Boolean,
+        val saveStats: Boolean,
+        val triggered: Boolean,
+        val triggerPreRollSeconds: Int,
+        val triggerPostRollSeconds: Int,
+        val codec: SplgFormat.Codec,
+        val segmentDurationSeconds: Int,
+        val segmentMaxMegabytes: Int,
+        val segmentRetentionCount: Int,
+    )
 
     private fun updateMicCorrectionStatus() {
         val view = micCorrectionStatus ?: return

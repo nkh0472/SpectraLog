@@ -327,6 +327,19 @@
     <string name="pref_segment_size">Taille du segment (Mo)</string>
     <string name="pref_segment_retention">Segments à conserver</string>
     <string name="help_segment_recording">Coupe les enregistrements SPLG lorsque la limite de durée ou de taille est atteinte (0 désactive une limite). Les segments terminés les plus anciens sont supprimés automatiquement ; le segment actif n’est jamais supprimé. Mettez 0 pour conserver tous les segments. L’enregistrement déclenché ignore la segmentation.</string>
+    <string name="storage_reference">Référence PCM16 mono (non compressée, Mo décimaux : 1 Mo = 1 000 000 octets) : %1$s Mo par 10 min · %2$s Mo par heure.</string>
+    <string name="storage_reference_deflate">L’encodage de capture est Deflate : il stocke le PCM16 sans perte et est souvent plus petit que cette référence non compressée ; la taille réelle n’est pas prédite.</string>
+    <string name="storage_triggered_unknown">Enregistrement déclenché : le rapport cyclique du déclencheur est inconnu, la taille et la durée totales de la session ne peuvent donc pas être estimées. La référence s’applique au temps d’audio enregistré, et le mode déclenché ignore la segmentation et la rétention.</string>
+    <string name="storage_reference_csv_only">CSV uniquement : aucun audio SPLG n’est écrit, donc aucune référence de taille audio PCM16 ne s’applique (la taille du CSV n’est pas estimée).</string>
+    <string name="storage_reference_none">Aucune sortie d’enregistrement n’est sélectionnée, aucune référence de taille ne s’applique.</string>
+    <string name="storage_retention_keep">La rétention conserve au maximum %1$d segments, segment actif compris ; les plus anciens segments terminés sont supprimés en premier.</string>
+    <string name="storage_retention_all">La rétention vaut 0 : tous les segments sont conservés et la suppression basée sur le nombre est désactivée.</string>
+    <string name="storage_retention_inactive">Aucune limite de durée ou de taille de segment n’est définie, la rétention ne supprime donc aucun segment.</string>
+    <string name="storage_size_limit">Limite de taille du segment : %1$d MiB (1 MiB = 1 048 576 octets, différent du Mo décimal ci-dessus). La rotation est vérifiée entre les pas d’analyse audio ; un segment peut donc dépasser la limite d’au plus un bloc PCM16 de 4 096 trames plus la marque de fin (%2$d octets).</string>
+    <string name="storage_free_space">Espace libre sur la destination : %1$s Mo (Mo décimaux).</string>
+    <string name="storage_free_space_fallback">Le stockage externe est indisponible ; les captures basculent vers le stockage interne de l’application. Espace libre sur la destination : %1$s Mo (Mo décimaux).</string>
+    <string name="storage_free_space_unavailable">Espace libre sur la destination : indisponible — impossible de lire le volume de destination ; aucune estimation d’espace libre n’est affichée.</string>
+    <string name="storage_free_space_note">L’espace libre est informatif uniquement et ne déclenche jamais de suppression automatique ; la suppression par rétention dépend uniquement du nombre de segments à conserver configuré.</string>
     <string name="error_trigger_requires_capture">L’enregistrement déclenché nécessite Enregistrer la capture</string>
     <string name="pref_max_hold_decay">Décroissance de la trace max hold</string>
     <string name="pref_max_hold_decay_rate">Vitesse de décroissance (dB/s)</string>

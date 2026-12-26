@@ -327,6 +327,19 @@
     <string name="pref_segment_size">Segmentgröße (MB)</string>
     <string name="pref_segment_retention">Segmente behalten</string>
     <string name="help_segment_recording">Teilt SPLG-Aufnahmen, sobald die Dauer- oder Größenbeschränkung erreicht ist (0 deaktiviert eine Beschränkung). Die ältesten abgeschlossenen Segmente werden automatisch gelöscht, das aktive Segment nie. 0 Segmente behalten behält alle. Die ausgelöste Aufnahme ignoriert die Segmentierung.</string>
+    <string name="storage_reference">Mono-PCM16-Referenz (unkomprimiert, dezimale MB: 1 MB = 1.000.000 Bytes): %1$s MB pro 10 min · %2$s MB pro Stunde.</string>
+    <string name="storage_reference_deflate">Die Aufnahmecodierung ist Deflate: Sie speichert PCM16 verlustfrei und ist oft kleiner als diese unkomprimierte Referenz; die tatsächliche Größe wird nicht vorhergesagt.</string>
+    <string name="storage_triggered_unknown">Trigger-Aufnahme: Die Trigger-Tastrate ist unbekannt, daher lassen sich Gesamtgröße und Dauer der Sitzung nicht schätzen. Die Referenz gilt pro aufgezeichneter Audiozeit; der Trigger-Modus ignoriert Segmentierung und Aufbewahrung.</string>
+    <string name="storage_reference_csv_only">Nur CSV: Es wird kein SPLG-Audio geschrieben, daher gilt keine PCM16-Audiogrößenreferenz (die CSV-Größe wird nicht geschätzt).</string>
+    <string name="storage_reference_none">Es sind keine Aufnahmeausgaben aktiviert, daher gilt keine Größenreferenz.</string>
+    <string name="storage_retention_keep">Die Aufbewahrung behält höchstens %1$d Segmente einschließlich des aktiven Segments; die ältesten abgeschlossenen Segmente werden zuerst gelöscht.</string>
+    <string name="storage_retention_all">Aufbewahrung ist 0: Alle Segmente werden behalten und die anzahlbasierte Löschung ist deaktiviert.</string>
+    <string name="storage_retention_inactive">Es ist keine Segmentdauer und keine Segmentgrößenbeschränkung festgelegt, daher löscht die Aufbewahrung keine Segmente.</string>
+    <string name="storage_size_limit">Segmentgrößenbeschränkung: %1$d MiB (1 MiB = 1.048.576 Bytes; abweichend von den dezimalen MB oben). Die Rotation wird zwischen Audio-Hops geprüft; ein Segment kann die Beschränkung daher um höchstens einen PCM16-Block mit 4.096 Frames plus Abschlussmarke überschreiten (%2$d Bytes).</string>
+    <string name="storage_free_space">Freier Speicher am Ziel: %1$s MB (dezimale MB).</string>
+    <string name="storage_free_space_fallback">Externer Speicher ist nicht verfügbar; Aufnahmen fallen auf den internen App-Speicher zurück. Freier Speicher am Ziel: %1$s MB (dezimale MB).</string>
+    <string name="storage_free_space_unavailable">Freier Speicher am Ziel: nicht verfügbar — das Zielvolume konnte nicht gelesen werden; es wird keine Schätzung des freien Speichers angezeigt.</string>
+    <string name="storage_free_space_note">Freier Speicher ist nur informativ und löst nie eine automatische Löschung aus; die Aufbewahrungslöschung hängt allein von der eingestellten Anzahl zu behaltender Segmente ab.</string>
     <string name="error_trigger_requires_capture">Trigger-Aufnahme erfordert „Aufnahme speichern“</string>
     <string name="pref_max_hold_decay">Max-Hold-Kurve abklingen lassen</string>
     <string name="pref_max_hold_decay_rate">Abklingrate (dB/s)</string>

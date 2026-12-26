@@ -327,6 +327,19 @@
     <string name="pref_segment_size">Segment size (MB)</string>
     <string name="pref_segment_retention">Segments to keep</string>
     <string name="help_segment_recording">Split SPLG recordings when the duration or size limit is reached (0 disables a limit). The oldest completed segments are deleted automatically; the active segment is never deleted. Set segments to keep to 0 to keep all. Triggered recording ignores segmentation.</string>
+    <string name="storage_reference">Mono PCM16 reference (uncompressed, decimal MB: 1 MB = 1,000,000 bytes): %1$s MB per 10 min · %2$s MB per hour.</string>
+    <string name="storage_reference_deflate">Capture encoding is Deflate: it stores PCM16 losslessly and is often smaller than this uncompressed reference; the actual size is not predicted.</string>
+    <string name="storage_triggered_unknown">Triggered recording: the trigger duty cycle is unknown, so total session size and duration cannot be estimated. The reference is per recorded audio time, and triggered mode ignores segmentation and retention.</string>
+    <string name="storage_reference_csv_only">CSV only: no SPLG audio is written, so there is no PCM16 audio-size reference (CSV size is not estimated).</string>
+    <string name="storage_reference_none">No recording outputs are selected, so no size reference applies.</string>
+    <string name="storage_retention_keep">Retention keeps at most %1$d segments including the active segment; the oldest completed segments are deleted first.</string>
+    <string name="storage_retention_all">Retention is 0: all segments are kept and count-based deletion is disabled.</string>
+    <string name="storage_retention_inactive">No segment duration or size limit is set, so retention does not delete any segments.</string>
+    <string name="storage_size_limit">Segment size limit: %1$d MiB (1 MiB = 1,048,576 bytes; different from the decimal MB above). Rotation is checked between audio hops, so a segment can exceed the limit by up to one 4,096-frame PCM16 block plus footer (%2$d bytes).</string>
+    <string name="storage_free_space">Free space at destination: %1$s MB (decimal MB).</string>
+    <string name="storage_free_space_fallback">External storage is unavailable; captures fall back to internal app storage. Free space at destination: %1$s MB (decimal MB).</string>
+    <string name="storage_free_space_unavailable">Destination free space: unavailable — the destination volume could not be read; no free-space estimate is shown.</string>
+    <string name="storage_free_space_note">Free space is informational only and never triggers automatic deletion; retention deletion depends only on the configured keep count.</string>
     <string name="error_trigger_requires_capture">Triggered recording requires Save capture</string>
     <string name="pref_max_hold_decay">Decay max hold trace</string>
     <string name="pref_max_hold_decay_rate">Max hold decay rate (dB/s)</string>

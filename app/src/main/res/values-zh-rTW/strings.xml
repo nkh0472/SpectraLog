@@ -327,6 +327,19 @@
     <string name="pref_segment_size">分段大小（MB）</string>
     <string name="pref_segment_retention">保留分段數</string>
     <string name="help_segment_recording">達到時長或大小限制時拆分 SPLG 錄音（0 表示不限制）。自動刪除最舊的已完成分段，絕不刪除目前分段。保留分段數為 0 時保留全部。觸發式錄音不使用分段。</string>
+    <string name="storage_reference">單聲道 PCM16 基準（未壓縮，十進位 MB：1 MB = 1,000,000 位元組）：每 10 分鐘 %1$s MB · 每小時 %2$s MB。</string>
+    <string name="storage_reference_deflate">擷取編碼為 Deflate：無損儲存 PCM16，通常比此未壓縮基準小；不會預測實際大小。</string>
+    <string name="storage_triggered_unknown">觸發錄音：觸發佔空比未知，因此無法估算整個工作階段的大小與時長。基準以已錄製音訊時長計算；觸發模式忽略分段與保留。</string>
+    <string name="storage_reference_csv_only">僅 CSV：不寫入 SPLG 音訊，因此不適用 PCM16 音訊大小基準（不估算 CSV 大小）。</string>
+    <string name="storage_reference_none">未選擇錄音輸出，因此不適用大小基準。</string>
+    <string name="storage_retention_keep">保留最多 %1$d 個分段（含目前作用中的分段）；最舊的已完成分段會先刪除。</string>
+    <string name="storage_retention_all">保留數為 0：保留所有分段，停用依數量刪除。</string>
+    <string name="storage_retention_inactive">未設定分段時長或大小上限，因此保留不會刪除任何分段。</string>
+    <string name="storage_size_limit">分段大小上限：%1$d MiB（1 MiB = 1,048,576 位元組，與上方的十進位 MB 不同）。分段輪替在音訊跳之間檢查，因此分段最多可超出上限一個 4,096 影格的 PCM16 區塊加尾標（%2$d 位元組）。</string>
+    <string name="storage_free_space">目標磁碟區可用空間：%1$s MB（十進位 MB）。</string>
+    <string name="storage_free_space_fallback">外部儲存空間不可用；擷取會改用應用程式內部儲存空間。目標磁碟區可用空間：%1$s MB（十進位 MB）。</string>
+    <string name="storage_free_space_unavailable">目標磁碟區可用空間：不可用——無法讀取目標磁碟區；不顯示可用空間估算。</string>
+    <string name="storage_free_space_note">可用空間僅供參考，絕不會觸發自動刪除；依保留數刪除僅取決於設定的保留分段數。</string>
     <string name="error_trigger_requires_capture">觸發式錄音需要開啟「儲存擷取」</string>
     <string name="pref_max_hold_decay">最大保持曲線衰減</string>
     <string name="pref_max_hold_decay_rate">最大保持衰減速率 (dB/s)</string>

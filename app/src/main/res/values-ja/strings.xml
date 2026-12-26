@@ -327,6 +327,19 @@
     <string name="pref_segment_size">セグメントサイズ（MB）</string>
     <string name="pref_segment_retention">保持するセグメント数</string>
     <string name="help_segment_recording">長さまたはサイズの上限に達すると SPLG 録音を分割します（0 で上限なし）。最も古い完了済みセグメントは自動的に削除され、現在のセグメントは削除されません。保持数を 0 にするとすべて保持します。トリガー録音では分割されません。</string>
+    <string name="storage_reference">モノラル PCM16 基準（非圧縮、10 進 MB：1 MB = 1,000,000 バイト）：10 分あたり %1$s MB · 1 時間あたり %2$s MB。</string>
+    <string name="storage_reference_deflate">キャプチャのエンコードは Deflate です：PCM16 を可逆保存し、通常はこの非圧縮基準より小さくなります。実際のサイズは予測しません。</string>
+    <string name="storage_triggered_unknown">トリガー録音：トリガーのデューティサイクルが不明なため、セッション全体のサイズと時間は見積もれません。基準は録音された音声時間あたりで、トリガーモードは分割と保持を無視します。</string>
+    <string name="storage_reference_csv_only">CSV のみ：SPLG 音声は書き込まれないため、PCM16 音声サイズの基準は適用されません（CSV のサイズは見積もりません）。</string>
+    <string name="storage_reference_none">録音出力が選択されていないため、サイズ基準は適用されません。</string>
+    <string name="storage_retention_keep">保持はアクティブなセグメントを含め最大 %1$d セグメントです。最も古い完了済みセグメントから削除されます。</string>
+    <string name="storage_retention_all">保持数が 0 のため、すべてのセグメントを保持し、件数に基づく削除は無効です。</string>
+    <string name="storage_retention_inactive">セグメント長またはサイズの上限が設定されていないため、保持による削除は行われません。</string>
+    <string name="storage_size_limit">セグメントサイズ上限：%1$d MiB（1 MiB = 1,048,576 バイト。上記の 10 進 MB とは異なります）。ローテーションは音声ホップ間で確認されるため、セグメントは上限を 4,096 フレームの PCM16 ブロック 1 個とフッター分まで超えることがあります（%2$d バイト）。</string>
+    <string name="storage_free_space">保存先の空き容量：%1$s MB（10 進 MB）。</string>
+    <string name="storage_free_space_fallback">外部ストレージが利用できないため、キャプチャはアプリの内部ストレージにフォールバックします。保存先の空き容量：%1$s MB（10 進 MB）。</string>
+    <string name="storage_free_space_unavailable">保存先の空き容量：取得できません — 保存先ボリュームを読み取れなかったため、空き容量の見積もりは表示しません。</string>
+    <string name="storage_free_space_note">空き容量は参考情報のみで、自動削除を引き起こすことはありません。保持による削除は設定された保持セグメント数のみに依存します。</string>
     <string name="error_trigger_requires_capture">トリガー録音には「キャプチャを保存」が必要です</string>
     <string name="pref_max_hold_decay">マックスホールドの減衰</string>
     <string name="pref_max_hold_decay_rate">減衰率 (dB/s)</string>
