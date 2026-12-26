@@ -77,6 +77,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 - Recording settings show a storage reference: mono PCM16 payload in decimal MB per ten minutes and per hour, destination free space for the actual capture volume (or internal fallback), and notes for Deflate, triggered/CSV-only/no-output, retention and MiB size-limit overshoot; the estimate is informational and never triggers deletion.
 - **Black screen** button hides the display while recording continues.
 - **Files** screen: import audio with the system file picker, play a file through the analyzer, preview CSV statistics, export captures (SPLG and WAV), export extended statistics CSV, create a session ZIP (SPLG, sidecar CSVs and optional screenshots, with an on-device Markdown report), and export or delete CSV statistics.
+- File imports and exports are staged and verified before they count as complete: cancellation and storage/access/provider/format failures are reported separately with retry guidance, original captures are not overwritten, and only temporary files created by the current attempt are cleaned up.
 - Replay **SPLG**, **WAV / RF64**, and **MP3 / M4A / AAC / FLAC** decoded by the platform media decoders. Decoded replays are cached and reused.
 
 #### Settings and performance

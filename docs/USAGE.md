@@ -239,7 +239,7 @@ them only to see something else, and compare against None before drawing conclus
    the file after confirmation. CSV rows have **Export** and **Delete**; WAV rows have **Play**,
    **Export** and **Delete**. CSV rows also have **Preview**, which opens a read-only scrollable
    dialog with the first 200 lines or about 120,000 characters (a note says when the preview is
-   truncated). Exports open the system save dialog and leave the original in place.
+   truncated). Exports open the system save dialog and leave the original in place. Imports and exports are staged and verified before they count as complete: cancellation or storage, access, damaged-source and provider failures are reported separately with retry guidance, and only files created by the current attempt are cleaned up.
 5. **Export WAV** writes mono PCM16 from the unfiltered capture, switching to RF64 when the data
    or RIFF size exceeds the unsigned 32-bit limit. WAV has no SPLG metadata; it is not a rendering of the display.
 6. The per-second CSV has the fixed header
