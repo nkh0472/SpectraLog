@@ -623,14 +623,21 @@ class FilesActivity : Activity() {
         val uri = data.data!!
         if (request == null) {
             // The picker returned a new document but the request was not
-            // restored (for example after process death). Never guess.
-            Toast.makeText(applicationContext, R.string.files_export_failed_source, Toast.LENGTH_LONG).show()
+            // restored (for example after process death). Never guess. A
+            // repeated delivery for a destination already handled by this
+            // process is ignored silently; a first delivery cleans up the
+            // empty document the picker created before reporting the loss.
+            if (rememberExportDestination(uri)) {
+                Exports.discardUnwrittenDestination(applicationContext, uri)
+                Toast.makeText(applicationContext, R.string.files_export_failed_source, Toast.LENGTH_LONG).show()
+            }
             return
         }
         if (!claimExport(request.requestId)) {
             releaseScreenshotPermissions(request.screenshots)
             return
         }
+        rememberExportDestination(uri)
         val file = File(request.sourcePath)
         if (!revalidate(file, request.identity)) {
             releaseScreenshotPermissions(request.screenshots)
@@ -714,6 +721,21 @@ class FilesActivity : Activity() {
 
         /** Request ids that already started an export in this process. */
         private val startedExports = Collections.synchronizedSet(LinkedHashSet<String>())
+
+        /** Destinations whose export result was already handled in this process. */
+        private val handledDestinations = Collections.synchronizedSet(LinkedHashSet<String>())
+
+        /** Returns true the first time [uri] is seen, false for a repeated delivery. */
+        private fun rememberExportDestination(uri: Uri): Boolean = synchronized(handledDestinations) {
+            val fresh = handledDestinations.add(uri.toString())
+            while (handledDestinations.size > RESULT_MEMORY_LIMIT) {
+                val oldest = handledDestinations.iterator()
+                if (!oldest.hasNext()) break
+                oldest.next()
+                oldest.remove()
+            }
+            fresh
+        }
 
         private fun claimExport(requestId: String): Boolean = synchronized(startedExports) {
             val claimed = startedExports.add(requestId)

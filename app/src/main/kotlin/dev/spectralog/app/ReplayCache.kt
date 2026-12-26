@@ -92,9 +92,19 @@ object ReplayCache {
         limit: Int,
         build: (File) -> Unit,
     ): File {
-        findIn(dir, source)?.let {
-            trimIn(dir, limit)
-            return it
+        findIn(dir, source)?.let { cached ->
+            // findIn is only a cheap footer lookup. A crash or damaged media
+            // can leave an END1 footer on a file with a corrupt body, so a
+            // candidate cache entry must be fully verified before reuse.
+            val usable = runCatching {
+                SplgFiles.requireComplete(cached).frameCount > 0L
+            }.getOrDefault(false)
+            if (usable) {
+                trimIn(dir, limit)
+                return cached
+            }
+            // Never serve a damaged entry; drop it and rebuild from source.
+            cached.delete()
         }
         dir.mkdirs()
         val tmp = File(dir, "$TMP_PREFIX${UUID.randomUUID()}$SUFFIX")

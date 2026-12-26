@@ -188,6 +188,15 @@ class FileOperationsTest {
         }
     }
 
+    @Test
+    fun onlyKnownEmptyDestinationsAreDiscardedByCleanup() {
+        assertTrue(Exports.shouldDiscardUnwrittenDestination(0L))
+        assertFalse(Exports.shouldDiscardUnwrittenDestination(1L))
+        assertFalse(Exports.shouldDiscardUnwrittenDestination(4_096L))
+        assertFalse(Exports.shouldDiscardUnwrittenDestination(-1L))
+        assertFalse(Exports.shouldDiscardUnwrittenDestination(null))
+    }
+
     private fun failureKind(block: () -> Unit): FileFailureKind {
         try {
             block()

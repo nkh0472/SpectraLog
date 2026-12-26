@@ -1,5 +1,6 @@
 package dev.spectralog.app
 
+import dev.spectralog.core.format.SplgFormat
 import dev.spectralog.core.format.SplgWriter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -92,6 +93,42 @@ class ReplayCacheTest {
     }
 
     @Test
+    fun obtainInRebuildsAnEntryWithAValidFooterButCorruptBody() {
+        val dir = tempDir()
+        try {
+            val source = sourceKey("corrupt-body")
+            val entry = ReplayCache.entryFile(dir, source)
+            writeValidSplg(entry)
+            // Keep the END1 footer intact but flip a byte in the first block's
+            // payload. findIn (footer-only) still accepts it; obtainIn must
+            // verify the whole file and rebuild the entry from the source.
+            val bytes = entry.readBytes()
+            val payloadOffset = SplgFormat.HEADER_SIZE + SplgFormat.BLOCK_HEADER_SIZE
+            bytes[payloadOffset] = (bytes[payloadOffset].toInt() xor 0xFF).toByte()
+            entry.writeBytes(bytes)
+            assertTrue(SplgFiles.hasCompleteFooter(entry))
+            assertNotNull(ReplayCache.findIn(dir, source))
+            assertEquals(
+                FileFailureKind.DAMAGED_SOURCE,
+                failureKind { SplgFiles.requireComplete(entry) },
+            )
+
+            var builds = 0
+            val rebuilt = ReplayCache.obtainIn(dir, source, 2) { target ->
+                builds++
+                writeValidSplg(target, frames = 6)
+            }
+
+            assertEquals(1, builds)
+            assertEquals(entry.absolutePath, rebuilt.absolutePath)
+            assertEquals(6L, SplgFiles.requireComplete(rebuilt).frameCount)
+            assertTrue(dir.list()!!.none { it.startsWith(ReplayCache.TMP_PREFIX) })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun trimInRemovesOldEntriesButProtectsKeepAndOnlySweepsStaleTempsOnRequest() {
         val dir = tempDir()
         try {
@@ -143,4 +180,13 @@ class ReplayCacheTest {
     }
 
     private fun tempDir(): File = Files.createTempDirectory("spectralog-replay").toFile()
+
+    private fun failureKind(block: () -> Unit): FileFailureKind {
+        try {
+            block()
+        } catch (t: Throwable) {
+            return FileFailures.classify(t)
+        }
+        throw AssertionError("expected a failure")
+    }
 }

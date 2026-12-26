@@ -345,10 +345,13 @@ internal object Exports {
      */
     fun discardUnwrittenDestination(context: Context, destination: Uri) {
         val resolver = context.contentResolver
-        if (destinationSize(resolver, destination) == 0L) {
+        if (shouldDiscardUnwrittenDestination(destinationSize(resolver, destination))) {
             deleteDestination(resolver, destination)
         }
     }
+
+    /** Only a destination known to be empty may be removed by cleanup. */
+    internal fun shouldDiscardUnwrittenDestination(reportedSize: Long?): Boolean = reportedSize == 0L
 
     private fun queryName(resolver: ContentResolver, uri: Uri): String? {
         var name: String? = null
