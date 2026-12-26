@@ -53,6 +53,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 - Waterfall with an adjustable history from **5 seconds to 1 hour**, 7 color palettes, and light/dark themes.
 - Tap a frequency to inspect its level; two-finger gestures lock to the frequency or dB axis while zooming and panning, and double-tap resets the view. Optional automatic dB range (45–120 dB span) keeps quiet signals visible while preserving manual control. Use the floating **⤢** button to box-select a frequency range and zoom it into view; the footer lists up to three strongest visible peaks, and an optional beta snap moves inspection to a nearby recent peak.
 - Max hold can optionally decay at a configurable rate. Tap or drag the waterfall to move the inspected frequency; optional dashed peak/harmonic guides appear there (hidden while interacting), and spectrum peak/harmonic markers pause during waterfall interaction.
+- **Copy reading** copies the current inspection reading or lets you choose among up to four readings from one frame (cursor or nearest interpolated peak, absolute or baseline difference); it is disabled when no current session frame is valid and includes the frequency, level, unit and analysis mode only.
 - Long-press the spectrum to save a **baseline** and show current − baseline. Optional **waterfall background subtraction** (a per-column recent median) improves event contrast without changing captured audio or statistics.
 
 #### Levels, loudness and filters
