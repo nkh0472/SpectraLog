@@ -42,7 +42,7 @@ The settings test runs eight fixed synthetic workloads at the selected sample ra
 | High live load only during recording | Compare a short saved trial with monitoring under identical conditions. Live timing includes synchronous writes. Check storage and rotation before reducing resolution. |
 | High FFT cost even without recording | Try 25 → 30 ms if this increases the effective hop. At 48 kHz and 4096 samples, bin spacing stays 11.72 Hz while nominal update rate drops from 40 to 33.3/s. A shorter FFT changes resolution. |
 
-The footer normally refreshes at most about five times per second during continuous analysis. Readout cadence alone cannot establish animation or capture performance. The [proposed performance check](TODO.md#current-settings-performance-check) is planned work.
+The footer normally refreshes at most about five times per second during continuous analysis. Readout cadence alone cannot establish animation or capture performance. **Check live display** on the analyzer screen measures the running session without starting capture; after changing one option, a later check compares the two results and can restore the previous value after confirmation. See the [current performance check](TODO.md#current-settings-performance-check).
 
 ## 1. Scope, safety and accuracy
 

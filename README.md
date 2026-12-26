@@ -84,7 +84,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 
 - Settings for analysis mode, FFT size and window, spectrum averaging, display range, waterfall background subtraction, A/C/Z weighting, tuner readout, tuner mode, approximate SPL offset, loudness meter, oscilloscope, triggered and segmented recording, microphone correction CSV, waterfall height and time span, palettes, keep-screen-on, record-only, capture encoding and replay cache size. Every option has a "?" help popup.
 - Previews in Settings for the window shape (with coherent gain and ENBW) and each color palette.
-- A real-time overload warning appears if analysis cannot keep up, with an evidence-based recommendation; a built-in benchmark measures analysis cost for representative configurations, and **Check live display** on the analyzer screen measures the running session's hop, delivery and draw timing without starting capture.
+- A real-time overload warning appears if analysis cannot keep up, with an evidence-based recommendation; a built-in benchmark measures analysis cost for representative configurations, and **Check live display** on the analyzer screen measures the running session's hop, delivery and draw timing without starting capture; a second check after changing one option compares the two results and can restore the previous value after confirmation.
 - Native PFFFT FFT with a JVM fallback. Interface in English plus 9 translations: Simplified and Traditional Chinese, Japanese, Korean, Spanish, French, German, Russian and Brazilian Portuguese. On Android 13 and newer, the system per-app language picker lists all supported locales.
 
 </details>

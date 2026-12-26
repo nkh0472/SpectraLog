@@ -22,7 +22,7 @@ Items below are pending implementation or verification unless marked complete wi
 
 ## Current settings performance check
 
-**With B1, B2, B3, C2 and U2 complete, record B0 and use B4 paired trials before choosing optimizations.** Keep the eight synthetic comparisons under Advanced. The main action should help a user decide whether to keep current settings, change one option or investigate capture. B0 is the engineering protocol. The in-app check needs no external tools.
+**With B1, B2, B3, B4, C2 and U2 complete, record B0 and then choose optimizations based on the paired-trial evidence.** Keep the eight synthetic comparisons under Advanced. The main action should help a user decide whether to keep current settings, change one option or investigate capture. B0 is the engineering protocol. The in-app check needs no external tools.
 
 ### Example result · illustrative numbers only
 
@@ -55,7 +55,7 @@ Show one recommended action with its trade-off, **Review setting**, **Repeat** a
 | Delivery sufficient, few distinct draws or long gaps | Repeat with one active visual layer disabled. Investigate rendering if unchanged. Avoid claiming a GPU fault. |
 | Rates stable within the observed window | Keep settings. For time-sensitive work, optionally test a shorter interval. No long-run or thermal guarantee. |
 
-- [ ] **B4 · Verify advice with paired trials.** After B2–B3 retain only the previous result in memory. Compare the same input, duration, route, display mode and recording state with one changed option. Show the before/after update rate, longest gap, overruns and changed resolution or cadence. If more than one setting changed or the run was interrupted, show independent results. Provide a way to restore the one previous value with confirmation.
+- [x] **B4 · Verify advice with paired trials.** After B2–B3 retain only the previous result in memory. Compare the same input, duration, route, display mode and recording state with one changed option. Show the before/after update rate, longest gap, overruns and changed resolution or cadence. If more than one setting changed or the run was interrupted, show independent results. Provide a way to restore the one previous value with confirmation. Implemented in `32e6c54` (`PairedTrialTracker`, `PairedTrialTest` 20 tests; device dialog/restore/restart and translated-string validation pending).
   - **Regression cases** at 48 kHz with a sufficiently large FFT. A 25 ms hop and 40 draws/s is healthy on 60 Hz. A 10 ms hop, 100 produced/s and 60 evenly spaced draws/s is healthy on 60 Hz. On 120 Hz the same input can target 100/s absent another cap. A 6% synthetic result with 40 produced/s and 15 drawn/s must still prompt a display check. Test zero draws while visible, repeated redraws, one long stall, warm-up, slow writes, cancellation and 100 ms capped by 4096 samples. Test both the recommendation and the absence of false audio-loss claims.
 
 ## Priority 1 · Interaction and accessibility
