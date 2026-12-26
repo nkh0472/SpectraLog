@@ -78,6 +78,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 - **Black screen** button hides the display while recording continues.
 - **Files** screen: import audio with the system file picker, play a file through the analyzer, preview CSV statistics, export captures (SPLG and WAV), export extended statistics CSV, create a session ZIP (SPLG, sidecar CSVs and optional screenshots, with an on-device Markdown report), and export or delete CSV statistics.
 - File imports and exports are staged and verified before they count as complete: cancellation and storage/access/provider/format failures are reported separately with retry guidance, original captures are not overwritten, and only temporary files created by the current attempt are cleaned up.
+- SPLG captures carry optional analysis metadata (actual mode, effective hop, applicable FFT/filter/averaging settings and the microphone-correction digest); **Compare analysis** in Files shows recorded versus current settings read-only and marks unknown or not-applicable fields.
 - Replay **SPLG**, **WAV / RF64**, and **MP3 / M4A / AAC / FLAC** decoded by the platform media decoders. Decoded replays are cached and reused.
 
 #### Settings and performance

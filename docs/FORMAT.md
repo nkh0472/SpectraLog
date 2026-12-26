@@ -50,10 +50,10 @@ SPLG is SpectraLog's capture container, designed to be **append-only** and **cra
 
 ### Optional header metadata (`META`)
 
-The metadata section is optional. The writer emits it only when the caller supplies a
-`SplgMetadata`; without metadata the bytes are exactly the legacy v1 layout (header followed
-directly by the first `BLK1`). Old files without metadata remain fully readable, verifiable
-and repairable, and the old-file regression is part of the test suite.
+The metadata section is optional in the format: a writer can omit it and the bytes without
+metadata are exactly the legacy v1 layout (header followed directly by the first `BLK1`).
+SpectraLog's capture writers now always supply it; old files without metadata remain fully
+readable, verifiable and repairable, and the old-file regression is part of the test suite.
 
 When present, the section appears exactly once, immediately after the 32-byte header and
 before the first `BLK1`. It is a 16-byte chunk header followed by a TLV payload:
@@ -114,6 +114,13 @@ The `analysis` payload is itself a sequence of TLV entries using the same 8-byte
 | 6 | `filter_preset` | UTF-8 string, at most 128 encoded bytes | Filter preset name |
 | 7 | `averaging` | UTF-8 string, at most 128 encoded bytes | Spectrum averaging setting |
 | other | — | — | Skipped by v1 readers |
+
+`mode` is the recorded analysis mode: `FFT`, `THIRD_OCTAVE`, `CQT`, `FFT_RECORD_ONLY_SPARSE` or
+`RECORD_ONLY`. Capture writers record `fft_size`, `window` and `dc_removal` only for FFT modes,
+`filter_preset` and `averaging` only when applicable, `hop` as the actual effective hop, and
+omit absent or inapplicable fields. `FFT_RECORD_ONLY_SPARSE` identifies the FFT used for
+record-only CSV; plain `RECORD_ONLY` stores only the mode and hop. Legacy files without metadata
+remain readable.
 
 The `bookmarks` payload:
 

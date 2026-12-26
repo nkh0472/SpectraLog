@@ -22,7 +22,7 @@ Items below are pending implementation or verification unless marked complete wi
 
 ## Current settings performance check
 
-**With B1, B2, B3, B4, C2 and U2 complete, record B0 and then choose optimizations based on the paired-trial evidence.** Keep the eight synthetic comparisons under Advanced. The main action should help a user decide whether to keep current settings, change one option or investigate capture. B0 is the engineering protocol. The in-app check needs no external tools.
+**With B1, B2, B3, B4, C2, M3 and U2 complete, record B0 and then choose optimizations based on the paired-trial evidence.** Keep the eight synthetic comparisons under Advanced. The main action should help a user decide whether to keep current settings, change one option or investigate capture. B0 is the engineering protocol. The in-app check needs no external tools.
 
 ### Example result · illustrative numbers only
 
@@ -87,7 +87,7 @@ Plan by user outcome. Each phase can span several releases or end with maintenan
 | Phase | User outcome | Suggested order | Evidence for moving on |
 | --- | --- | --- | --- |
 | 1 · Reliable capture | Identify active outputs and check files after stopping | Relevant B0 cases → short V1 runs. | Sample and rotation tests pass, failures are visible and active files are protected |
-| 2 · Repeatable comparisons | Compare two inputs under equivalent conditions and interpret differences | M3 with U3 and V2 | Baseline differences are reproducible, source and configuration differences are visible and legacy files remain usable |
+| 2 · Repeatable comparisons | Compare two inputs under equivalent conditions and interpret differences | U3 and V2 | Baseline differences are reproducible, source and configuration differences are visible and legacy files remain usable |
 | 3 · Long sessions | Identify usable data and verify exports | R3 → R4 if recovery is needed, with longer V1 runs | Users can complete a trial capture and export, retain damaged originals and identify uncertain intervals |
 | 4 · Selective extensions | Reduce manual transcription or external analysis steps | Trial **one** of A1–A5 with a concrete use case | Record completion rate, time, interpretation errors and resource use. Stop if the benefit is unclear |
 
@@ -106,7 +106,7 @@ Apply P1–P4 when the corresponding issue is observed. Schedule T1 around tuner
   - **Accept when** subtracting a frame from itself yields zero. Palette, zoom and display smoothing preserve compatibility. Grid or processing changes hide the difference with a reason. Restoring compatible conditions permits comparison again. Keep the baseline in memory only.
 - [x] **M2 · Distinguish requested and initialized audio sources.** `runCapture` constructs source text before `openAudioRecord` attempts fallback. Carry the successfully initialized Android source preset through the existing fallback branch to status and subsequent metadata. A preset cannot establish physical microphone identity or absence of processing. Implemented in `5c216f4` (`AudioSourceIdentityTest`, 11 tests; device AudioRecord preset/fallback behavior pending).
   - **Accept when** preferred success, fallback to DEFAULT, both failing and synthetic input are covered. Status and all segments agree. Release acquired resources on failure. Never label fallback as preferred-source success. Leave unavailable details unknown.
-- [ ] **M3 · Preserve analysis context with captures.** After M2 review `SplgAnalysisMetadata`, `createWriter` and `SessionArchive`. Use existing optional v1 fields for actual mode, effective hop, applicable FFT parameters, filtering and averaging. Identify the sparse FFT used for record-only CSV. Omit inapplicable processing information. Keep the curve digest, excluding device identifiers, paths and full curves.
+- [x] **M3 · Preserve analysis context with captures.** After M2 review `SplgAnalysisMetadata`, `createWriter` and `SessionArchive`. Use existing optional v1 fields for actual mode, effective hop, applicable FFT parameters, filtering and averaging. Identify the sparse FFT used for record-only CSV. Omit inapplicable processing information. Keep the curve digest, excluding device identifiers, paths and full curves. Implemented in `0567885` (`CaptureMetadataTest`, 10 tests; `SplgAnalysisComparisonTest`, 8 tests; `SplgMetadataTest` 27 and `SessionArchiveTest` 12 cover encoding/archive; device UI/SAF validation pending).
   - Check legacy reader behaviour before writing metadata more widely. If compatibility fails, limit the first change to displaying existing fields. Offer an on-demand comparison of recorded and current settings without automatically applying them.
   - **Accept when** legacy files without metadata, FFT, band, segmented, triggered and record-only files open. Missing values appear as unknown. Changing current preferences leaves historical reports unchanged. Compare decoded payloads, header growth and legacy reader outcomes.
 
