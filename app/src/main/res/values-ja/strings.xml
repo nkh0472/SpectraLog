@@ -315,6 +315,7 @@
     <string name="footer_spl_offset">概算 dB SPL（未校正、オフセット %1$.1f dB）：RMS %2$.1f · ピーク %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">概算 dB SPL（未校正、オフセット %1$.1f dB）：—</string>
     <string name="action_baseline">ベースライン</string>
+    <string name="settings_baseline_hint">現在のスペクトルを基準として保存し、後で比較やドリフト確認に使えます。基準線ダイアログから消去できます。</string>
     <string name="action_copy_reading">測定値をコピー</string>
     <string name="reading_copy_copied">測定値をコピーしました</string>
     <string name="reading_copy_unavailable">現在の測定値はありません</string>

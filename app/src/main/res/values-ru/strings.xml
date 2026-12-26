@@ -315,6 +315,7 @@
     <string name="footer_spl_offset">Прибл. dB SPL (не откалибровано, смещение %1$.1f дБ): RMS %2$.1f · пик %3$.1f · %4$.0f Гц %5$.1f</string>
     <string name="footer_spl_offset_none">Прибл. dB SPL (не откалибровано, смещение %1$.1f дБ): —</string>
     <string name="action_baseline">Базовая линия</string>
+    <string name="settings_baseline_hint">Сохраняет текущий спектр как эталон для последующего сравнения и проверки дрейфа. Очищается в диалоге базовой линии.</string>
     <string name="action_copy_reading">Копировать отсчёт</string>
     <string name="reading_copy_copied">Отсчёт скопирован</string>
     <string name="reading_copy_unavailable">Нет текущего отсчёта</string>

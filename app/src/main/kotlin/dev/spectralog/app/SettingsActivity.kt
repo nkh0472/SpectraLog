@@ -224,7 +224,7 @@ class SettingsActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(6), 0, 0)
         })
-        aboutButton(getString(R.string.action_save_slot)) { showSaveSlotDialog() }
+        list.addView(aboutButton(getString(R.string.action_save_slot)) { showSaveSlotDialog() })
         list.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             slotList = this
@@ -307,7 +307,12 @@ class SettingsActivity : Activity() {
             filters.map { UiLabels.filter(this, it) },
             filters.indexOf(cfg.filter).coerceAtLeast(0),
         ) { index -> update { it.copy(filter = filters[index]) } }
+        var averageFramesView: TextView? = null
         var averageTauView: TextView? = null
+        fun applyAveragingMode(mode: SpectrumAveraging) {
+            setControlEnabled(averageFramesView, mode == SpectrumAveraging.POWER_AVERAGE)
+            setControlEnabled(averageTauView, mode == SpectrumAveraging.EXPONENTIAL)
+        }
         val averagingModes = SpectrumAveraging.entries
         spinner(
             list,
@@ -316,30 +321,23 @@ class SettingsActivity : Activity() {
             averagingModes.indexOf(cfg.spectrumAveraging).coerceAtLeast(0),
         ) { index ->
             update { it.copy(spectrumAveraging = averagingModes[index]) }
-            averageTauView?.let { view ->
-                val enabled = averagingModes[index] == SpectrumAveraging.EXPONENTIAL
-                view.isEnabled = enabled
-                view.alpha = if (enabled) 1f else 0.4f
-            }
+            applyAveragingMode(averagingModes[index])
         }
         val averageFrames = listOf(2, 4, 8, 16, 32)
-        spinner(
+        averageFramesView = spinner(
             list,
             R.string.pref_average_frames,
             averageFrames.map { it.toString() },
             averageFrames.indexOf(cfg.spectrumAverageFrames).coerceAtLeast(0),
         ) { index -> update { it.copy(spectrumAverageFrames = averageFrames[index]) } }
         val averageTaus = listOf(50, 100, 250, 500, 1000, 2000, 5000, 10000)
-        val averageTauSpinner = spinner(
+        averageTauView = spinner(
             list,
             R.string.pref_average_tau,
             averageTaus.map { "$it ms" },
             averageTaus.indexOf(cfg.spectrumAverageTauMs).coerceAtLeast(0),
         ) { index -> update { it.copy(spectrumAverageTauMs = averageTaus[index]) } }
-        averageTauView = averageTauSpinner
-        val tauEnabled = cfg.spectrumAveraging == SpectrumAveraging.EXPONENTIAL
-        averageTauSpinner.isEnabled = tauEnabled
-        averageTauSpinner.alpha = if (tauEnabled) 1f else 0.4f
+        applyAveragingMode(cfg.spectrumAveraging)
         list.addView(Button(this).apply {
             text = getString(R.string.action_baseline)
             setTextColor(color(R.color.accent))
@@ -365,6 +363,12 @@ class SettingsActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(6) }
         })
+        list.addView(TextView(this).apply {
+            text = getString(R.string.settings_baseline_hint)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(6), 0, 0)
+        })
 
         section(list, R.string.section_display)
         toggle(list, R.string.pref_log_scale, cfg.logScale) { v -> update { it.copy(logScale = v) } }
@@ -372,16 +376,20 @@ class SettingsActivity : Activity() {
             update { it.copy(autoRange = v) }
         }
         toggle(list, R.string.pref_max_hold, cfg.maxHold) { v -> update { it.copy(maxHold = v) } }
+        var decayRateField: EditText? = null
+        fun applyDecayRateEnabled(enabled: Boolean) = setControlEnabled(decayRateField, enabled)
         toggle(list, R.string.pref_max_hold_decay, cfg.maxHoldDecay) { v ->
             update { it.copy(maxHoldDecay = v) }
+            applyDecayRateEnabled(v)
         }
-        numberInput(
+        decayRateField = numberInput(
             list,
             R.string.pref_max_hold_decay_rate,
             cfg.maxHoldDecayDbPerSec,
             0.1f,
             120f,
         ) { v -> update { it.copy(maxHoldDecayDbPerSec = v) } }
+        applyDecayRateEnabled(cfg.maxHoldDecay)
         toggle(list, R.string.pref_smooth_curve, cfg.smoothCurve) { v ->
             update { it.copy(smoothCurve = v) }
         }
@@ -754,6 +762,13 @@ class SettingsActivity : Activity() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun color(res: Int): Int = UiTheme.color(this, res)
+
+    /** Disables a dependent control and greys it out, preserving its stored value. */
+    private fun setControlEnabled(view: View?, enabled: Boolean) {
+        view ?: return
+        view.isEnabled = enabled
+        view.alpha = if (enabled) 1f else 0.4f
+    }
 
     private fun refreshWindowPreview() {
         val preview = windowPreview ?: return

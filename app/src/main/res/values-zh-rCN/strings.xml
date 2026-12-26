@@ -315,6 +315,7 @@
     <string name="footer_spl_offset">近似 dB SPL（未校准，偏移 %1$.1f dB）：RMS %2$.1f · 峰值 %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">近似 dB SPL（未校准，偏移 %1$.1f dB）：—</string>
     <string name="action_baseline">基线</string>
+    <string name="settings_baseline_hint">将当前频谱保存为参考，供之后对比和漂移检查使用。可在基线对话框中清除。</string>
     <string name="action_copy_reading">复制读数</string>
     <string name="reading_copy_copied">已复制读数</string>
     <string name="reading_copy_unavailable">当前没有读数</string>

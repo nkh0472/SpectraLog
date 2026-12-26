@@ -315,6 +315,7 @@
     <string name="footer_spl_offset">dB SPL approx. (non calibré, décalage %1$.1f dB) : RMS %2$.1f · crête %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">dB SPL approx. (non calibré, décalage %1$.1f dB) : —</string>
     <string name="action_baseline">Référence</string>
+    <string name="settings_baseline_hint">Enregistre le spectre actuel comme référence pour les comparaisons ultérieures et les contrôles de dérive. Effaçable depuis la boîte de dialogue de référence.</string>
     <string name="action_copy_reading">Copier la lecture</string>
     <string name="reading_copy_copied">Lecture copiée</string>
     <string name="reading_copy_unavailable">Aucune lecture actuelle</string>

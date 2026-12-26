@@ -32,7 +32,7 @@ data class AnalysisConfig(
     val maxHoldDecayDbPerSec: Float = 6f,
     val showPeaks: Boolean = true,
     val showHarmonics: Boolean = false,
-    val snapToPeak: Boolean = false,
+    val snapToPeak: Boolean = true,
     val showLoudness: Boolean = true,
     val loudnessMethod: LoudnessMethod = LoudnessMethod.LUFS,
     val showWeighting: Boolean = false,
@@ -72,7 +72,7 @@ data class AnalysisConfig(
     val micCorrectionEnabled: Boolean = false,
     val micCorrectionCsv: String? = null,
     val micCorrectionName: String? = null,
-    val smoothCurve: Boolean = false,
+    val smoothCurve: Boolean = true,
     val spectrumAveraging: SpectrumAveraging = SpectrumAveraging.NONE,
     val spectrumAverageFrames: Int = 8,
     val spectrumAverageTauMs: Int = 500,
@@ -107,6 +107,32 @@ data class AnalysisConfig(
             micCorrectionEnabled != other.micCorrectionEnabled ||
             micCorrectionCsv != other.micCorrectionCsv ||
             tunerMode != other.tunerMode
+}
+
+/**
+ * Display defaults and their one-time upgrade migration.
+ *
+ * [AnalysisConfig.snapToPeak] and [AnalysisConfig.smoothCurve] default to true
+ * for fresh installs. Existing installs persisted the old `false` value under
+ * those keys, so on first load a marker flag forces both on exactly once. Once
+ * the marker is stored, later manual changes are never overwritten.
+ */
+object DisplayDefaults {
+    const val KEY_SNAP_TO_PEAK = "snapToPeak"
+    const val KEY_SMOOTH_CURVE = "smoothCurve"
+    const val KEY_V2_APPLIED = "displayDefaultsV2Applied"
+
+    /** Preference entries to write when the migration has not run yet, else null. */
+    fun pendingEdits(applied: Boolean): Map<String, Boolean>? =
+        if (applied) {
+            null
+        } else {
+            mapOf(
+                KEY_SNAP_TO_PEAK to true,
+                KEY_SMOOTH_CURVE to true,
+                KEY_V2_APPLIED to true,
+            )
+        }
 }
 
 object AppPrefs {
@@ -165,6 +191,12 @@ object AppPrefs {
 
     fun load(context: Context): AnalysisConfig {
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        DisplayDefaults.pendingEdits(p.getBoolean(DisplayDefaults.KEY_V2_APPLIED, false))
+            ?.let { edits ->
+                val editor = p.edit()
+                for ((key, value) in edits) editor.putBoolean(key, value)
+                editor.apply()
+            }
         val defaults = AnalysisConfig()
         val codec = runCatching {
             SplgFormat.Codec.valueOf(p.getString("codec", defaults.codec.name)!!)
@@ -212,7 +244,7 @@ object AppPrefs {
             ),
             showPeaks = p.getBoolean("showPeaks", defaults.showPeaks),
             showHarmonics = p.getBoolean("showHarmonics", defaults.showHarmonics),
-            snapToPeak = p.getBoolean("snapToPeak", defaults.snapToPeak),
+            snapToPeak = p.getBoolean(DisplayDefaults.KEY_SNAP_TO_PEAK, defaults.snapToPeak),
             showLoudness = p.getBoolean("showLoudness", defaults.showLoudness),
             loudnessMethod = loudnessMethod,
             showWeighting = p.getBoolean("showWeighting", defaults.showWeighting),
@@ -263,7 +295,7 @@ object AppPrefs {
             micCorrectionEnabled = p.getBoolean("micCorrectionEnabled", defaults.micCorrectionEnabled),
             micCorrectionCsv = p.getString("micCorrectionCsv", defaults.micCorrectionCsv),
             micCorrectionName = p.getString("micCorrectionName", defaults.micCorrectionName),
-            smoothCurve = p.getBoolean("smoothCurve", defaults.smoothCurve),
+            smoothCurve = p.getBoolean(DisplayDefaults.KEY_SMOOTH_CURVE, defaults.smoothCurve),
             spectrumAveraging = spectrumAveraging,
             spectrumAverageFrames = p.getInt(
                 "spectrumAverageFrames",
@@ -325,7 +357,7 @@ object AppPrefs {
             .putFloat("maxHoldDecayDbPerSec", cfg.maxHoldDecayDbPerSec)
             .putBoolean("showPeaks", cfg.showPeaks)
             .putBoolean("showHarmonics", cfg.showHarmonics)
-            .putBoolean("snapToPeak", cfg.snapToPeak)
+            .putBoolean(DisplayDefaults.KEY_SNAP_TO_PEAK, cfg.snapToPeak)
             .putBoolean("showLoudness", cfg.showLoudness)
             .putString("loudnessMethod", cfg.loudnessMethod.name)
             .putBoolean("showWeighting", cfg.showWeighting)
@@ -364,7 +396,7 @@ object AppPrefs {
             .putBoolean("micCorrectionEnabled", cfg.micCorrectionEnabled)
             .putString("micCorrectionCsv", cfg.micCorrectionCsv)
             .putString("micCorrectionName", cfg.micCorrectionName)
-            .putBoolean("smoothCurve", cfg.smoothCurve)
+            .putBoolean(DisplayDefaults.KEY_SMOOTH_CURVE, cfg.smoothCurve)
             .putString("spectrumAveraging", cfg.spectrumAveraging.name)
             .putInt("spectrumAverageFrames", cfg.spectrumAverageFrames)
             .putInt("spectrumAverageTauMs", cfg.spectrumAverageTauMs)

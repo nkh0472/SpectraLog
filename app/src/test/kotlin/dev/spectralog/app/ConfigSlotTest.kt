@@ -101,9 +101,29 @@ class ConfigSlotTest {
     @Test
     fun missingKeysAndControllersDefaultsArePreserved() {
         val defaults = AnalysisConfig()
+        assertTrue(defaults.snapToPeak)
+        assertTrue(defaults.smoothCurve)
         assertEquals(defaults, ConfigSlotCodec.decodeConfig(null))
         assertEquals(defaults, ConfigSlotCodec.decodeConfig(""))
         assertEquals(defaults, ConfigSlotCodec.decodeConfig(ConfigSlotCodec.encodeConfig(defaults)))
+    }
+
+    @Test
+    fun missingDisplayBooleansFallBackToNewDefaultsButExplicitFalseWins() {
+        val decoded = ConfigSlotCodec.decodeConfig("fftSize=2048\n")
+        assertTrue(decoded.snapToPeak)
+        assertTrue(decoded.smoothCurve)
+        val explicitOff = ConfigSlotCodec.decodeConfig("snapToPeak=false\nsmoothCurve=false\n")
+        assertFalse(explicitOff.snapToPeak)
+        assertFalse(explicitOff.smoothCurve)
+        // Older slots that stored the previous defaults without the keys decode
+        // to the new defaults; explicit values (including false) are preserved.
+        val legacy = ConfigSlotCodec.encodeConfig(fullConfig()).lineSequence()
+            .filterNot { it.startsWith("snapToPeak=") || it.startsWith("smoothCurve=") }
+            .joinToString("\n")
+        val legacyDecoded = ConfigSlotCodec.decodeConfig(legacy)
+        assertTrue(legacyDecoded.snapToPeak)
+        assertTrue(legacyDecoded.smoothCurve)
     }
 
     @Test

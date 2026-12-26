@@ -315,6 +315,7 @@
     <string name="footer_spl_offset">dB SPL aprox. (não calibrado, deslocamento %1$.1f dB): RMS %2$.1f · pico %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">dB SPL aprox. (não calibrado, deslocamento %1$.1f dB): —</string>
     <string name="action_baseline">Linha de base</string>
+    <string name="settings_baseline_hint">Salva o espectro atual como referência para comparações posteriores e verificações de desvio. Pode ser limpo no diálogo de linha de base.</string>
     <string name="action_copy_reading">Copiar leitura</string>
     <string name="reading_copy_copied">Leitura copiada</string>
     <string name="reading_copy_unavailable">Nenhuma leitura atual</string>
