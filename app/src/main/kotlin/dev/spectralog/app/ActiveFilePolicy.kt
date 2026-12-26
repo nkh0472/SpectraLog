@@ -69,7 +69,10 @@ internal data class FileIdentity(
  * only the identity needed to keep file actions away from live outputs.
  */
 internal data class ActiveOutputs(val paths: Set<String> = emptySet()) {
-    fun contains(file: File): Boolean = paths.contains(FileIdentity.normalizePath(file))
+    fun contains(file: File): Boolean = containsNormalized(FileIdentity.normalizePath(file))
+
+    /** Uses an already normalized path, for example one prepared by a scan. */
+    fun containsNormalized(path: String): Boolean = paths.contains(path)
 
     operator fun plus(other: ActiveOutputs): ActiveOutputs = when {
         other.paths.isEmpty() -> this

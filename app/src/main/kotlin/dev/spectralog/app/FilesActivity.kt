@@ -6,7 +6,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -14,8 +16,13 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.BaseAdapter
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -33,11 +40,22 @@ import java.util.LinkedHashSet
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 class FilesActivity : Activity() {
-    private lateinit var content: LinearLayout
+    private lateinit var listView: ListView
     private lateinit var emptyText: TextView
+    private lateinit var fileListAdapter: FileListAdapter
     private val executor = Executors.newSingleThreadExecutor()
+    private val scanExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "spectralog-file-list").apply { isDaemon = true }
+    }
+    private val refreshGate = FileListRequestGate()
+    private var pendingScan: Future<*>? = null
+    private var focusRestoreListener: ViewTreeObserver.OnGlobalLayoutListener? = null
+    private var resumed = false
+    private val dateFormat: DateFormat =
+        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
     private var pendingExport: PendingExport? = null
     private var integrityCheckInProgress = false
     private var integrityDialog: AlertDialog? = null
@@ -91,20 +109,34 @@ class FilesActivity : Activity() {
         })
         root.addView(toolbar)
 
-        val scroll = ScrollView(this)
-        content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        fileListAdapter = FileListAdapter()
+        listView = ListView(this).apply {
+            divider = null
+            dividerHeight = 0
+            setSelector(ColorDrawable(Color.TRANSPARENT))
+            itemsCanFocus = true
+            clipToPadding = false
             setPadding(dp(12), 0, dp(12), dp(16))
+            adapter = fileListAdapter
         }
         emptyText = TextView(this).apply {
             text = getString(R.string.files_empty)
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setPadding(dp(4), dp(24), dp(4), dp(4))
+            setPadding(dp(16), dp(24), dp(16), dp(4))
+            visibility = View.GONE
         }
-        content.addView(emptyText)
-        scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val listFrame = FrameLayout(this).apply {
+            addView(listView, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ))
+            addView(emptyText, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+        }
+        root.addView(listFrame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         UiTheme.applySystemBars(this, root)
     }
@@ -189,26 +221,52 @@ class FilesActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         AnalysisSession.addOutputObserver(outputObserver)
         refresh()
     }
 
     override fun onPause() {
+        resumed = false
         AnalysisSession.removeOutputObserver(outputObserver)
+        cancelPendingScan()
+        removeFocusRestoreListener()
         super.onPause()
     }
 
     private fun refresh() {
-        if (isFinishing || isDestroyed) return
-        content.removeAllViews()
+        if (!resumed || isFinishing || isDestroyed || scanExecutor.isShutdown) return
+        val token = refreshGate.next()
+        pendingScan?.cancel(true)
+        val appContext = applicationContext
+        pendingScan = scanExecutor.submit {
+            if (Thread.currentThread().isInterrupted || !refreshGate.isCurrent(token)) return@submit
+            val capturesDir = AppPrefs.capturesDir(appContext)
+            val entries = FileListScanner.scan(capturesDir) {
+                Thread.currentThread().isInterrupted || !refreshGate.isCurrent(token)
+            } ?: return@submit
+            runOnUiThread {
+                if (!resumed || isFinishing || isDestroyed) return@runOnUiThread
+                if (!refreshGate.isCurrent(token)) return@runOnUiThread
+                pendingScan = null
+                applyEntries(entries)
+            }
+        }
+    }
+
+    private fun cancelPendingScan() {
+        refreshGate.invalidate()
+        pendingScan?.cancel(true)
+        pendingScan = null
+    }
+
+    private fun applyEntries(entries: List<FileListEntry>) {
+        val focusRequests = captureFocusRequests()
         val active = AnalysisSession.activeOutputs
-        val files = AppPrefs.capturesDir(this).listFiles()
-            ?.filter { it.isFile && !it.name.startsWith(".") && it.extension in setOf("splg", "wav", "csv") }
-            ?.sortedByDescending { it.lastModified() }
-            ?: emptyList()
-        emptyText.visibility = if (files.isEmpty()) View.VISIBLE else View.GONE
-        content.addView(emptyText)
-        for (file in files) content.addView(fileRow(file, active))
+        val extendedStats = AppPrefs.load(this).extendedStats
+        fileListAdapter.submit(entries, active, extendedStats)
+        emptyText.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
+        if (focusRequests.isNotEmpty()) scheduleFocusRestore(focusRequests)
     }
 
     private fun toast(message: Int) {
@@ -300,59 +358,155 @@ class FilesActivity : Activity() {
         }
     }
 
-    private fun fileRow(file: File, active: ActiveOutputs): View {
+    private class RowViewHolder(
+        val root: LinearLayout,
+        val name: TextView,
+        val meta: TextView,
+        val actionsScroll: HorizontalScrollView,
+        val actions: LinearLayout,
+    ) {
+        var rowKey: String = ""
+        val views = HashMap<String, View>()
+    }
+
+    private data class FocusRequest(
+        val rowKey: String,
+        val viewKey: String,
+        val accessibility: Boolean,
+    )
+
+    /**
+     * Platform ListView adapter that recycles row Views. Each recycled row is
+     * rebound with the current [FileListEntry]; click listeners capture that
+     * entry's File and prepared identity, never an adapter position.
+     */
+    private inner class FileListAdapter : BaseAdapter() {
+        private var entries: List<FileListEntry> = emptyList()
+        private var active: ActiveOutputs = ActiveOutputs.NONE
+        private var extendedStats: Boolean = false
+
+        fun submit(
+            newEntries: List<FileListEntry>,
+            newActive: ActiveOutputs,
+            newExtendedStats: Boolean,
+        ) {
+            entries = newEntries
+            active = newActive
+            extendedStats = newExtendedStats
+            notifyDataSetChanged()
+        }
+
+        override fun getCount(): Int = entries.size
+
+        override fun getItem(position: Int): FileListEntry = entries[position]
+
+        override fun getItemId(position: Int): Long = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val entry = entries[position]
+            val holder = convertView?.tag as? RowViewHolder
+                ?: createRowHolder().also { it.root.tag = it }
+            bindRow(holder, entry, active, extendedStats)
+            return holder.root
+        }
+    }
+
+    private fun createRowHolder(): RowViewHolder {
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(2), dp(10), dp(2), dp(10))
         }
-        val identity = FileIdentity.of(file)
-        val writing = active.contains(file)
-        val meta = buildString {
-            append(formatSize(file.length()))
-            append(" · ")
-            append(
-                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                    .format(Date(file.lastModified())),
-            )
-            if (writing) {
-                append(" · ")
-                append(getString(R.string.files_writing))
-            }
-        }
-        column.addView(TextView(this).apply {
-            text = file.name
-            contentDescription = getString(R.string.a11y_file_summary, file.name, meta)
+        val name = TextView(this).apply {
             setTextColor(color(R.color.text_primary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.MONOSPACE
-        })
-        column.addView(TextView(this).apply {
-            text = meta
-            // Folded into the file name's description above; keep it visible but out of TalkBack.
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val meta = TextView(this).apply {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-        })
+        }
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(6), 0, 0)
         }
-        fun guardedButton(text: String, onClick: () -> Unit): Button =
+        val scroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(actions)
+        }
+        column.addView(name)
+        column.addView(meta)
+        column.addView(scroll)
+        return RowViewHolder(column, name, meta, scroll, actions)
+    }
+
+    private fun bindRow(
+        holder: RowViewHolder,
+        entry: FileListEntry,
+        active: ActiveOutputs,
+        extendedStats: Boolean,
+    ) {
+        holder.rowKey = entry.key
+        holder.views.clear()
+        holder.views[VIEW_KEY_ROW] = holder.root
+        holder.views[VIEW_KEY_NAME] = holder.name
+        holder.views[VIEW_KEY_META] = holder.meta
+        holder.views[VIEW_KEY_ACTIONS_SCROLL] = holder.actionsScroll
+        holder.name.tag = VIEW_KEY_NAME
+        holder.meta.tag = VIEW_KEY_META
+        holder.actionsScroll.tag = VIEW_KEY_ACTIONS_SCROLL
+        holder.name.text = entry.name
+        val writing = FileRowPolicy.isWriting(entry, active)
+        holder.meta.text = buildRowMeta(entry, writing)
+        holder.name.contentDescription = getString(
+            R.string.a11y_file_summary,
+            entry.name,
+            holder.meta.text,
+        )
+        // Folded into the file name's description above; keep it visible but out of TalkBack.
+        holder.meta.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        holder.actionsScroll.scrollTo(0, 0)
+        holder.actions.removeAllViews()
+        for (button in FileRowPolicy.actions(entry.extension, extendedStats, writing)) {
+            val view = createActionButton(entry, button.action, button.enabled)
+            view.tag = button.action.name
+            holder.views[button.action.name] = view
+            holder.actions.addView(view)
+        }
+    }
+
+    private fun buildRowMeta(entry: FileListEntry, writing: Boolean): String = buildString {
+        append(formatSize(entry.size))
+        append(" · ")
+        append(dateFormat.format(Date(entry.lastModified)))
+        if (writing) {
+            append(" · ")
+            append(getString(R.string.files_writing))
+        }
+    }
+
+    private fun createActionButton(
+        entry: FileListEntry,
+        action: FileRowAction,
+        enabled: Boolean,
+    ): Button {
+        val file = entry.file
+        val identity = entry.identity
+        val ext = entry.extension
+        fun guarded(text: String, onClick: () -> Unit): Button =
             smallButton(text) {
                 if (revalidate(file, identity)) onClick()
-            }.apply { isEnabled = !writing }
-        val ext = file.extension.lowercase()
-        if (ext == "splg" || ext == "wav") {
-            actions.addView(smallButton(getString(R.string.action_play)) {
+            }.apply { isEnabled = enabled }
+        fun plain(text: String, onClick: () -> Unit): Button =
+            smallButton(text) { onClick() }.apply { isEnabled = enabled }
+        val button = when (action) {
+            FileRowAction.PLAY -> plain(getString(R.string.action_play)) {
                 setResult(RESULT_OK, Intent().putExtra(EXTRA_PLAY_PATH, file.absolutePath))
                 finish()
-            })
-        }
-        if (ext == "splg") {
-            actions.addView(guardedButton(getString(R.string.action_compare_analysis)) {
+            }
+            FileRowAction.COMPARE -> guarded(getString(R.string.action_compare_analysis)) {
                 compareAnalysis(file)
-            })
-            actions.addView(guardedButton(getString(R.string.action_export_wav)) {
+            }
+            FileRowAction.EXPORT_WAV -> guarded(getString(R.string.action_export_wav)) {
                 launchExportPicker(
                     file = file,
                     identity = identity,
@@ -360,19 +514,17 @@ class FilesActivity : Activity() {
                     title = file.nameWithoutExtension + ".wav",
                     mime = "audio/wav",
                 )
-            })
-            if (AppPrefs.load(this).extendedStats) {
-                actions.addView(guardedButton(getString(R.string.action_export_extended_stats)) {
-                    launchExportPicker(
-                        file = file,
-                        identity = identity,
-                        extendedStats = true,
-                        title = file.nameWithoutExtension + "-extended.csv",
-                        mime = "text/csv",
-                    )
-                })
             }
-            actions.addView(guardedButton(getString(R.string.action_export_archive)) {
+            FileRowAction.EXPORT_EXTENDED -> guarded(getString(R.string.action_export_extended_stats)) {
+                launchExportPicker(
+                    file = file,
+                    identity = identity,
+                    extendedStats = true,
+                    title = file.nameWithoutExtension + "-extended.csv",
+                    mime = "text/csv",
+                )
+            }
+            FileRowAction.EXPORT_ARCHIVE -> guarded(getString(R.string.action_export_archive)) {
                 AlertDialog.Builder(this)
                     .setTitle(R.string.archive_screenshot_title)
                     .setItems(
@@ -388,61 +540,146 @@ class FilesActivity : Activity() {
                         }
                     }
                     .show()
-            })
-            actions.addView(guardedButton(getString(R.string.action_check_integrity)) {
+            }
+            FileRowAction.CHECK_INTEGRITY -> guarded(getString(R.string.action_check_integrity)) {
                 startIntegrityCheck(file, identity)
-            })
-        }
-        if (ext != "csv") {
-            actions.addView(guardedButton(if (ext == "splg") "SPLG" else getString(R.string.action_export)) {
-                launchExportPicker(
-                    file = file,
-                    identity = identity,
-                    title = file.name,
-                    mime = if (ext == "wav") "audio/wav" else "application/octet-stream",
-                )
-            })
-        } else {
-            actions.addView(smallButton(getString(R.string.action_preview)) {
+            }
+            FileRowAction.PREVIEW -> plain(getString(R.string.action_preview)) {
                 previewCsv(file)
-            })
-            actions.addView(guardedButton(getString(R.string.action_export)) {
+            }
+            FileRowAction.EXPORT -> guarded(if (ext == "splg") "SPLG" else getString(R.string.action_export)) {
                 launchExportPicker(
                     file = file,
                     identity = identity,
                     title = file.name,
-                    mime = "text/csv",
+                    mime = when (ext) {
+                        "wav" -> "audio/wav"
+                        "csv" -> "text/csv"
+                        else -> "application/octet-stream"
+                    },
                 )
-            })
-        }
-        actions.addView(guardedButton(getString(R.string.action_delete)) {
-            AlertDialog.Builder(this)
-                .setMessage(getString(R.string.files_delete_confirm, file.name))
-                .setPositiveButton(R.string.action_delete) { _, _ ->
-                    if (revalidate(file, identity)) {
-                        val deleted = file.delete()
-                        if (!deleted && file.exists()) {
-                            toast(R.string.files_delete_failed)
+            }
+            FileRowAction.DELETE -> guarded(getString(R.string.action_delete)) {
+                AlertDialog.Builder(this)
+                    .setMessage(getString(R.string.files_delete_confirm, file.name))
+                    .setPositiveButton(R.string.action_delete) { _, _ ->
+                        if (revalidate(file, identity)) {
+                            val deleted = file.delete()
+                            if (!deleted && file.exists()) {
+                                toast(R.string.files_delete_failed)
+                            }
                         }
+                        refresh()
                     }
-                    refresh()
-                }
-                .setNegativeButton(R.string.action_cancel, null)
-                .show()
-        })
-        for (i in 0 until actions.childCount) {
-            val button = actions.getChildAt(i) as? Button ?: continue
-            button.contentDescription = getString(
-                R.string.a11y_file_action,
-                button.text.toString(),
-                file.name,
-            )
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .show()
+            }
         }
-        column.addView(HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(actions)
-        })
-        return column
+        button.contentDescription = getString(
+            R.string.a11y_file_action,
+            button.text.toString(),
+            file.name,
+        )
+        return button
+    }
+
+    private fun captureFocusRequests(): List<FocusRequest> {
+        val requests = ArrayList<FocusRequest>(2)
+        val focused = listView.findFocus()
+        if (focused != null) {
+            val holder = findRowHolder(focused)
+            if (holder != null) {
+                requests.add(
+                    FocusRequest(
+                        rowKey = holder.rowKey,
+                        viewKey = (focused.tag as? String) ?: VIEW_KEY_ROW,
+                        accessibility = false,
+                    ),
+                )
+            }
+        }
+        val accessibilityFocused = findAccessibilityFocused(listView)
+        if (accessibilityFocused != null) {
+            val holder = findRowHolder(accessibilityFocused)
+            if (holder != null) {
+                requests.add(
+                    FocusRequest(
+                        rowKey = holder.rowKey,
+                        viewKey = (accessibilityFocused.tag as? String) ?: VIEW_KEY_ROW,
+                        accessibility = true,
+                    ),
+                )
+            }
+        }
+        return requests
+    }
+
+    private fun findRowHolder(view: View): RowViewHolder? {
+        var current: View? = view
+        while (current != null) {
+            if (current.parent === listView) return current.tag as? RowViewHolder
+            current = current.parent as? View
+        }
+        return null
+    }
+
+    private fun findAccessibilityFocused(view: View): View? {
+        if (view.isAccessibilityFocused) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                findAccessibilityFocused(view.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun scheduleFocusRestore(requests: List<FocusRequest>) {
+        removeFocusRestoreListener()
+        val observer = listView.viewTreeObserver
+        if (!observer.isAlive) return
+        val listener = object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                removeFocusRestoreListener()
+                if (isFinishing || isDestroyed) return
+                restoreFocus(requests)
+            }
+        }
+        focusRestoreListener = listener
+        observer.addOnGlobalLayoutListener(listener)
+    }
+
+    private fun removeFocusRestoreListener() {
+        val listener = focusRestoreListener ?: return
+        focusRestoreListener = null
+        val observer = listView.viewTreeObserver
+        if (observer.isAlive) observer.removeOnGlobalLayoutListener(listener)
+    }
+
+    private fun restoreFocus(requests: List<FocusRequest>) {
+        for (request in requests) {
+            val holder = findVisibleHolder(request.rowKey) ?: continue
+            val target = holder.views[request.viewKey] ?: continue
+            if (!target.isEnabled) continue
+            if (request.accessibility) {
+                val focused = target.performAccessibilityAction(
+                    AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS,
+                    null,
+                )
+                if (!focused && target.isFocusable) {
+                    target.requestFocus()
+                }
+            } else if (target.isFocusable) {
+                target.requestFocus()
+            }
+        }
+    }
+
+    private fun findVisibleHolder(rowKey: String): RowViewHolder? {
+        for (i in 0 until listView.childCount) {
+            val holder = listView.getChildAt(i).tag as? RowViewHolder
+            if (holder != null && holder.rowKey == rowKey) return holder
+        }
+        return null
     }
 
     /**
@@ -962,12 +1199,20 @@ class FilesActivity : Activity() {
         if (isFinishing) pendingExport?.let { releaseScreenshotPermissions(it.screenshots) }
         integrityDialog?.dismiss()
         integrityDialog = null
+        resumed = false
+        cancelPendingScan()
+        removeFocusRestoreListener()
+        scanExecutor.shutdownNow()
         executor.shutdownNow()
         super.onDestroy()
     }
 
     companion object {
         const val EXTRA_PLAY_PATH = "play_path"
+        private const val VIEW_KEY_ROW = "row"
+        private const val VIEW_KEY_NAME = "name"
+        private const val VIEW_KEY_META = "meta"
+        private const val VIEW_KEY_ACTIONS_SCROLL = "actions_scroll"
         private const val REQ_IMPORT = 201
         private const val REQ_EXPORT = 202
         private const val REQ_ARCHIVE_SCREENSHOTS = 203
