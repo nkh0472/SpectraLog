@@ -467,4 +467,27 @@
     <string name="perf_layer_harmonics">고조파 마커</string>
     <string name="perf_layer_peaks">피크 마커</string>
     <string name="live_check_line_refresh_unknown">디스플레이 새로 고침 빈도: 사용할 수 없음 — 보이는 목표 업데이트는 추정한 비율로 평가하지 않습니다.</string>
+    <string name="live_trial_title">페어 표시 확인</string>
+    <string name="live_trial_compared">이전 확인과 비교: %1$s: %2$s → %3$s. 다른 조건은 동일합니다.</string>
+    <string name="live_trial_before">이전 — %1$s</string>
+    <string name="live_trial_after">이후 — %1$s</string>
+    <string name="live_trial_change_resolution">해상도: FFT %1$d 샘플, 빈당 %2$.2f Hz → FFT %3$d 샘플, 빈당 %4$.2f Hz</string>
+    <string name="live_trial_change_resolution_unchanged">해상도: FFT %1$d 샘플, 빈당 %2$.2f Hz (변경 없음)</string>
+    <string name="live_trial_change_cadence">케이던스: %1$d 샘플 홉, %2$.2f ms → %3$d 샘플 홉, %4$.2f ms</string>
+    <string name="live_trial_change_cadence_unchanged">케이던스: %1$d 샘플 홉, %2$.2f ms (변경 없음)</string>
+    <string name="live_trial_not_compared">이전 확인과 비교하지 않음: %1$s.</string>
+    <string name="live_trial_reason_no_previous">이전에 완료된 확인이 없음</string>
+    <string name="live_trial_reason_interrupted">이전 실행이 중단됨</string>
+    <string name="live_trial_reason_no_change">변경된 옵션이 없음</string>
+    <string name="live_trial_reason_multiple">설정이 두 개 이상 변경됨</string>
+    <string name="live_trial_reason_conditions">입력, 경로, 표시 모드, 지속 시간, 녹음 상태 또는 다른 설정이 변경됨</string>
+    <string name="live_trial_restore">이전 값 복원</string>
+    <string name="live_trial_restore_title">이전 값으로 복원할까요?</string>
+    <string name="live_trial_restore_message">%1$s을(를) %2$s에서 %3$s(으)로 복원할까요? 다른 설정은 그대로 유지됩니다.</string>
+    <string name="live_trial_restore_confirm">복원</string>
+    <string name="live_trial_restored">%1$s을(를) %2$s(으)로 복원했습니다.</string>
+    <string name="live_trial_value_ms">%1$d ms</string>
+    <string name="live_trial_value_samples">%1$d 샘플</string>
+    <string name="live_trial_value_on">켜짐</string>
+    <string name="live_trial_value_off">꺼짐</string>
 </resources>

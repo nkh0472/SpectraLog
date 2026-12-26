@@ -467,4 +467,27 @@
     <string name="perf_layer_harmonics">die Oberwellenmarker</string>
     <string name="perf_layer_peaks">die Spitzenmarker</string>
     <string name="live_check_line_refresh_unknown">Bildwiederholrate: nicht verfügbar — sichtbare Zielaktualisierungen werden nicht anhand einer geschätzten Rate bewertet.</string>
+    <string name="live_trial_title">Gepaarte Anzeige-Prüfung</string>
+    <string name="live_trial_compared">Mit der vorherigen Prüfung verglichen: %1$s wurde von %2$s auf %3$s geändert; die übrigen Bedingungen sind unverändert.</string>
+    <string name="live_trial_before">Vorher — %1$s</string>
+    <string name="live_trial_after">Nachher — %1$s</string>
+    <string name="live_trial_change_resolution">Auflösung: %1$d FFT-Abtastwerte, %2$.2f Hz pro Bin → %3$d FFT-Abtastwerte, %4$.2f Hz pro Bin</string>
+    <string name="live_trial_change_resolution_unchanged">Auflösung: %1$d FFT-Abtastwerte, %2$.2f Hz pro Bin (unverändert)</string>
+    <string name="live_trial_change_cadence">Kadenz: %1$d-Abtastwert-Hop, %2$.2f ms → %3$d-Abtastwert-Hop, %4$.2f ms</string>
+    <string name="live_trial_change_cadence_unchanged">Kadenz: %1$d-Abtastwert-Hop, %2$.2f ms (unverändert)</string>
+    <string name="live_trial_not_compared">Nicht mit der vorherigen Prüfung verglichen: %1$s.</string>
+    <string name="live_trial_reason_no_previous">es gibt keine vorherige abgeschlossene Prüfung</string>
+    <string name="live_trial_reason_interrupted">der vorherige Lauf wurde unterbrochen</string>
+    <string name="live_trial_reason_no_change">keine Option wurde geändert</string>
+    <string name="live_trial_reason_multiple">mehr als eine Einstellung wurde geändert</string>
+    <string name="live_trial_reason_conditions">Eingang, Pfad, Anzeigemodus, Dauer, Aufnahmezustand oder eine andere Einstellung wurden geändert</string>
+    <string name="live_trial_restore">Vorherigen Wert wiederherstellen</string>
+    <string name="live_trial_restore_title">Vorherigen Wert wiederherstellen?</string>
+    <string name="live_trial_restore_message">%1$s von %2$s auf %3$s zurücksetzen? Ihre anderen Einstellungen bleiben unverändert.</string>
+    <string name="live_trial_restore_confirm">Wiederherstellen</string>
+    <string name="live_trial_restored">%1$s auf %2$s wiederhergestellt.</string>
+    <string name="live_trial_value_ms">%1$d ms</string>
+    <string name="live_trial_value_samples">%1$d Abtastwerte</string>
+    <string name="live_trial_value_on">Ein</string>
+    <string name="live_trial_value_off">Aus</string>
 </resources>

@@ -467,4 +467,27 @@
     <string name="perf_layer_harmonics">高調波マーカー</string>
     <string name="perf_layer_peaks">ピーク マーカー</string>
     <string name="live_check_line_refresh_unknown">ディスプレイのリフレッシュレート: 利用不可 — 表示の目標更新は推測したレートで評価されません。</string>
+    <string name="live_trial_title">ペア表示チェック</string>
+    <string name="live_trial_compared">前回のチェックと比較: %1$s が %2$s から %3$s に変更されました。その他の条件は同じです。</string>
+    <string name="live_trial_before">変更前 — %1$s</string>
+    <string name="live_trial_after">変更後 — %1$s</string>
+    <string name="live_trial_change_resolution">解像度: %1$d FFT サンプル、%2$.2f Hz/ビン → %3$d FFT サンプル、%4$.2f Hz/ビン</string>
+    <string name="live_trial_change_resolution_unchanged">解像度: %1$d FFT サンプル、%2$.2f Hz/ビン（変更なし）</string>
+    <string name="live_trial_change_cadence">ケイデンス: %1$d サンプルのホップ、%2$.2f ms → %3$d サンプルのホップ、%4$.2f ms</string>
+    <string name="live_trial_change_cadence_unchanged">ケイデンス: %1$d サンプルのホップ、%2$.2f ms（変更なし）</string>
+    <string name="live_trial_not_compared">前回のチェックとは比較されませんでした: %1$s。</string>
+    <string name="live_trial_reason_no_previous">前回の完了したチェックがありません</string>
+    <string name="live_trial_reason_interrupted">前回の実行が中断されました</string>
+    <string name="live_trial_reason_no_change">オプションが変更されていません</string>
+    <string name="live_trial_reason_multiple">複数の設定が変更されました</string>
+    <string name="live_trial_reason_conditions">入力、経路、表示モード、時間、録音状態、または別の設定が変更されました</string>
+    <string name="live_trial_restore">前の値に戻す</string>
+    <string name="live_trial_restore_title">前の値に戻しますか？</string>
+    <string name="live_trial_restore_message">%1$s を %2$s から %3$s に戻しますか？その他の設定は変更されません。</string>
+    <string name="live_trial_restore_confirm">元に戻す</string>
+    <string name="live_trial_restored">%1$s を %2$s に戻しました。</string>
+    <string name="live_trial_value_ms">%1$d ms</string>
+    <string name="live_trial_value_samples">%1$d サンプル</string>
+    <string name="live_trial_value_on">オン</string>
+    <string name="live_trial_value_off">オフ</string>
 </resources>

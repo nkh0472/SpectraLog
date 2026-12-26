@@ -467,4 +467,27 @@
     <string name="perf_layer_harmonics">the harmonic markers</string>
     <string name="perf_layer_peaks">the peak markers</string>
     <string name="live_check_line_refresh_unknown">Display refresh rate: unavailable — visible target updates are not graded from a guessed rate.</string>
+    <string name="live_trial_title">Paired display check</string>
+    <string name="live_trial_compared">Compared with the previous check: %1$s changed from %2$s to %3$s; the other conditions are unchanged.</string>
+    <string name="live_trial_before">Before — %1$s</string>
+    <string name="live_trial_after">After — %1$s</string>
+    <string name="live_trial_change_resolution">Resolution: %1$d FFT samples, %2$.2f Hz per bin → %3$d FFT samples, %4$.2f Hz per bin</string>
+    <string name="live_trial_change_resolution_unchanged">Resolution: %1$d FFT samples, %2$.2f Hz per bin (unchanged)</string>
+    <string name="live_trial_change_cadence">Cadence: %1$d-sample hop, %2$.2f ms → %3$d-sample hop, %4$.2f ms</string>
+    <string name="live_trial_change_cadence_unchanged">Cadence: %1$d-sample hop, %2$.2f ms (unchanged)</string>
+    <string name="live_trial_not_compared">Not compared with the previous check: %1$s.</string>
+    <string name="live_trial_reason_no_previous">there is no previous completed check</string>
+    <string name="live_trial_reason_interrupted">the previous run was interrupted</string>
+    <string name="live_trial_reason_no_change">no option was changed</string>
+    <string name="live_trial_reason_multiple">more than one setting was changed</string>
+    <string name="live_trial_reason_conditions">the input, route, display mode, duration, recording state or another setting changed</string>
+    <string name="live_trial_restore">Restore previous value</string>
+    <string name="live_trial_restore_title">Restore previous value?</string>
+    <string name="live_trial_restore_message">Restore %1$s from %2$s to %3$s? Your other settings stay unchanged.</string>
+    <string name="live_trial_restore_confirm">Restore</string>
+    <string name="live_trial_restored">Restored %1$s to %2$s.</string>
+    <string name="live_trial_value_ms">%1$d ms</string>
+    <string name="live_trial_value_samples">%1$d samples</string>
+    <string name="live_trial_value_on">On</string>
+    <string name="live_trial_value_off">Off</string>
 </resources>

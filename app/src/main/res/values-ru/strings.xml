@@ -467,4 +467,27 @@
     <string name="perf_layer_harmonics">маркеры гармоник</string>
     <string name="perf_layer_peaks">маркеры пиков</string>
     <string name="live_check_line_refresh_unknown">Частота обновления дисплея: недоступна — целевые видимые обновления не оцениваются по предполагаемой частоте.</string>
+    <string name="live_trial_title">Парная проверка отображения</string>
+    <string name="live_trial_compared">Сравнение с предыдущей проверкой: %1$s изменено с %2$s на %3$s; остальные условия не изменились.</string>
+    <string name="live_trial_before">До — %1$s</string>
+    <string name="live_trial_after">После — %1$s</string>
+    <string name="live_trial_change_resolution">Разрешение: %1$d отсчётов FFT, %2$.2f Гц на бин → %3$d отсчётов FFT, %4$.2f Гц на бин</string>
+    <string name="live_trial_change_resolution_unchanged">Разрешение: %1$d отсчётов FFT, %2$.2f Гц на бин (без изменений)</string>
+    <string name="live_trial_change_cadence">Каденция: шаг %1$d отсчётов, %2$.2f мс → шаг %3$d отсчётов, %4$.2f мс</string>
+    <string name="live_trial_change_cadence_unchanged">Каденция: шаг %1$d отсчётов, %2$.2f мс (без изменений)</string>
+    <string name="live_trial_not_compared">Не сравнивалось с предыдущей проверкой: %1$s.</string>
+    <string name="live_trial_reason_no_previous">предыдущей завершённой проверки нет</string>
+    <string name="live_trial_reason_interrupted">предыдущий запуск был прерван</string>
+    <string name="live_trial_reason_no_change">ни один параметр не изменён</string>
+    <string name="live_trial_reason_multiple">изменено более одного параметра</string>
+    <string name="live_trial_reason_conditions">изменены вход, тракт, режим отображения, длительность, состояние записи или другой параметр</string>
+    <string name="live_trial_restore">Восстановить предыдущее значение</string>
+    <string name="live_trial_restore_title">Восстановить предыдущее значение?</string>
+    <string name="live_trial_restore_message">Восстановить %1$s с %2$s на %3$s? Остальные настройки не изменятся.</string>
+    <string name="live_trial_restore_confirm">Восстановить</string>
+    <string name="live_trial_restored">%1$s восстановлено: %2$s.</string>
+    <string name="live_trial_value_ms">%1$d мс</string>
+    <string name="live_trial_value_samples">%1$d отсчётов</string>
+    <string name="live_trial_value_on">Вкл.</string>
+    <string name="live_trial_value_off">Выкл.</string>
 </resources>

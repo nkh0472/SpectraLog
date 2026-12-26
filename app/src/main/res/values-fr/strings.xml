@@ -467,4 +467,27 @@
     <string name="perf_layer_harmonics">les marqueurs d’harmoniques</string>
     <string name="perf_layer_peaks">les marqueurs de pics</string>
     <string name="live_check_line_refresh_unknown">Fréquence de rafraîchissement de l’écran : indisponible — les mises à jour visibles cibles ne sont pas évaluées à partir d’une fréquence supposée.</string>
+    <string name="live_trial_title">Vérification appairée de l\'affichage</string>
+    <string name="live_trial_compared">Comparé à la vérification précédente : %1$s est passé de %2$s à %3$s ; les autres conditions sont inchangées.</string>
+    <string name="live_trial_before">Avant — %1$s</string>
+    <string name="live_trial_after">Après — %1$s</string>
+    <string name="live_trial_change_resolution">Résolution : %1$d échantillons FFT, %2$.2f Hz par bin → %3$d échantillons FFT, %4$.2f Hz par bin</string>
+    <string name="live_trial_change_resolution_unchanged">Résolution : %1$d échantillons FFT, %2$.2f Hz par bin (inchangée)</string>
+    <string name="live_trial_change_cadence">Cadence : saut de %1$d échantillons, %2$.2f ms → saut de %3$d échantillons, %4$.2f ms</string>
+    <string name="live_trial_change_cadence_unchanged">Cadence : saut de %1$d échantillons, %2$.2f ms (inchangée)</string>
+    <string name="live_trial_not_compared">Non comparé à la vérification précédente : %1$s.</string>
+    <string name="live_trial_reason_no_previous">aucune vérification terminée précédente n\'est disponible</string>
+    <string name="live_trial_reason_interrupted">l\'exécution précédente a été interrompue</string>
+    <string name="live_trial_reason_no_change">aucune option n\'a été modifiée</string>
+    <string name="live_trial_reason_multiple">plus d\'un réglage a été modifié</string>
+    <string name="live_trial_reason_conditions">l\'entrée, la voie, le mode d\'affichage, la durée, l\'état d\'enregistrement ou un autre réglage ont changé</string>
+    <string name="live_trial_restore">Restaurer la valeur précédente</string>
+    <string name="live_trial_restore_title">Restaurer la valeur précédente ?</string>
+    <string name="live_trial_restore_message">Rétablir %1$s de %2$s à %3$s ? Vos autres réglages restent inchangés.</string>
+    <string name="live_trial_restore_confirm">Restaurer</string>
+    <string name="live_trial_restored">%1$s rétabli à %2$s.</string>
+    <string name="live_trial_value_ms">%1$d ms</string>
+    <string name="live_trial_value_samples">%1$d échantillons</string>
+    <string name="live_trial_value_on">Activé</string>
+    <string name="live_trial_value_off">Désactivé</string>
 </resources>

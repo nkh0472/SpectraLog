@@ -467,4 +467,27 @@
     <string name="perf_layer_harmonics">os marcadores de harmônicos</string>
     <string name="perf_layer_peaks">os marcadores de picos</string>
     <string name="live_check_line_refresh_unknown">Taxa de atualização da tela: indisponível — as atualizações visíveis alvo não são avaliadas com base em uma taxa estimada.</string>
+    <string name="live_trial_title">Verificação pareada da exibição</string>
+    <string name="live_trial_compared">Comparado com a verificação anterior: %1$s mudou de %2$s para %3$s; as outras condições não mudaram.</string>
+    <string name="live_trial_before">Antes — %1$s</string>
+    <string name="live_trial_after">Depois — %1$s</string>
+    <string name="live_trial_change_resolution">Resolução: %1$d amostras FFT, %2$.2f Hz por bin → %3$d amostras FFT, %4$.2f Hz por bin</string>
+    <string name="live_trial_change_resolution_unchanged">Resolução: %1$d amostras FFT, %2$.2f Hz por bin (inalterada)</string>
+    <string name="live_trial_change_cadence">Cadência: salto de %1$d amostras, %2$.2f ms → salto de %3$d amostras, %4$.2f ms</string>
+    <string name="live_trial_change_cadence_unchanged">Cadência: salto de %1$d amostras, %2$.2f ms (inalterada)</string>
+    <string name="live_trial_not_compared">Não comparado com a verificação anterior: %1$s.</string>
+    <string name="live_trial_reason_no_previous">não há verificação concluída anterior</string>
+    <string name="live_trial_reason_interrupted">a execução anterior foi interrompida</string>
+    <string name="live_trial_reason_no_change">nenhuma opção foi alterada</string>
+    <string name="live_trial_reason_multiple">mais de um ajuste foi alterado</string>
+    <string name="live_trial_reason_conditions">a entrada, a rota, o modo de exibição, a duração, o estado de gravação ou outro ajuste mudou</string>
+    <string name="live_trial_restore">Restaurar valor anterior</string>
+    <string name="live_trial_restore_title">Restaurar o valor anterior?</string>
+    <string name="live_trial_restore_message">Restaurar %1$s de %2$s para %3$s? Os outros ajustes permanecem inalterados.</string>
+    <string name="live_trial_restore_confirm">Restaurar</string>
+    <string name="live_trial_restored">%1$s restaurado para %2$s.</string>
+    <string name="live_trial_value_ms">%1$d ms</string>
+    <string name="live_trial_value_samples">%1$d amostras</string>
+    <string name="live_trial_value_on">Ligado</string>
+    <string name="live_trial_value_off">Desligado</string>
 </resources>

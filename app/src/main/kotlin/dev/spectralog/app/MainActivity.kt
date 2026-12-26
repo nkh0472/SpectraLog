@@ -141,6 +141,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private var liveCheckDisplayRegistered = false
     private var liveCheckDisplayId = Display.INVALID_DISPLAY
     private var liveCheckRefreshHz = 0f
+    private val liveTrialTracker = PairedTrialTracker()
     private val liveCheckHandler = Handler(Looper.getMainLooper())
     private val liveCheckTick = Runnable { tickLiveCheck() }
     private val liveCheckDisplayListener = object : DisplayManager.DisplayListener {
@@ -1989,15 +1990,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     /** Only features that are actually on may be suggested for disabling. */
-    private fun activeVisualLayers(): List<VisualLayer> {
-        val layers = ArrayList<VisualLayer>()
-        if (config.showScope) layers.add(VisualLayer.SCOPE)
-        if (config.maxHold) layers.add(VisualLayer.MAX_HOLD)
-        if (config.showLoudness) layers.add(VisualLayer.LOUDNESS)
-        if (config.showHarmonics) layers.add(VisualLayer.HARMONICS)
-        if (config.showPeaks) layers.add(VisualLayer.PEAKS)
-        return layers
-    }
+    private fun activeVisualLayers(): List<VisualLayer> = visualLayersOf(config)
 
     private fun formatPerformanceAction(decision: PerformanceDecision): String = when (decision.branch) {
         DecisionBranch.INCOMPLETE -> getString(R.string.perf_action_incomplete)
@@ -2460,13 +2453,18 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             LiveDisplayCheck.Phase.DONE -> {
                 val outcome = check.outcome()
                 val refreshHz = liveCheckRefreshHz
+                val checkConfig = liveCheckConfig ?: config
+                val displayId = liveCheckDisplayId
                 stopLiveCheck()
                 val completed = outcome as? LiveCheckOutcome.Completed
-                if (completed != null) showLiveCheckResult(completed.result, refreshHz)
+                if (completed != null) {
+                    showLiveCheckResult(completed.result, refreshHz, checkConfig, displayId)
+                }
             }
             LiveDisplayCheck.Phase.INVALID -> {
                 val outcome = check.outcome() as? LiveCheckOutcome.Invalidated
                 stopLiveCheck()
+                liveTrialTracker.onInterrupted()
                 when (val reason = outcome?.reason) {
                     LiveCheckInvalidation.NO_FIRST_FRAME -> showLiveCheckIncomplete()
                     null -> Unit
@@ -2496,6 +2494,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         val check = liveCheck ?: return
         check.invalidate(reason)
         stopLiveCheck()
+        liveTrialTracker.onInterrupted()
         if (notify) notifyLiveCheckCancelled(reason)
     }
 
@@ -2534,25 +2533,42 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             .show()
     }
 
-    private fun showLiveCheckResult(result: LiveCheckResult, refreshHz: Float) {
-        val decision = decidePerformanceAction(
-            result.toActionEvidence(
-                displayHz = refreshHz.takeIf { it > 0f },
-                appDrawCapHz = null,
-                activeLayers = activeVisualLayers(),
-            ),
-        )
-        val text = TextView(this).apply {
-            text = formatLiveCheckResult(result, refreshHz, decision)
-            typeface = Typeface.MONOSPACE
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextIsSelectable(true)
-            setPadding(dp(20), dp(12), dp(20), dp(12))
+    private fun showLiveCheckResult(
+        result: LiveCheckResult,
+        refreshHz: Float,
+        checkConfig: AnalysisConfig,
+        displayId: Int,
+    ) {
+        val snapshot = TrialSnapshot(result, checkConfig, displayId, refreshHz)
+        when (val outcome = liveTrialTracker.record(snapshot)) {
+            is PairedTrialOutcome.Compared -> showPairedTrialResult(outcome)
+            is PairedTrialOutcome.Independent -> {
+                val decision = snapshot.decision
+                val text = TextView(this).apply {
+                    text = formatLiveCheckResult(
+                        result,
+                        refreshHz,
+                        decision,
+                        notComparedText(outcome.reason),
+                    )
+                    typeface = Typeface.MONOSPACE
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    setTextIsSelectable(true)
+                    setPadding(dp(20), dp(12), dp(20), dp(12))
+                }
+                val scroll = ScrollView(this).apply { addView(text) }
+                val builder = AlertDialog.Builder(this)
+                    .setTitle(R.string.live_check_title)
+                    .setView(scroll)
+                withResultButtons(builder, decision).show()
+            }
         }
-        val scroll = ScrollView(this).apply { addView(text) }
-        val builder = AlertDialog.Builder(this)
-            .setTitle(R.string.live_check_title)
-            .setView(scroll)
+    }
+
+    private fun withResultButtons(
+        builder: AlertDialog.Builder,
+        decision: PerformanceDecision,
+    ): AlertDialog.Builder {
         when (decision.action) {
             RecommendedAction.REVIEW_SETTING -> builder
                 .setPositiveButton(R.string.perf_action_review_setting) { _, _ -> openSettings() }
@@ -2567,13 +2583,302 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
                 .setNegativeButton(R.string.perf_action_review_setting) { _, _ -> openSettings() }
                 .setNeutralButton(R.string.perf_action_repeat) { _, _ -> repeatLiveCheck() }
         }
-        builder.show()
+        return builder
+    }
+
+    private fun notComparedText(reason: TrialNotCompared): String = when (reason) {
+        TrialNotCompared.NO_PREVIOUS -> getString(R.string.live_trial_reason_no_previous)
+        TrialNotCompared.PREVIOUS_INTERRUPTED -> getString(R.string.live_trial_reason_interrupted)
+        TrialNotCompared.NO_OPTION_CHANGED -> getString(R.string.live_trial_reason_no_change)
+        TrialNotCompared.MULTIPLE_OPTIONS_CHANGED -> getString(R.string.live_trial_reason_multiple)
+        TrialNotCompared.CONDITIONS_CHANGED -> getString(R.string.live_trial_reason_conditions)
+    }
+
+    private fun showPairedTrialResult(comparison: PairedTrialOutcome.Compared) {
+        val text = TextView(this).apply {
+            text = formatPairedTrial(comparison)
+            typeface = Typeface.MONOSPACE
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextIsSelectable(true)
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+        }
+        val dialogRef = arrayOfNulls<AlertDialog>(1)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(
+                text,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            val restore = toolButton(R.string.live_trial_restore, accent = true) {
+                dialogRef[0]?.dismiss()
+                confirmRestore(comparison)
+            }
+            restore.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                marginStart = dp(20)
+                topMargin = dp(4)
+                bottomMargin = dp(12)
+            }
+            addView(restore)
+        }
+        val scroll = ScrollView(this).apply { addView(content) }
+        val builder = AlertDialog.Builder(this)
+            .setTitle(R.string.live_trial_title)
+            .setView(scroll)
+        withResultButtons(builder, comparison.after.decision)
+        val dialog = builder.create()
+        dialogRef[0] = dialog
+        dialog.show()
+    }
+
+    private fun formatPairedTrial(comparison: PairedTrialOutcome.Compared): String {
+        val change = comparison.change
+        val beforeResult = comparison.before.result
+        val afterResult = comparison.after.result
+        val beforeSettings = beforeResult.settings
+        val afterSettings = afterResult.settings
+        val beforeBinHz = beforeSettings.sampleRate.toDouble() / beforeSettings.fftSize.coerceAtLeast(1)
+        val afterBinHz = afterSettings.sampleRate.toDouble() / afterSettings.fftSize.coerceAtLeast(1)
+        val sb = StringBuilder()
+        sb.append(
+            getString(
+                R.string.live_trial_compared,
+                changeLabel(change),
+                optionValue(change, previous = true),
+                optionValue(change, previous = false),
+            ),
+        ).append('\n')
+        if (comparison.resolutionChanged) {
+            sb.append(
+                getString(
+                    R.string.live_trial_change_resolution,
+                    beforeSettings.fftSize,
+                    beforeBinHz,
+                    afterSettings.fftSize,
+                    afterBinHz,
+                ),
+            )
+        } else {
+            sb.append(
+                getString(
+                    R.string.live_trial_change_resolution_unchanged,
+                    beforeSettings.fftSize,
+                    beforeBinHz,
+                ),
+            )
+        }
+        sb.append('\n')
+        if (comparison.cadenceChanged) {
+            sb.append(
+                getString(
+                    R.string.live_trial_change_cadence,
+                    beforeSettings.hopSamples,
+                    beforeResult.effectiveIntervalNs / 1_000_000.0,
+                    afterSettings.hopSamples,
+                    afterResult.effectiveIntervalNs / 1_000_000.0,
+                ),
+            )
+        } else {
+            sb.append(
+                getString(
+                    R.string.live_trial_change_cadence_unchanged,
+                    beforeSettings.hopSamples,
+                    beforeResult.effectiveIntervalNs / 1_000_000.0,
+                ),
+            )
+        }
+        sb.append('\n')
+        val refreshHz = comparison.after.refreshHz
+        if (refreshHz > 0f) {
+            sb.append(getString(R.string.live_check_line_refresh, refreshHz))
+        } else {
+            sb.append(getString(R.string.live_check_line_refresh_unknown))
+        }
+        sb.append('\n')
+        appendTrialBlock(
+            sb,
+            getString(
+                R.string.live_trial_before,
+                changeLabel(change) + ": " + optionValue(change, previous = true),
+            ),
+            comparison.before,
+        )
+        appendTrialBlock(
+            sb,
+            getString(
+                R.string.live_trial_after,
+                changeLabel(change) + ": " + optionValue(change, previous = false),
+            ),
+            comparison.after,
+        )
+        sb.append('\n').append(getString(R.string.live_check_unmeasured_title)).append('\n')
+        sb.append(getString(R.string.live_check_unmeasured_other)).append('\n')
+        sb.append('\n').append(getString(R.string.live_check_footer)).append('\n')
+        return sb.toString()
+    }
+
+    private fun appendTrialBlock(sb: StringBuilder, heading: String, snapshot: TrialSnapshot) {
+        val result = snapshot.result
+        val settings = result.settings
+        val decision = snapshot.decision
+        sb.append('\n').append(heading).append('\n')
+        sb.append(getString(R.string.perf_action_label)).append(": ")
+        sb.append(formatPerformanceAction(decision)).append('\n')
+        sb.append(getString(R.string.perf_tradeoff_label)).append(": ")
+        sb.append(formatPerformanceTradeOff(decision)).append('\n')
+        sb.append(
+            getString(
+                R.string.live_check_line_timing,
+                result.effectiveIntervalNs / 1_000_000.0,
+                result.targetUpdatesPerSecond,
+                settings.hopSamples,
+                settings.sampleRate,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.live_check_line_worker,
+                result.hopsCompleted,
+                result.hopsPerSecond,
+                result.spectraProduced,
+                result.producedPerSecond,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.live_check_line_delivered,
+                result.deliveries,
+                result.deliveredPerSecond,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.live_check_line_drawn,
+                result.distinctDraws,
+                result.drawnPerSecond,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.live_check_line_gaps,
+                result.longestDeliveryGapNs / 1_000_000.0,
+                result.longestDrawGapNs / 1_000_000.0,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.live_check_line_processing,
+                result.processP95Ns / 1_000_000.0,
+                result.overrunCount,
+                result.hopsCompleted,
+                result.overrunFraction * 100.0,
+                result.maxConsecutiveOverruns,
+            ),
+        ).append('\n')
+        val writeP95 = result.writeP95Ns
+        val writeMax = result.writeMaxNs
+        if (settings.recording && writeP95 != null && writeMax != null) {
+            sb.append(
+                getString(
+                    R.string.live_check_line_writes,
+                    writeP95 / 1_000_000.0,
+                    writeMax / 1_000_000.0,
+                ),
+            ).append('\n')
+        } else {
+            sb.append(getString(R.string.live_check_note_no_recording)).append('\n')
+        }
+    }
+
+    private fun changeLabel(change: TrialChange): String = when (change) {
+        is TrialChange.IntervalMs -> getString(R.string.pref_interval)
+        is TrialChange.FftSize -> getString(R.string.pref_fft_size)
+        is TrialChange.Layer -> when (change.layer) {
+            VisualLayer.SCOPE -> getString(R.string.pref_show_scope)
+            VisualLayer.MAX_HOLD -> getString(R.string.pref_max_hold)
+            VisualLayer.LOUDNESS -> getString(R.string.pref_show_loudness)
+            VisualLayer.HARMONICS -> getString(R.string.pref_show_harmonics)
+            VisualLayer.PEAKS -> getString(R.string.pref_show_peaks)
+        }
+    }
+
+    private fun optionValue(change: TrialChange, previous: Boolean): String = when (change) {
+        is TrialChange.IntervalMs -> getString(
+            R.string.live_trial_value_ms,
+            if (previous) change.before else change.after,
+        )
+        is TrialChange.FftSize -> getString(
+            R.string.live_trial_value_samples,
+            if (previous) change.before else change.after,
+        )
+        is TrialChange.Layer -> getString(
+            if (if (previous) change.before else change.after) {
+                R.string.live_trial_value_on
+            } else {
+                R.string.live_trial_value_off
+            },
+        )
+    }
+
+    private fun confirmRestore(comparison: PairedTrialOutcome.Compared) {
+        val change = comparison.change
+        AlertDialog.Builder(this)
+            .setTitle(R.string.live_trial_restore_title)
+            .setMessage(
+                getString(
+                    R.string.live_trial_restore_message,
+                    changeLabel(change),
+                    optionValue(change, previous = false),
+                    optionValue(change, previous = true),
+                ),
+            )
+            .setPositiveButton(R.string.live_trial_restore_confirm) { _, _ ->
+                restorePreviousValue(change)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun restorePreviousValue(change: TrialChange) {
+        val oldConfig = config
+        val restored = change.restore(oldConfig)
+        val label = changeLabel(change)
+        val value = optionValue(change, previous = true)
+        if (restored != oldConfig) {
+            config = restored
+            AppPrefs.save(this, restored)
+            appliedConfig = restored
+            clearPerformanceEvidence()
+            applyConfig()
+            if (oldConfig.requiresRestart(restored) &&
+                AnalysisSession.state == AnalysisSession.State.CAPTURING
+            ) {
+                val recording = !restored.tunerMode && AnalysisSession.recording
+                AnalysisSession.stopCapture()
+                resetRangeOnNextFrame = true
+                waterfall.clear()
+                CaptureService.start(this, recording)
+                viewModel.syncSession()
+            }
+            updateRunState()
+        }
+        Toast.makeText(
+            this,
+            getString(R.string.live_trial_restored, label, value),
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     private fun formatLiveCheckResult(
         result: LiveCheckResult,
         refreshHz: Float,
         decision: PerformanceDecision,
+        note: String? = null,
     ): String {
         val settings = result.settings
         val mode = getString(
@@ -2589,6 +2894,9 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             AppPrefs.sourceLabel(this, settings.source)
         }
         val sb = StringBuilder()
+        if (note != null) {
+            sb.append(getString(R.string.live_trial_not_compared, note)).append("\n\n")
+        }
         sb.append(getString(R.string.perf_action_label)).append(": ")
         sb.append(formatPerformanceAction(decision)).append('\n')
         sb.append(getString(R.string.perf_tradeoff_label)).append(": ")

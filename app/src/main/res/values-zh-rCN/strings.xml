@@ -467,4 +467,27 @@
     <string name="perf_layer_harmonics">谐波标记</string>
     <string name="perf_layer_peaks">峰值标记</string>
     <string name="live_check_line_refresh_unknown">显示器刷新率：不可用——不会按猜测的刷新率评定可见目标更新。</string>
+    <string name="live_trial_title">成对显示检查</string>
+    <string name="live_trial_compared">与上次检查对比：%1$s 已从 %2$s 改为 %3$s；其他条件未变。</string>
+    <string name="live_trial_before">之前 — %1$s</string>
+    <string name="live_trial_after">之后 — %1$s</string>
+    <string name="live_trial_change_resolution">分辨率：%1$d 个 FFT 采样，每 bin %2$.2f Hz → %3$d 个 FFT 采样，每 bin %4$.2f Hz</string>
+    <string name="live_trial_change_resolution_unchanged">分辨率：%1$d 个 FFT 采样，每 bin %2$.2f Hz（未变）</string>
+    <string name="live_trial_change_cadence">步进：%1$d 采样跳距，%2$.2f ms → %3$d 采样跳距，%4$.2f ms</string>
+    <string name="live_trial_change_cadence_unchanged">步进：%1$d 采样跳距，%2$.2f ms（未变）</string>
+    <string name="live_trial_not_compared">未与上次检查对比：%1$s。</string>
+    <string name="live_trial_reason_no_previous">没有上一次已完成的检查</string>
+    <string name="live_trial_reason_interrupted">上一次运行已中断</string>
+    <string name="live_trial_reason_no_change">未更改任何选项</string>
+    <string name="live_trial_reason_multiple">更改了多个设置</string>
+    <string name="live_trial_reason_conditions">输入、路径、显示模式、时长、录制状态或其他设置已更改</string>
+    <string name="live_trial_restore">恢复之前的值</string>
+    <string name="live_trial_restore_title">恢复之前的值？</string>
+    <string name="live_trial_restore_message">将 %1$s 从 %2$s 恢复为 %3$s？其他设置保持不变。</string>
+    <string name="live_trial_restore_confirm">恢复</string>
+    <string name="live_trial_restored">已将 %1$s 恢复为 %2$s。</string>
+    <string name="live_trial_value_ms">%1$d ms</string>
+    <string name="live_trial_value_samples">%1$d 采样</string>
+    <string name="live_trial_value_on">开</string>
+    <string name="live_trial_value_off">关</string>
 </resources>
