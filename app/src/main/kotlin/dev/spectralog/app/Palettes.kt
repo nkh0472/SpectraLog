@@ -17,22 +17,34 @@ object Colormap {
  * reverse come from the Roseus colormap family.
  */
 object Palettes {
-    fun rgb(colormap: Int): IntArray {
+    /** Fills [out] (at least 256 * 3 entries) with the colormap's RGB bytes. */
+    fun fillRgb(colormap: Int, out: IntArray) {
+        if (colormap == Colormap.GRAY) {
+            for (i in 0 until 256) {
+                out[i * 3] = i
+                out[i * 3 + 1] = i
+                out[i * 3 + 2] = i
+            }
+            return
+        }
         val table = when (colormap) {
             Colormap.VIRIDIS -> ColormapData.viridis
             Colormap.MAGMA -> ColormapData.magma
             Colormap.INFERNO -> ColormapData.inferno
             Colormap.PLASMA -> ColormapData.plasma
             Colormap.ROSEUS_REVERSED -> ColormapData.roseusReversed
-            Colormap.GRAY -> IntArray(256) { i -> (i shl 16) or (i shl 8) or i }
             else -> ColormapData.roseus
         }
-        val out = IntArray(256 * 3)
         for (i in 0 until 256) {
             out[i * 3] = (table[i] shr 16) and 0xff
             out[i * 3 + 1] = (table[i] shr 8) and 0xff
             out[i * 3 + 2] = table[i] and 0xff
         }
+    }
+
+    fun rgb(colormap: Int): IntArray {
+        val out = IntArray(256 * 3)
+        fillRgb(colormap, out)
         return out
     }
 
