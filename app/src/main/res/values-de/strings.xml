@@ -313,6 +313,14 @@
     <string name="footer_spl_offset">Ungefähre dB SPL (unkalibriert, Versatz %1$.1f dB): RMS %2$.1f · Spitze %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">Ungefähre dB SPL (unkalibriert, Versatz %1$.1f dB): —</string>
     <string name="action_baseline">Basislinie</string>
+    <string name="action_copy_reading">Ablesung kopieren</string>
+    <string name="reading_copy_copied">Ablesung kopiert</string>
+    <string name="reading_copy_unavailable">Keine aktuelle Ablesung</string>
+    <string name="reading_copy_cursor">Cursor</string>
+    <string name="reading_copy_peak">Interpolierte Spitze</string>
+    <string name="reading_copy_absolute">Absolutwert</string>
+    <string name="reading_copy_baseline">Basislinien-Differenz</string>
+    <string name="reading_copy_line">%1$s · %2$s · %3$s: %4$s · %5$s</string>
     <string name="baseline_title">Basislinienspektrum</string>
     <string name="baseline_save">Aktuelles Spektrum als Basislinie speichern</string>
     <string name="baseline_clear">Basislinie löschen</string>

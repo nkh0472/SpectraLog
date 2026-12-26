@@ -313,6 +313,14 @@
     <string name="footer_spl_offset">概算 dB SPL（未校正、オフセット %1$.1f dB）：RMS %2$.1f · ピーク %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">概算 dB SPL（未校正、オフセット %1$.1f dB）：—</string>
     <string name="action_baseline">ベースライン</string>
+    <string name="action_copy_reading">測定値をコピー</string>
+    <string name="reading_copy_copied">測定値をコピーしました</string>
+    <string name="reading_copy_unavailable">現在の測定値はありません</string>
+    <string name="reading_copy_cursor">カーソル</string>
+    <string name="reading_copy_peak">補間ピーク</string>
+    <string name="reading_copy_absolute">絶対値</string>
+    <string name="reading_copy_baseline">ベースラインとの差</string>
+    <string name="reading_copy_line">%1$s · %2$s · %3$s: %4$s · %5$s</string>
     <string name="baseline_title">ベースラインスペクトル</string>
     <string name="baseline_save">現在のスペクトルをベースラインとして保存</string>
     <string name="baseline_clear">ベースラインを消去</string>

@@ -313,6 +313,14 @@
     <string name="footer_spl_offset">대략적 dB SPL(보정 안 됨, 오프셋 %1$.1f dB): RMS %2$.1f · 피크 %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">대략적 dB SPL(보정 안 됨, 오프셋 %1$.1f dB): —</string>
     <string name="action_baseline">기준선</string>
+    <string name="action_copy_reading">측정값 복사</string>
+    <string name="reading_copy_copied">측정값이 복사되었습니다</string>
+    <string name="reading_copy_unavailable">현재 측정값이 없습니다</string>
+    <string name="reading_copy_cursor">커서</string>
+    <string name="reading_copy_peak">보간 피크</string>
+    <string name="reading_copy_absolute">절대값</string>
+    <string name="reading_copy_baseline">기준선과의 차이</string>
+    <string name="reading_copy_line">%1$s · %2$s · %3$s: %4$s · %5$s</string>
     <string name="baseline_title">기준선 스펙트럼</string>
     <string name="baseline_save">현재 스펙트럼을 기준선으로 저장</string>
     <string name="baseline_clear">기준선 지우기</string>

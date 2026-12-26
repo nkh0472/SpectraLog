@@ -6,6 +6,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
@@ -93,6 +95,9 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var liveCheckButton: Button
     private lateinit var liveCheckStatus: TextView
     private lateinit var blackoutButton: Button
+    private lateinit var copyReadingRow: LinearLayout
+    private lateinit var copyReadingButton: Button
+    private var copyReadingAvailable: Boolean? = null
     private lateinit var blackoutOverlay: View
     private lateinit var rootContainer: FrameLayout
     private lateinit var rootView: LinearLayout
@@ -501,6 +506,25 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             ).apply { marginStart = dp(6); bottomMargin = dp(6) },
         )
 
+        copyReadingRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), 0, dp(6), 0)
+        }
+        copyReadingButton = toolButton(R.string.action_copy_reading) {
+            copyCurrentReading()
+        }.apply {
+            minimumHeight = dp(48)
+            minHeight = dp(48)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        copyReadingRow.addView(copyReadingButton)
+        root.addView(copyReadingRow)
+
         statusText = TextView(this).apply {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
@@ -719,6 +743,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         spectrum.onInspect = { freq, db ->
             inspectFrequency = freq
             inspectDb = db
+            updateCopyReadingAvailability()
             waterfallOverlay.cursorFrequencyHz = freq
             updateWaterfallGuides()
             val now = System.currentTimeMillis()
@@ -1783,6 +1808,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         updatePerformanceWarning(state)
         updateTunerReadout(state)
         updateTunerPanel(state)
+        updateCopyReadingAvailability()
     }
 
     override fun onDestroy() {
@@ -1844,6 +1870,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
                 beginCapture(recording = false)
             }
         }
+        updateCopyReadingAvailability()
     }
 
     override fun onFrame(frame: SpectrumFrame, level: LevelSnapshot, sequence: Long) {
@@ -1897,6 +1924,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         spectrum.setFrame(frame, sequence)
         inspectFrequency = spectrum.inspectedFrequency
         inspectDb = spectrum.inspectedDb
+        updateCopyReadingAvailability()
         waterfall.pushFrame(frame)
         waterfallOverlay.cursorFrequencyHz = inspectFrequency
         updateWaterfallGuides()
@@ -2215,10 +2243,95 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         startActivity(Intent(this, SettingsActivity::class.java))
     }
 
+    private fun readingCopyLabels(): ReadingCopyLabels = ReadingCopyLabels(
+        cursor = getString(R.string.reading_copy_cursor),
+        peak = getString(R.string.reading_copy_peak),
+        absolute = getString(R.string.reading_copy_absolute),
+        baselineDifference = getString(R.string.reading_copy_baseline),
+        lineTemplate = getString(R.string.reading_copy_line),
+    )
+
+    private fun updateCopyReadingAvailability() {
+        if (!::copyReadingButton.isInitialized) return
+        val available = ReadingCopy.canCopy(
+            frame = lastFrame,
+            inspectedFrequencyHz = inspectFrequency,
+            active = AnalysisSession.isActive() && !config.tunerMode,
+            activeSessionToken = AnalysisSession.sessionId,
+        )
+        if (copyReadingAvailable == available) return
+        copyReadingAvailable = available
+        copyReadingButton.isEnabled = available
+        copyReadingButton.alpha = if (available) 1f else 0.45f
+        copyReadingButton.setAccessibleLabelAndState(
+            getString(R.string.action_copy_reading),
+            if (available) null else getString(R.string.reading_copy_unavailable),
+        )
+    }
+
+    private fun copyCurrentReading() {
+        val snapshot = ReadingCopy.snapshot(
+            frame = lastFrame,
+            inspectedFrequencyHz = inspectFrequency,
+            baseline = baseline,
+            minHz = viewMap.minHz,
+            maxHz = viewMap.maxHz,
+            maxPeaks = config.maxPeaks,
+            active = AnalysisSession.isActive() && !config.tunerMode,
+            activeSessionToken = AnalysisSession.sessionId,
+        )
+        if (snapshot == null) {
+            Toast.makeText(this, R.string.reading_copy_unavailable, Toast.LENGTH_SHORT).show()
+            updateCopyReadingAvailability()
+            return
+        }
+        val locale = resources.configuration.locales[0]
+        val labels = readingCopyLabels()
+        val payloads = snapshot.readings.map { reading ->
+            ReadingCopyFormat.payload(
+                reading = reading,
+                modeLabel = UiLabels.analysisMode(this, reading.mode),
+                labels = labels,
+                locale = locale,
+            )
+        }
+        if (payloads.size == 1) {
+            copyReadingPayload(snapshot, payloads[0])
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.action_copy_reading)
+            .setItems(payloads.toTypedArray()) { _, which ->
+                val payload = payloads.getOrNull(which) ?: return@setItems
+                copyReadingPayload(snapshot, payload)
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    private fun copyReadingPayload(snapshot: ReadingSnapshot, payload: String) {
+        if (!snapshot.isCurrent(
+                active = AnalysisSession.isActive() && !config.tunerMode,
+                activeSessionToken = AnalysisSession.sessionId,
+            )
+        ) {
+            Toast.makeText(this, R.string.reading_copy_unavailable, Toast.LENGTH_SHORT).show()
+            updateCopyReadingAvailability()
+            return
+        }
+        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.action_copy_reading), payload))
+        Toast.makeText(this, R.string.reading_copy_copied, Toast.LENGTH_SHORT).show()
+    }
+
     private fun updateFooter(state: MainUiState = viewModel.uiState.value) {
         if (::spectrum.isInitialized) {
             spectrum.baselineStatus = baselineStatusLine().takeIf { it.isNotBlank() }
         }
+        if (::copyReadingRow.isInitialized) {
+            copyReadingRow.visibility = if (config.tunerMode) View.GONE else View.VISIBLE
+        }
+        updateCopyReadingAvailability()
         if (config.tunerMode) {
             statusText.text = ""
             return

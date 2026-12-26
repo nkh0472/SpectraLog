@@ -313,6 +313,14 @@
     <string name="footer_spl_offset">近似 dB SPL（未校准，偏移 %1$.1f dB）：RMS %2$.1f · 峰值 %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">近似 dB SPL（未校准，偏移 %1$.1f dB）：—</string>
     <string name="action_baseline">基线</string>
+    <string name="action_copy_reading">复制读数</string>
+    <string name="reading_copy_copied">已复制读数</string>
+    <string name="reading_copy_unavailable">当前没有读数</string>
+    <string name="reading_copy_cursor">光标</string>
+    <string name="reading_copy_peak">插值峰值</string>
+    <string name="reading_copy_absolute">绝对值</string>
+    <string name="reading_copy_baseline">基线差值</string>
+    <string name="reading_copy_line">%1$s · %2$s · %3$s：%4$s · %5$s</string>
     <string name="baseline_title">基线频谱</string>
     <string name="baseline_save">将当前频谱保存为基线</string>
     <string name="baseline_clear">清除基线</string>

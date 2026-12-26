@@ -313,6 +313,14 @@
     <string name="footer_spl_offset">dB SPL approx. (non calibré, décalage %1$.1f dB) : RMS %2$.1f · crête %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">dB SPL approx. (non calibré, décalage %1$.1f dB) : —</string>
     <string name="action_baseline">Référence</string>
+    <string name="action_copy_reading">Copier la lecture</string>
+    <string name="reading_copy_copied">Lecture copiée</string>
+    <string name="reading_copy_unavailable">Aucune lecture actuelle</string>
+    <string name="reading_copy_cursor">Curseur</string>
+    <string name="reading_copy_peak">Crête interpolée</string>
+    <string name="reading_copy_absolute">valeur absolue</string>
+    <string name="reading_copy_baseline">écart avec la référence</string>
+    <string name="reading_copy_line">%1$s · %2$s · %3$s : %4$s · %5$s</string>
     <string name="baseline_title">Spectre de référence</string>
     <string name="baseline_save">Enregistrer le spectre actuel comme référence</string>
     <string name="baseline_clear">Effacer la référence</string>

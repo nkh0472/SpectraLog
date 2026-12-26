@@ -313,6 +313,14 @@
     <string name="footer_spl_offset">dB SPL aprox. (não calibrado, deslocamento %1$.1f dB): RMS %2$.1f · pico %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">dB SPL aprox. (não calibrado, deslocamento %1$.1f dB): —</string>
     <string name="action_baseline">Linha de base</string>
+    <string name="action_copy_reading">Copiar leitura</string>
+    <string name="reading_copy_copied">Leitura copiada</string>
+    <string name="reading_copy_unavailable">Nenhuma leitura atual</string>
+    <string name="reading_copy_cursor">Cursor</string>
+    <string name="reading_copy_peak">Pico interpolado</string>
+    <string name="reading_copy_absolute">valor absoluto</string>
+    <string name="reading_copy_baseline">diferença em relação à linha de base</string>
+    <string name="reading_copy_line">%1$s · %2$s · %3$s: %4$s · %5$s</string>
     <string name="baseline_title">Espectro de linha de base</string>
     <string name="baseline_save">Salvar o espectro atual como linha de base</string>
     <string name="baseline_clear">Limpar linha de base</string>

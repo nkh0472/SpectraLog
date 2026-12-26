@@ -313,6 +313,14 @@
     <string name="footer_spl_offset">Прибл. dB SPL (не откалибровано, смещение %1$.1f дБ): RMS %2$.1f · пик %3$.1f · %4$.0f Гц %5$.1f</string>
     <string name="footer_spl_offset_none">Прибл. dB SPL (не откалибровано, смещение %1$.1f дБ): —</string>
     <string name="action_baseline">Базовая линия</string>
+    <string name="action_copy_reading">Копировать отсчёт</string>
+    <string name="reading_copy_copied">Отсчёт скопирован</string>
+    <string name="reading_copy_unavailable">Нет текущего отсчёта</string>
+    <string name="reading_copy_cursor">Курсор</string>
+    <string name="reading_copy_peak">Интерполированный пик</string>
+    <string name="reading_copy_absolute">абсолютное значение</string>
+    <string name="reading_copy_baseline">разность с базовой линией</string>
+    <string name="reading_copy_line">%1$s · %2$s · %3$s: %4$s · %5$s</string>
     <string name="baseline_title">Спектр базовой линии</string>
     <string name="baseline_save">Сохранить текущий спектр как базовую линию</string>
     <string name="baseline_clear">Очистить базовую линию</string>
