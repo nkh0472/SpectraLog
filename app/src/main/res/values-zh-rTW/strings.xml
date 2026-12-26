@@ -510,4 +510,20 @@
     <string name="analysis_value_off">關</string>
     <string name="analysis_mode_fft_record_only_sparse">FFT（僅錄製 CSV，稀疏）</string>
     <string name="analysis_mode_record_only">僅錄製（不分析）</string>
+    <string name="action_retry">重試</string>
+    <string name="action_check_integrity">完整性檢查</string>
+    <string name="files_integrity_checking">正在檢查完整性…</string>
+    <string name="files_integrity_complete">完整：所有音訊區塊與頁尾均已驗證。</string>
+    <string name="files_integrity_verified_prefix">已損毀或不完整：僅已驗證的前置內容可用。</string>
+    <string name="files_integrity_no_audio">找不到可用的音訊。</string>
+    <string name="files_integrity_read_failure">讀取失敗：無法讀取檔案。請確認檔案仍然存在後重試。</string>
+    <string name="files_integrity_frames">已驗證影格數：%1$d</string>
+    <string name="files_integrity_duration">時長：%1$s 秒</string>
+    <string name="files_integrity_footer_matching">頁尾 (END1)：存在，%1$d 影格，一致</string>
+    <string name="files_integrity_footer_mismatch">頁尾 (END1)：存在，%1$d 影格，但已驗證 %2$d 影格</string>
+    <string name="files_integrity_footer_missing">頁尾 (END1)：缺少或被截斷</string>
+    <string name="files_integrity_footer_unknown">頁尾 (END1)：未檢查</string>
+    <string name="files_integrity_invalid_block_offset">首個失敗區塊位於位元組位移 %1$d</string>
+    <string name="files_integrity_truncation_offset">資料不完整，位元組位移 %1$d</string>
+    <string name="files_integrity_error">詳情：%1$s</string>
 </resources>

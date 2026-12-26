@@ -510,4 +510,20 @@
     <string name="analysis_value_off">オフ</string>
     <string name="analysis_mode_fft_record_only_sparse">FFT（録音のみ CSV、疎）</string>
     <string name="analysis_mode_record_only">録音のみ（分析なし）</string>
+    <string name="action_retry">再試行</string>
+    <string name="action_check_integrity">整合性をチェック</string>
+    <string name="files_integrity_checking">整合性をチェックしています…</string>
+    <string name="files_integrity_complete">完全: すべてのオーディオブロックとフッターが検証されました。</string>
+    <string name="files_integrity_verified_prefix">破損または不完全: 検証済みのプレフィックスのみ使用できます。</string>
+    <string name="files_integrity_no_audio">使用可能なオーディオが見つかりませんでした。</string>
+    <string name="files_integrity_read_failure">読み取り失敗: ファイルを読み取れませんでした。ファイルがまだ存在するか確認して、再試行してください。</string>
+    <string name="files_integrity_frames">検証済みフレーム: %1$d</string>
+    <string name="files_integrity_duration">長さ: %1$s 秒</string>
+    <string name="files_integrity_footer_matching">フッター (END1): あり、%1$d フレーム、一致</string>
+    <string name="files_integrity_footer_mismatch">フッター (END1): あり、%1$d フレーム、ただし検証済みは %2$d フレーム</string>
+    <string name="files_integrity_footer_missing">フッター (END1): なしまたは途中で切れています</string>
+    <string name="files_integrity_footer_unknown">フッター (END1): 未確認</string>
+    <string name="files_integrity_invalid_block_offset">最初の失敗ブロック (バイトオフセット %1$d)</string>
+    <string name="files_integrity_truncation_offset">不完全なデータ (バイトオフセット %1$d)</string>
+    <string name="files_integrity_error">詳細: %1$s</string>
 </resources>

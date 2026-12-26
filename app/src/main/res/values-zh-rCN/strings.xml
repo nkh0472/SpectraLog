@@ -510,4 +510,20 @@
     <string name="analysis_value_off">关</string>
     <string name="analysis_mode_fft_record_only_sparse">FFT（仅录制 CSV，稀疏）</string>
     <string name="analysis_mode_record_only">仅录制（不分析）</string>
+    <string name="action_retry">重试</string>
+    <string name="action_check_integrity">完整性检查</string>
+    <string name="files_integrity_checking">正在检查完整性…</string>
+    <string name="files_integrity_complete">完整：所有音频块和文件尾均已验证。</string>
+    <string name="files_integrity_verified_prefix">已损坏或不完整：只有已验证的前缀可用。</string>
+    <string name="files_integrity_no_audio">未找到可用音频。</string>
+    <string name="files_integrity_read_failure">读取失败：无法读取该文件。请确认文件仍然存在后重试。</string>
+    <string name="files_integrity_frames">已验证帧数：%1$d</string>
+    <string name="files_integrity_duration">时长：%1$s 秒</string>
+    <string name="files_integrity_footer_matching">文件尾 (END1)：存在，%1$d 帧，一致</string>
+    <string name="files_integrity_footer_mismatch">文件尾 (END1)：存在，%1$d 帧，但已验证 %2$d 帧</string>
+    <string name="files_integrity_footer_missing">文件尾 (END1)：缺失或被截断</string>
+    <string name="files_integrity_footer_unknown">文件尾 (END1)：未检查</string>
+    <string name="files_integrity_invalid_block_offset">首个失败块位于字节偏移 %1$d</string>
+    <string name="files_integrity_truncation_offset">数据不完整，字节偏移 %1$d</string>
+    <string name="files_integrity_error">详情：%1$s</string>
 </resources>

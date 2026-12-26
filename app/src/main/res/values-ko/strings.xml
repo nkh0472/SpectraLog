@@ -510,4 +510,20 @@
     <string name="analysis_value_off">꺼짐</string>
     <string name="analysis_mode_fft_record_only_sparse">FFT(녹음 전용 CSV, 희소)</string>
     <string name="analysis_mode_record_only">녹음 전용(분석 없음)</string>
+    <string name="action_retry">다시 시도</string>
+    <string name="action_check_integrity">무결성 검사</string>
+    <string name="files_integrity_checking">무결성을 검사하는 중…</string>
+    <string name="files_integrity_complete">완전함: 모든 오디오 블록과 푸터가 검증되었습니다.</string>
+    <string name="files_integrity_verified_prefix">손상되었거나 불완전함: 검증된 접두사만 사용할 수 있습니다.</string>
+    <string name="files_integrity_no_audio">사용 가능한 오디오를 찾지 못했습니다.</string>
+    <string name="files_integrity_read_failure">읽기 실패: 파일을 읽을 수 없습니다. 파일이 아직 있는지 확인한 후 다시 시도하세요.</string>
+    <string name="files_integrity_frames">검증된 프레임: %1$d</string>
+    <string name="files_integrity_duration">길이: %1$s초</string>
+    <string name="files_integrity_footer_matching">푸터(END1): 있음, %1$d프레임, 일치</string>
+    <string name="files_integrity_footer_mismatch">푸터(END1): 있음, %1$d프레임, 하지만 검증된 프레임은 %2$d개</string>
+    <string name="files_integrity_footer_missing">푸터(END1): 없음 또는 잘림</string>
+    <string name="files_integrity_footer_unknown">푸터(END1): 확인하지 않음</string>
+    <string name="files_integrity_invalid_block_offset">첫 번째 실패 블록(바이트 오프셋 %1$d)</string>
+    <string name="files_integrity_truncation_offset">불완전한 데이터(바이트 오프셋 %1$d)</string>
+    <string name="files_integrity_error">세부 정보: %1$s</string>
 </resources>

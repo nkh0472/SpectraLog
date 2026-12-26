@@ -510,4 +510,20 @@
     <string name="analysis_value_off">Off</string>
     <string name="analysis_mode_fft_record_only_sparse">FFT (record-only CSV, sparse)</string>
     <string name="analysis_mode_record_only">Record only (no analysis)</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_check_integrity">Integrity check</string>
+    <string name="files_integrity_checking">Checking integrity…</string>
+    <string name="files_integrity_complete">Complete: every audio block and the footer were verified.</string>
+    <string name="files_integrity_verified_prefix">Damaged or incomplete: only the verified prefix is usable.</string>
+    <string name="files_integrity_no_audio">No usable audio was found.</string>
+    <string name="files_integrity_read_failure">Read failed: the file could not be read. Check that it still exists and try again.</string>
+    <string name="files_integrity_frames">Validated frames: %1$d</string>
+    <string name="files_integrity_duration">Duration: %1$s s</string>
+    <string name="files_integrity_footer_matching">Footer (END1): present, %1$d frames, matches</string>
+    <string name="files_integrity_footer_mismatch">Footer (END1): present, %1$d frames, but %2$d frames were verified</string>
+    <string name="files_integrity_footer_missing">Footer (END1): missing or truncated</string>
+    <string name="files_integrity_footer_unknown">Footer (END1): not checked</string>
+    <string name="files_integrity_invalid_block_offset">First failed block at byte offset %1$d</string>
+    <string name="files_integrity_truncation_offset">Incomplete data at byte offset %1$d</string>
+    <string name="files_integrity_error">Details: %1$s</string>
 </resources>

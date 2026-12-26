@@ -39,6 +39,8 @@ class FilesActivity : Activity() {
     private lateinit var emptyText: TextView
     private val executor = Executors.newSingleThreadExecutor()
     private var pendingExport: PendingExport? = null
+    private var integrityCheckInProgress = false
+    private var integrityDialog: AlertDialog? = null
     private val outputObserver: () -> Unit = {
         if (!isFinishing && !isDestroyed) refresh()
     }
@@ -383,6 +385,9 @@ class FilesActivity : Activity() {
                     }
                     .show()
             })
+            actions.addView(guardedButton(getString(R.string.action_check_integrity)) {
+                startIntegrityCheck(file, identity)
+            })
         }
         if (ext != "csv") {
             actions.addView(guardedButton(if (ext == "splg") "SPLG" else getString(R.string.action_export)) {
@@ -426,6 +431,61 @@ class FilesActivity : Activity() {
             addView(actions)
         })
         return column
+    }
+
+    /**
+     * Starts one background sequential integrity check for a closed SPLG.
+     * The row button is disabled while writing and revalidates the identity
+     * before this runs; late or post-destruction results are dropped.
+     */
+    private fun startIntegrityCheck(file: File, identity: FileIdentity?) {
+        if (integrityCheckInProgress) {
+            toast(R.string.files_operation_in_progress)
+            return
+        }
+        if (!revalidate(file, identity)) return
+        integrityCheckInProgress = true
+        toast(R.string.files_integrity_checking)
+        FileTaskRunner.submit({ IntegrityCheck.check(file) }) { result ->
+            integrityCheckInProgress = false
+            if (isFinishing || isDestroyed) return@submit
+            val report = result.getOrElse {
+                IntegrityReport.readFailure(it.message ?: it.javaClass.simpleName)
+            }
+            val block = IntegrityCheck.eligibility(
+                file,
+                identity,
+                AnalysisSession.activeOutputs,
+            )
+            // A read failure is the report we want to show for a vanished file.
+            // Any other category produced for a file that changed underneath us
+            // must not be presented as the current state of the row.
+            if (block == FileActionBlock.ACTIVE_OUTPUT ||
+                (report.category != IntegrityCategory.READ_FAILURE &&
+                    block != FileActionBlock.ALLOWED)
+            ) {
+                revalidate(file, identity)
+                return@submit
+            }
+            showIntegrityReport(file, identity, report)
+        }
+    }
+
+    private fun showIntegrityReport(file: File, identity: FileIdentity?, report: IntegrityReport) {
+        if (isFinishing || isDestroyed) return
+        integrityDialog?.dismiss()
+        val builder = AlertDialog.Builder(this)
+            .setTitle(file.name)
+            .setMessage(IntegrityReportUi.text(this, report))
+        if (report.category == IntegrityCategory.READ_FAILURE) {
+            builder.setPositiveButton(R.string.action_retry) { _, _ ->
+                startIntegrityCheck(file, identity)
+            }
+            builder.setNegativeButton(R.string.action_close, null)
+        } else {
+            builder.setPositiveButton(android.R.string.ok, null)
+        }
+        integrityDialog = builder.show()
     }
 
     private fun previewCsv(file: File) {
@@ -803,6 +863,8 @@ class FilesActivity : Activity() {
 
     override fun onDestroy() {
         if (isFinishing) pendingExport?.let { releaseScreenshotPermissions(it.screenshots) }
+        integrityDialog?.dismiss()
+        integrityDialog = null
         executor.shutdownNow()
         super.onDestroy()
     }

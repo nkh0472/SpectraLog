@@ -510,4 +510,20 @@
     <string name="analysis_value_off">Desligado</string>
     <string name="analysis_mode_fft_record_only_sparse">FFT (somente gravação, CSV, esparso)</string>
     <string name="analysis_mode_record_only">Somente gravação (sem análise)</string>
+    <string name="action_retry">Tentar novamente</string>
+    <string name="action_check_integrity">Verificar integridade</string>
+    <string name="files_integrity_checking">Verificando integridade…</string>
+    <string name="files_integrity_complete">Completo: todos os blocos de áudio e o rodapé foram verificados.</string>
+    <string name="files_integrity_verified_prefix">Danificado ou incompleto: apenas o prefixo verificado é utilizável.</string>
+    <string name="files_integrity_no_audio">Nenhum áudio utilizável foi encontrado.</string>
+    <string name="files_integrity_read_failure">Falha de leitura: não foi possível ler o arquivo. Verifique se ele ainda existe e tente novamente.</string>
+    <string name="files_integrity_frames">Quadros validados: %1$d</string>
+    <string name="files_integrity_duration">Duração: %1$s s</string>
+    <string name="files_integrity_footer_matching">Rodapé (END1): presente, %1$d quadros, corresponde</string>
+    <string name="files_integrity_footer_mismatch">Rodapé (END1): presente, %1$d quadros, mas %2$d quadros foram verificados</string>
+    <string name="files_integrity_footer_missing">Rodapé (END1): ausente ou truncado</string>
+    <string name="files_integrity_footer_unknown">Rodapé (END1): não verificado</string>
+    <string name="files_integrity_invalid_block_offset">Primeiro bloco com falha no deslocamento de byte %1$d</string>
+    <string name="files_integrity_truncation_offset">Dados incompletos no deslocamento de byte %1$d</string>
+    <string name="files_integrity_error">Detalhes: %1$s</string>
 </resources>

@@ -510,4 +510,20 @@
     <string name="analysis_value_off">Aus</string>
     <string name="analysis_mode_fft_record_only_sparse">FFT (nur Aufnahme, CSV, spärlich)</string>
     <string name="analysis_mode_record_only">Nur Aufnahme (keine Analyse)</string>
+    <string name="action_retry">Erneut versuchen</string>
+    <string name="action_check_integrity">Integrität prüfen</string>
+    <string name="files_integrity_checking">Integrität wird geprüft…</string>
+    <string name="files_integrity_complete">Vollständig: Alle Audioblöcke und der Footer wurden verifiziert.</string>
+    <string name="files_integrity_verified_prefix">Beschädigt oder unvollständig: Nur das verifizierte Präfix ist nutzbar.</string>
+    <string name="files_integrity_no_audio">Es wurde kein nutzbares Audio gefunden.</string>
+    <string name="files_integrity_read_failure">Lesen fehlgeschlagen: Die Datei konnte nicht gelesen werden. Prüfen Sie, ob sie noch vorhanden ist, und versuchen Sie es erneut.</string>
+    <string name="files_integrity_frames">Verifizierte Frames: %1$d</string>
+    <string name="files_integrity_duration">Dauer: %1$s s</string>
+    <string name="files_integrity_footer_matching">Footer (END1): vorhanden, %1$d Frames, stimmt überein</string>
+    <string name="files_integrity_footer_mismatch">Footer (END1): vorhanden, %1$d Frames, aber %2$d Frames wurden verifiziert</string>
+    <string name="files_integrity_footer_missing">Footer (END1): fehlt oder ist abgeschnitten</string>
+    <string name="files_integrity_footer_unknown">Footer (END1): nicht geprüft</string>
+    <string name="files_integrity_invalid_block_offset">Erster fehlerhafter Block bei Byte-Offset %1$d</string>
+    <string name="files_integrity_truncation_offset">Unvollständige Daten bei Byte-Offset %1$d</string>
+    <string name="files_integrity_error">Details: %1$s</string>
 </resources>

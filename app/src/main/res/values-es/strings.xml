@@ -510,4 +510,20 @@
     <string name="analysis_value_off">Desactivado</string>
     <string name="analysis_mode_fft_record_only_sparse">FFT (solo grabación, CSV, disperso)</string>
     <string name="analysis_mode_record_only">Solo grabación (sin análisis)</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_check_integrity">Comprobar integridad</string>
+    <string name="files_integrity_checking">Comprobando integridad…</string>
+    <string name="files_integrity_complete">Completo: se verificaron todos los bloques de audio y el pie de archivo.</string>
+    <string name="files_integrity_verified_prefix">Dañado o incompleto: solo el prefijo verificado es utilizable.</string>
+    <string name="files_integrity_no_audio">No se encontró audio utilizable.</string>
+    <string name="files_integrity_read_failure">Error de lectura: no se pudo leer el archivo. Comprueba que sigue existiendo e inténtalo de nuevo.</string>
+    <string name="files_integrity_frames">Fotogramas validados: %1$d</string>
+    <string name="files_integrity_duration">Duración: %1$s s</string>
+    <string name="files_integrity_footer_matching">Pie de archivo (END1): presente, %1$d fotogramas, coincide</string>
+    <string name="files_integrity_footer_mismatch">Pie de archivo (END1): presente, %1$d fotogramas, pero se verificaron %2$d fotogramas</string>
+    <string name="files_integrity_footer_missing">Pie de archivo (END1): ausente o truncado</string>
+    <string name="files_integrity_footer_unknown">Pie de archivo (END1): no comprobado</string>
+    <string name="files_integrity_invalid_block_offset">Primer bloque con error en el desplazamiento de bytes %1$d</string>
+    <string name="files_integrity_truncation_offset">Datos incompletos en el desplazamiento de bytes %1$d</string>
+    <string name="files_integrity_error">Detalles: %1$s</string>
 </resources>

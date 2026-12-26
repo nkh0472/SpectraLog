@@ -103,6 +103,10 @@ object SplgFormat {
      * @property endMarkerTotalFrames totalFrames stored in END1 when present, else null.
      * @property error first error message, or null when [valid].
      * @property metadata decoded optional header metadata, or null when absent or invalid.
+     * @property readFailure true when the scan could not read the file (missing, unreadable,
+     *   access denied or an I/O error) rather than finding invalid content. A missing file and
+     *   a file with a damaged header both yield `valid = false`, but only the former is a
+     *   read failure; integrity reports use this to offer a retry instead of a damage verdict.
      */
     data class VerifyResult(
         val valid: Boolean = false,
@@ -119,6 +123,7 @@ object SplgFormat {
         val endMarkerTotalFrames: Long? = null,
         val error: String? = null,
         val metadata: SplgMetadata? = null,
+        val readFailure: Boolean = false,
     )
 
     /**
@@ -358,6 +363,7 @@ object SplgFormat {
         var endTotal: Long? = null
         var error: String? = null
         var metadata: SplgMetadata? = null
+        var readFailure = false
         val fileLength = try {
             file.length()
         } catch (_: Exception) {
@@ -541,7 +547,11 @@ object SplgFormat {
             throw e.original
         } catch (e: IOException) {
             if (rethrowIo) throw e
+            readFailure = true
             if (error == null) error = e.message ?: "I/O error: ${e.javaClass.simpleName}"
+        } catch (e: SecurityException) {
+            readFailure = true
+            if (error == null) error = e.message ?: e.javaClass.simpleName
         } catch (e: Exception) {
             if (error == null) error = e.message ?: e.javaClass.simpleName
         }
@@ -582,6 +592,7 @@ object SplgFormat {
             endMarkerTotalFrames = endTotal,
             error = error,
             metadata = metadata,
+            readFailure = readFailure,
         )
     }
 

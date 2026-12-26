@@ -635,4 +635,121 @@ class SplgStrictTest {
         assertEquals(blockOffset(1), corruptVerified.firstInvalidBlockOffset)
         assertThrows(IllegalStateException::class.java) { SplgReader.strictCountFrames(corrupt) }
     }
+
+    @Test
+    fun verifyAcceptsValidEmptyContainer() {
+        val empty = tempFile("valid_empty")
+        SplgWriter(empty, sampleRate, blockFrames = blockFrames, startTimeMillis = startTime).use { }
+        assertEquals((SplgFormat.HEADER_SIZE + 12).toLong(), empty.length())
+
+        val result = SplgFormat.verify(empty)
+        assertTrue(result.error ?: "no error", result.valid)
+        assertNull(result.error)
+        assertFalse(result.readFailure)
+        assertNotNull(result.header)
+        assertEquals(0L, result.blockCount)
+        assertEquals(0L, result.frameCount)
+        assertEquals(0L, result.durationMs)
+        assertTrue(result.endMarkerPresent)
+        assertEquals(0L, result.endMarkerTotalFrames)
+        assertNull(result.firstInvalidBlockOffset)
+        assertNull(result.truncationOffset)
+        assertEquals(0L, SplgReader.strictCountFrames(empty))
+        assertEquals(0L, SplgReader.scanFrames(empty))
+        assertEquals(0L, SplgReader.countFrames(empty))
+    }
+
+    @Test
+    fun verifyReportsReadFailureSeparatelyFromContentDamage() {
+        // Lost access: a missing path and a directory cannot be opened for reading.
+        val missing = File(
+            File(System.getProperty("java.io.tmpdir")),
+            "spectralog_strict_lost_access_${System.nanoTime()}.splg",
+        )
+        val missingResult = SplgFormat.verify(missing)
+        assertFalse(missingResult.valid)
+        assertTrue(missingResult.readFailure)
+        assertNotNull(missingResult.error)
+        assertNull(missingResult.header)
+
+        val directory = File.createTempFile("spectralog_strict_dir_", "").let { file ->
+            file.delete()
+            file.mkdirs()
+            file
+        }
+        try {
+            val directoryResult = SplgFormat.verify(directory)
+            assertFalse(directoryResult.valid)
+            assertTrue(directoryResult.readFailure)
+            assertNotNull(directoryResult.error)
+        } finally {
+            directory.delete()
+        }
+
+        // Damaged content is reported as damage, never as a read failure.
+        val badHeader = writeFile("read_failure_bad_header")
+        flipByte(badHeader, 28)
+        val badHeaderResult = SplgFormat.verify(badHeader)
+        assertFalse(badHeaderResult.valid)
+        assertFalse(badHeaderResult.readFailure)
+        assertNotNull(badHeaderResult.error)
+
+        val badCrc = writeFile("read_failure_bad_crc")
+        flipByte(badCrc, payloadOffset(1) + 5)
+        val badCrcResult = SplgFormat.verify(badCrc)
+        assertFalse(badCrcResult.valid)
+        assertFalse(badCrcResult.readFailure)
+
+        val truncated = writeFile("read_failure_truncated")
+        val bytes = truncated.readBytes()
+        truncated.writeBytes(bytes.copyOfRange(0, bytes.size - 500))
+        val truncatedResult = SplgFormat.verify(truncated)
+        assertFalse(truncatedResult.valid)
+        assertFalse(truncatedResult.readFailure)
+
+        val valid = writeFile("read_failure_valid")
+        val validResult = SplgFormat.verify(valid)
+        assertTrue(validResult.error ?: "no error", validResult.valid)
+        assertFalse(validResult.readFailure)
+    }
+
+    @Test
+    fun verifyStreamsManyBlocksAndLeavesOriginalBytesUnchanged() {
+        // 256 blocks stay bounded in memory per payload and exercise growth beyond
+        // the single-block fixtures: the scan must accumulate counts, not hold the file.
+        val manyBlocks = 256
+        val frames = manyBlocks * blockFrames
+        val file = tempFile("many_blocks")
+        SplgWriter(
+            file,
+            sampleRate,
+            SplgFormat.Codec.PCM16_RAW,
+            blockFrames = blockFrames,
+            startTimeMillis = startTime,
+        ).use { writer ->
+            writer.writePcm16(sine(frames))
+        }
+        val original = file.readBytes()
+        val result = SplgFormat.verify(file)
+        assertTrue(result.error ?: "no error", result.valid)
+        assertFalse(result.readFailure)
+        assertEquals(manyBlocks.toLong(), result.blockCount)
+        assertEquals(frames.toLong(), result.frameCount)
+        assertEquals(frames * 2L, result.encodedPayloadBytes)
+        assertEquals(frames * 2L, result.rawPcmBytes)
+        assertEquals(frames * 1000L / sampleRate, result.durationMs)
+        assertTrue(result.endMarkerPresent)
+        assertEquals(frames.toLong(), result.endMarkerTotalFrames)
+        assertTrue("verification must not modify the recording", original.contentEquals(file.readBytes()))
+
+        // Damaged content is also left exactly as found, apart from the injected fault.
+        val damaged = writeFile("many_blocks_damaged")
+        flipByte(damaged, payloadOffset(3) + 4)
+        val damagedBefore = damaged.readBytes()
+        val damagedResult = SplgFormat.verify(damaged)
+        assertFalse(damagedResult.valid)
+        assertFalse(damagedResult.readFailure)
+        assertEquals(blockOffset(3), damagedResult.firstInvalidBlockOffset)
+        assertTrue(damagedBefore.contentEquals(damaged.readBytes()))
+    }
 }

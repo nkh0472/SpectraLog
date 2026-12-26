@@ -510,4 +510,20 @@
     <string name="analysis_value_off">Выкл.</string>
     <string name="analysis_mode_fft_record_only_sparse">БПФ (только запись, CSV, разреженно)</string>
     <string name="analysis_mode_record_only">Только запись (без анализа)</string>
+    <string name="action_retry">Повторить</string>
+    <string name="action_check_integrity">Проверить целостность</string>
+    <string name="files_integrity_checking">Проверка целостности…</string>
+    <string name="files_integrity_complete">Полностью: все аудиоблоки и футер проверены.</string>
+    <string name="files_integrity_verified_prefix">Повреждён или неполный: пригоден только проверенный префикс.</string>
+    <string name="files_integrity_no_audio">Пригодный аудиофрагмент не найден.</string>
+    <string name="files_integrity_read_failure">Ошибка чтения: файл не удалось прочитать. Убедитесь, что он ещё существует, и повторите попытку.</string>
+    <string name="files_integrity_frames">Проверено кадров: %1$d</string>
+    <string name="files_integrity_duration">Длительность: %1$s с</string>
+    <string name="files_integrity_footer_matching">Футер (END1): присутствует, %1$d кадров, совпадает</string>
+    <string name="files_integrity_footer_mismatch">Футер (END1): присутствует, %1$d кадров, но проверено %2$d кадров</string>
+    <string name="files_integrity_footer_missing">Футер (END1): отсутствует или обрезан</string>
+    <string name="files_integrity_footer_unknown">Футер (END1): не проверялся</string>
+    <string name="files_integrity_invalid_block_offset">Первый повреждённый блок со смещения %1$d байт</string>
+    <string name="files_integrity_truncation_offset">Неполные данные со смещения %1$d байт</string>
+    <string name="files_integrity_error">Подробности: %1$s</string>
 </resources>
