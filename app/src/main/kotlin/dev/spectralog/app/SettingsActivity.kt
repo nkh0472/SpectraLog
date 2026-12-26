@@ -715,7 +715,20 @@ class SettingsActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQ_MIC_CORRECTION || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        if (!SafUris.isAllowed(uri)) {
+            Toast.makeText(
+                this,
+                getString(R.string.mic_correction_invalid, "unsupported document URI"),
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
         try {
+            // The ACTION_OPEN_DOCUMENT result was validated as a well-formed
+            // content:// URI by SafUris. SAF allows any user-chosen document
+            // provider, so the authority cannot be allow-listed; Android enforces
+            // this app's access to the provider.
+            // codeql[java/android/unsafe-content-uri-resolution]
             val bytes = contentResolver.openInputStream(uri)?.use { input ->
                 val out = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
@@ -749,6 +762,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun queryName(uri: Uri): String? {
+        if (!SafUris.isAllowed(uri)) return null
         var name: String? = null
         runCatching {
             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)

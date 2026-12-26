@@ -61,6 +61,12 @@ internal object Exports {
         var screenshotDir: File? = null
         var destinationClaimed = false
         try {
+            if (!SafUris.isAllowed(destination)) {
+                throw FileOperationException(
+                    FileFailureKind.PROVIDER_ERROR,
+                    "Unsupported destination URI",
+                )
+            }
             if (!cache.isDirectory && !cache.mkdirs()) {
                 throw FileOperationException(FileFailureKind.PROVIDER_ERROR, "Cache directory is unavailable")
             }
@@ -85,12 +91,13 @@ internal object Exports {
         } catch (t: Throwable) {
             val resolver = context.contentResolver
             val kind = if (t is FileOperationException) t.kind else FileFailures.classify(t)
+            val validDestination = SafUris.isAllowed(destination)
             // The create-document picker may have produced a new empty
             // destination before staging failed. Remove it only while it is
             // still empty so a pre-existing destination stays intact.
-            val createdEmpty = !destinationClaimed &&
+            val createdEmpty = validDestination && !destinationClaimed &&
                 destinationSize(resolver, destination) == 0L
-            val removed = if (destinationClaimed || createdEmpty) {
+            val removed = if (validDestination && (destinationClaimed || createdEmpty)) {
                 deleteDestination(resolver, destination)
             } else {
                 true
@@ -101,11 +108,13 @@ internal object Exports {
             stage.delete()
             screenshotDir?.deleteRecursively()
             request.screenshots.forEach { uri ->
-                runCatching {
-                    context.contentResolver.releasePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                    )
+                if (SafUris.isAllowed(uri)) {
+                    runCatching {
+                        context.contentResolver.releasePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                    }
                 }
             }
         }
@@ -214,6 +223,12 @@ internal object Exports {
             }
             var totalBytes = 0L
             screenshotUris.mapIndexed { index, uri ->
+                if (!SafUris.isAllowed(uri)) {
+                    throw FileOperationException(
+                        FileFailureKind.SCREENSHOT,
+                        "Unsupported screenshot URI",
+                    )
+                }
                 val name = archiveScreenshotName(
                     queryName(context.contentResolver, uri),
                     context.contentResolver.getType(uri),
@@ -221,6 +236,11 @@ internal object Exports {
                 )
                 val target = File(screenshotDir, name)
                 try {
+                    // The screenshot came from the ACTION_OPEN_DOCUMENT picker and
+                    // was validated above as a well-formed content:// URI. Any
+                    // user-chosen document provider is legitimate; Android
+                    // enforces this app's access to the provider.
+                    // codeql[java/android/unsafe-content-uri-resolution]
                     val input = context.contentResolver.openInputStream(uri)
                         ?: throw FileOperationException(
                             FileFailureKind.SCREENSHOT,
@@ -290,8 +310,15 @@ internal object Exports {
     }
 
     private fun publish(resolver: ContentResolver, stage: File, destination: Uri) {
+        if (!SafUris.isAllowed(destination)) {
+            throw FileOperationException(FileFailureKind.PROVIDER_ERROR, "Unsupported destination URI")
+        }
         val expected = stage.length()
         try {
+            // The destination was validated as a content:// URI above (SafUris).
+            // SAF lets the user pick any document provider, so the authority
+            // cannot be allow-listed; Android enforces provider access for this app.
+            // codeql[java/android/unsafe-content-uri-resolution]
             val output = resolver.openOutputStream(destination)
                 ?: throw FileOperationException(
                     FileFailureKind.PROVIDER_ERROR,
@@ -320,6 +347,7 @@ internal object Exports {
 
     /** Returns the reported destination size, or null when the provider omits it. */
     private fun destinationSize(resolver: ContentResolver, uri: Uri): Long? {
+        if (!SafUris.isAllowed(uri)) return null
         var reported: Long? = null
         runCatching {
             resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
@@ -330,13 +358,20 @@ internal object Exports {
         }
         reported?.let { if (it >= 0L) return it }
         val fdLength = runCatching {
+            // The destination URI came from the SAF picker and was validated by
+            // SafUris: only well-formed content:// URIs reach this resolver call.
+            // SAF intentionally allows any document provider the user picks, so
+            // the authority cannot be allow-listed; Android enforces provider
+            // access for this app.
+            // codeql[java/android/unsafe-content-uri-resolution]
             resolver.openAssetFileDescriptor(uri, "r")?.use { fd -> fd.length }
         }.getOrNull()
         return fdLength?.takeIf { it >= 0L }
     }
 
     private fun deleteDestination(resolver: ContentResolver, uri: Uri): Boolean =
-        runCatching { resolver.delete(uri, null, null) > 0 }.getOrDefault(false)
+        SafUris.isAllowed(uri) &&
+            runCatching { resolver.delete(uri, null, null) > 0 }.getOrDefault(false)
 
     /**
      * Removes a destination document that was created by this attempt's
@@ -354,6 +389,7 @@ internal object Exports {
     internal fun shouldDiscardUnwrittenDestination(reportedSize: Long?): Boolean = reportedSize == 0L
 
     private fun queryName(resolver: ContentResolver, uri: Uri): String? {
+        if (!SafUris.isAllowed(uri)) return null
         var name: String? = null
         runCatching {
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->

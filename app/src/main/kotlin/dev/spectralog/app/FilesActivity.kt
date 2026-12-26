@@ -311,8 +311,10 @@ class FilesActivity : Activity() {
 
     private fun releaseScreenshotPermissions(uris: List<Uri>) {
         uris.forEach { uri ->
-            runCatching {
-                contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (SafUris.isAllowed(uri)) {
+                runCatching {
+                    contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
             }
         }
     }
@@ -1052,6 +1054,10 @@ class FilesActivity : Activity() {
             toast(R.string.files_import_cancelled)
             return
         }
+        if (!SafUris.isAllowed(uri)) {
+            toast(R.string.files_import_failed_provider)
+            return
+        }
         val name = queryName(uri)
         toast(R.string.files_importing)
         val appContext = applicationContext
@@ -1105,6 +1111,12 @@ class FilesActivity : Activity() {
             toast(R.string.files_export_failed_source)
             return
         }
+        if (uris.any { !SafUris.isAllowed(it) }) {
+            pendingExport = null
+            releaseScreenshotPermissions(request.screenshots)
+            toast(R.string.files_export_failed_screenshots)
+            return
+        }
         for (uri in uris) {
             runCatching {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -1125,6 +1137,13 @@ class FilesActivity : Activity() {
             return
         }
         val uri = data.data!!
+        if (!SafUris.isAllowed(uri)) {
+            if (request != null) {
+                releaseScreenshotPermissions(request.screenshots)
+                toast(R.string.files_export_failed_provider)
+            }
+            return
+        }
         if (request == null) {
             // The picker returned a new document but the request was not
             // restored (for example after process death). Never guess. A
@@ -1185,6 +1204,7 @@ class FilesActivity : Activity() {
     }
 
     private fun queryName(uri: Uri): String? {
+        if (!SafUris.isAllowed(uri)) return null
         var name: String? = null
         runCatching {
             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)

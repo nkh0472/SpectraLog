@@ -29,6 +29,7 @@ object Imports {
      * attempt removes only the temporary files it created itself.
      */
     internal fun importDocument(context: Context, uri: Uri, displayName: String?): ImportOutcome {
+        if (!SafUris.isAllowed(uri)) return ImportOutcome.Failed(FileFailureKind.PROVIDER_ERROR)
         val dir = try {
             AppPrefs.capturesDir(context)
         } catch (t: Throwable) {
@@ -119,6 +120,11 @@ object Imports {
     }
 
     private fun readMagic(context: Context, uri: Uri): String = try {
+        // The import URI came from ACTION_OPEN_DOCUMENT and was validated by
+        // SafUris in importDocument. SAF allows any user-chosen document
+        // provider, so the authority cannot be allow-listed; Android enforces
+        // this app's access to the provider.
+        // codeql[java/android/unsafe-content-uri-resolution]
         val input = context.contentResolver.openInputStream(uri)
             ?: throw FileOperationException(
                 FileFailureKind.PROVIDER_ERROR,
@@ -140,6 +146,8 @@ object Imports {
 
     private fun copyInput(context: Context, uri: Uri, out: File) {
         try {
+            // Validated by SafUris in importDocument before any resolver call.
+            // codeql[java/android/unsafe-content-uri-resolution]
             val input = context.contentResolver.openInputStream(uri)
                 ?: throw FileOperationException(
                     FileFailureKind.PROVIDER_ERROR,
