@@ -5,6 +5,7 @@ import dev.spectralog.R
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -26,7 +27,6 @@ import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import android.widget.HorizontalScrollView
 import dev.spectralog.core.format.SplgAnalysisComparison
 import dev.spectralog.core.format.SplgAnalysisComparisonRow
 import dev.spectralog.core.format.SplgAnalysisMetadata
@@ -60,6 +60,7 @@ class FilesActivity : Activity() {
     private var integrityCheckInProgress = false
     private var integrityDialog: AlertDialog? = null
     private var recoveryInProgress = false
+    private var activeToast: Toast? = null
     private val outputObserver: () -> Unit = {
         if (!isFinishing && !isDestroyed) refresh()
     }
@@ -269,12 +270,17 @@ class FilesActivity : Activity() {
         if (focusRequests.isNotEmpty()) scheduleFocusRestore(focusRequests)
     }
 
+    private fun showToast(context: Context, message: CharSequence, duration: Int) {
+        activeToast?.cancel()
+        activeToast = Toast.makeText(context, message, duration).also { it.show() }
+    }
+
     private fun toast(message: Int) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        showToast(this, getString(message), Toast.LENGTH_SHORT)
     }
 
     private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        showToast(this, message, Toast.LENGTH_LONG)
     }
 
     /**
@@ -360,12 +366,86 @@ class FilesActivity : Activity() {
         }
     }
 
+    /** Lays action buttons left to right and wraps them onto new rows as needed. */
+    private class ActionFlowLayout(
+        context: Context,
+        private val gap: Int,
+    ) : ViewGroup(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val widthMode = MeasureSpec.getMode(widthMeasureSpec)
+            val widthSize = MeasureSpec.getSize(widthMeasureSpec)
+            val maxWidth = if (widthMode == MeasureSpec.UNSPECIFIED) {
+                Int.MAX_VALUE
+            } else {
+                (widthSize - paddingLeft - paddingRight).coerceAtLeast(0)
+            }
+            var rowWidth = 0
+            var rowHeight = 0
+            var totalHeight = 0
+            var contentWidth = 0
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                if (child.visibility == GONE) continue
+                measureChild(child, widthMeasureSpec, 0)
+                val childWidth = child.measuredWidth
+                val childHeight = child.measuredHeight
+                val widthWithGap = if (rowWidth == 0) childWidth else rowWidth + gap + childWidth
+                if (rowWidth > 0 && widthWithGap > maxWidth) {
+                    totalHeight += rowHeight + gap
+                    contentWidth = maxOf(contentWidth, rowWidth)
+                    rowWidth = childWidth
+                    rowHeight = childHeight
+                } else {
+                    rowWidth = widthWithGap
+                    rowHeight = maxOf(rowHeight, childHeight)
+                }
+            }
+            if (rowWidth > 0) {
+                totalHeight += rowHeight
+                contentWidth = maxOf(contentWidth, rowWidth)
+            }
+            val measuredWidth = when (widthMode) {
+                MeasureSpec.EXACTLY -> widthSize
+                MeasureSpec.AT_MOST -> minOf(widthSize, contentWidth + paddingLeft + paddingRight)
+                else -> contentWidth + paddingLeft + paddingRight
+            }
+            setMeasuredDimension(
+                measuredWidth,
+                resolveSize(totalHeight + paddingTop + paddingBottom, heightMeasureSpec),
+            )
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            val rightLimit = r - l - paddingRight
+            var x = paddingLeft
+            var y = paddingTop
+            var rowHeight = 0
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                if (child.visibility == GONE) continue
+                val childWidth = child.measuredWidth
+                val childHeight = child.measuredHeight
+                if (x > paddingLeft) {
+                    if (x + gap + childWidth > rightLimit) {
+                        x = paddingLeft
+                        y += rowHeight + gap
+                        rowHeight = 0
+                    } else {
+                        x += gap
+                    }
+                }
+                child.layout(x, y, x + childWidth, y + childHeight)
+                x += childWidth
+                rowHeight = maxOf(rowHeight, childHeight)
+            }
+        }
+    }
+
     private class RowViewHolder(
         val root: LinearLayout,
         val name: TextView,
         val meta: TextView,
-        val actionsScroll: HorizontalScrollView,
-        val actions: LinearLayout,
+        val actions: ActionFlowLayout,
     ) {
         var rowKey: String = ""
         val views = HashMap<String, View>()
@@ -427,18 +507,13 @@ class FilesActivity : Activity() {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
         }
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(6), 0, 0)
-        }
-        val scroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(actions)
+        val actions = ActionFlowLayout(this, dp(6)).apply {
+            setPadding(dp(6), dp(6), 0, 0)
         }
         column.addView(name)
         column.addView(meta)
-        column.addView(scroll)
-        return RowViewHolder(column, name, meta, scroll, actions)
+        column.addView(actions)
+        return RowViewHolder(column, name, meta, actions)
     }
 
     private fun bindRow(
@@ -452,10 +527,8 @@ class FilesActivity : Activity() {
         holder.views[VIEW_KEY_ROW] = holder.root
         holder.views[VIEW_KEY_NAME] = holder.name
         holder.views[VIEW_KEY_META] = holder.meta
-        holder.views[VIEW_KEY_ACTIONS_SCROLL] = holder.actionsScroll
         holder.name.tag = VIEW_KEY_NAME
         holder.meta.tag = VIEW_KEY_META
-        holder.actionsScroll.tag = VIEW_KEY_ACTIONS_SCROLL
         holder.name.text = entry.name
         val writing = FileRowPolicy.isWriting(entry, active)
         holder.meta.text = buildRowMeta(entry, writing)
@@ -466,7 +539,6 @@ class FilesActivity : Activity() {
         )
         // Folded into the file name's description above; keep it visible but out of TalkBack.
         holder.meta.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        holder.actionsScroll.scrollTo(0, 0)
         holder.actions.removeAllViews()
         for (button in FileRowPolicy.actions(entry.extension, extendedStats, writing)) {
             val view = createActionButton(entry, button.action, button.enabled)
@@ -821,7 +893,7 @@ class FilesActivity : Activity() {
                     appContext.getString(R.string.files_recovery_failed_provider)
             }
         }
-        Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
+        showToast(appContext, message, Toast.LENGTH_LONG)
     }
 
     private fun previewCsv(file: File) {
@@ -1073,7 +1145,7 @@ class FilesActivity : Activity() {
                     else -> appContext.getString(R.string.files_import_failed_provider)
                 }
             }
-            Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
+            showToast(appContext, message, Toast.LENGTH_LONG)
             if (!isFinishing && !isDestroyed) refresh()
         }
     }
@@ -1152,7 +1224,11 @@ class FilesActivity : Activity() {
             // empty document the picker created before reporting the loss.
             if (rememberExportDestination(uri)) {
                 Exports.discardUnwrittenDestination(applicationContext, uri)
-                Toast.makeText(applicationContext, R.string.files_export_failed_source, Toast.LENGTH_LONG).show()
+                showToast(
+                    applicationContext,
+                    getString(R.string.files_export_failed_source),
+                    Toast.LENGTH_LONG,
+                )
             }
             return
         }
@@ -1200,7 +1276,7 @@ class FilesActivity : Activity() {
                     appContext.getString(R.string.files_export_failed_provider)
             }
         }
-        Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
+        showToast(appContext, message, Toast.LENGTH_LONG)
     }
 
     private fun queryName(uri: Uri): String? {
@@ -1232,7 +1308,6 @@ class FilesActivity : Activity() {
         private const val VIEW_KEY_ROW = "row"
         private const val VIEW_KEY_NAME = "name"
         private const val VIEW_KEY_META = "meta"
-        private const val VIEW_KEY_ACTIONS_SCROLL = "actions_scroll"
         private const val REQ_IMPORT = 201
         private const val REQ_EXPORT = 202
         private const val REQ_ARCHIVE_SCREENSHOTS = 203

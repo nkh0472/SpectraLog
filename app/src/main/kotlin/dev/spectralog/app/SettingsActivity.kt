@@ -88,6 +88,10 @@ class SettingsActivity : Activity() {
             if (state == AnalysisSession.State.ERROR) onCalibrationSessionError(message)
         }
     }
+    private var micCorrectionSwitch: Switch? = null
+    private var showSplOffsetSwitch: Switch? = null
+    private var splOffsetField: EditText? = null
+    private var syncingSettingControls = false
     private var recordingSummary: TextView? = null
     private var storageEstimate: TextView? = null
     private var recordingValidation: TextView? = null
@@ -380,10 +384,10 @@ class SettingsActivity : Activity() {
             weightings.map { UiLabels.weighting(this, it) },
             weightings.indexOf(cfg.weighting).coerceAtLeast(0),
         ) { index -> update { it.copy(weighting = weightings[index]) } }
-        toggle(list, R.string.pref_show_spl_offset, cfg.showSplOffset) { v ->
+        showSplOffsetSwitch = toggle(list, R.string.pref_show_spl_offset, cfg.showSplOffset) { v ->
             update { it.copy(showSplOffset = v) }
         }
-        numberInput(list, R.string.pref_spl_offset_db, cfg.splOffsetDb, -200f, 200f) { v ->
+        splOffsetField = numberInput(list, R.string.pref_spl_offset_db, cfg.splOffsetDb, -200f, 200f) { v ->
             update { it.copy(splOffsetDb = v) }
         }
         list.addView(Button(this).apply {
@@ -393,7 +397,7 @@ class SettingsActivity : Activity() {
             setTextColor(color(R.color.accent))
             setOnClickListener { openSplOffsetWizard() }
         })
-        toggle(list, R.string.pref_mic_correction, cfg.micCorrectionEnabled) { v ->
+        micCorrectionSwitch = toggle(list, R.string.pref_mic_correction, cfg.micCorrectionEnabled) { v ->
             update { it.copy(micCorrectionEnabled = v) }
             updateMicCorrectionStatus()
         }
@@ -802,6 +806,45 @@ class SettingsActivity : Activity() {
         )
     }
 
+    /**
+     * Reflects a programmatic import result in the switch without re-entering
+     * the user-change listener (which would save prefs a second time).
+     */
+    private fun syncMicCorrectionSwitch() {
+        val switch = micCorrectionSwitch ?: return
+        if (switch.isChecked == cfg.micCorrectionEnabled) return
+        syncingSettingControls = true
+        try {
+            switch.isChecked = cfg.micCorrectionEnabled
+        } finally {
+            syncingSettingControls = false
+        }
+    }
+
+    private fun syncSplOffsetControls() {
+        val switch = showSplOffsetSwitch
+        val field = splOffsetField
+        if (switch == null && field == null) return
+        val text = cfg.splOffsetDb.toString()
+        if (switch?.isChecked == cfg.showSplOffset &&
+            (field == null || field.text?.toString() == text)
+        ) {
+            return
+        }
+        syncingSettingControls = true
+        try {
+            if (switch != null && switch.isChecked != cfg.showSplOffset) {
+                switch.isChecked = cfg.showSplOffset
+            }
+            if (field != null && field.text?.toString() != text) {
+                field.setText(text)
+                field.setSelection(field.text?.length ?: 0)
+            }
+        } finally {
+            syncingSettingControls = false
+        }
+    }
+
     private fun pickMicCorrectionFile() {
         @Suppress("DEPRECATION")
         startActivityForResult(
@@ -857,6 +900,7 @@ class SettingsActivity : Activity() {
                 micCorrectionName = queryName(uri) ?: uri.lastPathSegment ?: "mic-correction.csv",
             )
             AppPrefs.save(this, cfg)
+            syncMicCorrectionSwitch()
             updateMicCorrectionStatus()
             Toast.makeText(this, R.string.mic_correction_imported, Toast.LENGTH_SHORT).show()
         } catch (t: Throwable) {
@@ -1117,6 +1161,7 @@ class SettingsActivity : Activity() {
                 micCorrectionName = pending.micCorrectionName,
             )
         }
+        syncMicCorrectionSwitch()
         updateMicCorrectionStatus()
         micWizardDialog?.dismiss()
         Toast.makeText(this, R.string.calibration_mic_applied, Toast.LENGTH_SHORT).show()
@@ -1573,6 +1618,7 @@ class SettingsActivity : Activity() {
                 splOffsetDb = pending.splOffsetDb,
             )
         }
+        syncSplOffsetControls()
         splWizardDialog?.dismiss()
         Toast.makeText(
             this,
@@ -2106,7 +2152,9 @@ class SettingsActivity : Activity() {
         val switch = Switch(this).apply {
             contentDescription = getString(labelRes)
             isChecked = checked
-            setOnCheckedChangeListener { _, isChecked -> if (!loading) onChange(isChecked) }
+            setOnCheckedChangeListener { _, isChecked ->
+                if (!loading && !syncingSettingControls) onChange(isChecked)
+            }
         }
         label.setOnClickListener { switch.toggle() }
         row.addView(switch)
@@ -2124,7 +2172,7 @@ class SettingsActivity : Activity() {
         min: Float,
         max: Float,
         onValue: (Float) -> Unit,
-    ) {
+    ): EditText {
         rowLabel(parent, labelRes)
         val field = EditText(this).apply {
             setText(value.toString())
@@ -2140,7 +2188,7 @@ class SettingsActivity : Activity() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                if (loading) return
+                if (loading || syncingSettingControls) return
                 val parsed = s?.toString()?.trim()?.replace(',', '.')?.toFloatOrNull() ?: return
                 if (!parsed.isFinite()) return
                 onValue(parsed.coerceIn(min, max))
@@ -2168,6 +2216,7 @@ class SettingsActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(4) },
         )
+        return field
     }
 
     private fun intInput(
