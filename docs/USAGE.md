@@ -434,7 +434,7 @@ them only to see something else, and compare against None before drawing conclus
    Replay updates the analyzer without speaker output. Export WAV to listen in a player.
    The worker waits the requested interval after processing each complete hop. If the hop
    is capped by FFT size, elapsed time may substantially exceed the recording duration.
-   The Start button becomes **Stop playback** while replaying.
+   The Start button becomes **Stop playback** while replaying. While file replay is running, a **Pause analysis** button appears above the spectrum; pausing waits for the next hop boundary without advancing sample time, and **Resume analysis** shifts the pacing origin by the pause duration so playback continues without a catch-up burst. **Stop playback** or leaving the screen releases a paused worker. Pause and resume apply only to file analysis replay; live monitoring, recording and the scope Hold control are unaffected.
 4. To try different analysis settings, press **Stop playback**, change Settings, and press
    **Play** again. Replay does not start recording or triggered capture; SPLG/CSV save options do
    not apply during replay.

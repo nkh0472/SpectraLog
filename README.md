@@ -84,6 +84,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 - When an **Integrity check** finds a verified prefix, **Save recovered copy** writes a strictly validated copy under a new name, explaining what was retained or discarded; the original and its CSV stay unchanged.
 - Large capture folders load off the main thread; the Files list recycles rows and binds every action to the current file identity rather than a list position.
 - Replay **SPLG**, **WAV / RF64**, and **MP3 / M4A / AAC / FLAC** decoded by the platform media decoders. Decoded replays are cached and reused.
+- File-analysis replay can be paused at the next hop boundary and resumed without a catch-up burst: the last displayed spectrum, cursor and file-relative sample time stay on screen, and stopping, switching source or leaving the screen releases a paused worker.
 
 #### Settings and performance
 
