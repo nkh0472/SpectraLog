@@ -128,6 +128,17 @@ object AppPrefs {
         MediaRecorder.AudioSource.VOICE_COMMUNICATION,
     )
 
+    /** Maps a persisted Android source integer to a known preset, or UNKNOWN. */
+    fun sourcePreset(source: Int): AudioSourcePreset = when (source) {
+        MediaRecorder.AudioSource.UNPROCESSED -> AudioSourcePreset.UNPROCESSED
+        MediaRecorder.AudioSource.VOICE_RECOGNITION -> AudioSourcePreset.VOICE_RECOGNITION
+        MediaRecorder.AudioSource.DEFAULT -> AudioSourcePreset.DEFAULT
+        MediaRecorder.AudioSource.MIC -> AudioSourcePreset.MIC
+        MediaRecorder.AudioSource.CAMCORDER -> AudioSourcePreset.CAMCORDER
+        MediaRecorder.AudioSource.VOICE_COMMUNICATION -> AudioSourcePreset.VOICE_COMMUNICATION
+        else -> AudioSourcePreset.UNKNOWN
+    }
+
     fun sourceLabel(context: Context, source: Int): String = when (source) {
         MediaRecorder.AudioSource.UNPROCESSED -> context.getString(R.string.source_unprocessed)
         MediaRecorder.AudioSource.VOICE_RECOGNITION -> context.getString(R.string.source_voice_recognition)
@@ -135,6 +146,17 @@ object AppPrefs {
         MediaRecorder.AudioSource.CAMCORDER -> context.getString(R.string.source_camcorder)
         MediaRecorder.AudioSource.VOICE_COMMUNICATION -> context.getString(R.string.source_voice_communication)
         else -> context.getString(R.string.source_default)
+    }
+
+    /** Label for an initialized source preset, including an unknown persisted value. */
+    fun sourceLabel(context: Context, preset: AudioSourcePreset): String = when (preset) {
+        AudioSourcePreset.UNPROCESSED -> context.getString(R.string.source_unprocessed)
+        AudioSourcePreset.VOICE_RECOGNITION -> context.getString(R.string.source_voice_recognition)
+        AudioSourcePreset.MIC -> context.getString(R.string.source_microphone)
+        AudioSourcePreset.CAMCORDER -> context.getString(R.string.source_camcorder)
+        AudioSourcePreset.VOICE_COMMUNICATION -> context.getString(R.string.source_voice_communication)
+        AudioSourcePreset.DEFAULT -> context.getString(R.string.source_default)
+        AudioSourcePreset.UNKNOWN -> context.getString(R.string.source_unknown)
     }
 
     /** Number of decoded replay files kept in the system-managed app cache. */

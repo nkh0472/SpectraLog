@@ -21,7 +21,7 @@
     <string name="status_replay_done">Analyse terminée</string>
     <string name="status_error">Erreur</string>
     <string name="status_permission_required">L’autorisation du microphone est requise pour l’audio en direct</string>
-    <string name="status_source_fallback">%1$s indisponible — utilisation du microphone par défaut</string>
+    <string name="status_source_fallback">%1$s indisponible — repli sur %2$s</string>
     <string name="error_audio_start">Le périphérique audio n’a pas démarré</string>
     <string name="error_capture">Échec de la capture : %1$s</string>
     <string name="error_replay">Échec de la lecture : %1$s</string>
@@ -82,6 +82,8 @@
     <string name="settings_restart_note">Les modifications audio, de filtre, de transformée, de moyenne du spectre et de mode enregistrement seul prennent effet au redémarrage du service audio ; les options de sauvegarde de capture/statistiques s’appliquent à l’enregistrement suivant. Le retour à l’analyseur rétablit la surveillance tout en conservant un enregistrement actif ; les modifications d’affichage et de gestes s’appliquent immédiatement.</string>
 
     <string name="source_default">Par défaut</string>
+    <string name="source_preset_label">Préréglage : %1$s</string>
+    <string name="source_unknown">Préréglage de source inconnu</string>
     <string name="source_microphone">Microphone</string>
     <string name="source_voice_recognition">Reconnaissance vocale</string>
     <string name="source_voice_communication">Communication vocale</string>
@@ -167,7 +169,7 @@
     <string name="cache_files_note">Les fichiers de relecture décodés résident dans le cache de l’application géré par le système. Seul ce nombre est conservé ; les fichiers temporaires obsolètes sont supprimés au lancement.</string>
     <string name="window_metrics">Gain cohérent %1$.3f · ENBW %2$.2f bins</string>
     <string name="settings_help_note">Touchez ? à côté d’un réglage pour afficher une brève explication.</string>
-    <string name="help_source">Préréglage de source de microphone. DEFAULT suit le système ; UNPROCESSED évite le traitement vocal et convient le mieux aux mesures lorsqu’il est pris en charge ; VOICE_RECOGNITION est souvent le repli pratique le moins traité. Si une source échoue, l’application revient à DEFAULT.</string>
+    <string name="help_source">Préréglage de source de microphone. DEFAULT suit le système ; UNPROCESSED demande un son brut et convient le mieux aux mesures lorsqu’il est pris en charge ; VOICE_RECOGNITION est souvent le repli pratique le moins traité. Les préréglages sont des demandes, pas des garanties : ils n’identifient pas le microphone physique et ne prouvent pas qu’un traitement audio est appliqué. Si une source ne peut pas être initialisée, l’application revient à DEFAULT.</string>
     <string name="help_sample_rate">Échantillons par seconde. 48 kHz est la valeur par défaut sûre et couvre jusqu’à 24 kHz. N’utilisez 96 kHz que si le microphone capture réellement au-delà de 24 kHz ; 8–16 kHz suffisent pour la voix et les ronflements et économisent la batterie.</string>
     <string name="help_test_signal">Remplace le microphone par une tonalité synthétique de 1 kHz avec harmoniques et bruit de faible niveau. Utile pour vérifier la calibration en fréquence, la mise à l’échelle de l’affichage et le comportement d’export des fichiers.</string>
 <string name="help_analysis_mode">FFT affiche un spectre linéaire d’une trame fenêtrée ; la taille FFT, la fonction de fenêtre et la suppression de la composante continue ne s’appliquent qu’ici. L’octave 1/3 additionne des bandes normalisées pour les niveaux large bande et les mesures acoustiques. Constant-Q utilise 24 bandes réparties logarithmiquement par octave pour une résolution stable dans les graves ; changer de mode redémarre la capture active.</string>

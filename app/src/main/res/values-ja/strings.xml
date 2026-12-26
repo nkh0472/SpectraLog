@@ -21,7 +21,7 @@
     <string name="status_replay_done">解析完了</string>
     <string name="status_error">エラー</string>
     <string name="status_permission_required">ライブ音声にはマイクの許可が必要です</string>
-    <string name="status_source_fallback">%1$s は使用できません — 既定のマイクを使用します</string>
+    <string name="status_source_fallback">%1$s は使用できません — %2$s にフォールバックしました</string>
     <string name="error_audio_start">オーディオデバイスが開始されませんでした</string>
     <string name="error_capture">キャプチャに失敗しました: %1$s</string>
     <string name="error_replay">再生に失敗しました: %1$s</string>
@@ -82,6 +82,8 @@
     <string name="settings_restart_note">オーディオ、フィルター、変換、スペクトル平均、録音専用モードの変更は音声サービスの再起動後に反映されます。キャプチャ/統計の保存オプションは次回の録音時に適用されます。アナライザーに戻ると、進行中の録音を維持したままモニターが再開されます。表示とジェスチャーの変更はすぐに反映されます。</string>
 
     <string name="source_default">既定</string>
+    <string name="source_preset_label">プリセット: %1$s</string>
+    <string name="source_unknown">不明な音源プリセット</string>
     <string name="source_microphone">マイク</string>
     <string name="source_voice_recognition">音声認識</string>
     <string name="source_voice_communication">音声通話</string>
@@ -167,7 +169,7 @@
     <string name="cache_files_note">デコードされた再生ファイルはシステム管理のアプリキャッシュに保存されます。ここで指定した数だけ保持し、古い一時ファイルは起動時に削除されます。</string>
     <string name="window_metrics">コヒーレントゲイン %1$.3f · ENBW %2$.2f bin</string>
     <string name="settings_help_note">設定項目の ? をタップすると短い説明が表示されます。</string>
-    <string name="help_source">マイク入力ソースのプリセット。DEFAULT はシステムに従います。UNPROCESSED は音声処理を避けるため、対応していれば測定に最適です。VOICE_RECOGNITION は処理の少ない実用的な代替となることが多いです。ソースの開始に失敗した場合、アプリは DEFAULT にフォールバックします。</string>
+    <string name="help_source">マイク入力ソースのプリセット。DEFAULT はシステムに従います。UNPROCESSED は無加工音声を要求し、対応していれば測定に最適です。VOICE_RECOGNITION は処理の少ない実用的な代替となることが多いです。プリセットは要求であり保証ではありません。物理的なマイクを特定したり、音声処理が行われているかを証明したりするものではありません。ソースを初期化できない場合、アプリは DEFAULT にフォールバックします。</string>
     <string name="help_sample_rate">1 秒あたりのサンプル数。48 kHz は安全な既定値で 24 kHz までカバーします。96 kHz はマイクが実際に 24 kHz 以上を収録できる場合にのみ使用してください。8–16 kHz でも音声やハムの確認には十分で、消費電力を抑えられます。</string>
     <string name="help_test_signal">マイクの代わりに合成した 1 kHz のトーンに高調波と低レベルのノイズを加えた信号を使用します。周波数の校正、表示のスケーリング、ファイル書き出しの動作確認に便利です。</string>
 <string name="help_analysis_mode">FFT は窓関数を適用した線形スペクトルを表示します。FFT サイズ、窓関数、DC 除去はこのモードでのみ有効です。1/3 オクターブは標準帯域を合計し、広帯域レベルや音響測定に適しています。Constant-Q は 1 オクターブあたり 24 の対数間隔バンドを使い、低域の分解能が安定します。モードを変更すると進行中の録音は再起動されます。</string>

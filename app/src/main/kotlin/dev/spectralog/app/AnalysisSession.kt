@@ -694,13 +694,17 @@ object AnalysisSession {
             }
             analyzer = spectrumAnalyzer
             bandAnalyzer = bandAnalyzerLocal
-            val sourceName = if (cfg.useTestSignal) {
-                app.getString(R.string.source_test_signal)
+            val generator = if (cfg.useTestSignal) TestSignalGenerator(rate) else null
+            val sourceIdentity = if (generator == null) {
+                val opened = openAudioRecord(app, cfg)
+                record = opened.record
+                opened.identity
             } else {
-                AppPrefs.sourceLabel(app, cfg.source)
+                CaptureSourceIdentity.TestSignal
             }
-            val statusRes = if (recording) R.string.status_capturing else R.string.status_listening
-            setState(State.CAPTURING, app.getString(statusRes, sourceName))
+            val sourceStrings = captureSourceStrings(app)
+            setState(State.CAPTURING, sourceIdentity.status(recording, sourceStrings))
+            val sourceName = sourceIdentity.metadataSource(sourceStrings)
             val outputDir = if (saveCapture || saveStats) AppPrefs.capturesDir(app) else null
             fun uniqueStem(prefix: String, atMs: Long): String {
                 val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(atMs))
@@ -768,19 +772,6 @@ object AnalysisSession {
                     },
                 )
             }
-            val generator = if (cfg.useTestSignal) TestSignalGenerator(rate) else null
-            if (generator == null) {
-                val array = openAudioRecord(app, cfg)
-                record = array.first
-                if (array.second != null) {
-                    setState(State.CAPTURING, array.second)
-                }
-                record.startRecording()
-                if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                    throw IllegalStateException(app.getString(R.string.error_audio_start))
-                }
-            }
-
             while (!cancel.get() && !Thread.currentThread().isInterrupted) {
                 val check = liveCheck
                 val acquireStartNs = if (check != null) SystemClock.elapsedRealtimeNanos() else 0L
@@ -1040,23 +1031,19 @@ object AnalysisSession {
         var nextSignalNs = SystemClock.elapsedRealtimeNanos()
         var lastLevelMs = 0L
         try {
-            val sourceName = if (cfg.useTestSignal) {
-                app.getString(R.string.source_test_signal)
-            } else {
-                AppPrefs.sourceLabel(app, cfg.source)
-            }
-            setState(State.CAPTURING, app.getString(R.string.status_listening, sourceName))
             analyzer = TunerPitchAnalyzer(rate)
             val generator = if (cfg.useTestSignal) TestSignalGenerator(rate) else null
-            if (generator == null) {
-                val pair = openAudioRecord(app, cfg)
-                record = pair.first
-                if (pair.second != null) setState(State.CAPTURING, pair.second)
-                record.startRecording()
-                if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                    throw IllegalStateException(app.getString(R.string.error_audio_start))
-                }
+            val sourceIdentity = if (generator == null) {
+                val opened = openAudioRecord(app, cfg)
+                record = opened.record
+                opened.identity
+            } else {
+                CaptureSourceIdentity.TestSignal
             }
+            setState(
+                State.CAPTURING,
+                sourceIdentity.status(recording = false, captureSourceStrings(app)),
+            )
 
             while (!cancel.get() && !Thread.currentThread().isInterrupted) {
                 if (generator != null) {
@@ -1100,10 +1087,32 @@ object AnalysisSession {
         }
     }
 
-    private fun openAudioRecord(
-        app: Context,
-        cfg: AnalysisConfig,
-    ): Pair<AudioRecord, String?> {
+    private data class OpenedAudioRecord(
+        val record: AudioRecord,
+        val identity: CaptureSourceIdentity.Device,
+    )
+
+    private fun captureSourceStrings(app: Context): CaptureSourceStrings =
+        object : CaptureSourceStrings {
+            override fun sourceLabel(preset: AudioSourcePreset): String =
+                AppPrefs.sourceLabel(app, preset)
+
+            override fun testSignal(): String = app.getString(R.string.source_test_signal)
+
+            override fun presetLabel(source: String): String =
+                app.getString(R.string.source_preset_label, source)
+
+            override fun statusListening(source: String): String =
+                app.getString(R.string.status_listening, source)
+
+            override fun statusRecording(source: String): String =
+                app.getString(R.string.status_capturing, source)
+
+            override fun statusFallback(requested: String, initialized: String): String =
+                app.getString(R.string.status_source_fallback, requested, initialized)
+        }
+
+    private fun openAudioRecord(app: Context, cfg: AnalysisConfig): OpenedAudioRecord {
         if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
         ) {
@@ -1115,27 +1124,43 @@ object AnalysisSession {
             AudioFormat.ENCODING_PCM_16BIT,
         )
         val bufferBytes = max(minBuf.coerceAtLeast(0), cfg.fftSize * 4) * 2
-        fun attempt(source: Int): AudioRecord {
-            val rec = AudioRecord(
-                source,
-                cfg.sampleRate,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                bufferBytes,
-            )
-            if (rec.state != AudioRecord.STATE_INITIALIZED) {
-                rec.release()
-                throw IllegalStateException("AudioRecord init failed for source $source")
+        val requested = AppPrefs.sourcePreset(cfg.source)
+        fun androidSourceFor(preset: AudioSourcePreset): Int =
+            if (preset == AudioSourcePreset.DEFAULT) {
+                MediaRecorder.AudioSource.DEFAULT
+            } else {
+                cfg.source
             }
-            return rec
-        }
-        return try {
-            attempt(cfg.source) to null
-        } catch (e: Throwable) {
-            if (cfg.source == MediaRecorder.AudioSource.DEFAULT) throw e
-            val name = AppPrefs.sourceLabel(app, cfg.source)
-            attempt(MediaRecorder.AudioSource.DEFAULT) to
-                app.getString(R.string.status_source_fallback, name)
+        val resolution = AudioSourceResolver.open(
+            requested = requested,
+            open = { preset ->
+                AudioRecord(
+                    androidSourceFor(preset),
+                    cfg.sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferBytes,
+                )
+            },
+            isInitialized = { rec -> rec.state == AudioRecord.STATE_INITIALIZED },
+            start = { rec ->
+                rec.startRecording()
+                if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                    throw IllegalStateException(app.getString(R.string.error_audio_start))
+                }
+            },
+            release = { rec ->
+                runCatching { rec.stop() }
+                runCatching { rec.release() }
+            },
+            initFailure = { preset ->
+                IllegalStateException("AudioRecord init failed for source ${androidSourceFor(preset)}")
+            },
+        )
+        return when (resolution) {
+            is AudioSourceResolution.Success ->
+                OpenedAudioRecord(resolution.handle, resolution.identity)
+            is AudioSourceResolution.Failure -> throw resolution.error
         }
     }
 

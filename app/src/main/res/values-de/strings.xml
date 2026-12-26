@@ -21,7 +21,7 @@
     <string name="status_replay_done">Analyse abgeschlossen</string>
     <string name="status_error">Fehler</string>
     <string name="status_permission_required">Für Live-Audio ist die Mikrofonberechtigung erforderlich</string>
-    <string name="status_source_fallback">%1$s nicht verfügbar — Standardmikrofon wird verwendet</string>
+    <string name="status_source_fallback">%1$s nicht verfügbar — Rückfall auf %2$s</string>
     <string name="error_audio_start">Das Audiogerät wurde nicht gestartet</string>
     <string name="error_capture">Aufnahme fehlgeschlagen: %1$s</string>
     <string name="error_replay">Wiedergabe fehlgeschlagen: %1$s</string>
@@ -82,6 +82,8 @@
     <string name="settings_restart_note">Änderungen an Audio, Filter, Transformation, Spektrum-Mittelung und Nur-Aufnahme-Modus werden beim Neustart des Audiodienstes wirksam; Speicheroptionen für Aufzeichnung/Statistik gelten für die nächste Aufnahme. Bei Rückkehr zum Analysator wird die Überwachung wiederhergestellt und eine laufende Aufnahme beibehalten; Änderungen an Anzeige und Gesten gelten sofort.</string>
 
     <string name="source_default">Standard</string>
+    <string name="source_preset_label">Voreinstellung: %1$s</string>
+    <string name="source_unknown">Unbekannte Quellen-Voreinstellung</string>
     <string name="source_microphone">Mikrofon</string>
     <string name="source_voice_recognition">Spracherkennung</string>
     <string name="source_voice_communication">Sprachkommunikation</string>
@@ -167,7 +169,7 @@
     <string name="cache_files_note">Dekodierte Wiedergabedateien liegen im systemverwalteten App-Cache. Nur diese Anzahl wird behalten; veraltete temporäre Dateien werden beim Start entfernt.</string>
     <string name="window_metrics">Kohärenter Gewinn %1$.3f · ENBW %2$.2f Bins</string>
     <string name="settings_help_note">Tippen Sie auf ?, um neben einer Einstellung eine kurze Erklärung zu sehen.</string>
-    <string name="help_source">Mikrofonquellen-Voreinstellung. DEFAULT folgt dem System; UNPROCESSED vermeidet Sprachverarbeitung und ist für Messungen am besten geeignet, sofern unterstützt; VOICE_RECOGNITION ist oft der praktische Kompromiss mit der geringsten Verarbeitung. Wenn eine Quelle fehlschlägt, fällt die App auf DEFAULT zurück.</string>
+    <string name="help_source">Mikrofonquellen-Voreinstellung. DEFAULT folgt dem System; UNPROCESSED fordert Rohaudio an und ist für Messungen am besten geeignet, sofern unterstützt; VOICE_RECOGNITION ist oft der praktische Kompromiss mit der geringsten Verarbeitung. Voreinstellungen sind Wünsche, keine Garantien: Sie identifizieren weder das physische Mikrofon noch belegen sie, ob eine Audioverarbeitung stattfindet. Wenn eine Quelle nicht initialisiert werden kann, fällt die App auf DEFAULT zurück.</string>
     <string name="help_sample_rate">Abtastungen pro Sekunde. 48 kHz ist der sichere Standard und deckt bis 24 kHz ab. Verwenden Sie 96 kHz nur, wenn das Mikrofon wirklich über 24 kHz aufnimmt; 8–16 kHz reichen für Sprache und Brumm-Messungen und sparen Akku.</string>
     <string name="help_test_signal">Ersetzt das Mikrofon durch einen synthetischen 1-kHz-Ton mit Oberwellen und niederpegeligem Rauschen. Nützlich zur Prüfung von Frequenzkalibrierung, Anzeigeskalierung und Dateiexportverhalten.</string>
 <string name="help_analysis_mode">FFT zeigt ein lineares Spektrum eines gefensterten Rahmens; FFT-Größe, Fensterfunktion und Gleichstromentfernung gelten nur hier. 1/3-Oktave summiert Standardbänder für Breitbandpegel und akustische Messungen. Constant-Q verwendet 24 logarithmisch verteilte Bänder pro Oktave für eine stabile Tieffrequenzauflösung; ein Moduswechsel startet die laufende Aufnahme neu.</string>

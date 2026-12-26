@@ -25,7 +25,7 @@
     <string name="status_replay_done">Analysis finished</string>
     <string name="status_error">Error</string>
     <string name="status_permission_required">Microphone permission is required for live audio</string>
-    <string name="status_source_fallback">%1$s unavailable — using the default microphone</string>
+    <string name="status_source_fallback">%1$s unavailable — fell back to %2$s</string>
     <string name="error_audio_start">The audio device did not start</string>
     <string name="error_capture">Capture failed: %1$s</string>
     <string name="error_replay">Playback failed: %1$s</string>
@@ -139,7 +139,7 @@
     <string name="diagram_short">Short</string>
     <string name="diagram_long">Long</string>
 
-    <string name="help_source">Microphone source preset. DEFAULT follows the system; UNPROCESSED avoids voice processing and is best for measurements when supported; VOICE_RECOGNITION is often the least processed practical fallback. If a source fails, the app falls back to DEFAULT.</string>
+    <string name="help_source">Microphone source preset. DEFAULT follows the system; UNPROCESSED requests raw audio and is best for measurements when supported; VOICE_RECOGNITION is often the least processed practical fallback. Presets are requests, not guarantees: they do not identify the physical microphone or prove whether audio processing is applied. If a source fails to initialize, the app falls back to DEFAULT.</string>
     <string name="help_sample_rate">Samples per second. 48 kHz is the safe default and covers 24 kHz. Use 96 kHz only when the microphone really captures above 24 kHz; 8–16 kHz is enough for voice and hum work and saves power.</string>
     <string name="help_test_signal">Replaces the microphone with a synthetic 1 kHz tone plus harmonics and low-level noise. Useful for checking frequency calibration, display scaling, and file export behavior.</string>
     <string name="help_analysis_mode">FFT shows a linear spectrum from a windowed frame; FFT size, window function and DC subtraction apply only here. 1/3-octave sums standard bands for broadband levels and acoustic measurements. Constant-Q uses 24 logarithmically spaced bands per octave for stable low-frequency resolution; changing the mode restarts an active capture.</string>
@@ -173,6 +173,8 @@
     <string name="help_benchmark" formatted="false">Tests the selected configuration first, then representative high-load FFT and band-analysis cases, on synthetic audio. Reports the measured analysis time per hop against its time budget. Over 100% means the analysis takes longer than one hop, not that capture or recording is unstable; the analyzer warning suggests Record-only and offline analysis or changing settings. Stop recording first so the measurement is meaningful.</string>
 
     <string name="source_default">Default</string>
+    <string name="source_preset_label">Preset: %1$s</string>
+    <string name="source_unknown">Unknown source preset</string>
     <string name="source_microphone">Microphone</string>
     <string name="source_voice_recognition">Voice recognition</string>
     <string name="source_voice_communication">Voice communication</string>
