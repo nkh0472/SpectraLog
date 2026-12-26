@@ -37,6 +37,7 @@ import dev.spectralog.core.format.SplgFormat
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.roundToInt
+import java.util.UUID
 
 /**
  * Analysis, display and recording preferences. Values are persisted immediately;
@@ -45,6 +46,9 @@ import kotlin.math.roundToInt
  */
 class SettingsActivity : Activity() {
     private var cfg = AnalysisConfig()
+    private var slotLibrary = ConfigSlotLibrary()
+    private var slotStatus: TextView? = null
+    private var slotList: LinearLayout? = null
     private var loading = true
     private var windowPreview: WindowPreviewView? = null
     private var windowMetrics: TextView? = null
@@ -124,6 +128,7 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cfg = AppPrefs.load(this)
+        slotLibrary = ConfigSlotStore.load(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(color(R.color.bg))
@@ -168,6 +173,25 @@ class SettingsActivity : Activity() {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(8), 0, 0)
+        })
+
+        section(list, R.string.section_slots)
+        list.addView(TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(6), 0, 0)
+            slotStatus = this
+        })
+        list.addView(TextView(this).apply {
+            text = getString(R.string.slot_hint)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(6), 0, 0)
+        })
+        aboutButton(getString(R.string.action_save_slot)) { showSaveSlotDialog() }
+        list.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            slotList = this
         })
 
         section(list, R.string.section_audio)
@@ -548,6 +572,7 @@ class SettingsActivity : Activity() {
         UiTheme.applySystemBars(this, root)
         loading = false
         updateRecordingSummary(refreshStorage = true)
+        refreshSlotUi()
     }
 
     override fun onResume() {
@@ -585,6 +610,7 @@ class SettingsActivity : Activity() {
         cfg = transform(cfg)
         AppPrefs.save(this, cfg)
         updateRecordingSummary(refreshStorage = storageKey(previous) != storageKey(cfg))
+        refreshSlotUi()
     }
 
     private fun updateRecordingSummary(refreshStorage: Boolean = false) {
@@ -769,6 +795,264 @@ class SettingsActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.about_title)
             .setView(ScrollView(this).apply { addView(content) })
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun refreshSlotUi() {
+        val status = slotStatus ?: return
+        val active = slotLibrary.activeSlot
+        status.text = when {
+            active == null -> getString(R.string.slot_status_none)
+            slotLibrary.isDirty(cfg) -> getString(R.string.slot_status_active_dirty, active.name)
+            else -> getString(R.string.slot_status_active, active.name)
+        }
+        val container = slotList ?: return
+        container.removeAllViews()
+        if (slotLibrary.slots.isEmpty()) {
+            container.addView(TextView(this).apply {
+                text = getString(R.string.slot_empty)
+                setTextColor(color(R.color.text_secondary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(0, dp(8), 0, 0)
+            })
+            return
+        }
+        for (slot in slotLibrary.slots) {
+            container.addView(slotRow(slot))
+        }
+    }
+
+    private fun slotRow(slot: ConfigSlot): View {
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, 0)
+        }
+        column.addView(TextView(this).apply {
+            text = if (slot.id == slotLibrary.activeSlotId) {
+                getString(R.string.slot_active_badge, slot.name)
+            } else {
+                slot.name
+            }
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        })
+        column.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, 0)
+            addView(slotButton(R.string.action_apply_slot) { applySlot(slot.id) })
+            addView(slotButton(R.string.action_rename_slot) { showRenameSlotDialog(slot) })
+            addView(slotButton(R.string.action_delete) { confirmDeleteSlot(slot) })
+        })
+        return column
+    }
+
+    private fun slotButton(labelRes: Int, onClick: () -> Unit): Button =
+        Button(this).apply {
+            text = getString(labelRes)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            setOnClickListener { onClick() }
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f,
+            ).apply { marginEnd = dp(6) }
+        }
+
+    private fun slotNameInput(initial: String): EditText =
+        EditText(this).apply {
+            hint = getString(R.string.slot_name_hint)
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setTextColor(color(R.color.text_primary))
+            setHintTextColor(color(R.color.text_secondary))
+            setText(initial)
+            if (initial.isNotEmpty()) setSelection(initial.length)
+        }
+
+    private fun showSlotNameDialog(
+        titleRes: Int,
+        initialName: String,
+        onConfirm: (String, AlertDialog) -> Unit,
+    ) {
+        val input = slotNameInput(initialName)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(titleRes)
+            .setView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(8), dp(20), 0)
+                addView(input)
+            })
+            .setPositiveButton(R.string.slot_action_save, null)
+            .setNegativeButton(R.string.action_cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            // Override the positive button so a refused name (blank, too long
+            // or duplicate) leaves the dialog open for correction.
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                onConfirm(input.text.toString(), dialog)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showSaveSlotDialog() {
+        showSlotNameDialog(R.string.slot_save_dialog_title, "") { name, dialog ->
+            when (val result = slotLibrary.saveAsNew(name, cfg, UUID.randomUUID().toString())) {
+                is SlotEditResult.Success -> {
+                    persistSlotLibrary(result.library)
+                    dialog.dismiss()
+                    Toast.makeText(
+                        this,
+                        getString(R.string.slot_saved, result.slot.name),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                is SlotEditResult.Failure -> showSlotError(result.error)
+            }
+        }
+    }
+
+    private fun showRenameSlotDialog(slot: ConfigSlot) {
+        showSlotNameDialog(R.string.slot_rename_dialog_title, slot.name) { name, dialog ->
+            when (val result = slotLibrary.rename(slot.id, name)) {
+                is SlotEditResult.Success -> {
+                    persistSlotLibrary(result.library)
+                    dialog.dismiss()
+                    Toast.makeText(
+                        this,
+                        getString(R.string.slot_renamed, result.slot.name),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                is SlotEditResult.Failure -> showSlotError(result.error)
+            }
+        }
+    }
+
+    private fun confirmDeleteSlot(slot: ConfigSlot) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.slot_delete_confirm_title)
+            .setMessage(getString(R.string.slot_delete_confirm_message, slot.name))
+            .setPositiveButton(R.string.action_delete) { _, _ ->
+                when (val result = slotLibrary.delete(slot.id)) {
+                    is SlotEditResult.Success -> {
+                        persistSlotLibrary(result.library)
+                        Toast.makeText(
+                            this,
+                            getString(R.string.slot_deleted, slot.name),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                    is SlotEditResult.Failure -> showSlotError(result.error)
+                }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    private fun applySlot(id: String) {
+        val target = slotLibrary.slot(id)
+        if (target == null) {
+            refreshSlotUi()
+            showSlotError(SlotError.NOT_FOUND)
+            return
+        }
+        val session = SlotSwitchPolicy.session(
+            capturing = AnalysisSession.state == AnalysisSession.State.CAPTURING,
+            recording = AnalysisSession.recording,
+            replaying = AnalysisSession.state == AnalysisSession.State.REPLAYING,
+        )
+        val decision = SlotSwitchPolicy.decide(session, cfg.requiresRestart(target.config))
+        when (decision) {
+            SlotSwitchDecision.BLOCK_RECORDING -> {
+                showSlotMessage(R.string.slot_apply_blocked_title, R.string.slot_apply_blocked_recording)
+                return
+            }
+            SlotSwitchDecision.BLOCK_REPLAY -> {
+                showSlotMessage(R.string.slot_apply_blocked_title, R.string.slot_apply_blocked_replay)
+                return
+            }
+            SlotSwitchDecision.APPLY_NOW, SlotSwitchDecision.APPLY_AND_RESTART_MONITORING -> Unit
+        }
+        val apply = {
+            when (val result = slotLibrary.apply(id)) {
+                is SlotApplyResult.Applied -> {
+                    cfg = result.config
+                    AppPrefs.save(this, cfg)
+                    slotLibrary = result.library
+                    ConfigSlotStore.save(this, slotLibrary)
+                    val messageRes = if (decision == SlotSwitchDecision.APPLY_AND_RESTART_MONITORING) {
+                        R.string.slot_applied_restart
+                    } else {
+                        R.string.slot_applied
+                    }
+                    Toast.makeText(
+                        this,
+                        getString(messageRes, result.slot.name),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    // Rebuild the screen so every control reflects the applied
+                    // values. The configuration and library are reloaded from
+                    // storage and the dirty indicator starts clean.
+                    recreate()
+                }
+                is SlotApplyResult.Rejected -> {
+                    refreshSlotUi()
+                    showSlotError(result.error)
+                }
+            }
+        }
+        if (cfg != target.config) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.slot_apply_confirm_title)
+                .setMessage(R.string.slot_apply_confirm_message)
+                .setPositiveButton(R.string.action_apply_slot) { _, _ -> apply() }
+                .setNegativeButton(R.string.action_cancel, null)
+                .show()
+        } else {
+            apply()
+        }
+    }
+
+    private fun persistSlotLibrary(library: ConfigSlotLibrary) {
+        slotLibrary = library
+        ConfigSlotStore.save(this, library)
+        refreshSlotUi()
+    }
+
+    private fun showSlotError(error: SlotError) {
+        val message = when (error) {
+            SlotError.BLANK_NAME -> getString(R.string.slot_error_blank_name)
+            SlotError.NAME_TOO_LONG -> getString(
+                R.string.slot_error_name_too_long,
+                ConfigSlotLibrary.MAX_NAME_LENGTH,
+            )
+            SlotError.DUPLICATE_NAME -> getString(R.string.slot_error_duplicate_name)
+            SlotError.DUPLICATE_ID -> getString(R.string.slot_error_failed)
+            SlotError.NOT_FOUND -> getString(R.string.slot_error_not_found)
+            SlotError.INVALID_CALIBRATION -> getString(R.string.slot_error_invalid_calibration)
+        }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun showSlotMessage(titleRes: Int, messageRes: Int) {
+        AlertDialog.Builder(this)
+            .setTitle(titleRes)
+            .setMessage(messageRes)
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }

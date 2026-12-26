@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var waterfall: WaterfallSink
     private lateinit var waterfallOverlay: WaterfallGestureOverlay
     private lateinit var waterfallTimeLabel: TextView
+    private lateinit var slotIndicator: TextView
     private lateinit var statusText: TextView
     private lateinit var tunerReadout: TextView
     private lateinit var tunerFormatter: TunerReadoutFormatter
@@ -111,6 +112,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var scopeHoldButton: Button
     private lateinit var scopeCursorButton: Button
     private var config = AnalysisConfig()
+    private var slotLibrary = ConfigSlotLibrary()
     private var appliedConfig: AnalysisConfig? = null
     private var viewMap = DisplayMap()
     private val waterfallHistoryNoticeGate = WaterfallHistoryNoticeGate()
@@ -164,6 +166,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         config = AppPrefs.load(this)
+        slotLibrary = ConfigSlotStore.load(this)
         tunerFormatter = TunerReadoutFormatter(
             okTemplate = getString(R.string.tuner_ok),
             lowConfidenceTemplate = getString(R.string.tuner_low_confidence),
@@ -570,6 +573,13 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         copyReadingRow.addView(bandPowerButton)
         root.addView(copyReadingRow)
 
+        slotIndicator = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setPadding(dp(10), dp(6), dp(10), 0)
+            setOnClickListener { openSettings() }
+        }
+        root.addView(slotIndicator)
         statusText = TextView(this).apply {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
@@ -1579,6 +1589,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         val newConfig = AppPrefs.load(this)
         if (oldConfig != null && oldConfig != newConfig) perfWarningDismissed = false
         config = newConfig
+        slotLibrary = ConfigSlotStore.load(this)
         ReplayCache.trim(this, newConfig.cacheFileLimit)
         if (newConfig.tunerMode && AnalysisSession.state == AnalysisSession.State.REPLAYING) {
             // Leaving a normal-mode replay behind would keep the full analysis
@@ -1671,6 +1682,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         startButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
         tunerEntryButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
         statusText.visibility = if (visibility.footer) View.VISIBLE else View.GONE
+        slotIndicator.visibility = if (visibility.footer) View.VISIBLE else View.GONE
         liveCheckRow.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
         if (liveCheck != null) {
             if (liveCheckConfig != null && liveCheckConfig != config) {
@@ -2489,6 +2501,16 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             .show()
     }
 
+    private fun updateSlotIndicator() {
+        if (!::slotIndicator.isInitialized) return
+        val active = slotLibrary.activeSlot
+        slotIndicator.text = when {
+            active == null -> getString(R.string.slot_indicator_none)
+            slotLibrary.isDirty(config) -> getString(R.string.slot_indicator_dirty, active.name)
+            else -> getString(R.string.slot_indicator_active, active.name)
+        }
+    }
+
     private fun updateFooter(state: MainUiState = viewModel.uiState.value) {
         if (::spectrum.isInitialized) {
             spectrum.baselineStatus = baselineStatusLine().takeIf { it.isNotBlank() }
@@ -2497,6 +2519,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             copyReadingRow.visibility = if (config.tunerMode) View.GONE else View.VISIBLE
         }
         updateCopyReadingAvailability()
+        updateSlotIndicator()
         if (config.tunerMode) {
             statusText.text = ""
             return

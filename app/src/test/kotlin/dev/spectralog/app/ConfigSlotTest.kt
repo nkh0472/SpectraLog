@@ -1,0 +1,415 @@
+package dev.spectralog.app
+
+import dev.spectralog.core.dsp.AcousticWeighting
+import dev.spectralog.core.dsp.AnalysisMode
+import dev.spectralog.core.dsp.FilterPreset
+import dev.spectralog.core.dsp.MicCorrectionCurve
+import dev.spectralog.core.dsp.SpectrumAveraging
+import dev.spectralog.core.dsp.WindowFunction
+import dev.spectralog.core.format.SplgFormat
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Base64
+
+class ConfigSlotTest {
+    private val validCsv =
+        "# Studio mic — calibrated 2026\nfreq_hz,gain_db\n100,0.5\n1000,3.25\n10000,-2\n"
+
+    private fun fullConfig(): AnalysisConfig = AnalysisConfig(
+        sampleRate = 96000,
+        fftSize = 8192,
+        window = WindowFunction.BLACKMAN_HARRIS,
+        analysisMode = AnalysisMode.THIRD_OCTAVE,
+        intervalMs = 40,
+        source = 7,
+        subtractDc = false,
+        filter = FilterPreset.SPEECH_BAND,
+        useTestSignal = true,
+        logScale = false,
+        maxHold = false,
+        maxHoldDecay = true,
+        maxHoldDecayDbPerSec = 4.5f,
+        showPeaks = false,
+        showHarmonics = true,
+        snapToPeak = true,
+        showLoudness = false,
+        loudnessMethod = LoudnessMethod.RMS,
+        showWeighting = true,
+        weighting = AcousticWeighting.C,
+        showSplOffset = true,
+        splOffsetDb = 94.25f,
+        maxPeaks = 3,
+        autoRange = false,
+        waterfallFraction = 0.6f,
+        waterfallTimeSeconds = 60,
+        waterfallSubtractBackground = true,
+        showWaterfallGuides = true,
+        colormap = Colormap.PLASMA,
+        showScope = true,
+        showTuner = true,
+        tunerMode = true,
+        scopeTimePerDivMs = 5f,
+        scopeRange = ScopeRange.QUARTER,
+        scopeTriggerLevel = 0.25f,
+        scopeTriggerRising = false,
+        scopeCursors = true,
+        codec = SplgFormat.Codec.PCM16_RAW,
+        keepScreenOn = false,
+        cacheFileLimit = 8,
+        recordOnly = true,
+        saveCapture = false,
+        saveStats = false,
+        triggeredRecording = true,
+        triggerThresholdDbfs = -42.5f,
+        triggerPreRollSeconds = 2,
+        triggerPostRollSeconds = 3,
+        segmentDurationSeconds = 120,
+        segmentMaxMegabytes = 64,
+        segmentRetentionCount = 5,
+        extendedStats = true,
+        micCorrectionEnabled = true,
+        micCorrectionCsv = validCsv,
+        micCorrectionName = "Studio mic",
+        smoothCurve = true,
+        spectrumAveraging = SpectrumAveraging.EXPONENTIAL,
+        spectrumAverageFrames = 16,
+        spectrumAverageTauMs = 750,
+    )
+
+    private fun b64(value: String): String =
+        Base64.getEncoder().encodeToString(value.toByteArray(Charsets.UTF_8))
+
+    @Test
+    fun configRoundTripPreservesEveryField() {
+        val config = fullConfig()
+        val encoded = ConfigSlotCodec.encodeConfig(config)
+        val decoded = ConfigSlotCodec.decodeConfig(encoded)
+        assertEquals(config, decoded)
+        // The curve is embedded as text, so commas, newlines and non-ASCII
+        // content survive exactly and keep the same parsed hash.
+        assertEquals(validCsv, decoded.micCorrectionCsv)
+        assertEquals(
+            MicCorrectionCurve.parseCsv(validCsv).sha256,
+            MicCorrectionCurve.parseCsv(decoded.micCorrectionCsv!!).sha256,
+        )
+    }
+
+    @Test
+    fun missingKeysAndControllersDefaultsArePreserved() {
+        val defaults = AnalysisConfig()
+        assertEquals(defaults, ConfigSlotCodec.decodeConfig(null))
+        assertEquals(defaults, ConfigSlotCodec.decodeConfig(""))
+        assertEquals(defaults, ConfigSlotCodec.decodeConfig(ConfigSlotCodec.encodeConfig(defaults)))
+    }
+
+    @Test
+    fun unknownAndMalformedValuesFallBackToDefaults() {
+        val decoded = ConfigSlotCodec.decodeConfig(
+            """
+            sampleRate=not-a-number
+            fftSize=2048
+            window=NO_SUCH_WINDOW
+            subtractDc=yes
+            filter=SPEECH_BAND
+            colormap=3
+            splOffsetDb=NaN
+            waterfallFraction=Infinity
+            micCorrectionName=%%%
+            micCorrectionCsv=not-base64!!
+            """.trimIndent(),
+        )
+        assertEquals(48000, decoded.sampleRate)
+        assertEquals(2048, decoded.fftSize)
+        assertEquals(WindowFunction.VON_HANN, decoded.window)
+        assertEquals(true, decoded.subtractDc)
+        assertEquals(FilterPreset.SPEECH_BAND, decoded.filter)
+        assertEquals(Colormap.PLASMA, decoded.colormap)
+        assertEquals(0f, decoded.splOffsetDb, 0f)
+        assertEquals(0.45f, decoded.waterfallFraction, 0f)
+        assertNull(decoded.micCorrectionName)
+        // A present but undecodable curve is empty text, not null, so an enabled
+        // correction becomes invalid instead of silently disabling the curve.
+        assertEquals("", decoded.micCorrectionCsv)
+    }
+
+    @Test
+    fun runtimeStateKeysAreIgnoredAndNeverWritten() {
+        val config = fullConfig()
+        val encoded = ConfigSlotCodec.encodeConfig(config)
+        val decoded = ConfigSlotCodec.decodeConfig(
+            encoded + "baseline=deadbeef\nfileList=a.splg\nreplayPosition=42\ncapturePath=/x/y\n",
+        )
+        assertEquals(config, decoded)
+        for (forbidden in listOf("baseline", "fileList", "replayPosition", "capturePath")) {
+            assertFalse(encoded.contains(forbidden))
+        }
+    }
+
+    @Test
+    fun libraryRoundTripPreservesOrderActiveAndCalibration() {
+        val first = ConfigSlot("id-1", "Studio — A", fullConfig())
+        val second = ConfigSlot(
+            "id-2",
+            "Field B",
+            AnalysisConfig(micCorrectionEnabled = true, micCorrectionCsv = validCsv, micCorrectionName = "Curve"),
+        )
+        val library = ConfigSlotLibrary(listOf(first, second), activeSlotId = "id-2")
+        val encoded = ConfigSlotCodec.encodeLibrary(library)
+        assertTrue(encoded.startsWith("format=spectralog-config-slots\nversion=1\n"))
+        assertEquals(library, ConfigSlotCodec.decodeLibrary(encoded))
+    }
+
+    @Test
+    fun libraryDecodeSkipsMalformedLinesAndKeepsFirstDuplicate() {
+        val library = ConfigSlotLibrary(listOf(ConfigSlot("a", "Alpha", AnalysisConfig())), activeSlotId = "a")
+        val encoded = ConfigSlotCodec.encodeLibrary(library)
+        val corrupted = encoded +
+            "garbage line\n" +
+            "slot=broken\n" +
+            "slot=${b64("a")}|${b64("Duplicate")}|${b64("sampleRate=8000\n")}\n"
+        val decoded = ConfigSlotCodec.decodeLibrary(corrupted)
+        assertEquals(1, decoded.slots.size)
+        assertEquals("a", decoded.slots[0].id)
+        assertEquals("Alpha", decoded.slots[0].name)
+        assertEquals("a", decoded.activeSlotId)
+    }
+
+    @Test
+    fun libraryDecodeRequiresFormatLineAndClearsDanglingActive() {
+        assertEquals(
+            ConfigSlotLibrary(),
+            ConfigSlotCodec.decodeLibrary("version=1\nactive=${b64("x")}\nslot=y"),
+        )
+        val library = ConfigSlotLibrary(listOf(ConfigSlot("a", "Alpha", AnalysisConfig())), activeSlotId = "ghost")
+        val decoded = ConfigSlotCodec.decodeLibrary(ConfigSlotCodec.encodeLibrary(library))
+        assertEquals(1, decoded.slots.size)
+        assertNull(decoded.activeSlotId)
+        assertNull(decoded.activeSlot)
+    }
+
+    @Test
+    fun emptyStorageDecodesToEmptyLibrary() {
+        assertEquals(ConfigSlotLibrary(), ConfigSlotCodec.decodeLibrary(null))
+        assertEquals(ConfigSlotLibrary(), ConfigSlotCodec.decodeLibrary("   "))
+        assertEquals(ConfigSlotLibrary(), ConfigSlotCodec.decodeLibrary("not a library"))
+    }
+
+    @Test
+    fun savingNewSlotActivatesItAndStartsClean() {
+        val config = fullConfig()
+        val result = ConfigSlotLibrary().saveAsNew("  Studio  ", config, "s1")
+        val success = result as SlotEditResult.Success
+        assertEquals("Studio", success.slot.name)
+        assertEquals(config, success.slot.config)
+        assertEquals("s1", success.library.activeSlotId)
+        assertFalse(success.library.isDirty(config))
+        assertTrue(success.library.isDirty(config.copy(fftSize = 4096)))
+        assertTrue(success.library.isDirty(config.copy(micCorrectionCsv = "100,0\n1000,1\n")))
+        assertTrue(success.library.isDirty(config.copy(splOffsetDb = 100f)))
+        assertFalse(ConfigSlotLibrary().isDirty(config))
+    }
+
+    @Test
+    fun saveRejectsDuplicateNameIgnoringCaseAndWhitespace() {
+        val first = ConfigSlotLibrary().saveAsNew("Studio", AnalysisConfig(), "a") as SlotEditResult.Success
+        val duplicate = first.library.saveAsNew("  studio  ", AnalysisConfig(), "b")
+        assertEquals(SlotEditResult.Failure(SlotError.DUPLICATE_NAME), duplicate)
+        assertEquals(1, first.library.slots.size)
+        assertEquals("a", first.library.activeSlotId)
+    }
+
+    @Test
+    fun saveRejectsBlankTooLongNameAndDuplicateId() {
+        val empty = ConfigSlotLibrary()
+        assertEquals(SlotEditResult.Failure(SlotError.BLANK_NAME), empty.saveAsNew("   ", AnalysisConfig(), "a"))
+        assertEquals(
+            SlotEditResult.Failure(SlotError.NAME_TOO_LONG),
+            empty.saveAsNew("x".repeat(ConfigSlotLibrary.MAX_NAME_LENGTH + 1), AnalysisConfig(), "a"),
+        )
+        assertTrue(
+            empty.saveAsNew("x".repeat(ConfigSlotLibrary.MAX_NAME_LENGTH), AnalysisConfig(), "a")
+                is SlotEditResult.Success,
+        )
+        val existing = ConfigSlotLibrary(listOf(ConfigSlot("a", "Alpha", AnalysisConfig())))
+        assertEquals(
+            SlotEditResult.Failure(SlotError.DUPLICATE_ID),
+            existing.saveAsNew("Beta", AnalysisConfig(), "a"),
+        )
+    }
+
+    @Test
+    fun renameRejectsDuplicatesAndAllowsCaseChangeAndSelfRename() {
+        val base = ConfigSlotLibrary(
+            listOf(
+                ConfigSlot("a", "Alpha", AnalysisConfig()),
+                ConfigSlot("b", "Beta", AnalysisConfig()),
+            ),
+            activeSlotId = "a",
+        )
+        val same = base.rename("a", "  Alpha  ") as SlotEditResult.Success
+        assertEquals("Alpha", same.slot.name)
+        val caseOnly = base.rename("a", "ALPHA") as SlotEditResult.Success
+        assertEquals("ALPHA", caseOnly.slot.name)
+        assertEquals("a", caseOnly.library.activeSlotId)
+        assertEquals(SlotEditResult.Failure(SlotError.DUPLICATE_NAME), base.rename("b", "alpha"))
+        assertEquals(SlotEditResult.Failure(SlotError.NOT_FOUND), base.rename("missing", "Gamma"))
+        assertEquals(SlotEditResult.Failure(SlotError.BLANK_NAME), base.rename("a", " "))
+        assertEquals(
+            SlotEditResult.Failure(SlotError.NAME_TOO_LONG),
+            base.rename("a", "y".repeat(ConfigSlotLibrary.MAX_NAME_LENGTH + 1)),
+        )
+        assertEquals("Alpha", base.slot("a")!!.name)
+    }
+
+    @Test
+    fun deleteActiveClearsActiveAndKeepsOtherSlots() {
+        val base = ConfigSlotLibrary(
+            listOf(
+                ConfigSlot("a", "Alpha", AnalysisConfig()),
+                ConfigSlot("b", "Beta", AnalysisConfig()),
+            ),
+            activeSlotId = "a",
+        )
+        val after = base.delete("a") as SlotEditResult.Success
+        assertEquals(listOf("b"), after.library.slots.map { it.id })
+        assertNull(after.library.activeSlotId)
+        assertNull(after.library.activeSlot)
+        assertEquals(2, base.slots.size)
+    }
+
+    @Test
+    fun deleteNonActiveKeepsActiveAndNameIsReusable() {
+        val base = ConfigSlotLibrary(
+            listOf(
+                ConfigSlot("a", "Alpha", AnalysisConfig()),
+                ConfigSlot("b", "Beta", AnalysisConfig()),
+            ),
+            activeSlotId = "a",
+        )
+        val after = base.delete("b") as SlotEditResult.Success
+        assertEquals("a", after.library.activeSlotId)
+        assertEquals(listOf("a"), after.library.slots.map { it.id })
+        assertEquals(SlotEditResult.Failure(SlotError.NOT_FOUND), base.delete("missing"))
+        val reSaved = after.library.saveAsNew("Beta", AnalysisConfig(), "c") as SlotEditResult.Success
+        assertNotNull(reSaved.library.slot("c"))
+    }
+
+    @Test
+    fun applyMakesSlotActiveAndReturnsItsConfig() {
+        val slotConfig = fullConfig()
+        val saved = ConfigSlotLibrary().saveAsNew("Studio", slotConfig, "a") as SlotEditResult.Success
+        val inactive = saved.library.copy(activeSlotId = null)
+        val applied = inactive.apply("a") as SlotApplyResult.Applied
+        assertEquals("a", applied.library.activeSlotId)
+        assertEquals(slotConfig, applied.config)
+        assertEquals("Studio", applied.slot.name)
+        assertEquals(SlotApplyResult.Rejected(SlotError.NOT_FOUND), inactive.apply("missing"))
+        assertNull(inactive.activeSlotId)
+    }
+
+    @Test
+    fun validCalibrationSurvivesSaveEncodeDecodeAndApply() {
+        val config = AnalysisConfig(
+            micCorrectionEnabled = true,
+            micCorrectionCsv = validCsv,
+            micCorrectionName = "Studio mic",
+        )
+        val saved = ConfigSlotLibrary().saveAsNew("Calibrated", config, "c") as SlotEditResult.Success
+        val decoded = ConfigSlotCodec.decodeLibrary(ConfigSlotCodec.encodeLibrary(saved.library))
+        val listed = decoded.slot("c")!!
+        assertEquals(validCsv, listed.config.micCorrectionCsv)
+        assertEquals("Studio mic", listed.config.micCorrectionName)
+        val applied = decoded.apply("c") as SlotApplyResult.Applied
+        assertEquals(config, applied.config)
+        assertEquals(
+            MicCorrectionCurve.parseCsv(validCsv).sha256,
+            MicCorrectionCurve.parseCsv(applied.config.micCorrectionCsv!!).sha256,
+        )
+    }
+
+    @Test
+    fun enabledInvalidCalibrationIsRejectedOnSaveAndApply() {
+        val bad = AnalysisConfig(
+            micCorrectionEnabled = true,
+            micCorrectionCsv = "100,0\n1000,3\n100,1\n",
+        )
+        assertEquals(
+            SlotEditResult.Failure(SlotError.INVALID_CALIBRATION),
+            ConfigSlotLibrary().saveAsNew("Bad", bad, "b"),
+        )
+        val crafted = ConfigSlotLibrary(listOf(ConfigSlot("b", "Bad", bad)))
+        assertEquals(
+            SlotApplyResult.Rejected(SlotError.INVALID_CALIBRATION),
+            crafted.apply("b"),
+        )
+        assertNull(crafted.activeSlotId)
+        // An enabled flag with no curve text means "no correction" and is valid,
+        // matching AppPrefs.micCorrectionCurve.
+        val noCurve = AnalysisConfig(micCorrectionEnabled = true, micCorrectionCsv = null)
+        assertTrue(ConfigSlotLibrary().saveAsNew("No curve", noCurve, "n") is SlotEditResult.Success)
+    }
+
+    @Test
+    fun disabledInvalidCalibrationIsAllowed() {
+        val disabled = AnalysisConfig(micCorrectionEnabled = false, micCorrectionCsv = "not a curve")
+        val saved = ConfigSlotLibrary().saveAsNew("Disabled", disabled, "d") as SlotEditResult.Success
+        val applied = saved.library.apply("d") as SlotApplyResult.Applied
+        assertEquals("not a curve", applied.config.micCorrectionCsv)
+        assertFalse(applied.config.micCorrectionEnabled)
+    }
+
+    @Test
+    fun switchPolicyBlocksRecordingAndReplay() {
+        assertEquals(
+            SlotSwitchDecision.BLOCK_RECORDING,
+            SlotSwitchPolicy.decide(SlotSession.RECORDING, requiresRestart = false),
+        )
+        assertEquals(
+            SlotSwitchDecision.BLOCK_RECORDING,
+            SlotSwitchPolicy.decide(SlotSession.RECORDING, requiresRestart = true),
+        )
+        assertEquals(
+            SlotSwitchDecision.BLOCK_REPLAY,
+            SlotSwitchPolicy.decide(SlotSession.REPLAYING, requiresRestart = false),
+        )
+        assertEquals(
+            SlotSwitchDecision.BLOCK_REPLAY,
+            SlotSwitchPolicy.decide(SlotSession.REPLAYING, requiresRestart = true),
+        )
+    }
+
+    @Test
+    fun switchPolicyMonitoringRestartsOnlyWhenRequired() {
+        assertEquals(
+            SlotSwitchDecision.APPLY_NOW,
+            SlotSwitchPolicy.decide(SlotSession.MONITORING, requiresRestart = false),
+        )
+        assertEquals(
+            SlotSwitchDecision.APPLY_AND_RESTART_MONITORING,
+            SlotSwitchPolicy.decide(SlotSession.MONITORING, requiresRestart = true),
+        )
+        assertEquals(
+            SlotSwitchDecision.APPLY_NOW,
+            SlotSwitchPolicy.decide(SlotSession.IDLE, requiresRestart = false),
+        )
+        assertEquals(
+            SlotSwitchDecision.APPLY_NOW,
+            SlotSwitchPolicy.decide(SlotSession.IDLE, requiresRestart = true),
+        )
+    }
+
+    @Test
+    fun sessionClassification() {
+        assertEquals(SlotSession.IDLE, SlotSwitchPolicy.session(capturing = false, recording = false, replaying = false))
+        assertEquals(SlotSession.MONITORING, SlotSwitchPolicy.session(capturing = true, recording = false, replaying = false))
+        assertEquals(SlotSession.RECORDING, SlotSwitchPolicy.session(capturing = true, recording = true, replaying = false))
+        assertEquals(SlotSession.REPLAYING, SlotSwitchPolicy.session(capturing = false, recording = false, replaying = true))
+        // Replay wins even if a capture worker is still winding down.
+        assertEquals(SlotSession.REPLAYING, SlotSwitchPolicy.session(capturing = true, recording = true, replaying = true))
+        assertEquals(SlotSession.IDLE, SlotSwitchPolicy.session(capturing = false, recording = true, replaying = false))
+    }
+}
