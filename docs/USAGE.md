@@ -271,13 +271,14 @@ them only to see something else, and compare against None before drawing conclus
 2. Long-press the spectrum and choose **Save current spectrum as baseline** (the same menu has
    **Clear baseline** and **Cancel**).
 3. Change the condition you are testing (for example, load, location, covers or a changed
-   component). Keep sample rate, FFT size, window, analysis mode and Subtract DC unchanged.
+   component). Keep the analysis mode and actual sample rate unchanged, and keep the filter, effective hop, averaging and microphone correction the same. For FFT, also keep FFT size, window and Subtract DC; for band modes, keep the mode, rate and centre sequence (inactive FFT settings do not matter). Replay uses the file's actual rate.
 4. The footer shows "Baseline: current − baseline shown" and the app overlays the difference
    (current minus baseline in dB) on the same axes. The current trace, max hold, peaks,
    inspection readout, CSV and captures are not modified.
-5. If sample rate, FFT size, window, analysis mode or Subtract DC change, the baseline is
-   invalid: the footer shows "Baseline invalid: sample rate or FFT settings changed", the
-   difference trace is hidden, and a one-time toast warns you until the settings match again.
+5. If the analysis mode, sample rate or frequency grid changes (FFT size/window/DC removal for
+   FFT; centre sequence for bands), or the filter, effective hop, averaging or microphone correction
+   changes, the baseline is hidden: the footer and a one-time toast show a grid or processing reason
+   until the settings match again. A frame without provenance or from an old session run is rejected.
    Restore the original settings to bring the overlay back; use **Clear baseline** to remove it.
 6. The baseline lives in memory only and is lost if the process is killed. It is not saved in
    SPLG or CSV. For comparisons across sessions, record both states as SPLG and compare the CSV

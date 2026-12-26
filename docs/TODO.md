@@ -87,7 +87,7 @@ Plan by user outcome. Each phase can span several releases or end with maintenan
 | Phase | User outcome | Suggested order | Evidence for moving on |
 | --- | --- | --- | --- |
 | 1 · Reliable capture | Identify active outputs and check files after stopping | Relevant B0 cases → U4 with short V1 runs. | Sample and rotation tests pass, failures are visible and active files are protected |
-| 2 · Repeatable comparisons | Compare two inputs under equivalent conditions and interpret differences | M1 → M3 with U3 and V2 | Baseline differences are reproducible, source and configuration differences are visible and legacy files remain usable |
+| 2 · Repeatable comparisons | Compare two inputs under equivalent conditions and interpret differences | M3 with U3 and V2 | Baseline differences are reproducible, source and configuration differences are visible and legacy files remain usable |
 | 3 · Long sessions | Identify usable data and verify exports | R3 → R4 if recovery is needed, with longer V1 runs | Users can complete a trial capture and export, retain damaged originals and identify uncertain intervals |
 | 4 · Selective extensions | Reduce manual transcription or external analysis steps | Trial **one** of A1–A5 with a concrete use case | Record completion rate, time, interpretation errors and resource use. Stop if the benefit is unclear |
 
@@ -101,7 +101,7 @@ Apply P1–P4 when the corresponding issue is observed. Schedule T1 around tuner
 
 ### 2 · Measurement context
 
-- [ ] **M1 · Correct baseline compatibility.** Inspect `MainActivity.saveBaseline`, `baselineMatchesConfig`, `updateBaselineDifference` and `SpectrumFrame`. Band frames use `fftSize = 0` while saving compares against configured FFT size. Reproduce in both band modes and when replay rate differs from the microphone setting.
+- [x] **M1 · Correct baseline compatibility.** Inspect `MainActivity.saveBaseline`, `baselineMatchesConfig`, `updateBaselineDifference` and `SpectrumFrame`. Band frames use `fftSize = 0` while saving compares against configured FFT size. Reproduce in both band modes and when replay rate differs from the microphone setting. Implemented in `9697eed` (`BaselineContextTest` 12 tests, `BaselineCompatibilityTest` 6 tests; device UI, real replay/microphone wiring and live mic-correction changes during replay pending).
   - Save the producing session context and actual frequency grid. Reject stale frames. For FFT compare actual rate, size, window and DC removal. For bands compare mode, actual rate and centre sequence, ignoring inactive FFT parameters. Check filter, effective hop, averaging and correction identity in both paths. Derive configuration identity on change to avoid per-frame hashing.
   - **Accept when** subtracting a frame from itself yields zero. Palette, zoom and display smoothing preserve compatibility. Grid or processing changes hide the difference with a reason. Restoring compatible conditions permits comparison again. Keep the baseline in memory only.
 - [x] **M2 · Distinguish requested and initialized audio sources.** `runCapture` constructs source text before `openAudioRecord` attempts fallback. Carry the successfully initialized Android source preset through the existing fallback branch to status and subsequent metadata. A preset cannot establish physical microphone identity or absence of processing. Implemented in `5c216f4` (`AudioSourceIdentityTest`, 11 tests; device AudioRecord preset/fallback behavior pending).
