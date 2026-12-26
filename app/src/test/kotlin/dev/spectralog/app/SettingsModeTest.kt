@@ -1,0 +1,180 @@
+package dev.spectralog.app
+
+import dev.spectralog.core.dsp.SpectrumAveraging
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SettingsModeTest {
+    private val displayIds = listOf(
+        SettingsTierMap.LOG_SCALE,
+        SettingsTierMap.AUTO_RANGE,
+        SettingsTierMap.MAX_HOLD,
+        SettingsTierMap.MAX_HOLD_DECAY,
+        SettingsTierMap.MAX_HOLD_DECAY_RATE,
+        SettingsTierMap.SMOOTH_CURVE,
+        SettingsTierMap.SHOW_PEAKS,
+        SettingsTierMap.SHOW_HARMONICS,
+        SettingsTierMap.PEAK_COUNT,
+        SettingsTierMap.SNAP_TO_PEAK,
+        SettingsTierMap.SHOW_LOUDNESS,
+        SettingsTierMap.LOUDNESS_METHOD,
+        SettingsTierMap.SHOW_WEIGHTING,
+        SettingsTierMap.WEIGHTING,
+        SettingsTierMap.SHOW_SPL_OFFSET,
+        SettingsTierMap.SPL_OFFSET_DB,
+        SettingsTierMap.MIC_CORRECTION,
+        SettingsTierMap.SHOW_SCOPE,
+        SettingsTierMap.SHOW_TUNER,
+        SettingsTierMap.WATERFALL_SIZE,
+        SettingsTierMap.WATERFALL_TIME,
+        SettingsTierMap.WATERFALL_SUBTRACT_BACKGROUND,
+        SettingsTierMap.WATERFALL_GUIDES,
+        SettingsTierMap.COLORMAP,
+        SettingsTierMap.KEEP_SCREEN_ON,
+    )
+
+    private val advancedIds = listOf(
+        SettingsTierMap.SOURCE,
+        SettingsTierMap.SAMPLE_RATE,
+        SettingsTierMap.TEST_SIGNAL,
+        SettingsTierMap.SUBTRACT_DC,
+        SettingsTierMap.FILTER,
+        SettingsTierMap.SPECTRUM_AVERAGING,
+        SettingsTierMap.AVERAGE_FRAMES,
+        SettingsTierMap.AVERAGE_TAU,
+        SettingsTierMap.BASELINE,
+        SettingsTierMap.TRIGGERED_RECORDING,
+        SettingsTierMap.TRIGGER_THRESHOLD,
+        SettingsTierMap.TRIGGER_PRE_ROLL,
+        SettingsTierMap.TRIGGER_POST_ROLL,
+        SettingsTierMap.SEGMENT_DURATION,
+        SettingsTierMap.SEGMENT_SIZE,
+        SettingsTierMap.SEGMENT_RETENTION,
+        SettingsTierMap.RECORD_ONLY,
+        SettingsTierMap.CODEC,
+        SettingsTierMap.CACHE_FILES,
+        SettingsTierMap.BENCHMARK,
+        SettingsTierMap.CAPABILITY_CHECK,
+        SettingsTierMap.LIVE_CHECK,
+    )
+
+    private val basicOnlyIds = listOf(
+        SettingsTierMap.LANGUAGE,
+        SettingsTierMap.SLOTS,
+        SettingsTierMap.ANALYSIS_MODE,
+        SettingsTierMap.FFT_SIZE,
+        SettingsTierMap.WINDOW,
+        SettingsTierMap.INTERVAL,
+        SettingsTierMap.SAVE_CAPTURE,
+        SettingsTierMap.SAVE_STATS,
+        SettingsTierMap.EXTENDED_STATS,
+    )
+
+    @Test
+    fun everyIdHasATierAndListsAreDisjoint() {
+        val ids = SettingsTierMap.ids
+        assertEquals(56, ids.size)
+        assertEquals(
+            ids,
+            (displayIds + advancedIds + basicOnlyIds).toSet(),
+        )
+        assertTrue(displayIds.intersect(advancedIds.toSet()).isEmpty())
+        assertTrue(displayIds.intersect(basicOnlyIds.toSet()).isEmpty())
+        assertTrue(advancedIds.intersect(basicOnlyIds.toSet()).isEmpty())
+        for (id in ids) {
+            assertTrue(SettingsTierMap.tierOf(id) == SettingsTier.BASIC || SettingsTierMap.tierOf(id) == SettingsTier.ADVANCED)
+        }
+    }
+
+    @Test
+    fun displaySettingsAreVisibleInSimpleMode() {
+        for (id in displayIds) {
+            assertEquals(SettingsTier.BASIC, SettingsTierMap.tierOf(id))
+            assertTrue("$id should be visible in simple mode", SettingsTierMap.isVisible(id, SettingsMode.SIMPLE))
+        }
+    }
+
+    @Test
+    fun simpleModeKeepsLanguageSlotsAndCommonAnalysisBasics() {
+        val basics = listOf(
+            SettingsTierMap.LANGUAGE,
+            SettingsTierMap.SLOTS,
+            SettingsTierMap.ANALYSIS_MODE,
+            SettingsTierMap.FFT_SIZE,
+            SettingsTierMap.WINDOW,
+            SettingsTierMap.INTERVAL,
+            SettingsTierMap.SAVE_CAPTURE,
+            SettingsTierMap.SAVE_STATS,
+            SettingsTierMap.EXTENDED_STATS,
+        )
+        for (id in basics) {
+            assertTrue("$id should be visible in simple mode", SettingsTierMap.isVisible(id, SettingsMode.SIMPLE))
+        }
+    }
+
+    @Test
+    fun advancedSettingsAreHiddenInSimpleModeAndShownInProfessionalMode() {
+        for (id in advancedIds) {
+            assertFalse("$id should be hidden in simple mode", SettingsTierMap.isVisible(id, SettingsMode.SIMPLE))
+            assertTrue("$id should be visible in professional mode", SettingsTierMap.isVisible(id, SettingsMode.PROFESSIONAL))
+        }
+    }
+
+    @Test
+    fun professionalModeShowsEverySetting() {
+        assertEquals(SettingsTierMap.ids, SettingsTierMap.visibleIds(SettingsMode.PROFESSIONAL))
+        val simple = SettingsTierMap.visibleIds(SettingsMode.SIMPLE)
+        assertTrue(SettingsTierMap.ids.containsAll(simple))
+        assertTrue(simple.containsAll(displayIds))
+        assertTrue(simple.containsAll(basicOnlyIds))
+        assertTrue(simple.none { it in advancedIds })
+        assertEquals(
+            SettingsTierMap.ids.count { SettingsTierMap.isVisible(it, SettingsMode.SIMPLE) },
+            simple.size,
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun unknownSettingIdIsRejected() {
+        SettingsTierMap.tierOf("no_such_setting")
+    }
+
+    @Test
+    fun maxHoldOffDisablesDecayToggleAndRate() {
+        val off = AnalysisConfig(maxHold = false, maxHoldDecay = true, maxHoldDecayDbPerSec = 12f)
+        assertFalse(SettingsRules.maxHoldDecayEnabled(off))
+        assertFalse(SettingsRules.maxHoldDecayRateEnabled(off))
+
+        val offNoDecay = AnalysisConfig(maxHold = false, maxHoldDecay = false)
+        assertFalse(SettingsRules.maxHoldDecayEnabled(offNoDecay))
+        assertFalse(SettingsRules.maxHoldDecayRateEnabled(offNoDecay))
+    }
+
+    @Test
+    fun maxHoldOnEnablesDecayToggleAndRateFollowsDecay() {
+        val onDecayOff = AnalysisConfig(maxHold = true, maxHoldDecay = false)
+        assertTrue(SettingsRules.maxHoldDecayEnabled(onDecayOff))
+        assertFalse(SettingsRules.maxHoldDecayRateEnabled(onDecayOff))
+
+        val onDecayOn = AnalysisConfig(maxHold = true, maxHoldDecay = true)
+        assertTrue(SettingsRules.maxHoldDecayEnabled(onDecayOn))
+        assertTrue(SettingsRules.maxHoldDecayRateEnabled(onDecayOn))
+    }
+
+    @Test
+    fun averagingGatingIsUnchanged() {
+        val none = AnalysisConfig(spectrumAveraging = SpectrumAveraging.NONE)
+        assertFalse(SettingsRules.spectraAverageFramesEnabled(none))
+        assertFalse(SettingsRules.spectraAverageTauEnabled(none))
+
+        val power = AnalysisConfig(spectrumAveraging = SpectrumAveraging.POWER_AVERAGE)
+        assertTrue(SettingsRules.spectraAverageFramesEnabled(power))
+        assertFalse(SettingsRules.spectraAverageTauEnabled(power))
+
+        val exponential = AnalysisConfig(spectrumAveraging = SpectrumAveraging.EXPONENTIAL)
+        assertFalse(SettingsRules.spectraAverageFramesEnabled(exponential))
+        assertTrue(SettingsRules.spectraAverageTauEnabled(exponential))
+    }
+}

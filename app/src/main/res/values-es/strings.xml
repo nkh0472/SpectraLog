@@ -43,7 +43,7 @@
     <string name="section_language">Idioma</string>
     <string name="pref_language">Idioma de la aplicación</string>
     <string name="language_system_default">Predeterminado del sistema</string>
-    <string name="language_hint">Se aplica de inmediato a la aplicación. El valor predeterminado del sistema sigue el idioma del dispositivo.</string>
+    <string name="language_hint">Se aplica de inmediato; Predeterminado del sistema sigue el idioma del dispositivo.</string>
     <string name="section_audio">Entrada de audio</string>
     <string name="section_analysis">Transformada</string>
     <string name="section_display">Visualización</string>
@@ -63,12 +63,10 @@
     <string name="pref_show_harmonics">Marcadores de armónicos en la frecuencia inspeccionada</string>
     <string name="pref_show_scope">Franja de osciloscopio (dominio del tiempo)</string>
     <string name="pref_show_tuner">Lectura de afinador (tono monofónico)</string>
-    <string name="help_show_tuner">Muestra una lectura de afinador bajo el osciloscopio: nota más cercana, frecuencia y desviación en cents, calculada a partir de la entrada sin filtrar unas diez veces por segundo. El silencio, el ruido y los acordes se muestran como baja confianza o no aplicable en lugar de una nota engañosa. Solo es una lectura; añade un poco de tiempo de análisis al monitorizar o reproducir.</string>
+    <string name="help_show_tuner">Lectura de tono monofónico bajo el área del osciloscopio: nota más cercana, frecuencia y desviación en cents, actualizada unas diez veces por segundo desde la entrada sin filtrar. Solo visualización.</string>
     <string name="tuner_ok">Afinador: %1$s · %2$s Hz · %3$s cents</string>
     <string name="tuner_low_confidence">Afinador: baja confianza · estimación %1$s · %2$s Hz · %3$s cents</string>
     <string name="tuner_not_applicable">Afinador: no aplicable (sin tono claro)</string>
-    <string name="pref_tuner_mode">Modo afinador</string>
-    <string name="help_tuner_mode">Modo afinador con una pantalla simplificada y análisis de tono ligero (diezmado a unos 12 kHz, unas 8 detecciones por segundo). No ejecuta análisis de espectro, cascada ni CSV, no graba y es independiente del ajuste de lectura del afinador. Entra o sal del modo con el botón Afinador de la barra de herramientas o este ajuste.</string>
     <string name="action_tuner_mode">Afinador</string>
     <string name="action_exit_tuner_mode">Salir del afinador</string>
     <string name="action_tuner_start">Iniciar afinador</string>
@@ -110,7 +108,7 @@
     <string name="pref_colormap">Paleta del waterfall</string>
     <string name="pref_keep_screen_on">Mantener pantalla encendida</string>
     <string name="pref_codec">Codificación de captura</string>
-    <string name="settings_restart_note">Los cambios de audio, filtro, transformada, promediado del espectro y modo solo grabación se aplican al reiniciar el servicio de audio; las opciones de guardado de captura/estadísticas se aplican a la próxima grabación. Al volver al analizador se restaura el monitoreo y se mantiene la grabación activa; los cambios de visualización y gestos se aplican de inmediato.</string>
+    <string name="settings_restart_note">Los cambios de audio, filtro, transformada, promedio y solo grabación se aplican tras reiniciar el servicio de audio. Guardar captura y estadísticas se aplican a la siguiente grabación. Los cambios de visualización se aplican al instante.</string>
 
     <string name="source_default">Predeterminado</string>
     <string name="source_preset_label">Preajuste: %1$s</string>
@@ -213,38 +211,38 @@
     <string name="pref_loudness_method">Método de sonoridad</string>
     <string name="pref_cache_files">Archivos de reproducción en caché</string>
     <string name="pref_record_only">Modo solo grabación (omitir renderizado)</string>
-    <string name="cache_files_note">Los archivos de reproducción decodificados se guardan en la caché de la app administrada por el sistema. Solo se conservan esta cantidad; los archivos temporales antiguos se eliminan al iniciar.</string>
+    <string name="cache_files_note">Los archivos de reproducción decodificados viven en la caché de la app; solo se conservan esta cantidad y los temporales obsoletos se borran al iniciar.</string>
     <string name="window_metrics">Ganancia coherente %1$.3f · ENBW %2$.2f bins</string>
-    <string name="settings_help_note">Toca ? junto a un ajuste para ver una breve explicación.</string>
-    <string name="help_source">Preajuste de fuente de micrófono. DEFAULT sigue al sistema; UNPROCESSED solicita audio sin procesar y es mejor para mediciones cuando se admite; VOICE_RECOGNITION suele ser la alternativa práctica con menos procesamiento. Los preajustes son solicitudes, no garantías: no identifican el micrófono físico ni demuestran si se aplica procesamiento de audio. Si una fuente no se puede inicializar, la app vuelve a DEFAULT.</string>
-    <string name="help_sample_rate">Muestras por segundo. 48 kHz es el valor predeterminado seguro y cubre hasta 24 kHz. Usa 96 kHz solo cuando el micrófono realmente capte por encima de 24 kHz; 8–16 kHz basta para voz y zumbidos y ahorra batería.</string>
-    <string name="help_test_signal">Sustituye el micrófono por un tono sintético de 1 kHz con armónicos y ruido de bajo nivel. Útil para comprobar la calibración de frecuencia, la escala de pantalla y el comportamiento de exportación de archivos.</string>
-<string name="help_analysis_mode">FFT muestra un espectro lineal de una trama enventanada; el tamaño de FFT, la función de ventana y la resta de continua solo se aplican aquí. 1/3 de octava suma bandas estándar para niveles de banda ancha y mediciones acústicas. Constant-Q usa 24 bandas espaciadas logarítmicamente por octava para una resolución estable en bajas frecuencias; cambiar el modo reinicia la captura activa.</string>
-    <string name="help_fft_size">Muestras por FFT. Tamaños mayores dan bins de frecuencia más finos (frecuencia de muestreo dividida por el tamaño de FFT) pero una respuesta más lenta y una ventana temporal más larga. Con 4096 a 48 kHz se obtienen 11,7 Hz por bin y unos 85 ms; usa 8192–16384 para separar zumbidos de baja frecuencia y 1024–2048 para transitorios.</string>
-    <string name="help_window">Ventana aplicada antes de la FFT. von Hann es el mejor valor general (poco derrame, ENBW de 1,5 bins). Flat-top es para amplitud precisa, Blackman–Harris para espurios débiles y Rectangular para la vista temporal más nítida a costa de un alto derrame.</string>
-    <string name="help_interval">Con qué frecuencia se genera una nueva FFT y una fila del waterfall. 25 ms da 40 filas por segundo y es fluido. Intervalos más cortos gastan CPU y batería sin mejorar la resolución de frecuencia; intervalos más largos ahorran energía y amplían el historial visible.</string>
-    <string name="help_subtract_dc">Resta la media de cada trama antes del ventaneo, suprimiendo el bin de CC y la deriva de muy baja frecuencia. Déjalo activado para audio; desactívalo solo cuando el propio desplazamiento de CC sea la señal a medir.</string>
-    <string name="help_filter">Filtro solo de análisis aplicado antes del espectro y las lecturas de nivel; el PCM grabado y las mediciones de sonoridad y pico real no se filtran. Desactivado para uso general. Los preajustes de red eliminan la fundamental y sus armónicos con notch, mientras que la banda de voz y el paso bajo reducen la energía fuera de banda para picos más limpios.</string>
-    <string name="help_log_scale">La frecuencia logarítmica da el mismo ancho por octava, ideal para audio y música. La lineal muestra igual Hz por píxel, útil para trabajo en baja frecuencia o para comprobar tonos equiespaciados.</string>
-    <string name="help_max_hold">Mantiene el nivel más alto visto en cada columna de visualización. Ayuda a encontrar tonos y espurios intermitentes, pero la estadística de ruido sube con el tiempo (unos 7 dB tras 100 tramas). Con el desvanecimiento activado, la traza mantenida cae a la tasa seleccionada en dB/s. Toca dos veces el espectro para restablecerla.</string>
-    <string name="help_show_peaks">Marca los máximos locales más fuertes con frecuencias refinadas por parábola. El refinamiento es preciso para picos limpios con ventanas tipo Hann; Flat-top es mejor para medir amplitud.</string>
-    <string name="help_show_harmonics">Dibuja marcadores discontinuos en 2×–8× de la frecuencia inspeccionada (toca el espectro para fijarla). Útil para identificar distorsión armónica, recorte y familias de zumbido.</string>
-    <string name="help_show_loudness">Muestra en el pie la sonoridad y el pico real, medidos en la entrada sin filtrar antes del filtro de análisis. LUFS sigue ITU-R BS.1770-4 (ponderación K y compuerta); RMS es dBFS sin ponderación; el pico real usa sobremuestreo de 4×. Para una senoide mono de 1 kHz, LUFS y RMS dan la misma lectura.</string>
-    <string name="help_loudness_method">LUFS es el estándar de sonoridad de radiodifusión (ponderación K más compuertas absoluta y relativa) y sirve para mezcla y cumplimiento de niveles. RMS es una lectura simple de dBFS sin ponderación, útil para comprobaciones y comparaciones rápidas de nivel de señal.</string>
-    <string name="help_show_scope">Añade una franja de osciloscopio de frecuencia de audio con ocho divisiones horizontales y cuatro verticales. Admite disparo por flanco (nivel y pendiente de subida/bajada), tiempo por división, rango vertical automático o manual, ejecutar/retener y dos cursores de tiempo arrastrables con lecturas ΔT y 1/ΔT. Revela el recorte, el desplazamiento de CC y la forma de la envolvente que la pantalla de frecuencia oculta, a costa de dibujo adicional.</string>
-    <string name="help_peak_count">Número máximo de etiquetas de pico. Más etiquetas muestran más detalle pero pueden saturar el gráfico; 0 las oculta.</string>
-    <string name="help_waterfall_size">Porción de la pantalla que usa el waterfall. También puedes arrastrar el divisor entre espectro y waterfall; tanto el ajuste como el arrastre se guardan.</string>
-    <string name="help_waterfall_time">Cuánto tiempo pasado muestra el waterfall (de 5 s a 1 h; no la altura visual). Pellizca verticalmente en el waterfall para cambiar el intervalo, o usa este control deslizante. El historial se guarda en una pirámide temporal acotada de 512 filas y el detalle antiguo se agrega, así que cambiar el intervalo nunca requiere reiniciar.</string>
-    <string name="help_colormap">Mapa de color del waterfall. Roseus y Roseus invertida son los valores predeterminados para tema claro y oscuro; Viridis, Magma, Inferno y Plasma son perceptualmente uniformes; el gris es neutro. La vista previa de arriba muestra el mapa.</string>
-    <string name="help_keep_screen_on">Evita que el dispositivo se duerma mientras la app está visible. La grabación continúa en un servicio en primer plano; desactívalo para reducir el consumo de pantalla.</string>
-    <string name="help_record_only">Omite el espectro, el waterfall, el osciloscopio y las actualizaciones de UI por trama durante la grabación, escribiendo solo las salidas de guardado que hayas activado (captura SPLG y/o estadísticas CSV). Ideal para grabaciones largas y sensibles a la batería. El monitoreo en vivo antes de pulsar grabar nunca usa el modo solo grabación.</string>
-    <string name="help_codec">Deflate es la opción predeterminada: almacena PCM16 sin pérdidas y suele reducir mucho el tamaño del archivo, a costa de algo de CPU. Raw almacena el mismo PCM16 sin compresión y es la opción más rápida, lo que puede importar en capturas largas o dispositivos lentos.</string>
-    <string name="help_cache_files">Los archivos de reproducción decodificados (WAV, MP3, AAC y otros) viven en la caché de la app y se reutilizan cuando una fuente tiene la misma ruta, tamaño y fecha de modificación. Conserva un archivo para minimizar el almacenamiento; las entradas antiguas se eliminan automáticamente. Los ajustes de almacenamiento de Android pueden borrar la caché en cualquier momento.</string>
+    <string name="settings_help_note">Toca ? junto a un ajuste para ver una pista breve, con un esquema cuando ayuda.</string>
+    <string name="help_source">Preajuste de fuente de micrófono; DEFAULT sigue al sistema, UNPROCESSED solicita audio sin procesar para mediciones y VOICE_RECOGNITION es una alternativa práctica. Los preajustes son solicitudes y vuelven a DEFAULT si falla la inicialización.</string>
+    <string name="help_sample_rate">Muestras por segundo. 48 kHz cubre 24 kHz de espectro; usa 96 kHz cuando el micrófono captura por encima de 24 kHz y 8–16 kHz para voz y zumbidos.</string>
+    <string name="help_test_signal">Sustituye el micrófono por un tono sintético de 1 kHz con armónicos y ruido de bajo nivel. Útil para comprobar la calibración de frecuencia, la escala de visualización y la exportación de archivos.</string>
+<string name="help_analysis_mode">FFT muestra un espectro lineal con ventana y usa el tamaño de FFT, la ventana y la resta de CC. 1/3 de octava suma bandas estándar; Constant-Q usa 24 bandas por octava para una resolución estable en graves.</string>
+    <string name="help_fft_size">Muestras por FFT: tamaños mayores dan bins más finos con una ventana más larga y respuesta más lenta. 4096 a 48 kHz da 11,7 Hz por bin y unos 85 ms.</string>
+    <string name="help_window">Atenuación aplicada antes de la FFT. von Hann es el valor general, Flat-top sirve para medir amplitud, Blackman–Harris revela espurios débiles y Rectangular da la vista temporal más nítida.</string>
+    <string name="help_interval">Con qué frecuencia se produce una nueva FFT y fila de cascada. 25 ms da 40 filas por segundo; intervalos más cortos consumen más CPU y los más largos amplían el historial visible.</string>
+    <string name="help_subtract_dc">Elimina el promedio de cada fotograma antes de aplicar la ventana, suprimiendo el bin de CC y la deriva de muy baja frecuencia. Desactívalo cuando el desplazamiento de CC sea la señal a medir.</string>
+    <string name="help_filter">Filtro solo de análisis antes del espectro y las lecturas de nivel; las grabaciones, la sonoridad y el pico verdadero quedan sin filtrar. Los preajustes de red eliminan la fundamental y los armónicos; banda de voz y paso bajo reducen la energía fuera de banda.</string>
+    <string name="help_log_scale">La frecuencia logarítmica da el mismo ancho por octava; Lineal muestra los mismos Hz por píxel para trabajo en graves y tonos equiespaciados.</string>
+    <string name="help_max_hold">Conserva el nivel máximo visto en cada columna para revelar tonos y espurios intermitentes. Con decaimiento activado, la traza retenida baja a la tasa dB/s seleccionada; toca dos veces el espectro para restablecerla.</string>
+    <string name="help_show_peaks">Marca los máximos locales más fuertes con frecuencias refinadas parabólicamente. El refinamiento es preciso para picos limpios con ventanas tipo Hann.</string>
+    <string name="help_show_harmonics">Dibuja marcas discontinuas en 2×–8× la frecuencia inspeccionada (toca el espectro para fijarla). Útil para distorsión armónica, recorte y familias de zumbido.</string>
+    <string name="help_show_loudness">Sonoridad y pico verdadero en el pie, medidos en la entrada sin filtrar antes del filtro de análisis. LUFS sigue ITU-R BS.1770-4; RMS es dBFS sin ponderación; el pico verdadero usa sobremuestreo 4×.</string>
+    <string name="help_loudness_method">LUFS es el estándar de radiodifusión con ponderación K y puerta; RMS es una lectura simple de dBFS sin ponderación para comprobaciones rápidas de nivel.</string>
+    <string name="help_show_scope">Añade una tira de osciloscopio con disparo, tiempo por división, rango automático o manual, ejecutar/mantener y dos cursores arrastrables. Revela recorte, desplazamiento de CC y forma de envolvente a cambio de dibujado extra.</string>
+    <string name="help_peak_count">Número máximo de etiquetas de pico; 0 las oculta. Más etiquetas muestran más detalle y pueden saturar el gráfico.</string>
+    <string name="help_waterfall_size">Porción de la pantalla que ocupa la cascada. Arrastrar el divisor también ajusta este valor.</string>
+    <string name="help_waterfall_time">Cuánto tiempo pasado muestra la cascada (5 s a 1 h), o pellizca verticalmente en la cascada. El historial se guarda en una pirámide temporal acotada de 512 filas, así que cambiar el intervalo no necesita reinicio.</string>
+    <string name="help_colormap">Mapeo de color de la cascada. Roseus y Roseus invertido son los predeterminados claro y oscuro; Viridis, Magma, Inferno y Plasma son perceptualmente uniformes; la escala de grises es neutra.</string>
+    <string name="help_keep_screen_on">Mantiene el dispositivo despierto mientras la app está visible. La grabación en sí continúa en un servicio en primer plano.</string>
+    <string name="help_record_only">Omite espectro, cascada, osciloscopio y actualizaciones de interfaz por fotograma durante la grabación, escribiendo solo las salidas activadas. Pensado para grabaciones largas y con batería limitada; la monitorización en vivo previa a grabar sigue completa.</string>
+    <string name="help_codec">Deflate guarda PCM16 sin pérdida y suele reducir mucho el archivo, con cierto coste de CPU. Raw guarda el mismo PCM16 sin comprimir y es la opción más rápida.</string>
+    <string name="help_cache_files">Los archivos de reproducción decodificados viven en la caché de la app y se reutilizan cuando una fuente coincide en ruta, tamaño y fecha de modificación. Las entradas antiguas se eliminan automáticamente y Android puede vaciar la caché en cualquier momento.</string>
     <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
     <string name="loudness_rms">RMS (dBFS sin ponderación)</string>
     <string name="perf_warning_fft">No puede mantener el ritmo (análisis %1$d%% · visualización %2$.0f fps).</string>
     <string name="perf_warning_band">No puede mantener el ritmo (análisis %1$d%% · visualización %2$.0f fps).</string>
-    <string name="benchmark_note">Prueba primero la configuración seleccionada y después casos representativos de alta carga con audio sintético. Mide solo el coste de análisis por salto, no el uso de CPU, los FPS de pantalla, el renderizado, la E/S de archivos ni la estabilidad de grabación.</string>
+    <string name="benchmark_note">Mide el coste de análisis por salto con audio sintético, cubriendo la configuración seleccionada y casos de alta carga. Informa del tiempo de análisis, no del uso de CPU, el dibujado ni la estabilidad de grabación.</string>
     <string name="benchmark_run">Ejecutar benchmark</string>
     <string name="benchmark_running">Ejecutando benchmark…</string>
     <string name="benchmark_wait">Probando la configuración seleccionada y casos de análisis de alta carga. Puede tardar unos segundos.</string>
@@ -270,7 +268,7 @@
     <string name="benchmark_stage_rendering">Renderizado de espectro/cascada y actualizaciones de la interfaz</string>
     <string name="section_performance">Rendimiento</string>
     <string name="pref_benchmark">Benchmark de rendimiento</string>
-    <string name="help_benchmark" formatted="false">Prueba primero la configuración seleccionada y después casos representativos de alta carga de análisis FFT y por bandas sobre audio sintético. Muestra el tiempo de análisis medido por salto frente a su presupuesto de tiempo. Superar el 100 % significa que el análisis tarda más que un salto, no que la captura o la grabación sea inestable; el aviso del analizador sugiere el modo solo grabación y análisis sin conexión, o cambiar los ajustes. Detén la grabación primero para que la medición sea significativa.</string>
+    <string name="help_benchmark" formatted="false">Prueba la configuración seleccionada y casos representativos de alta carga con audio sintético e informa del tiempo de análisis por salto frente a su presupuesto. Por encima del 100 % el análisis de un salto supera su presupuesto; detén primero la grabación para un resultado significativo.</string>
     <string name="action_stop_playback">Detener reproducción</string>
     <string name="action_pause_replay">Pausar análisis</string>
     <string name="action_resume_replay">Reanudar análisis</string>
@@ -279,9 +277,9 @@
     <string name="pref_smooth_curve">Suavizar curva de visualización (solo visual)</string>
     <string name="pref_save_capture">Guardar captura SPLG para reproducción</string>
     <string name="pref_save_stats">Guardar estadísticas CSV</string>
-    <string name="help_smooth_curve">Promedia columnas de visualización vecinas en el dominio de potencia para que la curva sea más fácil de leer. Solo afecta a la visualización: los marcadores de pico, los valores de inspección y el waterfall no se suavizan, y no se filtra ningún audio.</string>
-    <string name="help_save_capture">Al grabar, escribe la captura de audio SPLG sin pérdidas usada para la reproducción y el análisis posterior. Desactívala para conservar solo las estadísticas.</string>
-    <string name="help_save_stats">Al grabar, escribe una fila CSV aproximadamente una vez por segundo con RMS, pico, piso de ruido y el pico más fuerte. Desactívala para conservar solo la captura de audio.</string>
+    <string name="help_smooth_curve">Promedia columnas vecinas en el dominio de potencia para estabilizar la traza. Solo visualización: los marcadores de pico, los valores inspeccionados y la cascada quedan sin suavizar.</string>
+    <string name="help_save_capture">Escribe la captura de audio SPLG sin pérdida durante la grabación, usada para reproducción y análisis posterior. Desactívalo para conservar solo estadísticas.</string>
+    <string name="help_save_stats">Escribe una fila CSV aproximadamente una vez por segundo durante la grabación, con RMS, pico, piso de ruido y pico más fuerte. Desactívalo para conservar solo la captura de audio.</string>
     <string name="notification_listening">Escuchando — sin grabar</string>
     <string name="notification_stop">Detener</string>
 
@@ -289,9 +287,9 @@
     <string name="pref_spectrum_averaging">Promediado del espectro</string>
     <string name="pref_average_frames">Tramas para el promedio de potencia</string>
     <string name="pref_average_tau">Constante de tiempo exponencial</string>
-    <string name="help_spectrum_averaging">Desactivado muestra cada trama tal como se calcula. El promedio de potencia mantiene una ventana deslizante de tramas recientes y promedia la potencia lineal, reduciendo la varianza del ruido en unos 10 log10(N) dB. Exponencial es un promedio de potencia basado en el tiempo con la constante de tiempo seleccionada, útil cuando las tramas llegan de forma irregular. El promediado afecta al espectro mostrado, a las filas CSV y a la detección de picos; el waterfall también usa las filas promediadas.</string>
-    <string name="help_average_frames">Número de tramas recientes en el promedio lineal de potencia deslizante (2–32). Más tramas hacen la curva más estable pero responden más lento; el tiempo de respuesta es aproximadamente (tramas − 1) × intervalo de transformada.</string>
-    <string name="help_average_tau" formatted="false">Constante de tiempo del promedio exponencial de potencia. Tras una constante de tiempo se muestra aproximadamente el 63% de un cambio; valores más largos suavizan más y retrasan más. Se aplica cuando el promediado del espectro es «Exponencial».</string>
+    <string name="help_spectrum_averaging">Desactivado muestra cada fotograma tal como se calcula; Promedio de potencia promedia la potencia lineal de fotogramas recientes; Exponencial promedia con una constante de tiempo. El promedio afecta al espectro, la detección de picos, las filas CSV y la cascada.</string>
+    <string name="help_average_frames">Número de fotogramas recientes en el promedio de potencia (2–32). Más fotogramas estabilizan la traza y retrasan la respuesta a aproximadamente (fotogramas − 1) × intervalo de transformada.</string>
+    <string name="help_average_tau" formatted="false">Constante de tiempo del promedio exponencial de potencia: alrededor del 63 % de un cambio aparece tras una constante de tiempo. Se aplica con promedio de espectro Exponencial.</string>
     <string name="spectrum_averaging_none">Desactivado</string>
     <string name="spectrum_averaging_power">Promedio de potencia</string>
     <string name="spectrum_averaging_exponential">Exponencial</string>
@@ -327,13 +325,13 @@
     <string name="diagram_auto">Automático</string>
     <string name="diagram_short">Corto</string>
     <string name="diagram_long">Largo</string>
-    <string name="help_auto_range">Ajusta la escala de dB del espectro al máximo y mínimo acumulados del rango de frecuencias visible tras 1 s de calentamiento. Cambiar el rango de frecuencias reinicia las estadísticas. Pellizcar el eje de dB suspende el ajuste automático; toca dos veces el espectro para reactivarlo y restablecer el eje de frecuencias. Desactívalo para un rango fijo de 0 a −120 dB.</string>
-    <string name="pref_extended_stats">Exportar estadísticas extendidas</string>
-    <string name="help_extended_stats">Añade una acción «Estadísticas extendidas» para archivos SPLG en Archivos. Al exportar se escribe un CSV versionado con Leq, L10/L50/L90, factor de cresta, piso de ruido PSD, estadísticas robustas de ruido, confianza del pico y puntuación de harmonicidad. El CSV por segundo no cambia; no se ejecuta nada en segundo plano.</string>
+    <string name="help_auto_range">Ajusta la escala dB al rango de frecuencia visible tras 1 s de calentamiento. Pellizcar el eje dB suspende el ajuste; toca dos veces el espectro para reactivarlo, o desactívalo para un rango fijo de 0 a −120 dB.</string>
+    <string name="pref_extended_stats">Exportación de estadísticas ampliadas en Archivos</string>
+    <string name="help_extended_stats">Añade la acción «Estadísticas ampliadas» a los archivos SPLG en Archivos. Exporta las mediciones ampliadas del archivo seleccionado en CSV.</string>
     <string name="action_export_extended_stats">Estadísticas</string>
     <string name="pref_show_weighting">Niveles ponderados (A/C/Z)</string>
     <string name="pref_weighting">Ponderación en frecuencia</string>
-    <string name="help_show_weighting">Niveles RMS opcionales ponderados A, C o Z de la misma entrada sin filtrar: Leq, L10/L50/L90, factor de cresta y un rango tipo LRA (L10−L90) sobre ventanas de un segundo. Las lecturas están en dBFS, no en dB SPL; no se aplica calibración de micrófono.</string>
+    <string name="help_show_weighting">Niveles RMS opcionales con ponderación A, C o Z desde la entrada sin filtrar: Leq, L10/L50/L90, factor de cresta y un rango L10−L90 sobre ventanas de un segundo, en dBFS.</string>
     <string name="weighting_a">Ponderación A</string>
     <string name="weighting_c">Ponderación C</string>
     <string name="weighting_z">Z (sin ponderar)</string>
@@ -341,11 +339,11 @@
     <string name="footer_weighting">%1$s ponderado (dBFS, no SPL): Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · cresta %6$s · tipo LRA %7$s</string>
     <string name="pref_show_spl_offset">dB SPL aproximado (sin calibrar)</string>
     <string name="pref_spl_offset_db">Desplazamiento de calibración (dB)</string>
-    <string name="help_spl_offset">Muestra una lectura aproximada de dB SPL sumando un desplazamiento ingresado por el usuario a los niveles dBFS. No está calibrado y no es un sonómetro de precisión. Los datos dBFS, el audio SPLG y el CSV no cambian. El desplazamiento se guarda en los metadatos opcionales de cabecera SPLG durante la captura.</string>
+    <string name="help_spl_offset">Lectura aproximada de dB SPL añadiendo un desplazamiento del usuario a los niveles dBFS. El dBFS bruto, el audio SPLG y los datos CSV no cambian; el desplazamiento se guarda en los metadatos de cabecera SPLG.</string>
     <string name="footer_spl_offset">dB SPL aprox. (sin calibrar, desplazamiento %1$.1f dB): RMS %2$.1f · pico %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">dB SPL aprox. (sin calibrar, desplazamiento %1$.1f dB): —</string>
     <string name="action_baseline">Línea base</string>
-    <string name="settings_baseline_hint">Guarda el espectro actual como referencia para comparaciones posteriores y comprobaciones de deriva. Se puede borrar desde el diálogo de línea base.</string>
+    <string name="settings_baseline_hint">Guarda el espectro actual como referencia para comparaciones posteriores; bórralo desde el diálogo de línea base.</string>
     <string name="action_copy_reading">Copiar lectura</string>
     <string name="reading_copy_copied">Lectura copiada</string>
     <string name="reading_copy_unavailable">No hay lectura actual</string>
@@ -378,9 +376,9 @@
     <string name="footer_baseline">Línea base: se muestra actual − línea base</string>
     <string name="footer_baseline_invalid">Línea base no válida: cambiaron la frecuencia de muestreo o los ajustes de FFT</string>
     <string name="pref_waterfall_subtract_background">Restar fondo del waterfall</string>
-    <string name="help_waterfall_subtract_background">Estima un fondo mediano a largo plazo por frecuencia y muestra en el waterfall el valor actual menos el fondo. El fondo se forma durante los primeros cuadros; el historial almacenado y la agregación de máximo por fila no cambian. Las celdas vacías siguen significando sin datos.</string>
+    <string name="help_waterfall_subtract_background">Estima un fondo de mediana por bin a largo plazo y muestra actual menos fondo en la cascada. El fondo se calienta durante los primeros fotogramas.</string>
     <string name="pref_mic_correction">Corrección de micrófono</string>
-    <string name="help_mic_correction">Aplica un CSV de respuesta del micrófono (frequency_hz, gain_db) al espectro, picos y estadísticas exportadas. Las grabaciones sin procesar no cambian; el SHA-256 de la curva activa se guarda en la cabecera SPLG al iniciar la captura.</string>
+    <string name="help_mic_correction">Aplica un CSV de respuesta de micrófono (frequency_hz, gain_db) al espectro, los picos y las estadísticas exportadas. Las grabaciones brutas no cambian; el SHA-256 de la curva se guarda en la cabecera SPLG.</string>
     <string name="action_import_mic_correction">Importar CSV de corrección</string>
     <string name="action_export_archive">Exportar archivo</string>
     <string name="archive_screenshot_title">Capturas del archivo de sesión</string>
@@ -470,14 +468,14 @@
     <string name="calibration_spl_failure_no_weighted">No había disponible ninguna lectura ponderada para esta ponderación. Inténtelo de nuevo.</string>
     <string name="calibration_spl_failure_range">El desplazamiento calculado está fuera del rango admitido de -200 a +200 dB. Compruebe el nivel de referencia y la señal.</string>
     <string name="pref_triggered_recording">Grabación por disparo</string>
-    <string name="help_triggered_recording">Crea un archivo SPLG nuevo solo cuando el nivel alcanza el umbral. Cada archivo incluye los segundos de pre- y post-roll. Requiere Guardar captura; el CSV por segundo no se escribe en este modo.</string>
+    <string name="help_triggered_recording">Inicia un nuevo archivo SPLG cuando el nivel alcanza el umbral, incluyendo los segundos de pre y post-roll. Requiere Guardar captura; el CSV por segundo no se escribe en este modo.</string>
     <string name="pref_trigger_threshold">Umbral de disparo (dBFS)</string>
     <string name="pref_trigger_pre_roll">Pre-roll (segundos)</string>
     <string name="pref_trigger_post_roll">Post-roll (segundos)</string>
     <string name="pref_segment_duration">Duración del segmento (segundos)</string>
     <string name="pref_segment_size">Tamaño del segmento (MB)</string>
     <string name="pref_segment_retention">Segmentos a conservar</string>
-    <string name="help_segment_recording">Divide las grabaciones SPLG al alcanzar el límite de duración o tamaño (0 desactiva un límite). Los segmentos completados más antiguos se eliminan automáticamente; el segmento activo nunca se elimina. Establece 0 en segmentos a conservar para mantener todos. La grabación por disparo ignora la segmentación.</string>
+    <string name="help_segment_recording">Divide las grabaciones SPLG al alcanzar el límite de duración o tamaño (0 desactiva un límite). Los segmentos completados más antiguos se eliminan automáticamente; 0 segmentos conservados significa conservar todos. La grabación disparada ignora la segmentación.</string>
     <string name="storage_reference">Referencia PCM16 mono (sin comprimir, MB decimales: 1 MB = 1.000.000 bytes): %1$s MB cada 10 min · %2$s MB por hora.</string>
     <string name="storage_reference_deflate">La codificación de captura es Deflate: almacena PCM16 sin pérdidas y suele ser menor que esta referencia sin comprimir; el tamaño real no se estima.</string>
     <string name="storage_triggered_unknown">Grabación activada por disparo: el ciclo de trabajo del disparo es desconocido, así que no se pueden estimar el tamaño ni la duración totales de la sesión. La referencia es por tiempo de audio grabado, y el modo disparado ignora la segmentación y la retención.</string>
@@ -496,7 +494,7 @@
     <string name="pref_max_hold_decay_rate">Tasa de caída (dB/s)</string>
     <string name="pref_snap_to_peak">Ajustar la selección de frecuencia a los picos (beta)</string>
     <string name="pref_waterfall_guides">Guías de picos/armónicos en el espectrograma</string>
-    <string name="help_waterfall_guides">Activa guías discontinuas opcionales en el espectrograma para los picos detectados y los armónicos de la frecuencia inspeccionada. Al tocar o arrastrar en el espectrograma, las guías se ocultan y solo se muestra el cursor de frecuencia; al soltar vuelven a aparecer.</string>
+    <string name="help_waterfall_guides">Muestra guías discontinuas para picos detectados y armónicos de la frecuencia inspeccionada. Las guías se ocultan al tocar o arrastrar sobre la cascada y vuelven al soltar.</string>
     <string name="footer_top_peaks">Señales principales (dB rel.): %1$s</string>
     <string name="footer_top_peak_item">%1$s (%2$s dB)</string>
     <string name="footer_top_peaks_none">Señales principales (dB rel.): —</string>
@@ -746,7 +744,7 @@
     <string name="a11y_file_action">%1$s, %2$s</string>
     <string name="scope_cursors_on">Cursores ✓</string>
     <string name="section_slots">Perfiles de configuración</string>
-    <string name="slot_hint">Un perfil guarda el modo de análisis, la frecuencia de muestreo, la FFT, el filtrado, la visualización, la grabación y el disparo, así como los valores de calibración. Las líneas base, las capturas en curso, la posición de reproducción y los archivos de captura nunca se modifican.</string>
+    <string name="slot_hint">Una ranura guarda ajustes de análisis, visualización, grabación, disparo y calibración. Las líneas base, las capturas en curso y los archivos de captura no cambian.</string>
     <string name="slot_status_none">Ningún perfil activo</string>
     <string name="slot_status_active">Perfil activo: %1$s</string>
     <string name="slot_status_active_dirty">Perfil activo: %1$s · cambios sin guardar</string>
@@ -785,7 +783,7 @@
     <string name="capability_first_run_run">Ejecutar comprobación</string>
     <string name="capability_first_run_skip">Omitir</string>
     <string name="section_capability">Comprobación del dispositivo</string>
-    <string name="capability_settings_hint">Comprueba las fuentes de audio, las frecuencias de muestreo y los límites compatibles en este dispositivo. La comprobación no inicia una grabación ni cambia ajustes.</string>
+    <string name="capability_settings_hint">Comprueba fuentes de audio, frecuencias de muestreo y límites del dispositivo compatibles sin cambiar ajustes ni iniciar una grabación.</string>
     <string name="capability_settings_button">Comprobar capacidades del dispositivo</string>
     <string name="title_capability_check">Comprobación de capacidades del dispositivo</string>
     <string name="capability_intro">Comprueba este dispositivo frente a los límites de aplicabilidad documentados. Las comprobaciones de audio inicializan y liberan de inmediato recursos de audio de Android sin iniciar una grabación ni guardar archivos. Los resultados describen solo este dispositivo y esta versión de la app.</string>
@@ -843,5 +841,14 @@
     <string name="capability_action_grant_notifications">Opcional: permite las notificaciones en Ajustes de Android para ver las notificaciones de captura.</string>
     <string name="capability_action_enable_screen_wake">Activa Mantener pantalla encendida en Visualización dentro de Ajustes si la pantalla debe permanecer despierta durante la monitorización.</string>
     <string name="capability_action_verify_device">Vuelve a ejecutar esta comprobación en un dispositivo físico; los resultados del emulador no establecen compatibilidad de hardware.</string>
-    <string name="settings_live_check_hint">Comprueba el tiempo de fotograma y la frecuencia de refresco de la pantalla en vivo. Inicia primero la monitorización en vivo; la comprobación nunca inicia captura ni grabación. Mientras se ejecuta, aparece un estado compacto en el espectro que se puede tocar para cancelar.</string>
+    <string name="settings_live_check_hint">Comprueba el tiempo por fotograma y la tasa de refresco de la vista en vivo. Inicia primero la monitorización; la comprobación nunca inicia captura ni grabación, y un estado compacto en el espectro la cancela.</string>
+    <string name="pref_simple_mode">Modo simple</string>
+    <string name="settings_mode_hint">Muestra los ajustes de visualización y análisis habituales. Desactívalo para ver todas las opciones.</string>
+    <string name="section_levels">Niveles y calibración</string>
+    <string name="section_waterfall">Cascada</string>
+    <string name="slot_action_restore_defaults">Restaurar valores predeterminados</string>
+    <string name="slot_restore_defaults_confirm_title">¿Restaurar valores predeterminados?</string>
+    <string name="slot_restore_defaults_confirm_message">¿Restablecer la configuración actual a los valores predeterminados? Las ranuras guardadas no cambian.</string>
+    <string name="slot_defaults_restored">Valores predeterminados restaurados.</string>
+    <string name="slot_defaults_restored_restart">Valores predeterminados restaurados. La monitorización se reinicia si es necesario al volver a la pantalla de espectro.</string>
 </resources>

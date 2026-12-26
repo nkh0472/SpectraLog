@@ -432,4 +432,64 @@ class ConfigSlotTest {
         assertEquals(SlotSession.REPLAYING, SlotSwitchPolicy.session(capturing = true, recording = true, replaying = true))
         assertEquals(SlotSession.IDLE, SlotSwitchPolicy.session(capturing = false, recording = true, replaying = false))
     }
+
+    @Test
+    fun loudnessDefaultsOffAndSaveStatsStaysOnWithExplicitOverrides() {
+        assertFalse(AnalysisConfig().showLoudness)
+        assertTrue(AnalysisConfig().saveStats)
+        for (decoded in listOf(
+            ConfigSlotCodec.decodeConfig(null),
+            ConfigSlotCodec.decodeConfig(""),
+            ConfigSlotCodec.decodeConfig("fftSize=2048\n"),
+        )) {
+            assertFalse(decoded.showLoudness)
+            assertTrue(decoded.saveStats)
+        }
+        assertFalse(ConfigSlotCodec.decodeConfig("saveStats=false\n").saveStats)
+        assertTrue(ConfigSlotCodec.decodeConfig("saveStats=true\n").saveStats)
+        assertTrue(ConfigSlotCodec.decodeConfig("showLoudness=true\n").showLoudness)
+        assertFalse(ConfigSlotCodec.decodeConfig("showLoudness=false\n").showLoudness)
+    }
+
+    @Test
+    fun clearActiveKeepsSavedSlotsAndTheirConfigs() {
+        val first = fullConfig()
+        val saved = ConfigSlotLibrary()
+            .saveAsNew("Studio", first, "s1") as SlotEditResult.Success
+        val cleared = saved.library.clearActive()
+        assertNull(cleared.activeSlotId)
+        assertNull(cleared.activeSlot)
+        assertEquals(1, cleared.slots.size)
+        assertEquals("s1", cleared.slots[0].id)
+        assertEquals("Studio", cleared.slots[0].name)
+        assertEquals(first, cleared.slots[0].config)
+        assertFalse(cleared.isDirty(first.copy(fftSize = 1024)))
+        // A library without an active slot is returned unchanged.
+        assertEquals(cleared, cleared.clearActive())
+    }
+
+    @Test
+    fun clearActivePreservesWorkingConfigSemanticsOfApply() {
+        val saved = ConfigSlotLibrary()
+            .saveAsNew("Studio", AnalysisConfig(fftSize = 2048), "s1") as SlotEditResult.Success
+        val cleared = saved.library.clearActive()
+        val applied = cleared.apply("s1") as SlotApplyResult.Applied
+        assertEquals(2048, applied.config.fftSize)
+        assertEquals("s1", applied.library.activeSlotId)
+    }
+
+    @Test
+    fun restoreDefaultsUsesAnalysisDefaultsWithRequestedColormap() {
+        val restored = ConfigDefaults.restore(Colormap.PLASMA)
+        assertEquals(AnalysisConfig().copy(colormap = Colormap.PLASMA), restored)
+        assertEquals(Colormap.PLASMA, restored.colormap)
+        assertTrue(restored.saveStats)
+        assertFalse(restored.showLoudness)
+        assertTrue(restored.saveCapture)
+        assertTrue(restored.maxHold)
+        assertFalse(restored.maxHoldDecay)
+        assertEquals(SpectrumAveraging.NONE, restored.spectrumAveraging)
+        // Tuner mode state stays in the persisted config model.
+        assertFalse(restored.tunerMode)
+    }
 }

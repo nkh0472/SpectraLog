@@ -33,7 +33,7 @@ data class AnalysisConfig(
     val showPeaks: Boolean = true,
     val showHarmonics: Boolean = false,
     val snapToPeak: Boolean = true,
-    val showLoudness: Boolean = true,
+    val showLoudness: Boolean = false,
     val loudnessMethod: LoudnessMethod = LoudnessMethod.LUFS,
     val showWeighting: Boolean = false,
     val weighting: AcousticWeighting = AcousticWeighting.A,
@@ -142,6 +142,7 @@ object AppPrefs {
     private const val KEY_TUNER_INSTRUMENT = "tunerInstrument"
     private const val KEY_TUNER_VIOLIN_STRING = "tunerViolinString"
     private const val KEY_APP_LANGUAGE = "appLanguage"
+    private const val KEY_SETTINGS_MODE = "settingsMode"
 
     fun capturesDir(context: Context): File {
         val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
@@ -227,7 +228,7 @@ object AppPrefs {
         val scopeRange = runCatching {
             ScopeRange.valueOf(p.getString("scopeRange", defaults.scopeRange.name)!!)
         }.getOrDefault(defaults.scopeRange)
-        val defaultColormap = if (UiTheme.isNight(context)) Colormap.ROSEUS else Colormap.ROSEUS_REVERSED
+        val defaultColormap = defaultColormap(context)
         return AnalysisConfig(
             sampleRate = p.getInt("sampleRate", defaults.sampleRate),
             fftSize = p.getInt("fftSize", defaults.fftSize),
@@ -475,4 +476,24 @@ object AppPrefs {
             .putString(KEY_APP_LANGUAGE, code)
             .apply()
     }
+
+    /** Simple mode for fresh installs; an unknown stored value falls back to it. */
+    fun storedSettingsMode(context: Context): SettingsMode {
+        val stored = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY_SETTINGS_MODE, SettingsMode.SIMPLE.name)
+        return SettingsMode.entries.firstOrNull { it.name == stored } ?: SettingsMode.SIMPLE
+    }
+
+    fun storeSettingsMode(context: Context, mode: SettingsMode) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SETTINGS_MODE, mode.name)
+            .apply()
+    }
+
+    /** Fresh-install defaults, also used by Restore defaults; palette follows day/night. */
+    fun defaultConfig(context: Context): AnalysisConfig =
+        ConfigDefaults.restore(defaultColormap(context))
+
+    private fun defaultColormap(context: Context): Int =
+        if (UiTheme.isNight(context)) Colormap.ROSEUS else Colormap.ROSEUS_REVERSED
 }

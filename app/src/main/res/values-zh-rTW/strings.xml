@@ -43,7 +43,7 @@
     <string name="section_language">語言</string>
     <string name="pref_language">應用程式語言</string>
     <string name="language_system_default">跟隨系統</string>
-    <string name="language_hint">立即套用至整個應用程式。跟隨系統時使用裝置語言。</string>
+    <string name="language_hint">立即套用；跟隨系統時使用裝置語言。</string>
     <string name="section_audio">音訊輸入</string>
     <string name="section_analysis">轉換</string>
     <string name="section_display">顯示</string>
@@ -63,12 +63,10 @@
     <string name="pref_show_harmonics">在檢視頻點顯示諧波標記</string>
     <string name="pref_show_scope">示波器列（時域）</string>
     <string name="pref_show_tuner">調音器讀數（單音音高）</string>
-    <string name="help_show_tuner">在示波器下方顯示調音器讀數：最接近的音名、頻率與音分偏差，約每秒 10 次依未濾波輸入計算。靜音、雜訊與和弦會顯示為低信賴度或「不適用」，而不是給出誤導性的音名。僅供顯示；監聽或播放時會增加少許分析開銷。</string>
+    <string name="help_show_tuner">在示波區域下方顯示單音音高讀數：最近音符、頻率與音分偏差，依未濾波輸入約每秒更新十次。僅供顯示。</string>
     <string name="tuner_ok">調音器：%1$s · %2$s Hz · %3$s 音分</string>
     <string name="tuner_low_confidence">調音器：低信賴度 · 估計 %1$s · %2$s Hz · %3$s 音分</string>
     <string name="tuner_not_applicable">調音器：不適用（無明確音高）</string>
-    <string name="pref_tuner_mode">調音器模式</string>
-    <string name="help_tuner_mode">調音器模式：簡化介面並採用輕量音高分析（降取樣至約 12 kHz，每秒約 8 次偵測）。不執行頻譜、瀑布圖或 CSV 分析，不錄音，且獨立於調音器讀數設定。可透過主工具列的「調音器」按鈕或此設定進入和退出。</string>
     <string name="action_tuner_mode">調音器</string>
     <string name="action_exit_tuner_mode">退出調音器</string>
     <string name="action_tuner_start">啟動調音器</string>
@@ -110,7 +108,7 @@
     <string name="pref_colormap">瀑布圖調色盤</string>
     <string name="pref_keep_screen_on">保持螢幕常亮</string>
     <string name="pref_codec">擷取編碼</string>
-    <string name="settings_restart_note">音訊、濾波、轉換、頻譜平均與僅錄音模式的變更會在音訊服務重新啟動後生效；儲存擷取/統計選項在下次錄製時套用。返回分析介面會恢復監聽，同時保留進行中的錄製；顯示與手勢設定的變更立即生效。</string>
+    <string name="settings_restart_note">音訊、濾波、轉換、平均與僅錄音的變更在音訊服務重新啟動後生效。儲存擷取與統計選項套用於下一次錄音。顯示類變更立即生效。</string>
 
     <string name="source_default">預設</string>
     <string name="source_preset_label">預設：%1$s</string>
@@ -213,38 +211,38 @@
     <string name="pref_loudness_method">響度演算法</string>
     <string name="pref_cache_files">快取的重播檔案數</string>
     <string name="pref_record_only">僅錄音模式（略過繪製）</string>
-    <string name="cache_files_note">解碼後的重播檔案儲存在系統管理的應用程式快取中。只保留這麼多個檔案；過期的暫存檔會在啟動時清除。</string>
+    <string name="cache_files_note">解碼後的播放檔案存放於應用程式快取，僅保留此數量，過期的暫存檔案會在啟動時清除。</string>
     <string name="window_metrics">相干增益 %1$.3f · ENBW %2$.2f 個 bin</string>
-    <string name="settings_help_note">點選設定項目旁的 ? 可查看簡短說明。</string>
-    <string name="help_source">麥克風音源預設。DEFAULT 跟隨系統；UNPROCESSED 要求原始音訊，在支援時最適合量測；VOICE_RECOGNITION 通常是最少處理的實用備援。預設只是要求，不是保證：無法識別實體麥克風，也不能證明是否套用了音訊處理。若某音源無法初始化，應用程式會退回 DEFAULT。</string>
-    <string name="help_sample_rate">每秒取樣數。48 kHz 是安全預設值，可涵蓋到 24 kHz。僅當麥克風確實能擷取 24 kHz 以上時才使用 96 kHz；8–16 kHz 足以應付語音與哼聲量測，且更省電。</string>
-    <string name="help_test_signal">以合成的 1 kHz 音調（含諧波與低電平雜訊）取代麥克風。適合檢查頻率校準、顯示縮放與檔案匯出行為。</string>
-<string name="help_analysis_mode">FFT 顯示加窗後的線性頻譜；FFT 大小、窗函數與去直流僅在此模式下生效。1/3 倍頻程彙總標準頻帶，適合寬頻聲級與聲學測量。Constant-Q 使用每倍頻程 24 個對數間隔頻帶，低頻解析度穩定；切換模式會重新啟動目前的擷取。</string>
-    <string name="help_fft_size">每次 FFT 的取樣數。較大的尺寸提供更細的頻率間隔（取樣率除以 FFT 長度），但反應較慢、時間窗較長。48 kHz 下 4096 點約每 bin 11.7 Hz、約 85 ms；分離低頻哼聲用 8192–16384，觀察暫態用 1024–2048。</string>
-    <string name="help_window">在 FFT 之前套用的窗函數。von Hann 是最佳通用預設值（洩漏低，ENBW 1.5 bin）。Flat-top 用於精確振幅量測，Blackman–Harris 用於微弱突波，Rectangular 提供最銳利的時間檢視但有較高洩漏。</string>
-    <string name="help_interval">產生新 FFT 與瀑布圖列的時間間隔。25 ms 即每秒 40 列，顯示流暢。較短的間隔只會增加 CPU 與電量消耗，並不會提升頻率解析度；較長的間隔省電且延長可見歷史。</string>
-    <string name="help_subtract_dc">在加窗前減去每幀的平均值，抑制直流分量與極低頻漂移。處理音訊時請保持開啟；僅當直流偏移本身就是待測訊號時才關閉。</string>
-    <string name="help_filter">僅在分析端套用的濾波器，位於頻譜與電平讀數之前；錄製的 PCM、響度與真峰值測量不做濾波。一般用途請關閉。電源預設可陷波基波與其諧波，語音頻帶與低通則減少帶外能量，使峰值更清晰。</string>
-    <string name="help_log_scale">對數頻率軸每個八度等寬，適合音訊與音樂。線性軸每像素表示相同 Hz 數，便於低頻分析或檢查等間隔音調。</string>
-    <string name="help_max_hold">保留每個顯示列出現過的最高電平，適合發現間歇性單音與雜散，但噪聲會隨時間統計性升高（約 100 幀後升高 7 dB）。啟用衰減後，保持曲線會依選定速率下降；雙擊頻譜可重設。</string>
-    <string name="help_show_peaks">以拋物線插值細化頻率後標出最強的局部極大值。對於 Hann 類窗函數的乾淨峰值，細化結果準確；振幅量測更適合用 Flat-top。</string>
-    <string name="help_show_harmonics">在檢查頻率的 2×–8× 處繪製虛線標記（觸碰頻譜可設定檢查頻率）。有助於識別諧波失真、削波與哼聲諧波族。</string>
-    <string name="help_show_loudness">在底部列顯示響度與真峰值，以前置於分析濾波器的未濾波輸入進行測量。LUFS 遵循 ITU-R BS.1770-4（K 加權並門檻）；RMS 為不加權的 dBFS；真峰值採用 4 倍超取樣。對單聲道 1 kHz 正弦波，LUFS 與 RMS 讀數相同。</string>
-    <string name="help_loudness_method">LUFS 是廣播響度標準（K 加權加絕對與相對門檻），適合混音與電平合規性檢查。RMS 是普通的未加權 dBFS 讀數，適合快速檢查與比較訊號電平。</string>
-    <string name="help_show_scope">增加一條音訊頻率示波器列，包含 8 個水平格與 4 個垂直格。它支援邊緣觸發（電平與上升/下降斜率）、每格時間、自動或手動垂直範圍、執行/保持，以及兩個可拖曳的時間游標，並顯示 ΔT 與 1/ΔT 讀數。它能顯示頻率顯示中看不到的削波、直流偏移與包絡形狀，代價是額外的繪製開銷。</string>
-    <string name="help_peak_count">峰值標籤的最大數量。標籤越多細節越多，但可能使圖面擁擠；0 表示隱藏。</string>
-    <string name="help_waterfall_size">瀑布圖佔顯示區域的比例。也可以拖曳頻譜與瀑布圖之間的分隔條；設定與拖曳結果都會被儲存。</string>
-    <string name="help_waterfall_time">瀑布圖顯示多長的歷史時間（5 秒到 1 小時；不是視覺高度）。在瀑布圖上縱向捏合或使用此滑桿可變更時間跨度。歷史儲存在有界的 512 列時間金字塔中，較早的細節會被聚合，因此變更跨度無需重設。</string>
-    <string name="help_colormap">瀑布圖的色彩映射。Roseus 與 Roseus（反轉）分別是淺色與深色的預設值；Viridis、Magma、Inferno 與 Plasma 是感知均勻的配色；灰階色彩中性。上方預覽顯示該映射。</string>
-    <string name="help_keep_screen_on">應用程式可見時防止裝置休眠。錄製本身由前景服務繼續進行；關閉此項可降低螢幕耗電。</string>
-    <string name="help_record_only">錄製時略過頻譜、瀑布圖、示波器與逐幀 UI 更新，只寫入你啟用的儲存輸出（SPLG 擷取和/或 CSV 統計）。適合長時間、對電量敏感的錄製。按下錄製之前的即時監聽絕不會使用僅錄音模式。</string>
-    <string name="help_codec">Deflate 是預設選項：它無損儲存 PCM16，通常能大幅縮小檔案，但會消耗一些 CPU。Raw 以不壓縮方式儲存同樣的 PCM16，是速度最快的選項，在長時間擷取或較慢的裝置上可能很重要。</string>
-    <string name="help_cache_files">解碼後的重播檔案（WAV、MP3、AAC 等）儲存在應用程式快取中，當來源的路徑、大小與修改時間相同時會被重用。保留 1 個檔案可最小化儲存佔用；較舊的項目會自動刪除。Android 的儲存空間設定可隨時清除快取。</string>
+    <string name="settings_help_note">點按設定旁的 ? 查看簡短提示，必要時附示意圖。</string>
+    <string name="help_source">麥克風來源預設；DEFAULT 跟隨系統，UNPROCESSED 為量測要求原始音訊，VOICE_RECOGNITION 是實用備選。預設屬於要求，初始化失敗時回到 DEFAULT。</string>
+    <string name="help_sample_rate">每秒取樣數。48 kHz 涵蓋 24 kHz 頻譜；麥克風能擷取 24 kHz 以上時使用 96 kHz，語音與哼聲檢查可用 8–16 kHz。</string>
+    <string name="help_test_signal">以合成的 1 kHz 音調、諧波與低電平雜訊取代麥克風，適合檢查頻率校準、顯示刻度與檔案匯出。</string>
+<string name="help_analysis_mode">FFT 顯示加窗線性頻譜並使用 FFT 大小、窗函數與去直流設定。1/3 倍頻帶以標準頻帶加總；Constant-Q 每倍頻程使用 24 個頻帶，低頻解析度更穩定。</string>
+    <string name="help_fft_size">每次 FFT 的取樣數：越大頻率間隔越細，但窗長越長、反應越慢。48 kHz 下 4096 約為每格 11.7 Hz、85 ms。</string>
+    <string name="help_window">FFT 前套用的窗函數。von Hann 是通用預設，Flat-top 適合振幅量測，Blackman–Harris 便於觀察弱雜散，Rectangular 時間解析最銳利。</string>
+    <string name="help_interval">產生新 FFT 與瀑布圖列的間隔。25 ms 即每秒 40 列；更短更耗 CPU，更長則延長可見歷史。</string>
+    <string name="help_subtract_dc">加窗前去除每影格平均值，抑制直流分量與極低頻漂移。當直流偏置本身是待測訊號時關閉。</string>
+    <string name="help_filter">僅在頻譜與電平讀數前套用的分析濾波器；錄音、響度與真峰值保持未濾波。電源預設抑制基頻與諧波；語音頻帶與低通可減少帶外能量。</string>
+    <string name="help_log_scale">對數頻率使每個倍頻程等寬；線性顯示每像素等 Hz，適合低頻工作與等間隔音調。</string>
+    <string name="help_max_hold">保留各顯示列出現過的最高電平，便於發現間歇音與雜散。啟用衰減後保持曲線依所選 dB/s 下降；雙擊頻譜可重設。</string>
+    <string name="help_show_peaks">以拋物線細化的頻率標記最強局部最大值。對 Hann 類窗下的清晰峰值精度較高。</string>
+    <string name="help_show_harmonics">在檢查頻率的 2–8 倍處繪製虛線標記（點按頻譜可設定檢查頻率），適合觀察諧波失真、削波與哼聲。</string>
+    <string name="help_show_loudness">在底列顯示響度與真峰值，依據分析濾波前的未濾波輸入。LUFS 遵循 ITU-R BS.1770-4；RMS 為未加權 dBFS；真峰值使用 4 倍過取樣。</string>
+    <string name="help_loudness_method">LUFS 是含 K 加權與門檻的廣播響度標準；RMS 為未加權 dBFS，適合快速電平檢查。</string>
+    <string name="help_show_scope">加入示波列，支援觸發、每格時間、自動或手動量程、執行/保持及兩個可拖曳游標。可觀察削波、直流偏置與包絡形狀，代價是額外繪製。</string>
+    <string name="help_peak_count">峰值標籤的最大數量；0 表示隱藏。標籤越多細節越多，也可能讓圖面擁擠。</string>
+    <string name="help_waterfall_size">瀑布圖佔用的顯示比例。拖曳分隔條也會設定此值。</string>
+    <string name="help_waterfall_time">瀑布圖顯示的過去時間跨度（5 秒至 1 小時），也可在瀑布圖上縱向捏合調整。歷史儲存在最多 512 列的時間金字塔中，變更跨度無需重設。</string>
+    <string name="help_colormap">瀑布圖的色彩對應。Roseus 與反序 Roseus 分別是亮/暗預設；Viridis、Magma、Inferno、Plasma 感知均勻；灰階中性。</string>
+    <string name="help_keep_screen_on">應用程式可見時保持裝置喚醒。錄音本身於前景服務繼續進行。</string>
+    <string name="help_record_only">錄音時跳過頻譜、瀑布圖、示波器與逐影格介面更新，只寫入已啟用的輸出。適合長時間、省電錄音；錄音前的即時監測維持完整。</string>
+    <string name="help_codec">Deflate 無損儲存 PCM16，通常大幅縮小檔案，略耗 CPU。Raw 以無壓縮方式儲存同樣的 PCM16，速度最快。</string>
+    <string name="help_cache_files">解碼後的播放檔案存放於應用程式快取，路徑、大小與修改時間相同即可重複使用。舊項目會自動移除，Android 也可隨時清除快取。</string>
     <string name="loudness_lufs">LUFS（ITU-R BS.1770）</string>
     <string name="loudness_rms">RMS（未加權 dBFS）</string>
     <string name="perf_warning_fft">無法即時跟上（分析佔 %1$d%% · 顯示 %2$.0f fps）。</string>
     <string name="perf_warning_band">無法即時跟上（分析佔 %1$d%% · 顯示 %2$.0f fps）。</string>
-    <string name="benchmark_note">先在合成音訊上測試目前設定，再測試典型高負載組態。僅量測每跳分析成本，不包含 CPU 使用率、螢幕畫面更新率、繪製、檔案 I/O 或錄音穩定性。</string>
+    <string name="benchmark_note">以合成音訊測量所選設定與高負載情境的單步分析耗時。報告分析時間，不包含 CPU 使用、繪製或錄音穩定性。</string>
     <string name="benchmark_run">執行效能測試</string>
     <string name="benchmark_running">正在執行效能測試…</string>
     <string name="benchmark_wait">正在測試目前設定與高負載分析組態，可能需要幾秒鐘。</string>
@@ -270,7 +268,7 @@
     <string name="benchmark_stage_rendering">頻譜/瀑布圖繪製與介面更新</string>
     <string name="section_performance">效能</string>
     <string name="pref_benchmark">效能基準測試</string>
-    <string name="help_benchmark" formatted="false">先在合成音訊上測試目前設定，再測試典型高負載 FFT 與頻帶分析組態，並回報每跳實測分析耗時占其時間預算的比例。超過 100% 表示分析耗時超過一個跳的時間，並不表示擷取或錄音不穩定；分析器中的警告會建議使用僅錄音模式與離線分析，或變更設定。請先停止錄製，測量才有意義。</string>
+    <string name="help_benchmark" formatted="false">以合成音訊測試所選設定與代表性高負載情境，並回報單步分析耗時佔時間預算的比例。超過 100% 表示單步分析超出預算；請先停止錄音以取得有意義的結果。</string>
     <string name="action_stop_playback">停止播放</string>
     <string name="action_pause_replay">暫停分析</string>
     <string name="action_resume_replay">繼續分析</string>
@@ -279,9 +277,9 @@
     <string name="pref_smooth_curve">平滑顯示曲線（僅視覺）</string>
     <string name="pref_save_capture">儲存用於播放的 SPLG 擷取</string>
     <string name="pref_save_stats">儲存 CSV 統計</string>
-    <string name="help_smooth_curve">在功率域對相鄰顯示欄取平均，讓曲線更易讀。它僅作用於顯示：峰值標記、檢視讀數與瀑布圖保持不平滑，也不會對音訊進行濾波。</string>
-    <string name="help_save_capture">錄製時寫入無損的 SPLG 音訊擷取，用於播放與後續分析。關閉後只保留統計。</string>
-    <string name="help_save_stats">錄製時約每秒寫入一列 CSV，包含 RMS、峰值、底噪與最強峰值。關閉後只保留音訊擷取。</string>
+    <string name="help_smooth_curve">在功率域對相鄰顯示列求平均以使曲線平穩。僅供顯示：峰值標記、檢查值與瀑布圖保持未平滑。</string>
+    <string name="help_save_capture">錄音時寫入無損 SPLG 音訊擷取，用於播放與後續分析。關閉後僅保留統計資料。</string>
+    <string name="help_save_stats">錄音時約每秒寫入一列 CSV，包含 RMS、峰值、雜訊底與最強峰值。關閉後僅保留音訊擷取。</string>
     <string name="notification_listening">監聽中 — 未錄製</string>
     <string name="notification_stop">停止</string>
 
@@ -289,9 +287,9 @@
     <string name="pref_spectrum_averaging">頻譜平均</string>
     <string name="pref_average_frames">功率平均幀數</string>
     <string name="pref_average_tau">指數時間常數</string>
-    <string name="help_spectrum_averaging">關閉：每幀按計算結果直接顯示。功率平均保留最近若干幀的滑動視窗，對線性功率取平均，可將雜訊變異數降低約 10 log10(N) dB。指數是以時間為基準的功率平均，使用所選時間常數，適合幀到達時間不規律的情況。平均會影響顯示的頻譜、CSV 列與峰值偵測；瀑布圖也使用平均後的列。</string>
-    <string name="help_average_frames">滑動線性功率平均中的最近幀數（2–32）。幀數越多，曲線越平穩但反應越慢；回應時間約為（幀數 − 1）× 轉換間隔。</string>
-    <string name="help_average_tau" formatted="false">指數功率平均的時間常數。經過一個時間常數後，約 63% 的變化會顯示出來；數值越長，平滑越強、延遲越大。當頻譜平均設為「指數」時生效。</string>
+    <string name="help_spectrum_averaging">關閉時逐影格顯示；功率平均對最近若干影格的線性功率求平均；指數平均依時間常數平均功率。平均作用於頻譜、峰值偵測、CSV 列與瀑布圖。</string>
+    <string name="help_average_frames">功率平均使用的最近影格數（2–32）。影格越多曲線越平穩，反應約延遲（影格數 − 1）× 轉換間隔。</string>
+    <string name="help_average_tau" formatted="false">指數功率平均的時間常數：約 63% 的變化會在一個時間常數後出現。僅當頻譜平均為指數時適用。</string>
     <string name="spectrum_averaging_none">關閉</string>
     <string name="spectrum_averaging_power">功率平均</string>
     <string name="spectrum_averaging_exponential">指數</string>
@@ -327,13 +325,13 @@
     <string name="diagram_auto">自動</string>
     <string name="diagram_short">短</string>
     <string name="diagram_long">長</string>
-    <string name="help_auto_range">在 1 秒預熱後，依目前可見頻率範圍的執行最大值與最小值自動調整頻譜 dB 範圍；改變頻率範圍會重新統計資料。捏合 dB 軸可暫停自動適配，雙擊頻譜可重新啟用並重設頻率軸。關閉後使用固定 0 到 −120 dB 範圍。</string>
-    <string name="pref_extended_stats">擴充統計匯出</string>
-    <string name="help_extended_stats">在「檔案」中為 SPLG 檔案新增「擴充統計」操作。使用者匯出時寫出帶版本的 CSV，包含 Leq、L10/L50/L90、峰值因數、PSD 底噪、穩健底噪統計、峰值置信度與諧波度分數。每秒 CSV 保持不變；不會在背景執行。</string>
+    <string name="help_auto_range">預熱 1 秒後依可見頻率範圍調整 dB 刻度。捏合 dB 軸會暫停自動調整，雙擊頻譜可重新啟用，或關閉以取得固定的 0 至 −120 dB 範圍。</string>
+    <string name="pref_extended_stats">在「檔案」中匯出延伸統計</string>
+    <string name="help_extended_stats">為「檔案」中的 SPLG 檔案加入「延伸統計」動作，可將所選檔案的延伸測量結果匯出為 CSV。</string>
     <string name="action_export_extended_stats">擴充統計</string>
     <string name="pref_show_weighting">計權電平（A/C/Z）</string>
     <string name="pref_weighting">頻率計權</string>
-    <string name="help_show_weighting">可選顯示同一未濾波輸入的 A、C 或 Z 計權 RMS 電平：Leq、L10/L50/L90、波峰因數，以及以 1 秒視窗計算的類 LRA 展寬（L10−L90）。讀值為 dBFS，並非 dB SPL；未套用麥克風校正。</string>
+    <string name="help_show_weighting">可選 A、C 或 Z 加權的 RMS 電平，依據未濾波輸入：Leq、L10/L50/L90、峰值因數與一秒窗的 L10−L90 寬度，單位為 dBFS。</string>
     <string name="weighting_a">A 計權</string>
     <string name="weighting_c">C 計權</string>
     <string name="weighting_z">Z（不計權）</string>
@@ -341,11 +339,11 @@
     <string name="footer_weighting">%1$s 計權（dBFS，非 SPL）：Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · 波峰因數 %6$s · 類 LRA %7$s</string>
     <string name="pref_show_spl_offset">近似 dB SPL（未校正）</string>
     <string name="pref_spl_offset_db">校正偏移（dB）</string>
-    <string name="help_spl_offset">將使用者輸入的偏移加到 dBFS 電平上，顯示近似 dB SPL 讀數。此讀數未校正，不能作為測量級聲級計使用。原始 dBFS、SPLG 音訊和 CSV 資料保持不變；擷取時偏移會寫入 SPLG 可選標頭中繼資料。</string>
+    <string name="help_spl_offset">將使用者輸入的偏移加到 dBFS 電平上，得到近似 dB SPL 讀數。原始 dBFS、SPLG 音訊與 CSV 資料保持不變；偏移儲存在 SPLG 標頭元資料中。</string>
     <string name="footer_spl_offset">近似 dB SPL（未校正，偏移 %1$.1f dB）：RMS %2$.1f · 峰值 %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">近似 dB SPL（未校正，偏移 %1$.1f dB）：—</string>
     <string name="action_baseline">基線</string>
-    <string name="settings_baseline_hint">將目前頻譜儲存為參考，供日後比較與漂移檢查使用。可在基線對話方塊中清除。</string>
+    <string name="settings_baseline_hint">將目前頻譜儲存為後續比較的基準，可在基準線對話框清除。</string>
     <string name="action_copy_reading">複製讀數</string>
     <string name="reading_copy_copied">已複製讀數</string>
     <string name="reading_copy_unavailable">目前沒有讀數</string>
@@ -378,9 +376,9 @@
     <string name="footer_baseline">基線：已顯示目前 − 基線</string>
     <string name="footer_baseline_invalid">基線已失效：取樣率或 FFT 設定已變更</string>
     <string name="pref_waterfall_subtract_background">瀑布圖減去背景</string>
-    <string name="help_waterfall_subtract_background">估算每個頻段的長期中位數背景，並在瀑布圖中顯示目前值減去背景。背景會在最前面的數幀內逐步建立；已儲存歷史與逐行最大值彙總保持不變。空白格仍表示無資料。</string>
+    <string name="help_waterfall_subtract_background">估計長時間逐頻格中位數背景，並在瀑布圖中顯示目前值減背景。背景在最初幾影格逐漸預熱。</string>
     <string name="pref_mic_correction">麥克風校正</string>
-    <string name="help_mic_correction">將麥克風響應 CSV（frequency_hz, gain_db）套用到顯示頻譜、峰值與匯出統計。原始錄音不會被修改；開始擷取時會記錄目前曲線的 SHA-256 到 SPLG 標頭。</string>
+    <string name="help_mic_correction">將麥克風響應 CSV（frequency_hz, gain_db）套用到顯示的頻譜、峰值與匯出統計。原始錄音保持不變；曲線 SHA-256 會記錄在 SPLG 標頭。</string>
     <string name="action_import_mic_correction">匯入校正 CSV</string>
     <string name="action_export_archive">匯出封存</string>
     <string name="archive_screenshot_title">會話封存截圖</string>
@@ -470,14 +468,14 @@
     <string name="calibration_spl_failure_no_weighted">此加權沒有可用的加權位準讀數。請重試。</string>
     <string name="calibration_spl_failure_range">計算出的偏移超出支援的 -200 至 +200 dB 範圍。請檢查參考位準與訊號。</string>
     <string name="pref_triggered_recording">觸發式錄音</string>
-    <string name="help_triggered_recording">僅當電平達到閾值時新增 SPLG 檔案。每個檔案包含觸發前的預錄秒數和觸發後的延續秒數。需要開啟「儲存擷取」；此模式不寫入每秒 CSV。</string>
+    <string name="help_triggered_recording">電平達到門檻時開始新的 SPLG 檔案，並包含預錄與後錄秒數。需要啟用「儲存擷取」；此模式下不寫入每秒 CSV。</string>
     <string name="pref_trigger_threshold">觸發閾值 (dBFS)</string>
     <string name="pref_trigger_pre_roll">預錄時長（秒）</string>
     <string name="pref_trigger_post_roll">觸發後延續時長（秒）</string>
     <string name="pref_segment_duration">分段時長（秒）</string>
     <string name="pref_segment_size">分段大小（MB）</string>
     <string name="pref_segment_retention">保留分段數</string>
-    <string name="help_segment_recording">達到時長或大小限制時拆分 SPLG 錄音（0 表示不限制）。自動刪除最舊的已完成分段，絕不刪除目前分段。保留分段數為 0 時保留全部。觸發式錄音不使用分段。</string>
+    <string name="help_segment_recording">達到時長或大小限制時分割 SPLG 錄音（0 表示不限制）。最早的已完成分段會自動刪除；保留分段數 0 表示全部保留。觸發錄音不使用分段。</string>
     <string name="storage_reference">單聲道 PCM16 基準（未壓縮，十進位 MB：1 MB = 1,000,000 位元組）：每 10 分鐘 %1$s MB · 每小時 %2$s MB。</string>
     <string name="storage_reference_deflate">擷取編碼為 Deflate：無損儲存 PCM16，通常比此未壓縮基準小；不會預測實際大小。</string>
     <string name="storage_triggered_unknown">觸發錄音：觸發佔空比未知，因此無法估算整個工作階段的大小與時長。基準以已錄製音訊時長計算；觸發模式忽略分段與保留。</string>
@@ -496,7 +494,7 @@
     <string name="pref_max_hold_decay_rate">最大保持衰減速率 (dB/s)</string>
     <string name="pref_snap_to_peak">頻率選擇吸附到峰值（beta）</string>
     <string name="pref_waterfall_guides">瀑布圖峰值/諧波參考線</string>
-    <string name="help_waterfall_guides">啟用後在瀑布圖中顯示可選的虛線參考線，標出偵測到的峰值與目前檢查頻率的諧波。觸碰或拖曳瀑布圖時參考線暫時隱藏，只顯示單一頻率游標；放開後恢復。</string>
+    <string name="help_waterfall_guides">為偵測到的峰值與檢查頻率的諧波顯示虛線參考線。觸碰或拖曳瀑布圖時參考線隱藏，放手後恢復。</string>
     <string name="footer_top_peaks">主要信號（相對 dB）：%1$s</string>
     <string name="footer_top_peak_item">%1$s（%2$s dB）</string>
     <string name="footer_top_peaks_none">主要信號（相對 dB）：—</string>
@@ -746,7 +744,7 @@
     <string name="a11y_file_action">%1$s，%2$s</string>
     <string name="scope_cursors_on">游標 ✓</string>
     <string name="section_slots">設定方案</string>
-    <string name="slot_hint">方案會儲存分析模式、取樣率、FFT、濾波、顯示、錄音和觸發設定以及校正值。基準線、進行中的擷取、播放位置和擷取檔案永遠不會被變更。</string>
+    <string name="slot_hint">槽位儲存分析、顯示、錄音、觸發與校準設定。基準線、進行中的擷取與擷取檔案保持不變。</string>
     <string name="slot_status_none">沒有目前的方案</string>
     <string name="slot_status_active">目前方案：%1$s</string>
     <string name="slot_status_active_dirty">目前方案：%1$s · 有未儲存的變更</string>
@@ -785,7 +783,7 @@
     <string name="capability_first_run_run">執行檢查</string>
     <string name="capability_first_run_skip">略過</string>
     <string name="section_capability">裝置檢查</string>
-    <string name="capability_settings_hint">檢查此裝置支援的音訊來源、取樣率和裝置限制。檢查不會開始錄音，也不會變更設定。</string>
+    <string name="capability_settings_hint">檢查裝置支援的音訊來源、取樣率與限制，不變更設定，也不開始錄音。</string>
     <string name="capability_settings_button">檢查裝置功能</string>
     <string name="title_capability_check">裝置功能檢查</string>
     <string name="capability_intro">依據文件中的適用限制檢查此裝置。音訊檢查會初始化並立即釋放 Android 音訊資源，不會開始錄音或儲存檔案。結果僅針對此裝置和此應用程式版本。</string>
@@ -843,5 +841,14 @@
     <string name="capability_action_grant_notifications">選用：在 Android 設定中允許通知以查看擷取通知。</string>
     <string name="capability_action_enable_screen_wake">如果監聽期間需要螢幕保持喚醒，請在設定的顯示部分開啟保持螢幕常亮。</string>
     <string name="capability_action_verify_device">請在實體裝置上重新執行此檢查；模擬器結果不能確定硬體支援。</string>
-    <string name="settings_live_check_hint">檢查執行中的即時顯示畫面時序與重新整理率。請先開始即時監聽；此檢查不會啟動擷取或錄製。檢查執行時會在頻譜圖上顯示精簡狀態，可點擊取消。</string>
+    <string name="settings_live_check_hint">檢查即時顯示的影格間隔與更新率。請先開始監測；此檢查不會開始擷取或錄音，點按頻譜上的精簡狀態即可取消。</string>
+    <string name="pref_simple_mode">簡潔模式</string>
+    <string name="settings_mode_hint">顯示顯示類與常用分析設定。關閉後顯示全部選項。</string>
+    <string name="section_levels">電平與校準</string>
+    <string name="section_waterfall">瀑布圖</string>
+    <string name="slot_action_restore_defaults">恢復預設值</string>
+    <string name="slot_restore_defaults_confirm_title">恢復預設值？</string>
+    <string name="slot_restore_defaults_confirm_message">將目前設定重設為預設值？已儲存的槽位維持不變。</string>
+    <string name="slot_defaults_restored">已恢復預設值。</string>
+    <string name="slot_defaults_restored_restart">已恢復預設值。回到頻譜畫面時，如有需要會重新開始監測。</string>
 </resources>

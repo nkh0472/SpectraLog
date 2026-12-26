@@ -52,7 +52,7 @@
     <string name="record_only_note">Record-only mode is on while recording: spectrum, waterfall and scope are hidden to save battery. Only the save options you enabled (SPLG capture and/or CSV statistics) are written.</string>
     <string name="perf_warning_fft">Cannot keep up (analysis %1$d%% · display %2$.0f fps).</string>
     <string name="perf_warning_band">Cannot keep up (analysis %1$d%% · display %2$.0f fps).</string>
-    <string name="benchmark_note">Tests the selected configuration first, then representative high-load cases, on synthetic audio. Measures per-hop analysis cost only — not CPU utilization, display FPS, rendering, file I/O, or recording stability.</string>
+    <string name="benchmark_note">Measures analysis cost per hop on synthetic audio, covering the selected configuration and high-load cases. It reports analysis timing, not CPU use, rendering or recording stability.</string>
     <string name="benchmark_run">Run benchmark</string>
     <string name="benchmark_running">Running benchmark…</string>
     <string name="benchmark_wait">Testing the selected configuration and high-load analysis cases. This can take a few seconds.</string>
@@ -81,7 +81,7 @@
     <string name="section_language">Language</string>
     <string name="pref_language">App language</string>
     <string name="language_system_default">System default</string>
-    <string name="language_hint">Applies to the app immediately. System default follows the device language.</string>
+    <string name="language_hint">Applies immediately; System default follows the device language.</string>
     <string name="section_audio">Audio input</string>
     <string name="section_analysis">Transform</string>
     <string name="section_display">Display</string>
@@ -109,12 +109,10 @@
     <string name="pref_loudness_method">Loudness method</string>
     <string name="pref_show_scope">Oscilloscope strip (time domain)</string>
     <string name="pref_show_tuner">Tuner readout (monophonic pitch)</string>
-    <string name="help_show_tuner">Shows a monophonic pitch readout below the scope area: nearest note, frequency and cents deviation, computed from the unfiltered input about ten times per second. Silence, noise and chords are shown as low confidence or not applicable instead of a misleading note. Display-only; it adds a little analysis time while monitoring or replaying.</string>
+    <string name="help_show_tuner">Monophonic pitch readout below the scope area: nearest note, frequency and cents deviation, refreshed about ten times per second from the unfiltered input. Display-only.</string>
     <string name="tuner_ok">Tuner: %1$s · %2$s Hz · %3$s cents</string>
     <string name="tuner_low_confidence">Tuner: low confidence · estimate %1$s · %2$s Hz · %3$s cents</string>
     <string name="tuner_not_applicable">Tuner: not applicable (no clear pitch)</string>
-    <string name="pref_tuner_mode">Tuner mode</string>
-    <string name="help_tuner_mode">Tuner mode with a simplified screen and lightweight pitch analysis (decimated to about 12 kHz, about 8 detections per second). It does not run spectrum, waterfall or CSV analysis, does not record, and is independent of the tuner readout setting. Enter or exit it from the Tuner button on the main toolbar or the setting here.</string>
     <string name="action_tuner_mode">Tuner</string>
     <string name="action_exit_tuner_mode">Exit tuner</string>
     <string name="action_tuner_start">Start tuner</string>
@@ -161,10 +159,10 @@
     <string name="pref_save_capture">Save SPLG capture for replay</string>
     <string name="pref_save_stats">Save CSV statistics</string>
     <string name="pref_record_only">Record-only mode (skip rendering)</string>
-    <string name="cache_files_note">Decoded replay files live in the system-managed app cache. Only this many are kept; stale temporary files are removed on launch.</string>
+    <string name="cache_files_note">Decoded replay files live in the app cache; only this many are kept and stale temporary files are removed on launch.</string>
     <string name="window_metrics">Coherent gain %1$.3f · ENBW %2$.2f bins</string>
-    <string name="settings_restart_note">Audio, filter, transform, spectrum averaging and record-only changes take effect when the audio service restarts; save capture/statistics options apply to the next recording. Returning to the analyzer restores monitoring while keeping an active recording; display and gesture changes apply immediately.</string>
-    <string name="settings_help_note">Tap ? next to a setting for a short explanation, with a before/after sketch where useful.</string>
+    <string name="settings_restart_note">Audio, filter, transform, averaging and record-only changes apply after the audio service restarts. Save capture and statistics options apply to the next recording. Display changes apply immediately.</string>
+    <string name="settings_help_note">Tap ? next to a setting for a short hint, with a sketch where useful.</string>
     <string name="diagram_off">Off</string>
     <string name="diagram_on">On</string>
     <string name="diagram_fixed">Fixed</string>
@@ -172,38 +170,38 @@
     <string name="diagram_short">Short</string>
     <string name="diagram_long">Long</string>
 
-    <string name="help_source">Microphone source preset. DEFAULT follows the system; UNPROCESSED requests raw audio and is best for measurements when supported; VOICE_RECOGNITION is often the least processed practical fallback. Presets are requests, not guarantees: they do not identify the physical microphone or prove whether audio processing is applied. If a source fails to initialize, the app falls back to DEFAULT.</string>
-    <string name="help_sample_rate">Samples per second. 48 kHz is the safe default and covers 24 kHz. Use 96 kHz only when the microphone really captures above 24 kHz; 8–16 kHz is enough for voice and hum work and saves power.</string>
-    <string name="help_test_signal">Replaces the microphone with a synthetic 1 kHz tone plus harmonics and low-level noise. Useful for checking frequency calibration, display scaling, and file export behavior.</string>
-    <string name="help_analysis_mode">FFT shows a linear spectrum from a windowed frame; FFT size, window function and DC subtraction apply only here. 1/3-octave sums standard bands for broadband levels and acoustic measurements. Constant-Q uses 24 logarithmically spaced bands per octave for stable low-frequency resolution; changing the mode restarts an active capture.</string>
-    <string name="help_fft_size">Samples per FFT. Larger sizes give finer frequency bins (sample rate divided by FFT size) but slower response and a longer time window. 4096 at 48 kHz gives 11.7 Hz per bin and about 85 ms; use 8192–16384 for low-frequency hum separation and 1024–2048 for transients.</string>
-    <string name="help_window">Taper applied before the FFT. von Hann is the best general default (low leakage, 1.5-bin ENBW). Flat-top is for accurate amplitude, Blackman–Harris for weak spurs, and Rectangular for the sharpest time view at the cost of high leakage.</string>
-    <string name="help_interval">How often a new FFT and waterfall row is produced. 25 ms gives 40 rows per second and is smooth. Shorter intervals cost CPU and battery without improving frequency resolution; longer intervals save power and extend the visible history.</string>
-    <string name="help_subtract_dc">Removes each frame’s average before windowing, suppressing the DC bin and very-low-frequency drift. Keep it on for audio; turn it off only when the DC offset itself is the signal to measure.</string>
-    <string name="help_filter">Analysis-only filter applied before the spectrum and level readouts; the recorded PCM, loudness and true-peak measurements stay unfiltered. Off for general work. Mains presets notch the fundamental and harmonics, while speech band and low-pass reduce out-of-band energy for cleaner peaks.</string>
-    <string name="help_spectrum_averaging">Off shows each frame as computed. Power average keeps a sliding window of recent frames and averages linear power, reducing noise variance by about 10 log10(N) dB. Exponential is a time-based power average with the selected time constant, useful when frames arrive irregularly. Averaging affects the displayed spectrum, CSV rows and peak detection; the waterfall uses the averaged rows too.</string>
-    <string name="help_average_frames">Number of recent frames in the sliding linear-power average (2–32). More frames make the trace steadier but respond more slowly; the response time is roughly (frames − 1) × the transform interval.</string>
-    <string name="help_average_tau" formatted="false">Time constant of the exponential power average. About 63% of a change is shown after one time constant; longer values smooth more and lag more. Applies when spectrum averaging is Exponential.</string>
-    <string name="help_log_scale">Logarithmic frequency gives equal width per octave, which suits audio and music. Linear shows equal Hz per pixel, useful for low-frequency work or checking evenly spaced tones.</string>
-    <string name="help_auto_range">Fits the spectrum dB scale to the running maximum and minimum of the visible frequency range after a 1 s warm-up. Changing the frequency range restarts the statistics. Pinching the dB axis suspends auto-fitting; double-tap the spectrum to re-enable it and reset the frequency axis. Turn this off for a fixed 0 to −120 dB range.</string>
-    <string name="help_max_hold">Keeps the highest level seen at each display column. It finds intermittent tones and spurs, but rises statistically over time (about 7 dB after 100 frames of noise). With decay enabled, the held trace falls back at the selected dB/s rate. Double-tap the spectrum to reset it.</string>
-    <string name="help_smooth_curve">Averages neighbouring display columns in the power domain to make the trace easier to read. It is display-only: peak markers, inspection values and the waterfall stay unsmoothed, and no audio is filtered.</string>
-    <string name="help_show_peaks">Marks the strongest local maxima with parabolically refined frequencies. Refinement is accurate for clean peaks with Hann-like windows; Flat-top is better for amplitude measurement.</string>
-    <string name="help_show_harmonics">Draws dashed markers at 2×–8× the inspected frequency (touch the spectrum to set it). Useful for identifying harmonic distortion, clipping, and hum families.</string>
-    <string name="help_show_loudness">Shows loudness and true peak in the footer, measured on the unfiltered input before the analysis filter. LUFS follows ITU-R BS.1770-4 (K-weighted and gated); RMS is unweighted dBFS; true peak uses 4× oversampling. For a mono 1 kHz sine LUFS and RMS read the same.</string>
-    <string name="help_loudness_method">LUFS is the broadcast loudness standard (K-weighting plus absolute and relative gating) and suits mixing and level compliance. RMS is a plain unweighted dBFS reading, useful for quick signal-level checks and comparisons.</string>
-    <string name="help_show_scope">Adds an audio-frequency oscilloscope strip with eight horizontal and four vertical divisions. It supports edge triggering (level and rise/fall slope), time per division, automatic or manual vertical range, run/hold, and two draggable time cursors with ΔT and 1/ΔT readouts. It reveals clipping, DC offset and envelope shape that the frequency display hides, at the cost of extra drawing.</string>
-    <string name="help_peak_count">Maximum number of peak labels. More labels show more detail but can crowd the plot; 0 hides them.</string>
-    <string name="help_waterfall_size">Share of the display used by the waterfall. You can also drag the divider between spectrum and waterfall; both the setting and the drag are saved.</string>
-    <string name="help_waterfall_time">How much past time the waterfall shows (5 s to 1 h; not the visual height). Pinch vertically on the waterfall to change the time span, or use this slider. History is kept in a bounded 512-row time pyramid and older detail is aggregated, so changing the span never needs a reset.</string>
-    <string name="help_colormap">Color mapping for the waterfall. Roseus and Roseus reversed are the light and dark defaults; Viridis, Magma, Inferno, and Plasma are perceptually uniform; grayscale is neutral. The preview above shows the mapping.</string>
-    <string name="help_keep_screen_on">Prevents the device from sleeping while the app is visible. Recording itself continues in a foreground service; turn this off to reduce screen power use.</string>
-    <string name="help_save_capture">When recording, writes the lossless SPLG audio capture used for replay and later analysis. Turn it off to keep only statistics.</string>
-    <string name="help_save_stats">When recording, writes a CSV row about once per second with RMS, peak, noise floor and the strongest peak. Turn it off to keep only the audio capture.</string>
-    <string name="help_record_only">Skips the spectrum, waterfall, scope, and per-frame UI updates while recording, writing only the save outputs you enabled (SPLG capture and/or CSV statistics). Best for long, battery-sensitive recordings. Live monitoring before you press record is never record-only.</string>
-    <string name="help_codec">Deflate is the default: it stores PCM16 losslessly and usually makes the file much smaller, at some CPU cost. Raw stores the same PCM16 without compression and is the fastest option, which can matter on long captures or slow devices.</string>
-    <string name="help_cache_files">Decoded replay files (WAV, MP3, AAC, and others) live in the app cache and are reused when a source has the same path, size, and modification time. Keep one file to minimize storage; older entries are removed automatically. Android’s storage settings can clear the cache at any time.</string>
-    <string name="help_benchmark" formatted="false">Tests the selected configuration first, then representative high-load FFT and band-analysis cases, on synthetic audio. Reports the measured analysis time per hop against its time budget. Over 100% means the analysis takes longer than one hop, not that capture or recording is unstable; the analyzer warning suggests Record-only and offline analysis or changing settings. Stop recording first so the measurement is meaningful.</string>
+    <string name="help_source">Microphone source preset; DEFAULT follows the system, UNPROCESSED requests raw audio for measurements, and VOICE_RECOGNITION is a practical fallback. Presets are requests and fall back to DEFAULT if initialization fails.</string>
+    <string name="help_sample_rate">Samples per second. 48 kHz covers 24 kHz of spectrum; use 96 kHz when the microphone captures above 24 kHz, and 8–16 kHz for voice and hum work.</string>
+    <string name="help_test_signal">Replaces the microphone with a synthetic 1 kHz tone, harmonics and low-level noise. Useful for checking frequency calibration, display scaling and file export.</string>
+    <string name="help_analysis_mode">FFT shows a windowed linear spectrum and uses the FFT size, window and DC subtraction settings. 1/3-octave sums standard bands; Constant-Q uses 24 bands per octave for stable low-frequency resolution.</string>
+    <string name="help_fft_size">Samples per FFT: larger sizes give finer frequency bins with a longer window and slower response. 4096 at 48 kHz gives 11.7 Hz per bin and about 85 ms.</string>
+    <string name="help_window">Taper applied before the FFT. von Hann is the general default, Flat-top suits amplitude measurement, Blackman–Harris exposes weak spurs, and Rectangular gives the sharpest time view.</string>
+    <string name="help_interval">How often a new FFT and waterfall row is produced. 25 ms gives 40 rows per second; shorter intervals cost more CPU and longer ones extend the visible history.</string>
+    <string name="help_subtract_dc">Removes each frame’s average before windowing, suppressing the DC bin and very-low-frequency drift. Turn it off when the DC offset is the signal you want to measure.</string>
+    <string name="help_filter">Analysis-only filter before the spectrum and level readouts; recordings, loudness and true peak stay unfiltered. Mains presets notch the fundamental and harmonics; speech band and low-pass reduce out-of-band energy.</string>
+    <string name="help_spectrum_averaging">Off shows each frame as computed; Power average averages linear power over recent frames; Exponential averages power with a time constant. Averaging applies to the spectrum, peak detection, CSV rows and waterfall.</string>
+    <string name="help_average_frames">Number of recent frames in the power average (2–32). More frames steady the trace and slow the response to roughly (frames − 1) × transform interval.</string>
+    <string name="help_average_tau" formatted="false">Time constant of the exponential power average: about 63% of a change appears after one time constant. Applies when spectrum averaging is Exponential.</string>
+    <string name="help_log_scale">Logarithmic frequency gives equal width per octave; Linear shows equal Hz per pixel for low-frequency work and evenly spaced tones.</string>
+    <string name="help_auto_range">Fits the dB scale to the visible frequency range after a 1 s warm-up. Pinching the dB axis suspends fitting; double-tap the spectrum to re-enable it, or turn this off for a fixed 0 to −120 dB range.</string>
+    <string name="help_max_hold">Keeps the highest level seen at each display column to reveal intermittent tones and spurs. With decay enabled, the held trace falls at the selected dB/s rate; double-tap the spectrum to reset it.</string>
+    <string name="help_smooth_curve">Averages neighbouring display columns in the power domain to steady the trace. Display-only: peak markers, inspection values and the waterfall stay unsmoothed.</string>
+    <string name="help_show_peaks">Marks the strongest local maxima with parabolically refined frequencies. Refinement is accurate for clean peaks with Hann-like windows.</string>
+    <string name="help_show_harmonics">Draws dashed markers at 2×–8× the inspected frequency (touch the spectrum to set it). Useful for harmonic distortion, clipping and hum families.</string>
+    <string name="help_show_loudness">Loudness and true peak in the footer, measured on the unfiltered input before the analysis filter. LUFS follows ITU-R BS.1770-4; RMS is unweighted dBFS; true peak uses 4× oversampling.</string>
+    <string name="help_loudness_method">LUFS is the K-weighted, gated broadcast standard; RMS is a plain unweighted dBFS reading for quick level checks.</string>
+    <string name="help_show_scope">Adds an oscilloscope strip with triggering, time per division, automatic or manual range, run/hold and two draggable cursors. Reveals clipping, DC offset and envelope shape at the cost of extra drawing.</string>
+    <string name="help_peak_count">Maximum number of peak labels; 0 hides them. More labels show more detail and can crowd the plot.</string>
+    <string name="help_waterfall_size">Share of the display used by the waterfall. Dragging the divider also sets this value.</string>
+    <string name="help_waterfall_time">How much past time the waterfall shows (5 s to 1 h), or pinch vertically on the waterfall. History is kept in a bounded 512-row time pyramid, so changing the span needs no reset.</string>
+    <string name="help_colormap">Color mapping for the waterfall. Roseus and Roseus reversed are the light and dark defaults; Viridis, Magma, Inferno and Plasma are perceptually uniform; grayscale is neutral.</string>
+    <string name="help_keep_screen_on">Keeps the device awake while the app is visible. Recording itself continues in a foreground service.</string>
+    <string name="help_save_capture">Writes the lossless SPLG audio capture while recording, used for replay and later analysis. Turn it off to keep only statistics.</string>
+    <string name="help_save_stats">Writes a CSV row about once per second while recording, with RMS, peak, noise floor and strongest peak. Turn it off to keep only the audio capture.</string>
+    <string name="help_record_only">Skips spectrum, waterfall, scope and per-frame UI updates while recording, writing the enabled outputs. Built for long, battery-sensitive recordings; live monitoring before recording stays full.</string>
+    <string name="help_codec">Deflate stores PCM16 losslessly and usually makes the file much smaller, at some CPU cost. Raw stores the same PCM16 uncompressed and is the fastest option.</string>
+    <string name="help_cache_files">Decoded replay files live in the app cache and are reused when a source matches by path, size and modification time. Older entries are removed automatically, and Android can clear the cache at any time.</string>
+    <string name="help_benchmark" formatted="false">Tests the selected configuration and representative high-load cases on synthetic audio and reports analysis time per hop against its time budget. Over 100% means one hop’s analysis exceeds its budget; stop recording first for a meaningful result.</string>
 
     <string name="source_default">Default</string>
     <string name="source_preset_label">Preset: %1$s</string>
@@ -328,12 +326,12 @@
     <string name="gesture_guide_title">Touch gestures</string>
     <string name="gesture_guide_message">Spectrum: drag with one finger to inspect a frequency; pinch or pan with two fingers to zoom the frequency and level axes; double-tap to reset the view. Long-press the spectrum while keeping the finger still to copy the inspected reading; the baseline dialog is in Settings.\n\nWaterfall: pinch vertically with two fingers to change the visible time span; drag the divider to resize the panes.\n\nOscilloscope (when enabled): use the buttons below the strip for time base, range, trigger, hold and cursors; drag the A/B lines when cursors are shown.\n\nRecording: use the top-bar Start recording and Stop recording buttons; live monitoring starts on its own.</string>
     <string name="gesture_guide_ok">Got it</string>
-    <string name="pref_extended_stats">Extended statistics export</string>
-    <string name="help_extended_stats">Adds an Extended stats action for SPLG files in Files. On user export it writes a versioned CSV with Leq, L10/L50/L90, crest factor, PSD noise floor, robust noise-floor statistics, peak confidence and harmonicity score. The per-second CSV is unchanged; nothing runs in the background.</string>
+    <string name="pref_extended_stats">Extended stats export in Files</string>
+    <string name="help_extended_stats">Adds an “Extended stats” action to SPLG files in Files. The action exports extended measurements for the selected file as CSV.</string>
     <string name="action_export_extended_stats">Extended stats</string>
     <string name="pref_show_weighting">Weighted levels (A/C/Z)</string>
     <string name="pref_weighting">Frequency weighting</string>
-    <string name="help_show_weighting">Optional A-, C- or Z-weighted RMS levels from the same unfiltered input: Leq, L10/L50/L90, crest factor and an LRA-like L10−L90 spread over one-second windows. Readings are dBFS, not dB SPL; no microphone calibration is applied.</string>
+    <string name="help_show_weighting">Optional A-, C- or Z-weighted RMS levels from the unfiltered input: Leq, L10/L50/L90, crest factor and an L10−L90 spread over one-second windows, in dBFS.</string>
     <string name="weighting_a">A-weighting</string>
     <string name="weighting_c">C-weighting</string>
     <string name="weighting_z">Z (unweighted)</string>
@@ -341,11 +339,11 @@
     <string name="footer_weighting">%1$s-weighted (dBFS, not SPL): Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · crest %6$s · LRA-like %7$s</string>
     <string name="pref_show_spl_offset">Approx. dB SPL (uncalibrated)</string>
     <string name="pref_spl_offset_db">Calibration offset (dB)</string>
-    <string name="help_spl_offset">Shows an approximate dB SPL readout by adding a user-entered offset to the dBFS levels. It is uncalibrated and not a measurement-grade sound level. Raw dBFS, SPLG audio and CSV data stay unchanged. The offset is saved in the optional SPLG header metadata when capturing.</string>
+    <string name="help_spl_offset">Approximate dB SPL readout by adding a user-entered offset to dBFS levels. Raw dBFS, SPLG audio and CSV data stay unchanged; the offset is saved in SPLG header metadata.</string>
     <string name="footer_spl_offset">Approx. dB SPL (uncalibrated, offset %1$.1f dB): RMS %2$.1f · peak %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">Approx. dB SPL (uncalibrated, offset %1$.1f dB): —</string>
     <string name="action_baseline">Baseline</string>
-    <string name="settings_baseline_hint">Saves the current spectrum as a reference for later comparison and drift checks. Clear it from the baseline dialog.</string>
+    <string name="settings_baseline_hint">Saves the current spectrum as a reference for later comparison; clear it from the baseline dialog.</string>
     <string name="action_copy_reading">Copy reading</string>
     <string name="reading_copy_copied">Reading copied</string>
     <string name="reading_copy_unavailable">No current reading</string>
@@ -378,9 +376,9 @@
     <string name="footer_baseline">Baseline: current − baseline shown</string>
     <string name="footer_baseline_invalid">Baseline invalid: sample rate or FFT settings changed</string>
     <string name="pref_waterfall_subtract_background">Subtract waterfall background</string>
-    <string name="help_waterfall_subtract_background">Estimates a long-term per-bin median background and displays current minus background in the waterfall. Background warms up over the first frames; the stored history and per-row max aggregation stay unchanged. Blank cells still mean no data.</string>
+    <string name="help_waterfall_subtract_background">Estimates a long-term per-bin median background and shows current minus background in the waterfall. Background warms up over the first frames.</string>
     <string name="pref_mic_correction">Microphone correction</string>
-    <string name="help_mic_correction">Applies a microphone response CSV (frequency_hz, gain_db) to the displayed spectrum, peaks and exported statistics. Raw recordings are not changed; the SHA-256 of the active curve is recorded in the SPLG header when capture starts.</string>
+    <string name="help_mic_correction">Applies a microphone response CSV (frequency_hz, gain_db) to the displayed spectrum, peaks and exported statistics. Raw recordings stay unchanged; the curve’s SHA-256 is recorded in the SPLG header.</string>
     <string name="action_import_mic_correction">Import correction CSV</string>
     <string name="action_export_archive">Export archive</string>
     <string name="archive_screenshot_title">Session archive screenshots</string>
@@ -470,14 +468,14 @@
     <string name="calibration_spl_failure_no_weighted">No weighted level reading was available for this weighting. Try again.</string>
     <string name="calibration_spl_failure_range">The computed offset is outside the supported range of -200 to +200 dB. Check the reference level and the signal.</string>
     <string name="pref_triggered_recording">Triggered recording</string>
-    <string name="help_triggered_recording">Start a new SPLG file only when the level reaches the threshold. Each file includes the pre-roll and post-roll seconds. Requires Save capture; the per-second CSV is not written in this mode.</string>
+    <string name="help_triggered_recording">Starts a new SPLG file when the level reaches the threshold, including pre-roll and post-roll seconds. Requires Save capture; the per-second CSV is not written in this mode.</string>
     <string name="pref_trigger_threshold">Trigger threshold (dBFS)</string>
     <string name="pref_trigger_pre_roll">Pre-roll (seconds)</string>
     <string name="pref_trigger_post_roll">Post-roll (seconds)</string>
     <string name="pref_segment_duration">Segment duration (seconds)</string>
     <string name="pref_segment_size">Segment size (MB)</string>
     <string name="pref_segment_retention">Segments to keep</string>
-    <string name="help_segment_recording">Split SPLG recordings when the duration or size limit is reached (0 disables a limit). The oldest completed segments are deleted automatically; the active segment is never deleted. Set segments to keep to 0 to keep all. Triggered recording ignores segmentation.</string>
+    <string name="help_segment_recording">Splits SPLG recordings when the duration or size limit is reached (0 disables a limit). Oldest completed segments are removed automatically; 0 segments kept means keep all. Triggered recording ignores segmentation.</string>
     <string name="storage_reference">Mono PCM16 reference (uncompressed, decimal MB: 1 MB = 1,000,000 bytes): %1$s MB per 10 min · %2$s MB per hour.</string>
     <string name="storage_reference_deflate">Capture encoding is Deflate: it stores PCM16 losslessly and is often smaller than this uncompressed reference; the actual size is not predicted.</string>
     <string name="storage_triggered_unknown">Triggered recording: the trigger duty cycle is unknown, so total session size and duration cannot be estimated. The reference is per recorded audio time, and triggered mode ignores segmentation and retention.</string>
@@ -496,7 +494,7 @@
     <string name="pref_max_hold_decay_rate">Max hold decay rate (dB/s)</string>
     <string name="pref_snap_to_peak">Snap frequency selection to peaks (beta)</string>
     <string name="pref_waterfall_guides">Waterfall peak/harmonic guides</string>
-    <string name="help_waterfall_guides">When enabled, the waterfall shows optional dashed guides for detected peaks and harmonics of the inspected frequency. While you touch or drag on the waterfall, the guides hide and only the single frequency cursor is shown; release to restore them.</string>
+    <string name="help_waterfall_guides">Shows dashed guides for detected peaks and harmonics of the inspected frequency. Guides hide while you touch or drag on the waterfall and return on release.</string>
     <string name="footer_top_peaks">Top signals (rel. dB): %1$s</string>
     <string name="footer_top_peak_item">%1$s (%2$s dB)</string>
     <string name="footer_top_peaks_none">Top signals (rel. dB): —</string>
@@ -747,7 +745,7 @@
     <string name="scope_cursors_on">Cursors ✓</string>
 
     <string name="section_slots">Configuration slots</string>
-    <string name="slot_hint">A slot stores analysis mode, sample rate, FFT, filtering, display, recording and trigger settings, and calibration values. Baselines, running captures, the replay position and capture files are never changed.</string>
+    <string name="slot_hint">A slot stores analysis, display, recording, trigger and calibration settings. Baselines, running captures and capture files stay unchanged.</string>
     <string name="slot_status_none">No active slot</string>
     <string name="slot_status_active">Active slot: %1$s</string>
     <string name="slot_status_active_dirty">Active slot: %1$s · unsaved changes</string>
@@ -786,7 +784,7 @@
     <string name="capability_first_run_run">Run check</string>
     <string name="capability_first_run_skip">Skip</string>
     <string name="section_capability">Device check</string>
-    <string name="capability_settings_hint">Check supported audio sources, sample rates and device limits on this device. The check does not start recording or change settings.</string>
+    <string name="capability_settings_hint">Checks supported audio sources, sample rates and device limits without changing settings or starting recording.</string>
     <string name="capability_settings_button">Check device capabilities</string>
     <string name="title_capability_check">Device capability check</string>
     <string name="capability_intro">Checks this device against the documented applicability limits. Audio checks initialize and immediately release Android audio resources without starting a recording or saving files. Results describe only this device and app version.</string>
@@ -844,5 +842,14 @@
     <string name="capability_action_grant_notifications">Optional: allow notifications in Android Settings to see capture notifications.</string>
     <string name="capability_action_enable_screen_wake">Turn on Keep screen on under Display in Settings if the screen should stay awake while monitoring.</string>
     <string name="capability_action_verify_device">Re-run this check on a physical device; emulator results do not establish hardware support.</string>
-    <string name="settings_live_check_hint">Check frame timing and refresh rate of the running live display. Start live monitoring first; the check never starts capture or recording. While it runs, a compact status appears on the spectrum and can be tapped to cancel.</string>
+    <string name="settings_live_check_hint">Checks frame timing and refresh rate of the live display. Start monitoring first; the check never starts capture or recording, and a compact status on the spectrum cancels it.</string>
+    <string name="pref_simple_mode">Simple mode</string>
+    <string name="settings_mode_hint">Shows display and common analysis settings. Turn off to see every option.</string>
+    <string name="section_levels">Levels &amp; calibration</string>
+    <string name="section_waterfall">Waterfall</string>
+    <string name="slot_action_restore_defaults">Restore defaults</string>
+    <string name="slot_restore_defaults_confirm_title">Restore defaults?</string>
+    <string name="slot_restore_defaults_confirm_message">Reset the current configuration to defaults? Saved slots stay as they are.</string>
+    <string name="slot_defaults_restored">Defaults restored.</string>
+    <string name="slot_defaults_restored_restart">Defaults restored. Monitoring restarts if needed when you return to the spectrum screen.</string>
 </resources>

@@ -131,6 +131,14 @@ data class ConfigSlotLibrary(
         return SlotApplyResult.Applied(updated, existing, existing.config)
     }
 
+    /**
+     * Detaches the active slot without removing or changing any saved slot.
+     * Used when the working configuration is reset to defaults, so a later
+     * Apply/Rename/Delete of any saved slot keeps working on the same entries.
+     */
+    fun clearActive(): ConfigSlotLibrary =
+        if (activeSlotId == null) this else copy(activeSlotId = null)
+
     private fun nameError(name: String, excludingId: String?): SlotError? {
         if (name.isEmpty()) return SlotError.BLANK_NAME
         if (name.length > MAX_NAME_LENGTH) return SlotError.NAME_TOO_LONG
@@ -154,4 +162,14 @@ data class ConfigSlotLibrary(
         /** Maximum trimmed slot name length, matching the UI input guidance. */
         const val MAX_NAME_LENGTH = 60
     }
+}
+
+/**
+ * Default configuration for a fresh install and for Restore defaults.
+ * [defaultColormap] matches the day/night palette choice made by
+ * [AppPrefs.load].
+ */
+object ConfigDefaults {
+    fun restore(defaultColormap: Int): AnalysisConfig =
+        AnalysisConfig().copy(colormap = defaultColormap)
 }

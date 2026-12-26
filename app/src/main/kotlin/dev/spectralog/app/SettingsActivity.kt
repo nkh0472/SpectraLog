@@ -102,10 +102,71 @@ class SettingsActivity : LocalizedActivity() {
     private var activeSection: SettingsSection? = null
     private var activeSectionParent: LinearLayout? = null
     private var activeSectionStart = 0
-    private class SettingsSection(val header: TextView, val title: String) {
+    private var settingsMode = SettingsMode.SIMPLE
+    private val tieredViews = mutableListOf<TieredView>()
+    private val sections = mutableListOf<SettingsSection>()
+    private data class TieredView(val key: String, val view: View)
+    private class SettingsSection(
+        val header: TextView,
+        val title: String,
+        var expanded: Boolean = false,
+    ) {
         val children = mutableListOf<View>()
-        var expanded = true
     }
+    private val tierKeys: Map<Int, String> = mapOf(
+        R.string.pref_language to SettingsTierMap.LANGUAGE,
+        R.string.pref_source to SettingsTierMap.SOURCE,
+        R.string.pref_sample_rate to SettingsTierMap.SAMPLE_RATE,
+        R.string.pref_test_signal to SettingsTierMap.TEST_SIGNAL,
+        R.string.pref_analysis_mode to SettingsTierMap.ANALYSIS_MODE,
+        R.string.pref_fft_size to SettingsTierMap.FFT_SIZE,
+        R.string.pref_window to SettingsTierMap.WINDOW,
+        R.string.pref_interval to SettingsTierMap.INTERVAL,
+        R.string.pref_subtract_dc to SettingsTierMap.SUBTRACT_DC,
+        R.string.pref_filter to SettingsTierMap.FILTER,
+        R.string.pref_spectrum_averaging to SettingsTierMap.SPECTRUM_AVERAGING,
+        R.string.pref_average_frames to SettingsTierMap.AVERAGE_FRAMES,
+        R.string.pref_average_tau to SettingsTierMap.AVERAGE_TAU,
+        R.string.pref_log_scale to SettingsTierMap.LOG_SCALE,
+        R.string.pref_auto_range to SettingsTierMap.AUTO_RANGE,
+        R.string.pref_max_hold to SettingsTierMap.MAX_HOLD,
+        R.string.pref_max_hold_decay to SettingsTierMap.MAX_HOLD_DECAY,
+        R.string.pref_max_hold_decay_rate to SettingsTierMap.MAX_HOLD_DECAY_RATE,
+        R.string.pref_smooth_curve to SettingsTierMap.SMOOTH_CURVE,
+        R.string.pref_show_peaks to SettingsTierMap.SHOW_PEAKS,
+        R.string.pref_show_harmonics to SettingsTierMap.SHOW_HARMONICS,
+        R.string.pref_show_loudness to SettingsTierMap.SHOW_LOUDNESS,
+        R.string.pref_loudness_method to SettingsTierMap.LOUDNESS_METHOD,
+        R.string.pref_show_weighting to SettingsTierMap.SHOW_WEIGHTING,
+        R.string.pref_weighting to SettingsTierMap.WEIGHTING,
+        R.string.pref_show_spl_offset to SettingsTierMap.SHOW_SPL_OFFSET,
+        R.string.pref_spl_offset_db to SettingsTierMap.SPL_OFFSET_DB,
+        R.string.pref_mic_correction to SettingsTierMap.MIC_CORRECTION,
+        R.string.pref_peak_count to SettingsTierMap.PEAK_COUNT,
+        R.string.pref_snap_to_peak to SettingsTierMap.SNAP_TO_PEAK,
+        R.string.pref_show_scope to SettingsTierMap.SHOW_SCOPE,
+        R.string.pref_show_tuner to SettingsTierMap.SHOW_TUNER,
+        R.string.pref_waterfall_size to SettingsTierMap.WATERFALL_SIZE,
+        R.string.pref_waterfall_time to SettingsTierMap.WATERFALL_TIME,
+        R.string.pref_waterfall_subtract_background to SettingsTierMap.WATERFALL_SUBTRACT_BACKGROUND,
+        R.string.pref_waterfall_guides to SettingsTierMap.WATERFALL_GUIDES,
+        R.string.pref_colormap to SettingsTierMap.COLORMAP,
+        R.string.pref_keep_screen_on to SettingsTierMap.KEEP_SCREEN_ON,
+        R.string.pref_save_capture to SettingsTierMap.SAVE_CAPTURE,
+        R.string.pref_save_stats to SettingsTierMap.SAVE_STATS,
+        R.string.pref_triggered_recording to SettingsTierMap.TRIGGERED_RECORDING,
+        R.string.pref_trigger_threshold to SettingsTierMap.TRIGGER_THRESHOLD,
+        R.string.pref_trigger_pre_roll to SettingsTierMap.TRIGGER_PRE_ROLL,
+        R.string.pref_trigger_post_roll to SettingsTierMap.TRIGGER_POST_ROLL,
+        R.string.pref_segment_duration to SettingsTierMap.SEGMENT_DURATION,
+        R.string.pref_segment_size to SettingsTierMap.SEGMENT_SIZE,
+        R.string.pref_segment_retention to SettingsTierMap.SEGMENT_RETENTION,
+        R.string.pref_extended_stats to SettingsTierMap.EXTENDED_STATS,
+        R.string.pref_record_only to SettingsTierMap.RECORD_ONLY,
+        R.string.pref_codec to SettingsTierMap.CODEC,
+        R.string.pref_cache_files to SettingsTierMap.CACHE_FILES,
+        R.string.pref_benchmark to SettingsTierMap.BENCHMARK,
+    )
     private val helpMap: Map<Int, Int> = mapOf(
         R.string.pref_source to R.string.help_source,
         R.string.pref_sample_rate to R.string.help_sample_rate,
@@ -138,7 +199,6 @@ class SettingsActivity : LocalizedActivity() {
         R.string.pref_mic_correction to R.string.help_mic_correction,
         R.string.pref_show_scope to R.string.help_show_scope,
         R.string.pref_show_tuner to R.string.help_show_tuner,
-        R.string.pref_tuner_mode to R.string.help_tuner_mode,
         R.string.pref_peak_count to R.string.help_peak_count,
         R.string.pref_waterfall_size to R.string.help_waterfall_size,
         R.string.pref_waterfall_time to R.string.help_waterfall_time,
@@ -165,6 +225,7 @@ class SettingsActivity : LocalizedActivity() {
         super.onCreate(savedInstanceState)
         cfg = AppPrefs.load(this)
         slotLibrary = ConfigSlotStore.load(this)
+        settingsMode = AppPrefs.storedSettingsMode(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(color(R.color.bg))
@@ -210,6 +271,7 @@ class SettingsActivity : LocalizedActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(8), 0, 0)
         })
+        buildModeSwitchRow(list)
 
         section(list, R.string.section_language)
         val languageLabels = listOf(getString(R.string.language_system_default)) +
@@ -236,23 +298,39 @@ class SettingsActivity : LocalizedActivity() {
         })
 
         section(list, R.string.section_slots)
-        list.addView(TextView(this).apply {
+        val slotStatusView = TextView(this).apply {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(6), 0, 0)
             slotStatus = this
-        })
-        list.addView(TextView(this).apply {
+        }
+        list.addView(slotStatusView)
+        val slotHintView = TextView(this).apply {
             text = getString(R.string.slot_hint)
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(6), 0, 0)
-        })
-        list.addView(aboutButton(getString(R.string.action_save_slot)) { showSaveSlotDialog() })
-        list.addView(LinearLayout(this).apply {
+        }
+        list.addView(slotHintView)
+        val saveSlotButton = aboutButton(getString(R.string.action_save_slot)) { showSaveSlotDialog() }
+        list.addView(saveSlotButton)
+        val restoreDefaultsButton = aboutButton(getString(R.string.slot_action_restore_defaults)) {
+            confirmRestoreDefaults()
+        }
+        list.addView(restoreDefaultsButton)
+        val slotListView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             slotList = this
-        })
+        }
+        list.addView(slotListView)
+        registerTier(
+            SettingsTierMap.SLOTS,
+            slotStatusView,
+            slotHintView,
+            saveSlotButton,
+            restoreDefaultsButton,
+            slotListView,
+        )
 
         section(list, R.string.section_audio)
         val sources = AppPrefs.sourceOptions
@@ -273,7 +351,7 @@ class SettingsActivity : LocalizedActivity() {
             update { it.copy(useTestSignal = v) }
         }
 
-        section(list, R.string.section_analysis)
+        section(list, R.string.section_analysis, expanded = true)
         val analysisModes = AnalysisMode.entries
         spinner(
             list,
@@ -301,18 +379,21 @@ class SettingsActivity : LocalizedActivity() {
             update { it.copy(window = windows[index]) }
             refreshWindowPreview()
         }
-        windowPreview = WindowPreviewView(this)
-        list.addView(windowPreview, LinearLayout.LayoutParams(
+        val previewView = WindowPreviewView(this)
+        windowPreview = previewView
+        list.addView(previewView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             dp(100),
         ).apply { topMargin = dp(8) })
-        windowMetrics = TextView(this).apply {
+        val metricsView = TextView(this).apply {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.MONOSPACE
             setPadding(0, dp(6), 0, 0)
         }
-        list.addView(windowMetrics)
+        windowMetrics = metricsView
+        list.addView(metricsView)
+        registerTier(SettingsTierMap.WINDOW, previewView, metricsView)
         refreshWindowPreview()
         val intervals = PerformanceThresholds.SUPPORTED_INTERVALS_MS
         spinner(
@@ -333,9 +414,9 @@ class SettingsActivity : LocalizedActivity() {
         ) { index -> update { it.copy(filter = filters[index]) } }
         var averageFramesView: TextView? = null
         var averageTauView: TextView? = null
-        fun applyAveragingMode(mode: SpectrumAveraging) {
-            setControlEnabled(averageFramesView, mode == SpectrumAveraging.POWER_AVERAGE)
-            setControlEnabled(averageTauView, mode == SpectrumAveraging.EXPONENTIAL)
+        fun applyAveragingMode() {
+            setControlEnabled(averageFramesView, SettingsRules.spectraAverageFramesEnabled(cfg))
+            setControlEnabled(averageTauView, SettingsRules.spectraAverageTauEnabled(cfg))
         }
         val averagingModes = SpectrumAveraging.entries
         spinner(
@@ -345,7 +426,7 @@ class SettingsActivity : LocalizedActivity() {
             averagingModes.indexOf(cfg.spectrumAveraging).coerceAtLeast(0),
         ) { index ->
             update { it.copy(spectrumAveraging = averagingModes[index]) }
-            applyAveragingMode(averagingModes[index])
+            applyAveragingMode()
         }
         val averageFrames = listOf(2, 4, 8, 16, 32)
         averageFramesView = spinner(
@@ -361,8 +442,8 @@ class SettingsActivity : LocalizedActivity() {
             averageTaus.map { "$it ms" },
             averageTaus.indexOf(cfg.spectrumAverageTauMs).coerceAtLeast(0),
         ) { index -> update { it.copy(spectrumAverageTauMs = averageTaus[index]) } }
-        applyAveragingMode(cfg.spectrumAveraging)
-        list.addView(Button(this).apply {
+        applyAveragingMode()
+        val baselineButton = Button(this).apply {
             text = getString(R.string.action_baseline)
             setTextColor(color(R.color.accent))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -386,25 +467,35 @@ class SettingsActivity : LocalizedActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(6) }
-        })
-        list.addView(TextView(this).apply {
+        }
+        list.addView(baselineButton)
+        val baselineHintView = TextView(this).apply {
             text = getString(R.string.settings_baseline_hint)
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(6), 0, 0)
-        })
+        }
+        list.addView(baselineHintView)
+        registerTier(SettingsTierMap.BASELINE, baselineButton, baselineHintView)
 
-        section(list, R.string.section_display)
+        section(list, R.string.section_display, expanded = true)
         toggle(list, R.string.pref_log_scale, cfg.logScale) { v -> update { it.copy(logScale = v) } }
         toggle(list, R.string.pref_auto_range, cfg.autoRange) { v ->
             update { it.copy(autoRange = v) }
         }
-        toggle(list, R.string.pref_max_hold, cfg.maxHold) { v -> update { it.copy(maxHold = v) } }
+        var decaySwitch: Switch? = null
         var decayRateField: EditText? = null
-        fun applyDecayRateEnabled(enabled: Boolean) = setControlEnabled(decayRateField, enabled)
-        toggle(list, R.string.pref_max_hold_decay, cfg.maxHoldDecay) { v ->
+        fun applyMaxHoldControls() {
+            setToggleEnabled(decaySwitch, SettingsRules.maxHoldDecayEnabled(cfg))
+            setControlEnabled(decayRateField, SettingsRules.maxHoldDecayRateEnabled(cfg))
+        }
+        toggle(list, R.string.pref_max_hold, cfg.maxHold) { v ->
+            update { it.copy(maxHold = v) }
+            applyMaxHoldControls()
+        }
+        decaySwitch = toggle(list, R.string.pref_max_hold_decay, cfg.maxHoldDecay) { v ->
             update { it.copy(maxHoldDecay = v) }
-            applyDecayRateEnabled(v)
+            applyMaxHoldControls()
         }
         decayRateField = numberInput(
             list,
@@ -413,7 +504,7 @@ class SettingsActivity : LocalizedActivity() {
             0.1f,
             120f,
         ) { v -> update { it.copy(maxHoldDecayDbPerSec = v) } }
-        applyDecayRateEnabled(cfg.maxHoldDecay)
+        applyMaxHoldControls()
         toggle(list, R.string.pref_smooth_curve, cfg.smoothCurve) { v ->
             update { it.copy(smoothCurve = v) }
         }
@@ -421,6 +512,23 @@ class SettingsActivity : LocalizedActivity() {
         toggle(list, R.string.pref_show_harmonics, cfg.showHarmonics) { v ->
             update { it.copy(showHarmonics = v) }
         }
+        val peakCounts = listOf(0, 2, 4, 6, 8, 10, 12)
+        spinner(
+            list,
+            R.string.pref_peak_count,
+            peakCounts.map { it.toString() },
+            peakCounts.indexOf(cfg.maxPeaks).coerceAtLeast(0),
+        ) { index -> update { it.copy(maxPeaks = peakCounts[index]) } }
+        toggle(list, R.string.pref_snap_to_peak, cfg.snapToPeak) { v ->
+            update { it.copy(snapToPeak = v) }
+        }
+        toggle(list, R.string.pref_show_scope, cfg.showScope) { v -> update { it.copy(showScope = v) } }
+        toggle(list, R.string.pref_show_tuner, cfg.showTuner) { v -> update { it.copy(showTuner = v) } }
+        toggle(list, R.string.pref_keep_screen_on, cfg.keepScreenOn) { v ->
+            update { it.copy(keepScreenOn = v) }
+        }
+
+        section(list, R.string.section_levels)
         toggle(list, R.string.pref_show_loudness, cfg.showLoudness) { v ->
             update { it.copy(showLoudness = v) }
         }
@@ -447,50 +555,50 @@ class SettingsActivity : LocalizedActivity() {
         splOffsetField = numberInput(list, R.string.pref_spl_offset_db, cfg.splOffsetDb, -200f, 200f) { v ->
             update { it.copy(splOffsetDb = v) }
         }
-        list.addView(Button(this).apply {
+        val splWizardButton = Button(this).apply {
             text = getString(R.string.action_spl_offset_wizard)
             isAllCaps = false
             minimumHeight = dp(48)
             setTextColor(color(R.color.accent))
             setOnClickListener { openSplOffsetWizard() }
-        })
+        }
+        list.addView(splWizardButton)
+        registerTier(SettingsTierMap.SHOW_SPL_OFFSET, splWizardButton)
         micCorrectionSwitch = toggle(list, R.string.pref_mic_correction, cfg.micCorrectionEnabled) { v ->
             update { it.copy(micCorrectionEnabled = v) }
             updateMicCorrectionStatus()
         }
-        micCorrectionStatus = TextView(this).apply {
+        val micStatusView = TextView(this).apply {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(4), 0, 0)
+            micCorrectionStatus = this
         }
-        list.addView(micCorrectionStatus)
-        list.addView(Button(this).apply {
+        list.addView(micStatusView)
+        val importMicButton = Button(this).apply {
             text = getString(R.string.action_import_mic_correction)
             isAllCaps = false
             setTextColor(color(R.color.accent))
             setOnClickListener { pickMicCorrectionFile() }
-        })
-        list.addView(Button(this).apply {
+        }
+        list.addView(importMicButton)
+        val micWizardButton = Button(this).apply {
             text = getString(R.string.action_mic_calibration_wizard)
             isAllCaps = false
             minimumHeight = dp(48)
             setTextColor(color(R.color.accent))
             setOnClickListener { openMicCorrectionWizard() }
-        })
-        updateMicCorrectionStatus()
-        val peakCounts = listOf(0, 2, 4, 6, 8, 10, 12)
-        spinner(
-            list,
-            R.string.pref_peak_count,
-            peakCounts.map { it.toString() },
-            peakCounts.indexOf(cfg.maxPeaks).coerceAtLeast(0),
-        ) { index -> update { it.copy(maxPeaks = peakCounts[index]) } }
-        toggle(list, R.string.pref_snap_to_peak, cfg.snapToPeak) { v ->
-            update { it.copy(snapToPeak = v) }
         }
-        toggle(list, R.string.pref_show_scope, cfg.showScope) { v -> update { it.copy(showScope = v) } }
-        toggle(list, R.string.pref_show_tuner, cfg.showTuner) { v -> update { it.copy(showTuner = v) } }
-        toggle(list, R.string.pref_tuner_mode, cfg.tunerMode) { v -> update { it.copy(tunerMode = v) } }
+        list.addView(micWizardButton)
+        registerTier(
+            SettingsTierMap.MIC_CORRECTION,
+            micStatusView,
+            importMicButton,
+            micWizardButton,
+        )
+        updateMicCorrectionStatus()
+
+        section(list, R.string.section_waterfall)
         val fractions = listOf(0.3f, 0.4f, 0.45f, 0.5f, 0.6f)
         spinner(
             list,
@@ -517,15 +625,14 @@ class SettingsActivity : LocalizedActivity() {
             update { it.copy(colormap = colormaps[index]) }
             colormapPreview?.setColormap(cfg.colormap)
         }
-        colormapPreview = ColormapPreviewView(this)
-        list.addView(colormapPreview, LinearLayout.LayoutParams(
+        val palettePreview = ColormapPreviewView(this)
+        colormapPreview = palettePreview
+        list.addView(palettePreview, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             dp(130),
         ).apply { topMargin = dp(8) })
-        colormapPreview?.setColormap(cfg.colormap)
-        toggle(list, R.string.pref_keep_screen_on, cfg.keepScreenOn) { v ->
-            update { it.copy(keepScreenOn = v) }
-        }
+        palettePreview.setColormap(cfg.colormap)
+        registerTier(SettingsTierMap.COLORMAP, palettePreview)
 
         section(list, R.string.section_recording)
         toggle(list, R.string.pref_save_capture, cfg.saveCapture) { v ->
@@ -571,12 +678,13 @@ class SettingsActivity : LocalizedActivity() {
         toggle(list, R.string.pref_record_only, cfg.recordOnly) { v ->
             update { it.copy(recordOnly = v) }
         }
-        list.addView(TextView(this).apply {
+        val summaryView = TextView(this).apply {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(10), 0, 0)
             recordingSummary = this
-        })
+        }
+        list.addView(summaryView)
         list.addView(TextView(this).apply {
             setTextColor(color(R.color.accent))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
@@ -591,12 +699,14 @@ class SettingsActivity : LocalizedActivity() {
             codecs.map { UiLabels.codec(this, it) },
             codecs.indexOf(cfg.codec).coerceAtLeast(0),
         ) { index -> update { it.copy(codec = codecs[index]) } }
-        list.addView(TextView(this).apply {
+        val storageView = TextView(this).apply {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(10), 0, 0)
             storageEstimate = this
-        })
+        }
+        list.addView(storageView)
+        registerTier(SettingsTierMap.SAVE_CAPTURE, summaryView, storageView)
         val cacheLimits = AppPrefs.cacheFileOptions
         spinner(
             list,
@@ -604,12 +714,14 @@ class SettingsActivity : LocalizedActivity() {
             cacheLimits.map { it.toString() },
             cacheLimits.indexOf(cfg.cacheFileLimit).coerceAtLeast(0),
         ) { index -> update { it.copy(cacheFileLimit = cacheLimits[index]) } }
-        list.addView(TextView(this).apply {
+        val cacheNoteView = TextView(this).apply {
             text = getString(R.string.cache_files_note)
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(6), 0, 0)
-        })
+        }
+        list.addView(cacheNoteView)
+        registerTier(SettingsTierMap.CACHE_FILES, cacheNoteView)
         list.addView(TextView(this).apply {
             text = getString(R.string.settings_restart_note)
             setTextColor(color(R.color.text_secondary))
@@ -618,14 +730,15 @@ class SettingsActivity : LocalizedActivity() {
         })
 
         section(list, R.string.section_performance)
-        rowLabel(list, R.string.pref_benchmark)
-        list.addView(TextView(this).apply {
+        val benchmarkRow = rowLabel(list, R.string.pref_benchmark)
+        val benchmarkNoteView = TextView(this).apply {
             text = getString(R.string.benchmark_note)
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(4), 0, dp(6))
-        })
-        list.addView(Button(this).apply {
+        }
+        list.addView(benchmarkNoteView)
+        val benchmarkButton = Button(this).apply {
             text = getString(R.string.benchmark_run)
             setTextColor(color(R.color.accent))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -646,16 +759,19 @@ class SettingsActivity : LocalizedActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
-        })
+        }
+        list.addView(benchmarkButton)
+        registerTier(SettingsTierMap.BENCHMARK, benchmarkRow, benchmarkNoteView, benchmarkButton)
 
         section(list, R.string.section_capability)
-        list.addView(TextView(this).apply {
+        val capabilityHintView = TextView(this).apply {
             text = getString(R.string.capability_settings_hint)
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(4), 0, dp(6))
-        })
-        list.addView(Button(this).apply {
+        }
+        list.addView(capabilityHintView)
+        val capabilityButton = Button(this).apply {
             text = getString(R.string.capability_settings_button)
             setTextColor(color(R.color.accent))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -678,14 +794,17 @@ class SettingsActivity : LocalizedActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
-        })
-        list.addView(TextView(this).apply {
+        }
+        list.addView(capabilityButton)
+        registerTier(SettingsTierMap.CAPABILITY_CHECK, capabilityHintView, capabilityButton)
+        val liveCheckHintView = TextView(this).apply {
             text = getString(R.string.settings_live_check_hint)
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(10), 0, dp(6))
-        })
-        list.addView(Button(this).apply {
+        }
+        list.addView(liveCheckHintView)
+        val liveCheckButton = Button(this).apply {
             text = getString(R.string.live_check_start)
             setTextColor(color(R.color.accent))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -709,9 +828,11 @@ class SettingsActivity : LocalizedActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
-        })
+        }
+        list.addView(liveCheckButton)
+        registerTier(SettingsTierMap.LIVE_CHECK, liveCheckHintView, liveCheckButton)
 
-        section(list, R.string.about_title)
+        section(list, R.string.about_title, expanded = true)
         list.addView(Button(this).apply {
             text = getString(R.string.about_button)
             setTextColor(color(R.color.accent))
@@ -743,6 +864,7 @@ class SettingsActivity : LocalizedActivity() {
         loading = false
         updateRecordingSummary(refreshStorage = true)
         refreshSlotUi()
+        applySettingsMode()
     }
 
     override fun onResume() {
@@ -834,7 +956,7 @@ class SettingsActivity : LocalizedActivity() {
                 view.visibility = View.VISIBLE
             }
         }
-        triggeredRecordingSwitch?.isEnabled = cfg.saveCapture && !cfg.tunerMode
+            setToggleEnabled(triggeredRecordingSwitch, cfg.saveCapture && !cfg.tunerMode)
         updateStorageEstimate(previewConfig, plan, refreshStorage)
     }
 
@@ -2120,11 +2242,131 @@ class SettingsActivity : LocalizedActivity() {
             .show()
     }
 
-    private fun section(parent: LinearLayout, titleRes: Int) {
+    private fun buildModeSwitchRow(parent: LinearLayout) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(44)
+        }
+        val label = TextView(this).apply {
+            text = getString(R.string.pref_simple_mode)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        row.addView(
+            label,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        val switch = Switch(this).apply {
+            contentDescription = getString(R.string.pref_simple_mode)
+            isChecked = settingsMode == SettingsMode.SIMPLE
+            setOnCheckedChangeListener { _, checked ->
+                if (loading || syncingSettingControls) return@setOnCheckedChangeListener
+                applySettingsModeChoice(if (checked) SettingsMode.SIMPLE else SettingsMode.PROFESSIONAL)
+            }
+        }
+        label.setOnClickListener { if (switch.isEnabled) switch.toggle() }
+        row.addView(switch)
+        parent.addView(row, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+        parent.addView(TextView(this).apply {
+            text = getString(R.string.settings_mode_hint)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, 0, 0, dp(4))
+        })
+    }
+
+    private fun applySettingsModeChoice(mode: SettingsMode) {
+        if (mode == settingsMode) return
+        settingsMode = mode
+        AppPrefs.storeSettingsMode(this, mode)
+        applySettingsMode()
+    }
+
+    /** Show tiered views allowed by [settingsMode] and hide sections with nothing visible. */
+    private fun applySettingsMode() {
+        val tierByView = tieredViews.associate { it.view to it.key }
+        for (section in sections) {
+            val hasVisibleTier = section.children.any { child ->
+                val key = tierByView[child]
+                key == null || SettingsTierMap.isVisible(key, settingsMode)
+            }
+            section.header.visibility = if (hasVisibleTier) View.VISIBLE else View.GONE
+            for (child in section.children) {
+                val key = tierByView[child]
+                val allowed = hasVisibleTier && section.expanded &&
+                    (key == null || SettingsTierMap.isVisible(key, settingsMode))
+                val selfHidden = key == null && child === recordingValidation && child.text.isEmpty()
+                child.visibility = if (allowed && !selfHidden) View.VISIBLE else View.GONE
+            }
+        }
+    }
+
+    private fun registerTier(key: String, vararg views: View) {
+        for (view in views) tieredViews += TieredView(key, view)
+    }
+
+    private fun tierKeyFor(labelRes: Int): String =
+        tierKeys[labelRes] ?: error("No settings tier for ${resources.getResourceEntryName(labelRes)}")
+
+    private fun setToggleEnabled(switch: Switch?, enabled: Boolean) {
+        switch ?: return
+        (switch.tag as? View)?.let { row ->
+            row.isEnabled = enabled
+            row.alpha = if (enabled) 1f else 0.4f
+        }
+        switch.isEnabled = enabled
+    }
+
+    private fun confirmRestoreDefaults() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.slot_restore_defaults_confirm_title)
+            .setMessage(R.string.slot_restore_defaults_confirm_message)
+            .setPositiveButton(R.string.slot_action_restore_defaults) { _, _ -> restoreDefaults() }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    private fun restoreDefaults() {
+        val defaults = AppPrefs.defaultConfig(this)
+        val session = SlotSwitchPolicy.session(
+            capturing = AnalysisSession.state == AnalysisSession.State.CAPTURING,
+            recording = AnalysisSession.recording,
+            replaying = AnalysisSession.state == AnalysisSession.State.REPLAYING,
+        )
+        when (SlotSwitchPolicy.decide(session, cfg.requiresRestart(defaults))) {
+            SlotSwitchDecision.BLOCK_RECORDING -> {
+                showSlotMessage(R.string.slot_apply_blocked_title, R.string.slot_apply_blocked_recording)
+                return
+            }
+            SlotSwitchDecision.BLOCK_REPLAY -> {
+                showSlotMessage(R.string.slot_apply_blocked_title, R.string.slot_apply_blocked_replay)
+                return
+            }
+            SlotSwitchDecision.APPLY_NOW, SlotSwitchDecision.APPLY_AND_RESTART_MONITORING -> Unit
+        }
+        val needsRestart = cfg.requiresRestart(defaults)
+        cfg = defaults
+        AppPrefs.save(this, cfg)
+        slotLibrary = slotLibrary.clearActive()
+        ConfigSlotStore.save(this, slotLibrary)
+        Toast.makeText(
+            this,
+            if (needsRestart) R.string.slot_defaults_restored_restart else R.string.slot_defaults_restored,
+            Toast.LENGTH_LONG,
+        ).show()
+        recreate()
+    }
+
+    private fun section(parent: LinearLayout, titleRes: Int, expanded: Boolean = false) {
         finishSection()
         val title = getString(titleRes)
         val header = TextView(this).apply {
-            text = "▾ $title"
+            text = "${if (expanded) "▾" else "▸"} $title"
             setTextColor(color(R.color.accent))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -2132,9 +2374,10 @@ class SettingsActivity : LocalizedActivity() {
             isClickable = true
             isFocusable = true
         }
-        val section = SettingsSection(header, title)
+        val section = SettingsSection(header, title, expanded)
         header.setOnClickListener { toggleSection(section) }
         parent.addView(header)
+        sections += section
         activeSection = section
         activeSectionParent = parent
         activeSectionStart = parent.childCount
@@ -2153,12 +2396,10 @@ class SettingsActivity : LocalizedActivity() {
     private fun toggleSection(section: SettingsSection) {
         section.expanded = !section.expanded
         section.header.text = "${if (section.expanded) "▾" else "▸"} ${section.title}"
-        for (child in section.children) {
-            child.visibility = if (section.expanded) View.VISIBLE else View.GONE
-        }
+        applySettingsMode()
     }
 
-    private fun rowLabel(parent: LinearLayout, labelRes: Int) {
+    private fun rowLabel(parent: LinearLayout, labelRes: Int): LinearLayout {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2176,6 +2417,7 @@ class SettingsActivity : LocalizedActivity() {
             row.addView(helpIcon(labelRes, helpRes))
         }
         parent.addView(row)
+        return row
     }
 
     private fun spinner(
@@ -2185,7 +2427,7 @@ class SettingsActivity : LocalizedActivity() {
         selectedIndex: Int,
         onSelected: (Int) -> Unit,
     ): TextView {
-        rowLabel(parent, labelRes)
+        val row = rowLabel(parent, labelRes)
         var selected = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
         val view = TextView(this).apply {
             text = if (options.isEmpty()) "" else "${options[selected]} ▾"
@@ -2218,6 +2460,7 @@ class SettingsActivity : LocalizedActivity() {
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = dp(4) }
         parent.addView(view, lp)
+        registerTier(tierKeyFor(labelRes), row, view)
         return view
     }
 
@@ -2248,16 +2491,18 @@ class SettingsActivity : LocalizedActivity() {
         val switch = Switch(this).apply {
             contentDescription = getString(labelRes)
             isChecked = checked
+            tag = row
             setOnCheckedChangeListener { _, isChecked ->
                 if (!loading && !syncingSettingControls) onChange(isChecked)
             }
         }
-        label.setOnClickListener { switch.toggle() }
+        label.setOnClickListener { if (switch.isEnabled) switch.toggle() }
         row.addView(switch)
         parent.addView(row, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ))
+        registerTier(tierKeyFor(labelRes), row)
         return switch
     }
 
@@ -2269,7 +2514,7 @@ class SettingsActivity : LocalizedActivity() {
         max: Float,
         onValue: (Float) -> Unit,
     ): EditText {
-        rowLabel(parent, labelRes)
+        val row = rowLabel(parent, labelRes)
         val field = EditText(this).apply {
             setText(value.toString())
             inputType = InputType.TYPE_CLASS_NUMBER or
@@ -2312,6 +2557,7 @@ class SettingsActivity : LocalizedActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(4) },
         )
+        registerTier(tierKeyFor(labelRes), row, field)
         return field
     }
 
@@ -2323,7 +2569,7 @@ class SettingsActivity : LocalizedActivity() {
         max: Int,
         onValue: (Int) -> Unit,
     ) {
-        rowLabel(parent, labelRes)
+        val row = rowLabel(parent, labelRes)
         val field = EditText(this).apply {
             setText(value.toString())
             inputType = InputType.TYPE_CLASS_NUMBER
@@ -2363,6 +2609,7 @@ class SettingsActivity : LocalizedActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(4) },
         )
+        registerTier(tierKeyFor(labelRes), row, field)
     }
 
     private fun helpIcon(titleRes: Int, helpRes: Int): TextView = TextView(this).apply {
@@ -2407,7 +2654,7 @@ class SettingsActivity : LocalizedActivity() {
     }
 
     private fun timeSpanSlider(parent: LinearLayout, seconds: Int) {
-        rowLabel(parent, R.string.pref_waterfall_time)
+        val row = rowLabel(parent, R.string.pref_waterfall_time)
         val value = TextView(this).apply {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
@@ -2433,6 +2680,7 @@ class SettingsActivity : LocalizedActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ))
+        registerTier(tierKeyFor(R.string.pref_waterfall_time), row, value, seek)
     }
 
     private fun formatTimeSpan(seconds: Int): String = when {

@@ -43,7 +43,7 @@
     <string name="section_language">언어</string>
     <string name="pref_language">앱 언어</string>
     <string name="language_system_default">시스템 기본값</string>
-    <string name="language_hint">앱에 즉시 적용됩니다. 시스템 기본값은 기기 언어를 따릅니다.</string>
+    <string name="language_hint">즉시 적용됩니다. 시스템 기본값은 장치 언어를 따릅니다.</string>
     <string name="section_audio">오디오 입력</string>
     <string name="section_analysis">변환</string>
     <string name="section_display">화면</string>
@@ -63,12 +63,10 @@
     <string name="pref_show_harmonics">검사 주파수의 고조파 마커</string>
     <string name="pref_show_scope">오실로스코프 스트립(시간 영역)</string>
     <string name="pref_show_tuner">튜너 판독값 (단음 피치)</string>
-    <string name="help_show_tuner">오실로스코프 아래에 튜너 판독값을 추가합니다. 가장 가까운 음 이름, 주파수, 센트 단위 편차를 필터링하지 않은 입력에서 초당 약 10회 계산해 보여 줍니다. 무음, 잡음, 화음은 오해를 부르는 음 이름 대신 신뢰도 낮음 또는 해당 없음으로 표시됩니다. 표시 전용이며 모니터링이나 재생 중 분석 시간이 조금 늘어납니다.</string>
+    <string name="help_show_tuner">오실로스코프 영역 아래에 단음 피치를 표시합니다. 가장 가까운 음, 주파수, 센트 편차를 미필터 입력에서 초당 약 10회 갱신합니다. 표시 전용입니다.</string>
     <string name="tuner_ok">튜너: %1$s · %2$s Hz · %3$s 센트</string>
     <string name="tuner_low_confidence">튜너: 신뢰도 낮음 · 추정 %1$s · %2$s Hz · %3$s 센트</string>
     <string name="tuner_not_applicable">튜너: 해당 없음 (명확한 피치 없음)</string>
-    <string name="pref_tuner_mode">튜너 모드</string>
-    <string name="help_tuner_mode">간소화된 화면과 가벼운 피치 분석(약 12 kHz로 다운샘플링, 초당 약 8회 검출)을 사용하는 튜너 모드입니다. 스펙트럼, 워터폴, CSV 분석을 실행하지 않고 녹음하지 않으며 튜너 판독값 설정과 독립적입니다. 도구 모음의 튜너 버튼이나 이 설정에서 들어가고 나올 수 있습니다.</string>
     <string name="action_tuner_mode">튜너</string>
     <string name="action_exit_tuner_mode">튜너 종료</string>
     <string name="action_tuner_start">튜너 시작</string>
@@ -110,7 +108,7 @@
     <string name="pref_colormap">워터폴 팔레트</string>
     <string name="pref_keep_screen_on">화면 켜짐 유지</string>
     <string name="pref_codec">캡처 인코딩</string>
-    <string name="settings_restart_note">오디오, 필터, 변환, 스펙트럼 평균 및 녹음 전용 모드 변경 사항은 오디오 서비스가 다시 시작될 때 적용됩니다. 캡처/통계 저장 옵션은 다음 녹음에 적용됩니다. 분석기로 돌아가면 진행 중인 녹음을 유지하면서 모니터링이 복원됩니다. 표시 및 제스처 변경 사항은 즉시 적용됩니다.</string>
+    <string name="settings_restart_note">오디오, 필터, 변환, 평균, 녹음 전용 변경은 오디오 서비스가 다시 시작된 뒤 적용됩니다. 캡처와 통계 저장 옵션은 다음 녹음에 적용됩니다. 표시 변경은 즉시 적용됩니다.</string>
 
     <string name="source_default">기본값</string>
     <string name="source_preset_label">프리셋: %1$s</string>
@@ -213,38 +211,38 @@
     <string name="pref_loudness_method">라우드니스 방식</string>
     <string name="pref_cache_files">재생 파일 캐시 개수</string>
     <string name="pref_record_only">녹음 전용 모드 (렌더링 건너뛰기)</string>
-    <string name="cache_files_note">디코딩된 재생 파일은 시스템이 관리하는 앱 캐시에 저장됩니다. 여기서 지정한 개수만 유지하며 오래된 임시 파일은 실행 시 삭제됩니다.</string>
+    <string name="cache_files_note">디코딩된 재생 파일은 앱 캐시에 있으며 이 개수만 유지되고 오래된 임시 파일은 실행 시 삭제됩니다.</string>
     <string name="window_metrics">코히런트 이득 %1$.3f · ENBW %2$.2f bin</string>
-    <string name="settings_help_note">설정 항목 옆의 ?를 눌러 짧은 설명을 확인하세요.</string>
-    <string name="help_source">마이크 입력 소스 프리셋입니다. DEFAULT는 시스템을 따르며, UNPROCESSED는 원시 오디오를 요청하므로 지원되는 경우 측정에 가장 적합합니다. VOICE_RECOGNITION은 처리량이 적은 실용적인 대안인 경우가 많습니다. 프리셋은 요청일 뿐 보장이 아니며, 실제 마이크를 식별하거나 오디오 처리가 적용되는지 증명하지 않습니다. 소스를 초기화할 수 없으면 앱은 DEFAULT로 대체합니다.</string>
-    <string name="help_sample_rate">초당 샘플 수입니다. 48 kHz가 안전한 기본값이며 24 kHz까지 다룹니다. 96 kHz는 마이크가 실제로 24 kHz 이상을 수집할 때만 사용하세요. 8–16 kHz로도 음성이나 험 분석에 충분하고 전력을 절약할 수 있습니다.</string>
-    <string name="help_test_signal">마이크 대신 1 kHz 합성 톤에 고조파와 저레벨 노이즈를 더한 신호를 사용합니다. 주파수 보정, 표시 스케일링, 파일 내보내기 동작을 확인하는 데 유용합니다.</string>
-<string name="help_analysis_mode">FFT는 창 함수를 적용한 선형 스펙트럼을 표시합니다. FFT 크기, 창 함수, DC 제거는 이 모드에서만 적용됩니다. 1/3 옥타브는 표준 대역을 합산하여 광대역 레벨과 음향 측정에 적합합니다. Constant-Q는 옥타브당 24개의 로그 간격 대역을 사용해 저주파 분해능이 안정적입니다. 모드를 변경하면 진행 중인 녹음이 다시 시작됩니다.</string>
-    <string name="help_fft_size">FFT당 샘플 수입니다. 클수록 주파수 빈이 세밀해지지만(샘플 레이트 ÷ FFT 크기) 반응이 느려지고 시간 창이 길어집니다. 48 kHz에서 4096이면 bin당 11.7 Hz, 약 85 ms입니다. 저역 험 분리에는 8192–16384, 과도 현상에는 1024–2048을 사용하세요.</string>
-    <string name="help_window">FFT 전에 적용하는 창 함수입니다. von Hann은 누설이 적고 ENBW 1.5 bin으로 범용 기본값으로 가장 적합합니다. 정확한 진폭에는 Flat-top, 약한 스퍼에는 Blackman–Harris, 시간 분해능이 가장 중요한 경우에는 누설을 감수하고 Rectangular를 사용하세요.</string>
-    <string name="help_interval">새로운 FFT와 워터폴 행을 생성하는 간격입니다. 25 ms이면 초당 40행으로 부드럽게 표시됩니다. 간격을 줄여도 주파수 분해능은 향상되지 않고 CPU와 배터리를 소모합니다. 간격을 늘리면 전력을 아끼고 표시되는 기록이 길어집니다.</string>
-    <string name="help_subtract_dc">창 함수 적용 전에 각 프레임의 평균을 빼서 DC 빈과 매우 낮은 주파수의 드리프트를 억제합니다. 오디오에는 켜 두고, DC 오프셋 자체를 측정 대상으로 할 때만 끄세요.</string>
-    <string name="help_filter">스펙트럼과 레벨 표시 전에 적용되는 분석 전용 필터입니다. 녹음되는 PCM, 라우드니스 및 트루 피크 측정은 필터링되지 않습니다. 일반 작업에서는 끄세요. 전원 험 프리셋은 기본파와 고조파를 노치하고, 음성 대역과 저역 통과는 대역 밖 에너지를 줄여 피크를 더 선명하게 합니다.</string>
-    <string name="help_log_scale">로그 주파수는 옥타브마다 같은 폭을 주어 오디오와 음악에 적합합니다. 선형은 픽셀당 동일한 Hz로 저주파 확인이나 균등 간격 톤 확인에 유용합니다.</string>
-    <string name="help_max_hold">각 표시 열에서 관측된 최대 레벨을 유지합니다. 간헐적인 톤과 스퍼를 찾을 때 유용하지만 노이즈는 통계적으로 상승합니다(100프레임 후 약 7dB). 감쇠를 켜면 유지된 트레이스가 선택한 dB/s 속도로 내려갑니다. 스펙트럼을 두 번 탭하면 초기화됩니다.</string>
-    <string name="help_show_peaks">포물선 보간으로 주파수를 다듬어 가장 강한 국부 최대값을 표시합니다. Hann 계열 창의 깨끗한 피크는 보간이 정확합니다. 진폭 측정에는 Flat-top이 더 적합합니다.</string>
-    <string name="help_show_harmonics">검사 주파수의 2×–8× 위치에 점선 마커를 그립니다(스펙트럼을 터치해 검사 주파수를 지정). 고조파 왜곡, 클리핑, 험 계열을 식별하는 데 유용합니다.</string>
-    <string name="help_show_loudness">하단에 라우드니스와 트루 피크를 표시하며, 분석 필터 이전의 필터링되지 않은 입력에서 측정합니다. LUFS는 ITU-R BS.1770-4(K 가중 및 게이팅)를 따르고, RMS는 가중치 없는 dBFS이며, 트루 피크는 4배 오버샘플링을 사용합니다. 모노 1 kHz 사인파에서는 LUFS와 RMS가 같게 읽힙니다.</string>
-    <string name="help_loudness_method">LUFS는 방송 라우드니스 표준(K 가중과 절대 및 상대 게이팅)이며 믹싱과 레벨 규격 확인에 적합합니다. RMS는 단순한 비가중 dBFS 판독값으로 신호 레벨의 빠른 확인과 비교에 유용합니다.</string>
-    <string name="help_show_scope">가로 8칸, 세로 4칸으로 구성된 오디오 주파수 오실로스코프 스트립을 추가합니다. 에지 트리거(레벨 및 상승/하강 슬로프), 눈금당 시간, 자동 또는 수동 수직 범위, 실행/홀드, 그리고 ΔT와 1/ΔT 판독값이 있는 드래그 가능한 시간 커서 2개를 지원합니다. 주파수 표시에서 가려진 클리핑, DC 오프셋, 포락선 모양을 보여 주지만 추가 그리기 비용이 듭니다.</string>
-    <string name="help_peak_count">피크 레이블의 최대 개수입니다. 늘리면 세부 정보가 많아지지만 그래프가 복잡해질 수 있습니다. 0이면 숨깁니다.</string>
-    <string name="help_waterfall_size">워터폴이 차지하는 표시 영역 비율입니다. 스펙트럼과 워터폴 사이의 구분선을 드래그해도 변경할 수 있으며, 설정값과 드래그 결과 모두 저장됩니다.</string>
-    <string name="help_waterfall_time">워터폴에 표시할 과거 시간 범위입니다(5초~1시간, 표시 높이 아님). 워터폴에서 세로 방향 핀치나 이 슬라이더로 시간 범위를 변경할 수 있습니다. 기록은 상한이 있는 512행 시간 피라미드에 보관되고 오래된 세부 정보는 집계되므로 범위를 바꾸는 데 초기화가 필요 없습니다.</string>
-    <string name="help_colormap">워터폴의 색상 매핑입니다. Roseus와 Roseus(반전)가 각각 라이트와 다크의 기본값이며, Viridis, Magma, Inferno, Plasma는 지각 균일 배색이고 그레이스케일은 중립입니다. 위의 미리보기가 매핑을 보여 줍니다.</string>
-    <string name="help_keep_screen_on">앱이 화면에 표시되는 동안 기기가 잠들지 않게 합니다. 녹음 자체는 포그라운드 서비스에서 계속됩니다. 화면 전력을 줄이려면 끄세요.</string>
-    <string name="help_record_only">녹음 중에는 스펙트럼, 워터폴, 오실로스코프, 프레임별 UI 업데이트를 건너뛰고 사용 설정한 저장 출력(SPLG 캡처 및/또는 CSV 통계)만 기록합니다. 길고 배터리가 중요한 녹음에 적합합니다. 녹음을 누르기 전의 실시간 모니터링은 절대 녹음 전용 모드가 되지 않습니다.</string>
-    <string name="help_codec">Deflate가 기본값입니다. PCM16을 무손실로 저장하며 보통 파일 크기를 크게 줄이지만 CPU를 조금 사용합니다. Raw는 같은 PCM16을 압축 없이 저장하는 가장 빠른 옵션으로, 긴 캡처나 느린 기기에서 중요할 수 있습니다.</string>
-    <string name="help_cache_files">디코딩된 재생 파일(WAV, MP3, AAC 등)은 앱 캐시에 저장되며, 소스의 경로, 크기, 수정 시간이 같으면 재사용됩니다. 저장 공간을 최소화하려면 1개로 설정하세요. 오래된 항목은 자동으로 제거됩니다. Android의 저장 공간 설정에서 언제든 캐시를 지울 수 있습니다.</string>
+    <string name="settings_help_note">설정 옆의 ?를 탭하면 짧은 힌트와 필요한 경우 그림이 표시됩니다.</string>
+    <string name="help_source">마이크 소스 사전 설정입니다. DEFAULT는 시스템을 따르고, UNPROCESSED는 측정용 원본 오디오를 요청하며, VOICE_RECOGNITION은 실용적인 대안입니다. 사전 설정은 요청이며 초기화에 실패하면 DEFAULT로 돌아갑니다.</string>
+    <string name="help_sample_rate">초당 샘플 수입니다. 48 kHz는 24 kHz까지의 스펙트럼을 다루며, 마이크가 24 kHz 이상을 포착하면 96 kHz를, 음성과 험 작업에는 8–16 kHz를 사용하세요.</string>
+    <string name="help_test_signal">마이크를 1 kHz 사인파, 고조파, 저수준 노이즈로 바꿉니다. 주파수 보정, 표시 스케일, 파일 내보내기 확인에 유용합니다.</string>
+<string name="help_analysis_mode">FFT는 창을 적용한 선형 스펙트럼을 표시하며 FFT 크기, 창, DC 제거 설정을 사용합니다. 1/3 옥타브는 표준 대역을 합산하고 Constant-Q는 저역의 안정적인 분해능을 위해 옥타브당 24개 대역을 씁니다.</string>
+    <string name="help_fft_size">FFT당 샘플 수입니다. 크면 주파수 빈이 더 세밀해지지만 창이 길어지고 반응이 느려집니다. 48 kHz에서 4096은 빈당 11.7 Hz, 약 85 ms입니다.</string>
+    <string name="help_window">FFT 전에 적용하는 창 함수입니다. von Hann은 일반 기본값, Flat-top은 진폭 측정용, Blackman–Harris는 약한 스퍼 표시에, Rectangular는 가장 선명한 시간 표시에 적합합니다.</string>
+    <string name="help_interval">새 FFT와 와터폴 행을 생성하는 간격입니다. 25 ms는 초당 40행이며, 짧을수록 CPU를 더 쓰고 길수록 보이는 이력이 길어집니다.</string>
+    <string name="help_subtract_dc">창을 적용하기 전에 각 프레임 평균을 제거해 DC 빈과 초저주파 드리프트를 억제합니다. DC 오프셋 자체가 측정 대상일 때 끄세요.</string>
+    <string name="help_filter">스펙트럼과 레벨 표시 전에만 적용하는 분석 필터입니다. 녹음, 라우드니스, 트루 피크는 필터링되지 않습니다. 전원 사전 설정은 기본파와 고조파를 노치하고, 음성 대역과 저역 통과는 대역 밖 에너지를 줄입니다.</string>
+    <string name="help_log_scale">로그 주파수는 옥타브마다 같은 폭을 줍니다. 선형은 저역 작업과 등간격 음 확인에 좋은 동일 Hz/픽셀 표시입니다.</string>
+    <string name="help_max_hold">각 표시 열에서 본 최고 레벨을 유지해 간헐적인 음과 스퍼를 찾습니다. 감쇠를 켜면 유지된 추적선이 선택한 dB/s로 내려갑니다. 스펙트럼을 두 번 탭하면 초기화됩니다.</string>
+    <string name="help_show_peaks">가장 강한 국소 최댓값을 포물선 정제 주파수로 표시합니다. 정제는 Hann 계열 창의 깨끗한 피크에서 정확합니다.</string>
+    <string name="help_show_harmonics">검사 주파수의 2~8배에 점선 표시를 그립니다(스펙트럼을 터치해 설정). 고조파 왜곡, 클리핑, 험 확인에 유용합니다.</string>
+    <string name="help_show_loudness">바닥글에 라우드니스와 트루 피크를 표시하며 분석 필터 전의 미필터 입력에서 측정합니다. LUFS는 ITU-R BS.1770-4를 따르고, RMS는 비가중 dBFS, 트루 피크는 4배 오버샘플링입니다.</string>
+    <string name="help_loudness_method">LUFS는 K 가중과 게이팅을 쓰는 방송 표준이고, RMS는 빠른 레벨 확인용 비가중 dBFS입니다.</string>
+    <string name="help_show_scope">오실로스코프 스트립을 추가해 트리거, 분할당 시간, 자동/수동 범위, 실행/유지를 제공하고 드래그 가능한 커서 두 개를 표시합니다. 클리핑, DC 오프셋, 포락선 모양을 보여 주지만 그리기 부담이 늘어납니다.</string>
+    <string name="help_peak_count">피크 레이블 최대 개수입니다. 0이면 숨깁니다. 많을수록 세부 정보가 보이지만 그래프가 붐빌 수 있습니다.</string>
+    <string name="help_waterfall_size">와터폴이 쓰는 표시 비율입니다. 분할선을 드래그해도 이 값이 바뀝니다.</string>
+    <string name="help_waterfall_time">와터폴에 보이는 과거 시간 범위(5초~1시간)이며 와터폴을 세로로 핀치해도 바뀝니다. 이력은 512행 제한 시간 피라미드에 보관되므로 범위를 바꿔도 초기화가 필요 없습니다.</string>
+    <string name="help_colormap">와터폴의 색 매핑입니다. Roseus와 Roseus 반전은 밝음/어둠 기본값이고 Viridis, Magma, Inferno, Plasma는 지각적으로 균일하며 회색조는 중립입니다.</string>
+    <string name="help_keep_screen_on">앱이 보이는 동안 장치를 깨진 상태로 유지합니다. 녹음 자체는 포그라운드 서비스에서 계속됩니다.</string>
+    <string name="help_record_only">녹음 중 스펙트럼, 와터폴, 스코프, 프레임별 UI 갱신을 건너뛰고 켜 둔 출력만 씁니다. 길고 배터리가 중요한 녹음용이며, 녹음 전 라이브 모니터링은 그대로입니다.</string>
+    <string name="help_codec">Deflate는 PCM16을 무손실로 저장하며 보통 파일을 크게 줄이지만 CPU를 조금 씁니다. Raw는 같은 PCM16을 압축 없이 저장하며 가장 빠릅니다.</string>
+    <string name="help_cache_files">디코딩된 재생 파일은 앱 캐시에 있으며 경로, 크기, 수정 시간이 같은 소스에 재사용됩니다. 오래된 항목은 자동으로 제거되고 Android는 언제든 캐시를 비울 수 있습니다.</string>
     <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
     <string name="loudness_rms">RMS (비가중 dBFS)</string>
     <string name="perf_warning_fft">실시간으로 따라가지 못합니다(분석 %1$d%% · 표시 %2$.0f fps).</string>
     <string name="perf_warning_band">실시간으로 따라가지 못합니다(분석 %1$d%% · 표시 %2$.0f fps).</string>
-    <string name="benchmark_note">합성 오디오로 선택한 설정을 먼저 시험한 뒤 대표적인 고부하 사례를 시험합니다. 홉당 분석 비용만 측정하며 CPU 사용률, 화면 FPS, 렌더링, 파일 I/O, 녹음 안정성은 포함하지 않습니다.</string>
+    <string name="benchmark_note">합성 오디오로 선택한 구성과 고부하 사례의 홉당 분석 비용을 측정합니다. CPU 사용량, 렌더링, 녹음 안정성이 아니라 분석 시간을 보고합니다.</string>
     <string name="benchmark_run">벤치마크 실행</string>
     <string name="benchmark_running">벤치마크 실행 중…</string>
     <string name="benchmark_wait">선택한 설정과 고부하 분석 사례를 시험하는 중입니다. 몇 초 정도 걸릴 수 있습니다.</string>
@@ -270,7 +268,7 @@
     <string name="benchmark_stage_rendering">스펙트럼/워터폴 렌더링 및 UI 업데이트</string>
     <string name="section_performance">성능</string>
     <string name="pref_benchmark">성능 벤치마크</string>
-    <string name="help_benchmark" formatted="false">합성 오디오로 선택한 설정을 먼저 시험한 뒤 대표적인 고부하 FFT 및 밴드 분석 구성을 시험하고, 홉당 측정된 분석 시간을 시간 예산과 비교해 표시합니다. 100%를 넘으면 분석이 한 홉보다 오래 걸린다는 뜻일 뿐 캡처나 녹음이 불안정하다는 뜻은 아닙니다. 분석기의 경고는 녹음 전용 모드와 오프라인 분석 또는 설정 변경을 제안합니다. 측정이 의미 있으려면 먼저 녹음을 중지하세요.</string>
+    <string name="help_benchmark" formatted="false">선택한 구성과 대표적 고부하 사례를 합성 오디오로 시험하고 홉당 분석 시간을 시간 예산 대비로 보고합니다. 100% 초과는 한 홉의 분석이 예산을 넘는다는 뜻입니다. 의미 있는 결과를 위해 먼저 녹음을 멈추세요.</string>
     <string name="action_stop_playback">재생 중지</string>
     <string name="action_pause_replay">분석 일시정지</string>
     <string name="action_resume_replay">분석 재개</string>
@@ -279,9 +277,9 @@
     <string name="pref_smooth_curve">표시 곡선 평활화(화면 표시만)</string>
     <string name="pref_save_capture">재생용 SPLG 캡처 저장</string>
     <string name="pref_save_stats">CSV 통계 저장</string>
-    <string name="help_smooth_curve">인접한 표시 열을 전력 영역에서 평균 내어 곡선을 읽기 쉽게 만듭니다. 표시에만 적용되며, 피크 마커, 검사 값, 워터폴은 평활화되지 않고 오디오도 필터링되지 않습니다.</string>
-    <string name="help_save_capture">녹음 시 재생과 추후 분석에 사용하는 무손실 SPLG 오디오 캡처를 기록합니다. 끄면 통계만 남습니다.</string>
-    <string name="help_save_stats">녹음 시 약 1초마다 RMS, 피크, 노이즈 플로어, 가장 강한 피크를 담은 CSV 행을 기록합니다. 끄면 오디오 캡처만 남습니다.</string>
+    <string name="help_smooth_curve">인접 표시 열을 전력 영역에서 평균해 추적선을 읽기 쉽게 합니다. 표시 전용이며 피크 표시, 검사 값, 와터폴은 평활화되지 않습니다.</string>
+    <string name="help_save_capture">녹음 중 재생과 후속 분석에 쓰는 무손실 SPLG 오디오 캡처를 씁니다. 끄면 통계만 유지합니다.</string>
+    <string name="help_save_stats">녹음 중 약 1초마다 RMS, 피크, 노이즈 플로어, 최강 피크를 담은 CSV 행을 씁니다. 끄면 오디오 캡처만 유지합니다.</string>
     <string name="notification_listening">모니터링 중 — 녹음 안 함</string>
     <string name="notification_stop">중지</string>
 
@@ -289,9 +287,9 @@
     <string name="pref_spectrum_averaging">스펙트럼 평균</string>
     <string name="pref_average_frames">전력 평균 프레임 수</string>
     <string name="pref_average_tau">지수 시간 상수</string>
-    <string name="help_spectrum_averaging">끔: 각 프레임을 계산된 그대로 표시합니다. 전력 평균은 최근 프레임의 슬라이딩 윈도우를 유지하고 선형 전력을 평균하여 노이즈 분산을 약 10 log10(N) dB 줄입니다. 지수는 선택한 시간 상수를 사용하는 시간 기반 전력 평균으로, 프레임이 불규칙하게 도착할 때 유용합니다. 평균은 표시되는 스펙트럼, CSV 행, 피크 검출에 영향을 주며 워터폴도 평균된 행을 사용합니다.</string>
-    <string name="help_average_frames">슬라이딩 선형 전력 평균에 포함되는 최근 프레임 수(2–32)입니다. 프레임이 많을수록 곡선이 안정되지만 반응이 느려집니다. 응답 시간은 대략 (프레임 수 − 1) × 변환 간격입니다.</string>
-    <string name="help_average_tau" formatted="false">지수 전력 평균의 시간 상수입니다. 시간 상수 하나가 지나면 변화의 약 63%가 표시됩니다. 값이 길수록 더 많이 평활화되고 지연도 커집니다. 스펙트럼 평균이 ‘지수’일 때 적용됩니다.</string>
+    <string name="help_spectrum_averaging">끔은 각 프레임을 계산값대로 표시, 전력 평균은 최근 프레임의 선형 전력을 평균, 지수 평균은 시간 상수로 전력을 평균합니다. 평균은 스펙트럼, 피크 감지, CSV 행, 와터폴에 적용됩니다.</string>
+    <string name="help_average_frames">전력 평균에 쓰는 최근 프레임 수(2–32)입니다. 많을수록 추적선이 안정되고 반응은 대략 (프레임 − 1) × 변환 간격만큼 느려집니다.</string>
+    <string name="help_average_tau" formatted="false">지수 전력 평균의 시간 상수입니다. 변화의 약 63%가 한 시간 상수 뒤에 나타납니다. 스펙트럼 평균이 지수일 때 적용됩니다.</string>
     <string name="spectrum_averaging_none">끔</string>
     <string name="spectrum_averaging_power">전력 평균</string>
     <string name="spectrum_averaging_exponential">지수</string>
@@ -327,13 +325,13 @@
     <string name="diagram_auto">자동</string>
     <string name="diagram_short">짧게</string>
     <string name="diagram_long">길게</string>
-    <string name="help_auto_range">1초 워밍업 후 표시된 주파수 범위의 현재 최대/최소값에 스펙트럼 dB 범위를 맞춥니다. 주파수 범위를 바꾸면 통계가 다시 시작됩니다. dB 축을 핀치하면 자동 맞춤이 일시 중지되고, 스펙트럼을 두 번 탭하면 다시 켜지며 주파수 축이 초기화됩니다. 끄면 0~−120dB 고정 범위를 사용합니다.</string>
-    <string name="pref_extended_stats">확장 통계 내보내기</string>
-    <string name="help_extended_stats">파일 화면의 SPLG 파일에 ‘확장 통계’ 작업을 추가합니다. 사용자가 내보내면 Leq, L10/L50/L90, 크레스트 팩터, PSD 노이즈 플로어, 견고한 노이즈 플로어 통계, 피크 신뢰도, 조화성 점수를 포함한 버전 지정 CSV를 작성합니다. 초당 CSV는 그대로이며 백그라운드에서 실행되지 않습니다.</string>
+    <string name="help_auto_range">1초 준비 후 보이는 주파수 범위에 dB 스케일을 맞춥니다. dB 축을 핀치하면 자동 맞춤이 일시 중지되고 스펙트럼을 두 번 탭하면 다시 켜집니다. 끄면 0~−120 dB 고정 범위가 됩니다.</string>
+    <string name="pref_extended_stats">파일의 확장 통계 내보내기</string>
+    <string name="help_extended_stats">파일 앱의 SPLG 파일에 “확장 통계” 작업을 추가합니다. 선택한 파일의 확장 측정값을 CSV로 내보냅니다.</string>
     <string name="action_export_extended_stats">확장 통계</string>
     <string name="pref_show_weighting">가중 레벨(A/C/Z)</string>
     <string name="pref_weighting">주파수 가중</string>
-    <string name="help_show_weighting">같은 필터링되지 않은 입력에서 A, C, Z 가중 RMS 레벨을 선택적으로 표시합니다: Leq, L10/L50/L90, 크레스트 인자, 1초 창 기반 LRA 유사 폭(L10−L90). 값은 dBFS이며 dB SPL이 아닙니다. 마이크 보정은 적용되지 않습니다.</string>
+    <string name="help_show_weighting">미필터 입력에서 선택적으로 A, C, Z 가중 RMS 레벨을 계산합니다. Leq, L10/L50/L90, 크레스트 팩터, 1초 창의 L10−L90 폭을 dBFS로 표시합니다.</string>
     <string name="weighting_a">A 가중</string>
     <string name="weighting_c">C 가중</string>
     <string name="weighting_z">Z(가중 없음)</string>
@@ -341,11 +339,11 @@
     <string name="footer_weighting">%1$s 가중(dBFS, SPL 아님): Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · 크레스트 %6$s · LRA 유사 %7$s</string>
     <string name="pref_show_spl_offset">대략적 dB SPL(보정 안 됨)</string>
     <string name="pref_spl_offset_db">교정 오프셋(dB)</string>
-    <string name="help_spl_offset">dBFS 레벨에 사용자가 입력한 오프셋을 더해 대략적인 dB SPL 값을 표시합니다. 보정되지 않았으며 측정용 소음계가 아닙니다. 원본 dBFS, SPLG 오디오, CSV 데이터는 변경되지 않습니다. 오프셋은 녹음 시 선택적 SPLG 헤더 메타데이터에 저장됩니다.</string>
+    <string name="help_spl_offset">사용자가 입력한 오프셋을 dBFS 레벨에 더해 대략적인 dB SPL을 표시합니다. 원본 dBFS, SPLG 오디오, CSV 데이터는 그대로이며 오프셋은 SPLG 헤더 메타데이터에 저장됩니다.</string>
     <string name="footer_spl_offset">대략적 dB SPL(보정 안 됨, 오프셋 %1$.1f dB): RMS %2$.1f · 피크 %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">대략적 dB SPL(보정 안 됨, 오프셋 %1$.1f dB): —</string>
     <string name="action_baseline">기준선</string>
-    <string name="settings_baseline_hint">현재 스펙트럼을 기준으로 저장하여 나중에 비교 및 드리프트 확인에 사용합니다. 기준선 대화상자에서 지울 수 있습니다.</string>
+    <string name="settings_baseline_hint">현재 스펙트럼을 나중 비교용 기준으로 저장합니다. 베이스라인 대화상자에서 지울 수 있습니다.</string>
     <string name="action_copy_reading">측정값 복사</string>
     <string name="reading_copy_copied">측정값이 복사되었습니다</string>
     <string name="reading_copy_unavailable">현재 측정값이 없습니다</string>
@@ -378,9 +376,9 @@
     <string name="footer_baseline">기준선: 현재 − 기준선 표시</string>
     <string name="footer_baseline_invalid">기준선이 유효하지 않습니다. 샘플레이트 또는 FFT 설정이 변경되었습니다</string>
     <string name="pref_waterfall_subtract_background">워터폴 배경 빼기</string>
-    <string name="help_waterfall_subtract_background">주파수 대역별 장기 중앙값 배경을 추정하고 워터폴에 현재 값 − 배경을 표시합니다. 배경은 처음 몇 프레임에 걸쳐 형성되며 저장된 기록과 행별 최대 집계는 그대로입니다. 빈 셀은 계속 데이터 없음을 의미합니다.</string>
+    <string name="help_waterfall_subtract_background">빈별 장기 중앙값 배경을 추정하고 와터폴에 현재 값에서 배경을 뺀 값을 표시합니다. 배경은 처음 몇 프레임에서 준비됩니다.</string>
     <string name="pref_mic_correction">마이크 보정</string>
-    <string name="help_mic_correction">마이크 응답 CSV(frequency_hz, gain_db)를 표시 스펙트럼, 피크, 내보낸 통계에 적용합니다. 원본 녹음은 변경되지 않으며 캡처 시작 시 활성 곡선의 SHA-256이 SPLG 헤더에 기록됩니다.</string>
+    <string name="help_mic_correction">마이크 응답 CSV(frequency_hz, gain_db)를 스펙트럼, 피크, 내보낸 통계에 적용합니다. 원본 녹음은 그대로이며 곡선의 SHA-256이 SPLG 헤더에 기록됩니다.</string>
     <string name="action_import_mic_correction">보정 CSV 가져오기</string>
     <string name="action_export_archive">아카이브 내보내기</string>
     <string name="archive_screenshot_title">세션 아카이브 스크린샷</string>
@@ -470,14 +468,14 @@
     <string name="calibration_spl_failure_no_weighted">이 가중에 대한 가중 레벨을 얻을 수 없었습니다. 다시 시도하세요.</string>
     <string name="calibration_spl_failure_range">계산된 오프셋이 지원 범위 -200~+200 dB를 벗어납니다. 기준 레벨과 신호를 확인하세요.</string>
     <string name="pref_triggered_recording">트리거 녹음</string>
-    <string name="help_triggered_recording">레벨이 임계값에 도달할 때만 새 SPLG 파일을 만듭니다. 각 파일에는 프리롤과 포스트롤 시간이 포함됩니다. 캡처 저장이 필요하며 이 모드에서는 초당 CSV를 쓰지 않습니다.</string>
+    <string name="help_triggered_recording">레벨이 임계값에 도달하면 새 SPLG 파일을 시작해 프리롤과 포스트롤 초를 포함합니다. 캡처 저장이 필요하며 이 모드에서는 매초 CSV가 기록되지 않습니다.</string>
     <string name="pref_trigger_threshold">트리거 임계값 (dBFS)</string>
     <string name="pref_trigger_pre_roll">프리롤(초)</string>
     <string name="pref_trigger_post_roll">포스트롤(초)</string>
     <string name="pref_segment_duration">세그먼트 길이(초)</string>
     <string name="pref_segment_size">세그먼트 크기(MB)</string>
     <string name="pref_segment_retention">보관할 세그먼트 수</string>
-    <string name="help_segment_recording">길이 또는 크기 제한에 도달하면 SPLG 녹음을 분할합니다(0이면 제한 없음). 완료된 세그먼트 중 가장 오래된 것부터 자동 삭제되며 현재 세그먼트는 삭제되지 않습니다. 보관 수를 0으로 두면 모두 보관합니다. 트리거 녹음은 분할을 무시합니다.</string>
+    <string name="help_segment_recording">시간 또는 크기 제한에 도달하면 SPLG 녹음을 분할합니다(0은 제한 없음). 완료된 가장 오래된 세그먼트는 자동으로 삭제되고, 유지 개수 0은 모두 유지입니다. 트리거 녹음은 분할을 사용하지 않습니다.</string>
     <string name="storage_reference">모노 PCM16 기준(비압축, 10진 MB: 1 MB = 1,000,000바이트): 10분당 %1$s MB · 시간당 %2$s MB.</string>
     <string name="storage_reference_deflate">캡처 인코딩은 Deflate입니다. PCM16을 손실 없이 저장하며 보통 이 비압축 기준보다 작습니다. 실제 크기는 예측하지 않습니다.</string>
     <string name="storage_triggered_unknown">트리거 녹음: 트리거 듀티 사이클을 알 수 없어 세션 전체 크기와 시간을 추정할 수 없습니다. 기준은 녹음된 오디오 시간당이며, 트리거 모드는 분할과 보존을 무시합니다.</string>
@@ -496,7 +494,7 @@
     <string name="pref_max_hold_decay_rate">감쇠 속도 (dB/s)</string>
     <string name="pref_snap_to_peak">주파수 선택을 피크에 스냅 (beta)</string>
     <string name="pref_waterfall_guides">폭포수 피크/배음 가이드</string>
-    <string name="help_waterfall_guides">활성화하면 폭포수에 감지된 피크와 검사 중인 주파수의 배음을 선택적 점선 가이드로 표시합니다. 폭포수를 터치하거나 드래그하는 동안에는 가이드를 숨기고 단일 주파수 커서만 표시하며, 손을 떼면 다시 나타납니다.</string>
+    <string name="help_waterfall_guides">감지된 피크와 검사 주파수의 고조파에 점선 가이드를 표시합니다. 와터폴을 터치하거나 드래그하는 동안 가이드가 숨고 손을 떼면 돌아옵니다.</string>
     <string name="footer_top_peaks">주요 신호 (상대 dB): %1$s</string>
     <string name="footer_top_peak_item">%1$s (%2$s dB)</string>
     <string name="footer_top_peaks_none">주요 신호 (상대 dB): —</string>
@@ -746,7 +744,7 @@
     <string name="a11y_file_action">%1$s, %2$s</string>
     <string name="scope_cursors_on">커서 ✓</string>
     <string name="section_slots">설정 슬롯</string>
-    <string name="slot_hint">슬롯에는 분석 모드, 샘플링 레이트, FFT, 필터링, 표시, 녹음, 트리거 설정과 보정 값이 저장됩니다. 기준선, 진행 중인 캡처, 재생 위치, 캡처 파일은 변경되지 않습니다.</string>
+    <string name="slot_hint">슬롯은 분석, 표시, 녹음, 트리거, 보정 설정을 저장합니다. 베이스라인, 진행 중인 캡처, 캡처 파일은 변경되지 않습니다.</string>
     <string name="slot_status_none">활성 슬롯 없음</string>
     <string name="slot_status_active">활성 슬롯: %1$s</string>
     <string name="slot_status_active_dirty">활성 슬롯: %1$s · 저장되지 않은 변경 사항</string>
@@ -785,7 +783,7 @@
     <string name="capability_first_run_run">확인 실행</string>
     <string name="capability_first_run_skip">건너뛰기</string>
     <string name="section_capability">기기 확인</string>
-    <string name="capability_settings_hint">이 기기에서 지원되는 오디오 소스, 샘플 레이트, 기기 제한을 확인합니다. 확인은 녹음을 시작하지 않으며 설정을 변경하지 않습니다.</string>
+    <string name="capability_settings_hint">설정을 바꾸거나 녹음을 시작하지 않고 지원되는 오디오 소스, 샘플 레이트, 장치 제한을 확인합니다.</string>
     <string name="capability_settings_button">기기 기능 확인</string>
     <string name="title_capability_check">기기 기능 확인</string>
     <string name="capability_intro">이 기기를 문서화된 적용 한계와 비교하여 확인합니다. 오디오 확인은 Android 오디오 리소스를 초기화한 직후 해제하며 녹음을 시작하거나 파일을 저장하지 않습니다. 결과는 이 기기와 이 앱 버전에만 해당합니다.</string>
@@ -843,5 +841,14 @@
     <string name="capability_action_grant_notifications">선택 사항: 캡처 알림을 보려면 Android 설정에서 알림을 허용하세요.</string>
     <string name="capability_action_enable_screen_wake">모니터링 중 화면을 켜진 상태로 유지하려면 설정의 화면 섹션에서 화면 켜짐 유지를 켜세요.</string>
     <string name="capability_action_verify_device">실제 기기에서 이 확인을 다시 실행하세요. 에뮬레이터 결과는 하드웨어 지원을 보장하지 않습니다.</string>
-    <string name="settings_live_check_hint">실행 중인 라이브 표시의 프레임 타이밍과 새로 고침 빈도를 확인합니다. 먼저 라이브 모니터링을 시작하세요. 이 확인은 캡처나 녹음을 시작하지 않습니다. 실행 중에는 스펙트럼 위에 작은 상태가 표시되며 탭하여 취소할 수 있습니다.</string>
+    <string name="settings_live_check_hint">라이브 표시의 프레임 타이밍과 새로 고침 속도를 확인합니다. 먼저 모니터링을 시작하세요. 캡처나 녹음을 시작하지 않으며 스펙트럼의 간단한 상태를 탭하면 취소됩니다.</string>
+    <string name="pref_simple_mode">간단 모드</string>
+    <string name="settings_mode_hint">표시와 일반적인 분석 설정을 보여 줍니다. 끄면 모든 옵션이 보입니다.</string>
+    <string name="section_levels">레벨 및 보정</string>
+    <string name="section_waterfall">와터폴</string>
+    <string name="slot_action_restore_defaults">기본값 복원</string>
+    <string name="slot_restore_defaults_confirm_title">기본값을 복원할까요?</string>
+    <string name="slot_restore_defaults_confirm_message">현재 구성을 기본값으로 되돌릴까요? 저장된 슬롯은 그대로 유지됩니다.</string>
+    <string name="slot_defaults_restored">기본값을 복원했습니다.</string>
+    <string name="slot_defaults_restored_restart">기본값을 복원했습니다. 스펙트럼 화면으로 돌아가면 필요 시 모니터링이 다시 시작됩니다.</string>
 </resources>

@@ -43,7 +43,7 @@
     <string name="section_language">言語</string>
     <string name="pref_language">アプリの言語</string>
     <string name="language_system_default">システムのデフォルト</string>
-    <string name="language_hint">アプリ全体にすぐに適用されます。システムのデフォルトでは端末の言語に従います。</string>
+    <string name="language_hint">すぐに反映されます。システム既定は端末の言語に従います。</string>
     <string name="section_audio">オーディオ入力</string>
     <string name="section_analysis">変換</string>
     <string name="section_display">表示</string>
@@ -63,12 +63,10 @@
     <string name="pref_show_harmonics">検査周波数の高調波マーカー</string>
     <string name="pref_show_scope">オシロスコープストリップ（時間領域）</string>
     <string name="pref_show_tuner">チューナー表示（単音のピッチ）</string>
-    <string name="help_show_tuner">オシロスコープの下にチューナー表示を追加します。最も近い音名、周波数、セント単位のずれを、未フィルターの入力から 1 秒に約 10 回計算して表示します。無音、雑音、和音は誤解を招く音名ではなく、信頼度が低いまたは対象外として表示されます。表示専用で、監視中や再生中はわずかに分析時間が増えます。</string>
+    <string name="help_show_tuner">オシロスコープ領域の下に単音のピッチを表示します。最近音、周波数、セント偏差を、未フィルタ入力を約 10 回/秒で更新します。表示専用です。</string>
     <string name="tuner_ok">チューナー：%1$s · %2$s Hz · %3$s セント</string>
     <string name="tuner_low_confidence">チューナー：信頼度が低い · 推定 %1$s · %2$s Hz · %3$s セント</string>
     <string name="tuner_not_applicable">チューナー：対象外（明確なピッチなし）</string>
-    <string name="pref_tuner_mode">チューナーモード</string>
-    <string name="help_tuner_mode">チューナーモードです。簡素な画面と軽量なピッチ解析（約 12 kHz に間引き、1 秒に約 8 回検出）を使用します。スペクトラム、ウォーターフォール、CSV の解析は行わず、録音もせず、チューナー表示設定とは独立しています。ツールバーのチューナーボタンまたはこの設定から入退室できます。</string>
     <string name="action_tuner_mode">チューナー</string>
     <string name="action_exit_tuner_mode">チューナー終了</string>
     <string name="action_tuner_start">チューナー開始</string>
@@ -110,7 +108,7 @@
     <string name="pref_colormap">ウォーターフォールの配色</string>
     <string name="pref_keep_screen_on">画面を常にオンにする</string>
     <string name="pref_codec">キャプチャのエンコード</string>
-    <string name="settings_restart_note">オーディオ、フィルター、変換、スペクトル平均、録音専用モードの変更は音声サービスの再起動後に反映されます。キャプチャ/統計の保存オプションは次回の録音時に適用されます。アナライザーに戻ると、進行中の録音を維持したままモニターが再開されます。表示とジェスチャーの変更はすぐに反映されます。</string>
+    <string name="settings_restart_note">オーディオ、フィルター、変換、平均、録音専用の変更はオーディオサービスの再起動後に反映されます。キャプチャと統計の保存は次の録音から反映されます。表示の変更は即時反映です。</string>
 
     <string name="source_default">既定</string>
     <string name="source_preset_label">プリセット: %1$s</string>
@@ -213,38 +211,38 @@
     <string name="pref_loudness_method">ラウドネス方式</string>
     <string name="pref_cache_files">再生ファイルのキャッシュ数</string>
     <string name="pref_record_only">録音専用モード（描画をスキップ）</string>
-    <string name="cache_files_note">デコードされた再生ファイルはシステム管理のアプリキャッシュに保存されます。ここで指定した数だけ保持し、古い一時ファイルは起動時に削除されます。</string>
+    <string name="cache_files_note">デコード済み再生ファイルはアプリのキャッシュに置かれ、この数だけ保持します。古い一時ファイルは起動時に削除されます。</string>
     <string name="window_metrics">コヒーレントゲイン %1$.3f · ENBW %2$.2f bin</string>
-    <string name="settings_help_note">設定項目の ? をタップすると短い説明が表示されます。</string>
-    <string name="help_source">マイク入力ソースのプリセット。DEFAULT はシステムに従います。UNPROCESSED は無加工音声を要求し、対応していれば測定に最適です。VOICE_RECOGNITION は処理の少ない実用的な代替となることが多いです。プリセットは要求であり保証ではありません。物理的なマイクを特定したり、音声処理が行われているかを証明したりするものではありません。ソースを初期化できない場合、アプリは DEFAULT にフォールバックします。</string>
-    <string name="help_sample_rate">1 秒あたりのサンプル数。48 kHz は安全な既定値で 24 kHz までカバーします。96 kHz はマイクが実際に 24 kHz 以上を収録できる場合にのみ使用してください。8–16 kHz でも音声やハムの確認には十分で、消費電力を抑えられます。</string>
-    <string name="help_test_signal">マイクの代わりに合成した 1 kHz のトーンに高調波と低レベルのノイズを加えた信号を使用します。周波数の校正、表示のスケーリング、ファイル書き出しの動作確認に便利です。</string>
-<string name="help_analysis_mode">FFT は窓関数を適用した線形スペクトルを表示します。FFT サイズ、窓関数、DC 除去はこのモードでのみ有効です。1/3 オクターブは標準帯域を合計し、広帯域レベルや音響測定に適しています。Constant-Q は 1 オクターブあたり 24 の対数間隔バンドを使い、低域の分解能が安定します。モードを変更すると進行中の録音は再起動されます。</string>
-    <string name="help_fft_size">1 回の FFT あたりのサンプル数。大きくすると周波数ビンが細かくなります（サンプルレート ÷ FFT サイズ）が、応答は遅くなり時間窓も長くなります。48 kHz で 4096 の場合、1 bin あたり 11.7 Hz で約 85 ms です。低域のハム分離には 8192–16384、過渡現象には 1024–2048 を使用してください。</string>
-    <string name="help_window">FFT の前に適用する窓関数です。von Hann は漏れが少なく ENBW 1.5 bin で、汎用的な既定値として最適です。振幅の正確な測定には Flat-top、弱いスプリアスには Blackman–Harris、鋭い時間表示が必要な場合は漏れの増加を許容して Rectangular を使用します。</string>
-    <string name="help_interval">新しい FFT とウォーターフォールの行を生成する間隔。25 ms なら毎秒 40 行で滑らかな表示になります。短くしても周波数分解能は上がらず CPU と電池を消費します。長くすると省電力になり、表示できる履歴が伸びます。</string>
-    <string name="help_subtract_dc">窓関数を適用する前に各フレームの平均値を差し引き、DC ビンとごく低い周波数のドリフトを抑えます。音声ではオンのままにし、DC オフセット自体を測定対象とする場合にのみオフにしてください。</string>
-    <string name="help_filter">スペクトルとレベル表示の前に適用される解析専用のフィルターです。録音される PCM、ラウドネス、トゥルーピークの測定はフィルターされません。通常の用途ではオフにします。商用電源ハムのプリセットは基波と高調波をノッチし、音声帯域とローパスのプリセットは帯域外のエネルギーを減らしてピークを明確にします。</string>
-    <string name="help_log_scale">対数周波数では 1 オクターブが等しい幅になり、音声や音楽に適しています。線形では 1 ピクセルあたりの Hz が一定になり、低周波の確認や等間隔のトーンの確認に便利です。</string>
-    <string name="help_max_hold">各表示列で観測された最大レベルを保持します。断続的なトーンやスプリアスの発見に役立ちますが、ノイズは統計的に上昇します（100 フレームで約 7 dB）。減衰を有効にすると、選択した dB/s の速さで保持されたトレースが下がります。スペクトルをダブルタップするとリセットされます。</string>
-    <string name="help_show_peaks">最も強い極大値を放物線補間で周波数を精製してマークします。Hann 系の窓で清潔なピークは正確に精製されます。振幅の測定には Flat-top がより適しています。</string>
-    <string name="help_show_harmonics">検査周波数の 2×–8× の位置に破線のマーカーを描画します（スペクトルをタッチして検査周波数を設定します）。高調波歪み、クリッピング、ハムのファミリーの識別に役立ちます。</string>
-    <string name="help_show_loudness">フッターにラウドネスとトゥルーピークを表示します。解析フィルター前の未フィルターの入力で測定します。LUFS は ITU-R BS.1770-4 に準拠し（K 特性とゲーティング）、RMS は重み付けなしの dBFS、トゥルーピークは 4 倍オーバーサンプリングを使用します。モノラルの 1 kHz サイン波では LUFS と RMS は同じ値を示します。</string>
-    <string name="help_loudness_method">LUFS は放送用のラウドネス標準（K 特性と絶対・相対ゲーティング）で、ミックスやレベル基準の確認に適しています。RMS は重み付けなしの単純な dBFS の値で、信号レベルの簡単な確認や比較に便利です。</string>
-    <string name="help_show_scope">8 つの水平目盛と 4 つの垂直目盛を持つ音声周波数オシロスコープのストリップを追加します。エッジトリガー（レベルと立ち上がり/立ち下がりのスロープ）、1 目盛あたりの時間、自動または手動の垂直レンジ、実行/ホールド、および ΔT と 1/ΔT の読み取り値を表示する 2 つのドラッグ可能な時間カーソルをサポートします。周波数表示では見えないクリッピング、DC オフセット、包絡の形状を確認できますが、描画の負荷が増えます。</string>
-    <string name="help_peak_count">ピークラベルの最大数です。増やすと詳細が表示されますが、グラフが混雑することがあります。0 で非表示になります。</string>
-    <string name="help_waterfall_size">ウォーターフォールが表示領域に占める割合です。スペクトルとウォーターフォールの間の仕切りをドラッグしても変更できます。設定値とドラッグ結果は両方とも保存されます。</string>
-    <string name="help_waterfall_time">ウォーターフォールが表示する過去の時間範囲です（5 秒から 1 時間。表示の高さではありません）。ウォーターフォールを縦にピンチするか、このスライダーで時間幅を変更できます。履歴は上限付きの 512 行の時間ピラミッドに保持され、古い詳細は集約されるため、時間幅を変更してもリセットは不要です。</string>
-    <string name="help_colormap">ウォーターフォールの配色です。Roseus と Roseus（反転）がそれぞれライトとダークの既定値です。Viridis、Magma、Inferno、Plasma は知覚的に均一な配色で、グレースケールは中立です。上部のプレビューにマッピングが表示されます。</string>
-    <string name="help_keep_screen_on">アプリが表示されている間、デバイスがスリープするのを防ぎます。録音自体はフォアグラウンドサービスで継続します。画面の消費電力を減らすにはオフにしてください。</string>
-    <string name="help_record_only">録音中はスペクトル、ウォーターフォール、オシロスコープ、フレームごとの UI 更新をスキップし、有効にした保存出力（SPLG キャプチャおよび/または CSV 統計）のみを書き込みます。長時間でバッテリーを気にする録音に最適です。録音を押す前のライブモニタリングが録音専用になることはありません。</string>
-    <string name="help_codec">Deflate が既定です。PCM16 を可逆圧縮して保存し、通常はファイルを大幅に小さくしますが、CPU を多少使用します。Raw は同じ PCM16 を圧縮せずに保存する最速のオプションで、長時間のキャプチャや低速なデバイスでは重要になることがあります。</string>
-    <string name="help_cache_files">デコードされた再生ファイル（WAV、MP3、AAC など）はアプリキャッシュに保存され、同じパス・サイズ・更新日時のソースでは再利用されます。保存容量を最小にするには 1 ファイルに設定してください。古いエントリは自動的に削除されます。Android のストレージ設定からいつでもキャッシュを消去できます。</string>
+    <string name="settings_help_note">設定の横にある ? をタップすると短いヒントが表示されます。必要に応じて図も表示します。</string>
+    <string name="help_source">マイクソースのプリセットです。DEFAULT はシステムに従い、UNPROCESSED は測定用に生音声を要求し、VOICE_RECOGNITION は実用的な代替です。プリセットは要求であり、初期化に失敗すると DEFAULT になります。</string>
+    <string name="help_sample_rate">1 秒あたりのサンプル数です。48 kHz で 24 kHz までのスペクトルを扱え、マイクが 24 kHz 以上を捉える場合は 96 kHz、音声やハムの調査には 8–16 kHz が適します。</string>
+    <string name="help_test_signal">マイクの代わりに 1 kHz の正弦波と高調波、低レベルのノイズを生成します。周波数キャリブレーション、表示スケール、ファイル書き出しの確認に便利です。</string>
+<string name="help_analysis_mode">FFT は窓付きの線形スペクトルを表示し、FFT サイズ、窓、DC 除去を使用します。1/3 オクターブは標準帯域を合計し、Constant-Q は低域の安定した分解能のために 1 オクターブ 24 帯域を使用します。</string>
+    <string name="help_fft_size">FFT あたりのサンプル数です。大きくすると周波数ビンが細かくなりますが、窓が長くなり応答が遅くなります。48 kHz で 4096 は 1 ビン 11.7 Hz、約 85 ms です。</string>
+    <string name="help_window">FFT の前に適用する窓関数です。von Hann は一般的な既定、Flat-top は振幅測定向き、Blackman–Harris は弱いスプリアスを見やすくし、Rectangular は最も鋭い時間表示になります。</string>
+    <string name="help_interval">新しい FFT とウォーターフォール行を生成する間隔です。25 ms で 1 秒 40 行になります。短い間隔は CPU を多く使い、長い間隔は表示履歴を長くします。</string>
+    <string name="help_subtract_dc">窓をかける前に各フレームの平均を除き、DC ビンと超低周波のドリフトを抑えます。DC オフセット自体を測定したいときはオフにします。</string>
+    <string name="help_filter">スペクトルとレベル表示の前だけに適用する分析用フィルターです。録音、ラウドネス、トゥルーピークは未フィルタのままです。電源プリセットは基本波と高調波をノッチし、音声帯域とローパスは帯域外エネルギーを減らします。</string>
+    <string name="help_log_scale">対数周波数はオクターブごとに等幅になります。線形は低域の作業や等間隔の音の確認に便利な等 Hz/ピクセル表示です。</string>
+    <string name="help_max_hold">各表示列で観測した最高レベルを保持し、断続的な音やスプリアスを見つけます。減衰を有効にすると保持トレースは選択した dB/s で下がります。スペクトルをダブルタップでリセットします。</string>
+    <string name="help_show_peaks">最も強い局所最大を放物線補間した周波数で示します。ハン系の窓を使った明瞭なピークで精度が高くなります。</string>
+    <string name="help_show_harmonics">検査周波数の 2〜8 倍に破線マーカーを描きます (スペクトルをタッチして設定)。高調波ひずみ、クリッピング、ハムの確認に便利です。</string>
+    <string name="help_show_loudness">フッターにラウドネスとトゥルーピークを表示し、分析フィルター前の未フィルタ入力で測定します。LUFS は ITU-R BS.1770-4、RMS は未重み付け dBFS、トゥルーピークは 4 倍オーバーサンプリングです。</string>
+    <string name="help_loudness_method">LUFS は K 重み付けとゲーティングを備えた放送標準で、RMS は素早いレベル確認向けの未重み付け dBFS です。</string>
+    <string name="help_show_scope">オシロスコープ帯を追加し、トリガー、1 目盛りの時間、自動/手動レンジ、実行/保持、ドラッグ可能な 2 つのカーソルを提供します。クリッピング、DC オフセット、包絡線の形を見られますが描画負荷が増えます。</string>
+    <string name="help_peak_count">ピークラベルの最大数です。0 で非表示になります。増やすと詳細が見えますが、プロットが混み合うことがあります。</string>
+    <string name="help_waterfall_size">ウォーターフォールが使う表示領域の割合です。仕切りをドラッグしてもこの値が変わります。</string>
+    <string name="help_waterfall_time">ウォーターフォールに表示する過去の時間幅です (5 秒〜1 時間)。縦方向にピンチしても変更できます。履歴は 512 行の上限付き時間ピラミッドに保持されるため、幅を変えてもリセットは不要です。</string>
+    <string name="help_colormap">ウォーターフォールの色の対応です。Roseus と Roseus 反転は明暗の既定、Viridis・Magma・Inferno・Plasma は知覚的に均一、グレースケールは中立です。</string>
+    <string name="help_keep_screen_on">アプリが表示されている間、端末をスリープさせません。録音自体はフォアグラウンドサービスで継続します。</string>
+    <string name="help_record_only">録音中にスペクトル、ウォーターフォール、オシロスコープ、フレームごとの UI 更新を省略し、有効な出力だけを書き出します。長時間・省電力向けで、録音前のライブ監視は通常のままです。</string>
+    <string name="help_codec">Deflate は PCM16 をロスレスで保存し、音声ファイルを通常は大きく小さくしますが少し CPU を使います。Raw は同じ PCM16 を無圧縮で保存し、最速の選択肢です。</string>
+    <string name="help_cache_files">デコード済み再生ファイルはアプリのキャッシュに置かれ、パス・サイズ・更新日時が一致するソースで再利用されます。古い項目は自動で削除され、Android がいつでもキャッシュを消去できます。</string>
     <string name="loudness_lufs">LUFS（ITU-R BS.1770）</string>
     <string name="loudness_rms">RMS（重み付けなし dBFS）</string>
     <string name="perf_warning_fft">リアルタイムに追従できません（解析 %1$d%% · 表示 %2$.0f fps）。</string>
     <string name="perf_warning_band">リアルタイムに追従できません（解析 %1$d%% · 表示 %2$.0f fps）。</string>
-    <string name="benchmark_note">選択した設定を最初に、続いて代表的な高負荷ケースを合成音声でテストします。測定するのはホップごとの解析コストのみで、CPU 使用率、画面 FPS、描画、ファイル I/O、録音の安定性は含みません。</string>
+    <string name="benchmark_note">合成音声で選択設定と高負荷ケースの 1 ホップあたりの分析コストを計測します。CPU 使用率、描画、録音の安定性ではなく、分析時間を表示します。</string>
     <string name="benchmark_run">ベンチマークを実行</string>
     <string name="benchmark_running">ベンチマークを実行中…</string>
     <string name="benchmark_wait">選択した設定と高負荷の解析ケースをテストしています。数秒かかることがあります。</string>
@@ -270,7 +268,7 @@
     <string name="benchmark_stage_rendering">スペクトル/ウォーターフォールの描画と UI 更新</string>
     <string name="section_performance">パフォーマンス</string>
     <string name="pref_benchmark">パフォーマンスベンチマーク</string>
-    <string name="help_benchmark" formatted="false">選択した設定を最初に、続いて代表的な高負荷の FFT とバンド解析構成を合成音声でテストし、1 ホップあたりの実測解析時間とその時間予算に対する比率を表示します。100% を超える場合は 1 ホップより解析に時間がかかっているだけで、キャプチャや録音が不安定とは限りません。アナライザーの警告では録音専用モードとオフライン解析、または設定の変更が提案されます。測定を意味のあるものにするため、先に録音を停止してください。</string>
+    <string name="help_benchmark" formatted="false">選択設定と代表的な高負荷ケースを合成音声で試験し、1 ホップあたりの分析時間を予算に対して報告します。100% 超は 1 ホップの分析が予算を超える意味です。有意な結果を得るため先に録音を停止してください。</string>
     <string name="action_stop_playback">再生停止</string>
     <string name="action_pause_replay">解析を一時停止</string>
     <string name="action_resume_replay">解析を再開</string>
@@ -279,9 +277,9 @@
     <string name="pref_smooth_curve">表示曲線を平滑化（表示のみ）</string>
     <string name="pref_save_capture">再生用の SPLG キャプチャを保存</string>
     <string name="pref_save_stats">CSV 統計を保存</string>
-    <string name="help_smooth_curve">隣接する表示列をパワー領域で平均し、トレースを読みやすくします。表示のみに作用し、ピークマーカー、インスペクト値、ウォーターフォールは平滑化されず、オーディオもフィルター処理されません。</string>
-    <string name="help_save_capture">録音時に、再生と後からの分析に使う可逆 SPLG 音声キャプチャを書き込みます。オフにすると統計のみが残ります。</string>
-    <string name="help_save_stats">録音時に約 1 秒ごとに 1 行の CSV を書き込み、RMS、ピーク、ノイズフロア、最強ピークを記録します。オフにすると音声キャプチャのみが残ります。</string>
+    <string name="help_smooth_curve">隣接する表示列をパワー領域で平均し、トレースを読みやすくします。表示専用で、ピークマーカー、検査値、ウォーターフォールは平滑化されません。</string>
+    <string name="help_save_capture">録音中に、再生と後からの分析に使うロスレス SPLG 音声キャプチャを書き出します。オフにすると統計だけを保持します。</string>
+    <string name="help_save_stats">録音中に約 1 秒ごとに RMS、ピーク、ノイズフロア、最大ピークを含む CSV 行を書き出します。オフにすると音声キャプチャだけを保持します。</string>
     <string name="notification_listening">モニター中 — 録音していません</string>
     <string name="notification_stop">停止</string>
 
@@ -289,9 +287,9 @@
     <string name="pref_spectrum_averaging">スペクトル平均</string>
     <string name="pref_average_frames">パワー平均フレーム数</string>
     <string name="pref_average_tau">指数時間定数</string>
-    <string name="help_spectrum_averaging">オフ：各フレームを計算結果のまま表示します。パワー平均は直近のフレームのスライディングウィンドウを保持して線形パワーを平均し、ノイズ分散を約 10 log10(N) dB 低減します。指数は選択した時定数を使う時間ベースのパワー平均で、フレームが不規則な間隔で届く場合に便利です。平均は表示されるスペクトル、CSV 行、ピーク検出に影響し、ウォーターフォールも平均後の行を使用します。</string>
-    <string name="help_average_frames">スライディング線形パワー平均に含まれる直近のフレーム数（2–32）。フレームを増やすとトレースは安定しますが応答は遅くなります。応答時間はおよそ（フレーム数 − 1）× 変換間隔です。</string>
-    <string name="help_average_tau" formatted="false">指数パワー平均の時定数です。1 時定数後に変化の約 63% が反映されます。値を長くするほど平滑化が強くなり、遅れも大きくなります。スペクトル平均が「指数」のときに適用されます。</string>
+    <string name="help_spectrum_averaging">オフは各フレームをそのまま表示し、パワー平均は最近のフレームの線形パワーを平均し、指数平均は時定数でパワーを平均します。平均はスペクトル、ピーク検出、CSV 行、ウォーターフォールに適用されます。</string>
+    <string name="help_average_frames">パワー平均に使う最近のフレーム数です (2–32)。増やすとトレースが安定し、応答は約 (フレーム数 − 1) × 変換間隔だけ遅くなります。</string>
+    <string name="help_average_tau" formatted="false">指数パワー平均の時定数です。変化の約 63% が 1 時定数後に現れます。スペクトル平均が指数のときに適用されます。</string>
     <string name="spectrum_averaging_none">オフ</string>
     <string name="spectrum_averaging_power">パワー平均</string>
     <string name="spectrum_averaging_exponential">指数</string>
@@ -327,13 +325,13 @@
     <string name="diagram_auto">自動</string>
     <string name="diagram_short">短い</string>
     <string name="diagram_long">長い</string>
-    <string name="help_auto_range">1 秒のウォームアップ後、表示中の周波数範囲の現在の最大値と最小値にスペクトルの dB 範囲を合わせます。周波数範囲を変更すると統計がリセットされます。dB 軸をピンチすると自動調整が一時停止し、スペクトルをダブルタップすると再有効化されて周波数軸がリセットされます。オフにすると 0～−120 dB の固定範囲になります。</string>
-    <string name="pref_extended_stats">拡張統計をエクスポート</string>
-    <string name="help_extended_stats">ファイル画面の SPLG ファイルに「拡張統計」操作を追加します。ユーザーがエクスポートすると、Leq、L10/L50/L90、クレストファクター、PSD ノイズフロア、ロバストなノイズフロア統計、ピーク信頼度、ハーモニシティスコアを含むバージョン付き CSV を書き込みます。毎秒の CSV は変更されず、バックグラウンド処理も行いません。</string>
+    <string name="help_auto_range">1 秒のウォームアップ後に、表示中の周波数範囲へ dB スケールを合わせます。dB 軸をピンチすると自動調整が一時停止し、スペクトルをダブルタップで再開します。オフにすると 0〜−120 dB の固定範囲になります。</string>
+    <string name="pref_extended_stats">ファイルの拡張統計エクスポート</string>
+    <string name="help_extended_stats">ファイル内の SPLG ファイルに「拡張統計」アクションを追加します。選択したファイルの拡張測定値を CSV として書き出します。</string>
     <string name="action_export_extended_stats">拡張統計</string>
     <string name="pref_show_weighting">重み付けレベル（A/C/Z）</string>
     <string name="pref_weighting">周波数重み付け</string>
-    <string name="help_show_weighting">同じ未フィルター入力から A、C、Z 重み付け RMS レベルを任意で表示します：Leq、L10/L50/L90、クレストファクター、1 秒ウィンドウに基づく LRA 風の広がり（L10−L90）。値は dBFS であり dB SPL ではありません。マイク校正は適用されません。</string>
+    <string name="help_show_weighting">未フィルタ入力からオプションで A・C・Z 重み付け RMS レベルを算出します。Leq、L10/L50/L90、クレストファクター、1 秒窓の L10−L90 幅を dBFS で示します。</string>
     <string name="weighting_a">A 重み付け</string>
     <string name="weighting_c">C 重み付け</string>
     <string name="weighting_z">Z（重み付けなし）</string>
@@ -341,11 +339,11 @@
     <string name="footer_weighting">%1$s 重み付け（dBFS、SPL ではありません）：Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · クレスト %6$s · LRA 風 %7$s</string>
     <string name="pref_show_spl_offset">概算 dB SPL（未校正）</string>
     <string name="pref_spl_offset_db">校正オフセット（dB）</string>
-    <string name="help_spl_offset">dBFS レベルにユーザー入力のオフセットを加えて概算の dB SPL を表示します。未校正であり、測定用騒音計ではありません。元の dBFS、SPLG 音声、CSV データは変更しません。オフセットは録音時に SPLG の任意ヘッダーメタデータへ保存されます。</string>
+    <string name="help_spl_offset">ユーザー入力のオフセットを dBFS レベルに加えておおよその dB SPL を表示します。生の dBFS、SPLG 音声、CSV データは変わらず、オフセットは SPLG ヘッダのメタデータに保存されます。</string>
     <string name="footer_spl_offset">概算 dB SPL（未校正、オフセット %1$.1f dB）：RMS %2$.1f · ピーク %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">概算 dB SPL（未校正、オフセット %1$.1f dB）：—</string>
     <string name="action_baseline">ベースライン</string>
-    <string name="settings_baseline_hint">現在のスペクトルを基準として保存し、後で比較やドリフト確認に使えます。基準線ダイアログから消去できます。</string>
+    <string name="settings_baseline_hint">現在のスペクトルを後で比較する基準として保存します。ベースラインのダイアログから消去できます。</string>
     <string name="action_copy_reading">測定値をコピー</string>
     <string name="reading_copy_copied">測定値をコピーしました</string>
     <string name="reading_copy_unavailable">現在の測定値はありません</string>
@@ -378,9 +376,9 @@
     <string name="footer_baseline">ベースライン：現在 − ベースラインを表示</string>
     <string name="footer_baseline_invalid">ベースラインは無効です。サンプルレートまたは FFT 設定が変更されました</string>
     <string name="pref_waterfall_subtract_background">ウォーターフォールの背景を減算</string>
-    <string name="help_waterfall_subtract_background">周波数帯ごとの長期中央値背景を推定し、ウォーターフォールに現在値 − 背景を表示します。背景は最初のフレームから徐々に形成されます。保存される履歴と行ごとの最大値集約は変わりません。空白セルは引き続きデータなしを意味します。</string>
+    <string name="help_waterfall_subtract_background">ビンごとの長期的な中央値バックグラウンドを推定し、ウォーターフォールに現在値からバックグラウンドを引いた値を表示します。バックグラウンドは最初のフレームで温まります。</string>
     <string name="pref_mic_correction">マイク補正</string>
-    <string name="help_mic_correction">マイク応答 CSV（frequency_hz, gain_db）を表示スペクトル、ピーク、エクスポート統計に適用します。生の録音は変更されず、キャプチャ開始時に有効な曲線の SHA-256 が SPLG ヘッダーに記録されます。</string>
+    <string name="help_mic_correction">マイク応答 CSV (frequency_hz, gain_db) をスペクトル、ピーク、書き出し統計に適用します。生の録音は変わらず、カーブの SHA-256 が SPLG ヘッダに記録されます。</string>
     <string name="action_import_mic_correction">補正 CSV をインポート</string>
     <string name="action_export_archive">アーカイブをエクスポート</string>
     <string name="archive_screenshot_title">セッションアーカイブのスクリーンショット</string>
@@ -470,14 +468,14 @@
     <string name="calibration_spl_failure_no_weighted">この重み付けの重み付けレベルを取得できませんでした。再試行してください。</string>
     <string name="calibration_spl_failure_range">算出されたオフセットは対応範囲 -200〜+200 dB の外です。基準レベルと信号を確認してください。</string>
     <string name="pref_triggered_recording">トリガー録音</string>
-    <string name="help_triggered_recording">レベルがしきい値に達したときだけ新しい SPLG ファイルを作成します。各ファイルにはプリロールとポストロールの秒数が含まれます。「キャプチャを保存」が必要で、このモードでは毎秒 CSV は書き込まれません。</string>
+    <string name="help_triggered_recording">レベルがしきい値に達すると新しい SPLG ファイルを開始し、プリロールとポストロール秒を含めます。キャプチャの保存が必要で、このモードでは毎秒の CSV は書き出されません。</string>
     <string name="pref_trigger_threshold">トリガーしきい値 (dBFS)</string>
     <string name="pref_trigger_pre_roll">プリロール（秒）</string>
     <string name="pref_trigger_post_roll">ポストロール（秒）</string>
     <string name="pref_segment_duration">セグメント長（秒）</string>
     <string name="pref_segment_size">セグメントサイズ（MB）</string>
     <string name="pref_segment_retention">保持するセグメント数</string>
-    <string name="help_segment_recording">長さまたはサイズの上限に達すると SPLG 録音を分割します（0 で上限なし）。最も古い完了済みセグメントは自動的に削除され、現在のセグメントは削除されません。保持数を 0 にするとすべて保持します。トリガー録音では分割されません。</string>
+    <string name="help_segment_recording">時間またはサイズの上限に達すると SPLG 録音を分割します (0 で上限なし)。古い完了済みセグメントは自動で削除され、保持数 0 はすべて保持です。トリガー録音は分割を使いません。</string>
     <string name="storage_reference">モノラル PCM16 基準（非圧縮、10 進 MB：1 MB = 1,000,000 バイト）：10 分あたり %1$s MB · 1 時間あたり %2$s MB。</string>
     <string name="storage_reference_deflate">キャプチャのエンコードは Deflate です：PCM16 を可逆保存し、通常はこの非圧縮基準より小さくなります。実際のサイズは予測しません。</string>
     <string name="storage_triggered_unknown">トリガー録音：トリガーのデューティサイクルが不明なため、セッション全体のサイズと時間は見積もれません。基準は録音された音声時間あたりで、トリガーモードは分割と保持を無視します。</string>
@@ -496,7 +494,7 @@
     <string name="pref_max_hold_decay_rate">減衰率 (dB/s)</string>
     <string name="pref_snap_to_peak">周波数選択をピークにスナップ（beta）</string>
     <string name="pref_waterfall_guides">ウォーターフォールのピーク/倍音ガイド</string>
-    <string name="help_waterfall_guides">有効にすると、検出されたピークと検査中の周波数の倍音を、ウォーターフォールに任意の破線ガイドで表示します。ウォーターフォールをタッチまたはドラッグしている間はガイドを隠し、単一の周波数カーソルだけを表示します。離すと元に戻ります。</string>
+    <string name="help_waterfall_guides">検出したピークと検査周波数の高調波に破線ガイドを表示します。ウォーターフォールをタッチまたはドラッグしている間はガイドを隠し、離すと戻ります。</string>
     <string name="footer_top_peaks">主な信号 (相対 dB): %1$s</string>
     <string name="footer_top_peak_item">%1$s (%2$s dB)</string>
     <string name="footer_top_peaks_none">主な信号 (相対 dB): —</string>
@@ -746,7 +744,7 @@
     <string name="a11y_file_action">%1$s、%2$s</string>
     <string name="scope_cursors_on">カーソル ✓</string>
     <string name="section_slots">設定スロット</string>
-    <string name="slot_hint">スロットには、解析モード、サンプルレート、FFT、フィルター、表示、録音、トリガーの設定とキャリブレーション値が保存されます。ベースライン、進行中のキャプチャ、再生位置、キャプチャファイルは変更されません。</string>
+    <string name="slot_hint">スロットは分析・表示・録音・トリガー・キャリブレーションの設定を保存します。ベースライン、進行中のキャプチャ、キャプチャファイルは変更されません。</string>
     <string name="slot_status_none">有効なスロットなし</string>
     <string name="slot_status_active">有効なスロット: %1$s</string>
     <string name="slot_status_active_dirty">有効なスロット: %1$s · 未保存の変更</string>
@@ -785,7 +783,7 @@
     <string name="capability_first_run_run">確認を実行</string>
     <string name="capability_first_run_skip">スキップ</string>
     <string name="section_capability">デバイス確認</string>
-    <string name="capability_settings_hint">このデバイスで対応する音声ソース、サンプルレート、デバイスの制限を確認します。確認は録音を開始せず、設定も変更しません。</string>
+    <string name="capability_settings_hint">設定を変更せず、録音も開始せずに、対応する音声ソース、サンプルレート、端末の制限を確認します。</string>
     <string name="capability_settings_button">デバイス機能を確認</string>
     <string name="title_capability_check">デバイス機能の確認</string>
     <string name="capability_intro">このデバイスを文書化された適用範囲と照らし合わせて確認します。音声の確認では Android の音声リソースを初期化してすぐに解放し、録音の開始やファイルの保存は行いません。結果はこのデバイスとこのアプリバージョンにのみ該当します。</string>
@@ -843,5 +841,14 @@
     <string name="capability_action_grant_notifications">任意: キャプチャ通知を表示するには、Android の設定で通知を許可してください。</string>
     <string name="capability_action_enable_screen_wake">監視中に画面を点灯したままにする場合は、設定の「表示」で「画面を常にオンにする」を有効にしてください。</string>
     <string name="capability_action_verify_device">物理デバイスでこの確認を再実行してください。エミュレーターの結果はハードウェア対応を保証しません。</string>
-    <string name="settings_live_check_hint">実行中のライブ表示のフレームタイミングとリフレッシュレートを確認します。先にライブ監視を開始してください。このチェックはキャプチャや録音を開始しません。実行中はスペクトル上に小さな状態が表示され、タップで中止できます。</string>
+    <string name="settings_live_check_hint">ライブ表示のフレーム間隔とリフレッシュレートを確認します。先にモニタリングを開始してください。この確認はキャプチャや録音を開始せず、スペクトル上のコンパクトな表示をタップすると中止できます。</string>
+    <string name="pref_simple_mode">シンプルモード</string>
+    <string name="settings_mode_hint">表示と一般的な分析の設定を表示します。オフで全項目を表示します。</string>
+    <string name="section_levels">レベルとキャリブレーション</string>
+    <string name="section_waterfall">ウォーターフォール</string>
+    <string name="slot_action_restore_defaults">既定値に戻す</string>
+    <string name="slot_restore_defaults_confirm_title">既定値に戻しますか？</string>
+    <string name="slot_restore_defaults_confirm_message">現在の設定を既定値に戻しますか？ 保存済みスロットは変更されません。</string>
+    <string name="slot_defaults_restored">既定値を復元しました。</string>
+    <string name="slot_defaults_restored_restart">既定値を復元しました。スペクトル画面に戻ると、必要に応じてモニタリングが再開されます。</string>
 </resources>
