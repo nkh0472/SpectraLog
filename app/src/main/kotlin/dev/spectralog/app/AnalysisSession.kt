@@ -240,6 +240,18 @@ object AnalysisSession {
         liveCheck = check
     }
 
+    @Volatile
+    private var triggerPreview: TriggerPreview? = null
+
+    /**
+     * Optional trigger-threshold preview. The capture worker feeds it raw hops
+     * only while live monitoring (recording is false); replay and tuner paths
+     * never see it.
+     */
+    internal fun setTriggerPreview(preview: TriggerPreview?) {
+        triggerPreview = preview
+    }
+
     fun setWaveformEnabled(enabled: Boolean) {
         waveformEnabled = enabled
     }
@@ -871,6 +883,9 @@ object AnalysisSession {
                     if (!pcmReader.readHop(shortBuf)) break
                     for (i in 0 until hop) floatBuf[i] = shortBuf[i] / 32768f
                 }
+                // Preview observes the same raw hop as the trigger gate and
+                // only while live monitoring; it never changes capture state.
+                if (!recording) triggerPreview?.onHop(shortBuf)
                 val workStartNs = SystemClock.elapsedRealtimeNanos()
                 var writeNs = 0L
                 // Pitch sees the raw, unfiltered input before filter.process

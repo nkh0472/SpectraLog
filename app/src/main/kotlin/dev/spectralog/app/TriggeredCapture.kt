@@ -48,7 +48,7 @@ internal class TriggeredCaptureGate(
 
     fun process(hop: ShortArray): TriggeredChunk {
         if (hop.isEmpty()) return TriggeredChunk.Skip
-        val triggered = TriggerMath.rmsDbfs(hop) >= thresholdDbfs
+        val triggered = TriggerMath.isTriggered(TriggerMath.rmsDbfs(hop), thresholdDbfs)
         if (!active) {
             if (triggered) {
                 val pre = preRoll.snapshot()
@@ -117,4 +117,11 @@ internal object TriggerMath {
         if (rms <= 0.0) return Float.NEGATIVE_INFINITY
         return (20.0 * log10(rms)).toFloat()
     }
+
+    /**
+     * The single level comparison shared by [TriggeredCaptureGate] and the
+     * trigger preview: a hop triggers at or above the configured threshold.
+     */
+    fun isTriggered(levelDbfs: Float, thresholdDbfs: Float): Boolean =
+        levelDbfs >= thresholdDbfs
 }

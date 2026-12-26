@@ -95,6 +95,9 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var liveCheckRow: LinearLayout
     private lateinit var liveCheckButton: Button
     private lateinit var liveCheckStatus: TextView
+    private lateinit var triggerPreviewRow: LinearLayout
+    private lateinit var triggerPreviewButton: Button
+    private lateinit var triggerPreviewStatus: TextView
     private lateinit var blackoutButton: Button
     private lateinit var copyReadingRow: LinearLayout
     private lateinit var copyReadingButton: Button
@@ -152,6 +155,11 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private var liveCheckDisplayRegistered = false
     private var liveCheckDisplayId = Display.INVALID_DISPLAY
     private var liveCheckRefreshHz = 0f
+    private var triggerPreview: TriggerPreview? = null
+    private var triggerPreviewConfig: AnalysisConfig? = null
+    private var triggerPreviewSessionId = 0L
+    private val triggerPreviewHandler = Handler(Looper.getMainLooper())
+    private val triggerPreviewTick = Runnable { tickTriggerPreview() }
     private val liveTrialTracker = PairedTrialTracker()
     private val liveCheckHandler = Handler(Looper.getMainLooper())
     private val liveCheckTick = Runnable { tickLiveCheck() }
@@ -696,6 +704,58 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         )
         root.addView(
             liveCheckRow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                marginStart = dp(10)
+                marginEnd = dp(10)
+                bottomMargin = dp(8)
+            },
+        )
+        triggerPreviewRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        triggerPreviewButton = Button(this).apply {
+            text = getString(R.string.trigger_preview_start)
+            contentDescription = text
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            isAllCaps = false
+            minWidth = dp(48)
+            minimumWidth = dp(48)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            setOnClickListener { onTriggerPreviewClicked() }
+        }
+        triggerPreviewRow.addView(
+            triggerPreviewButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        triggerPreviewStatus = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setPadding(dp(8), 0, dp(10), 0)
+            visibility = View.GONE
+        }
+        triggerPreviewRow.addView(
+            triggerPreviewStatus,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        root.addView(
+            triggerPreviewRow,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1684,11 +1744,29 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         statusText.visibility = if (visibility.footer) View.VISIBLE else View.GONE
         slotIndicator.visibility = if (visibility.footer) View.VISIBLE else View.GONE
         liveCheckRow.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
+        triggerPreviewRow.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
         if (liveCheck != null) {
             if (liveCheckConfig != null && liveCheckConfig != config) {
                 invalidateLiveCheck(LiveCheckInvalidation.SETTINGS_CHANGED, notify = false)
             } else if (!visibility.spectrum || (config.recordOnly && state.isRecording)) {
                 invalidateLiveCheck(LiveCheckInvalidation.DISPLAY_HIDDEN, notify = false)
+            }
+        }
+        if (triggerPreview != null) {
+            when {
+                config.tunerMode -> invalidateTriggerPreview(
+                    TriggerPreviewInvalidation.TUNER_MODE,
+                    notify = true,
+                )
+                triggerPreviewConfig != null && triggerPreviewConfig != config ->
+                    invalidateTriggerPreview(
+                        TriggerPreviewInvalidation.SETTINGS_CHANGED,
+                        notify = true,
+                    )
+                state.isRecording || AnalysisSession.recording -> invalidateTriggerPreview(
+                    TriggerPreviewInvalidation.RECORDING_STARTED,
+                    notify = true,
+                )
             }
         }
         spectrum.maxHzLimit = limit
@@ -1765,6 +1843,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private fun enterBlackout() {
         if (blackoutActive) return
         invalidateLiveCheck(LiveCheckInvalidation.DISPLAY_HIDDEN, notify = false)
+        invalidateTriggerPreview(TriggerPreviewInvalidation.BACKGROUNDED, notify = false)
         blackoutActive = true
         blackoutOverlay.visibility = View.VISIBLE
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -1829,6 +1908,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     override fun onPause() {
         invalidateLiveCheck(LiveCheckInvalidation.BACKGROUNDED, notify = false)
+        invalidateTriggerPreview(TriggerPreviewInvalidation.BACKGROUNDED, notify = false)
         if (blackoutActive) exitBlackout()
         AnalysisSession.setListener(null)
         clearPerformanceEvidence()
@@ -1875,6 +1955,16 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private fun updateRunState(state: MainUiState = viewModel.uiState.value) {
         val recording = state.isRecording
         val tunerMode = config.tunerMode
+        if (triggerPreview != null && (recording || tunerMode)) {
+            invalidateTriggerPreview(
+                if (tunerMode) {
+                    TriggerPreviewInvalidation.TUNER_MODE
+                } else {
+                    TriggerPreviewInvalidation.RECORDING_STARTED
+                },
+                notify = true,
+            )
+        }
         blackoutButton.visibility = if (recording && !tunerMode) View.VISIBLE else View.GONE
         if ((!recording || tunerMode) && blackoutActive) exitBlackout()
         val showReplayPause = state.isReplaying && !tunerMode
@@ -1907,6 +1997,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     override fun onDestroy() {
         liveCheckHandler.removeCallbacks(liveCheckTick)
         if (liveCheck != null || liveCheckDisplayRegistered) stopLiveCheck()
+        triggerPreviewHandler.removeCallbacks(triggerPreviewTick)
+        if (triggerPreview != null) stopTriggerPreview()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             (backCallback as? OnBackInvokedCallback)?.let {
                 onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it)
@@ -1954,6 +2046,12 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
                 current != AnalysisSession.State.CAPTURING)
         ) {
             invalidateLiveCheck(LiveCheckInvalidation.SESSION_CHANGED, notify = true)
+        }
+        if (triggerPreview != null &&
+            (AnalysisSession.sessionId != triggerPreviewSessionId ||
+                current != AnalysisSession.State.CAPTURING)
+        ) {
+            invalidateTriggerPreview(TriggerPreviewInvalidation.SESSION_CHANGED, notify = true)
         }
         if (resumeMonitorAfterReplay && current != AnalysisSession.State.REPLAYING) {
             resumeMonitorAfterReplay = false
@@ -2964,6 +3062,266 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             else -> return
         }
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun onTriggerPreviewClicked() {
+        if (triggerPreview != null) {
+            invalidateTriggerPreview(TriggerPreviewInvalidation.CANCELLED_BY_USER, notify = false)
+            return
+        }
+        val state = viewModel.uiState.value
+        if (state.sessionState != AnalysisSession.State.CAPTURING) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.trigger_preview_title)
+                .setMessage(R.string.trigger_preview_need_live)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        if (state.isRecording || AnalysisSession.recording) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.trigger_preview_title)
+                .setMessage(R.string.trigger_preview_recording)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        if (config.tunerMode || blackoutActive) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.trigger_preview_title)
+                .setMessage(R.string.trigger_preview_tuner)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        startTriggerPreview()
+    }
+
+    private fun startTriggerPreview() {
+        if (triggerPreview != null) return
+        val preview = TriggerPreview(TriggerPreviewSettings.from(config))
+        if (!preview.start()) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.trigger_preview_title)
+                .setMessage(R.string.trigger_preview_invalid)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        triggerPreviewConfig = config
+        triggerPreviewSessionId = AnalysisSession.sessionId
+        triggerPreview = preview
+        AnalysisSession.setTriggerPreview(preview)
+        updateTriggerPreviewUi()
+        scheduleTriggerPreviewTick()
+    }
+
+    private fun updateTriggerPreviewUi() {
+        if (!::triggerPreviewButton.isInitialized) return
+        val preview = triggerPreview
+        if (preview == null) {
+            triggerPreviewButton.text = getString(R.string.trigger_preview_start)
+            triggerPreviewButton.contentDescription = getString(R.string.trigger_preview_start)
+            triggerPreviewStatus.text = ""
+            triggerPreviewStatus.visibility = View.GONE
+            return
+        }
+        triggerPreviewButton.text = getString(R.string.trigger_preview_cancel)
+        triggerPreviewButton.contentDescription = getString(R.string.trigger_preview_cancel)
+        val progress = preview.progress()
+        triggerPreviewStatus.text = getString(
+            R.string.trigger_preview_progress,
+            progress.hopsObserved,
+            progress.maxHops,
+        )
+        triggerPreviewStatus.visibility = View.VISIBLE
+    }
+
+    private fun scheduleTriggerPreviewTick() {
+        triggerPreviewHandler.removeCallbacks(triggerPreviewTick)
+        triggerPreviewHandler.postDelayed(triggerPreviewTick, 200L)
+    }
+
+    private fun tickTriggerPreview() {
+        val preview = triggerPreview ?: return
+        if (checkTriggerPreviewInvalidation()) return
+        when (preview.phase) {
+            TriggerPreview.Phase.RUNNING -> {
+                updateTriggerPreviewUi()
+                scheduleTriggerPreviewTick()
+            }
+            TriggerPreview.Phase.DONE -> {
+                val outcome = preview.outcome()
+                stopTriggerPreview()
+                val completed = outcome as? TriggerPreviewOutcome.Completed
+                if (completed != null) showTriggerPreviewResult(completed.result)
+            }
+            TriggerPreview.Phase.INVALID -> {
+                val outcome = preview.outcome() as? TriggerPreviewOutcome.Invalidated
+                stopTriggerPreview()
+                when (outcome?.reason) {
+                    null, TriggerPreviewInvalidation.CANCELLED_BY_USER -> Unit
+                    TriggerPreviewInvalidation.INVALID_CONFIG ->
+                        Toast.makeText(this, R.string.trigger_preview_invalid, Toast.LENGTH_LONG).show()
+                    else -> notifyTriggerPreviewCancelled(outcome.reason)
+                }
+            }
+            TriggerPreview.Phase.IDLE -> Unit
+        }
+    }
+
+    private fun checkTriggerPreviewInvalidation(): Boolean {
+        if (triggerPreview == null) return false
+        val reason = when {
+            AnalysisSession.sessionId != triggerPreviewSessionId ||
+                AnalysisSession.state != AnalysisSession.State.CAPTURING ->
+                TriggerPreviewInvalidation.SESSION_CHANGED
+            config.tunerMode -> TriggerPreviewInvalidation.TUNER_MODE
+            triggerPreviewConfig != null && triggerPreviewConfig != config ->
+                TriggerPreviewInvalidation.SETTINGS_CHANGED
+            viewModel.uiState.value.isRecording || AnalysisSession.recording ->
+                TriggerPreviewInvalidation.RECORDING_STARTED
+            else -> null
+        }
+        if (reason == null) return false
+        invalidateTriggerPreview(reason, notify = true)
+        return true
+    }
+
+    private fun stopTriggerPreview() {
+        triggerPreviewHandler.removeCallbacks(triggerPreviewTick)
+        AnalysisSession.setTriggerPreview(null)
+        triggerPreview = null
+        triggerPreviewConfig = null
+        triggerPreviewSessionId = 0L
+        updateTriggerPreviewUi()
+    }
+
+    private fun invalidateTriggerPreview(
+        reason: TriggerPreviewInvalidation,
+        notify: Boolean,
+    ) {
+        val preview = triggerPreview ?: return
+        preview.invalidate(reason)
+        stopTriggerPreview()
+        if (notify) notifyTriggerPreviewCancelled(reason)
+    }
+
+    private fun notifyTriggerPreviewCancelled(reason: TriggerPreviewInvalidation) {
+        val message = when (reason) {
+            TriggerPreviewInvalidation.SESSION_CHANGED -> R.string.trigger_preview_cancelled_session
+            TriggerPreviewInvalidation.SETTINGS_CHANGED ->
+                R.string.trigger_preview_cancelled_settings
+            TriggerPreviewInvalidation.RECORDING_STARTED ->
+                R.string.trigger_preview_cancelled_recording
+            TriggerPreviewInvalidation.BACKGROUNDED ->
+                R.string.trigger_preview_cancelled_background
+            TriggerPreviewInvalidation.TUNER_MODE -> R.string.trigger_preview_cancelled_tuner
+            else -> return
+        }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun showTriggerPreviewResult(result: TriggerPreviewResult) {
+        val text = TextView(this).apply {
+            text = formatTriggerPreviewResult(result)
+            typeface = Typeface.MONOSPACE
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextIsSelectable(true)
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+        }
+        val scroll = ScrollView(this).apply { addView(text) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.trigger_preview_title)
+            .setView(scroll)
+            .setPositiveButton(R.string.perf_action_repeat) { _, _ -> onTriggerPreviewClicked() }
+            .setNegativeButton(R.string.action_close, null)
+            .show()
+    }
+
+    private fun formatTriggerPreviewResult(result: TriggerPreviewResult): String {
+        val s = result.settings
+        val sb = StringBuilder()
+        sb.append(
+            getString(
+                R.string.trigger_preview_line_config,
+                formatDecimal(s.thresholdDbfs),
+                s.preRollSeconds,
+                s.postRollSeconds,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.trigger_preview_line_hops,
+                result.hopsObserved,
+                result.maxHops,
+                result.effectiveHopMs,
+                s.hopSamples,
+                s.sampleRate,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.trigger_preview_line_crossed,
+                formatDecimal(s.thresholdDbfs),
+                result.crossedHops,
+                result.hopsObserved,
+                result.fractionAtOrAbove * 100.0,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.trigger_preview_line_any,
+                getString(
+                    if (result.thresholdCrossed) {
+                        R.string.trigger_preview_yes
+                    } else {
+                        R.string.trigger_preview_no
+                    },
+                ),
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.trigger_preview_line_background,
+                result.belowThresholdHops,
+                formatDbfs(result.backgroundMinDbfs),
+                formatDbfs(result.backgroundMaxDbfs),
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.trigger_preview_line_overall,
+                result.hopsObserved,
+                formatDbfs(result.overallMinDbfs),
+                formatDbfs(result.overallMaxDbfs),
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.trigger_preview_line_gate,
+                result.hypotheticalSegments,
+            ),
+        ).append('\n')
+        sb.append(
+            getString(
+                R.string.trigger_preview_line_hypothetical,
+                result.hypotheticalAudioSeconds,
+                result.hypotheticalSamples,
+            ),
+        ).append('\n')
+        if (result.overlapNote) {
+            sb.append('\n').append(getString(R.string.trigger_preview_note_overlap)).append('\n')
+        }
+        sb.append('\n').append(getString(R.string.trigger_preview_footer))
+        return sb.toString()
+    }
+
+    private fun formatDbfs(value: Float?): String = when {
+        value == null || value.isNaN() -> "—"
+        value == Float.NEGATIVE_INFINITY -> "−∞"
+        value == Float.POSITIVE_INFINITY -> "+∞"
+        else -> formatDecimal(value)
     }
 
     private fun showLiveCheckIncomplete() {
