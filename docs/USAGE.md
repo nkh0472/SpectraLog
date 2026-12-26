@@ -101,7 +101,8 @@ exists only in the DSP core.
 App defaults: 48 kHz, FFT mode, 4096, von Hann, 25 ms, Subtract DC on, `Source` = system default,
 Signal filter None, Spectrum averaging Off, Logarithmic frequency axis on, Auto dB range on,
 Max hold trace on, Peak markers on, 6 peaks, Harmonic markers off, Loudness meter on (LUFS),
-Weighting off, SPL offset off, Microphone correction off, waterfall 45 % high over 30 s, codec
+Weighting off, SPL offset off, Microphone correction off, Display smoothing on,
+Beta snap-to-peak on, waterfall 45 % high over 30 s, codec
 Deflate, Save SPLG + Save CSV on, Triggered recording off, segmentation off, Extended statistics
 export off, Record-only off.
 
@@ -111,7 +112,7 @@ restarts, which also restarts an active capture. Set them **before** you press S
 Display-only settings (dB range, axis, palettes, markers, max hold, scope, weighting, SPL offset)
 apply immediately. "Save SPLG capture" and "Save CSV statistics" apply to the next recording.
 
-**Configuration slots.** Settings can save the current setup as a named local slot and later apply, rename or delete slots (with confirmation). A slot stores the full analysis, display, recording, triggering and calibration configuration (including the microphone-correction curve), but not baselines, the active session, file list, replay position or capture files. The active slot name and an unsaved-changes marker appear in Settings and the footer. Applying while monitoring restarts capture if any worker setting changed; applying is blocked while recording or file replay is active.
+**Configuration slots.** Settings can save the current setup as a named local slot and later apply, rename or delete slots (with confirmation). A slot stores the full analysis, display, recording, triggering and calibration configuration (including the microphone-correction curve), but not baselines, the active session, file list, replay position or capture files. The active slot name and an unsaved-changes marker appear in Settings and the footer. Applying while monitoring restarts capture if any worker setting changed; applying is blocked while recording or file replay is active. The section always shows the **Save as new slot…** action, and applying a calibration wizard immediately refreshes its visible controls.
 
 **Device check.** A skippable prompt on first launch, and the Device check entry in Settings, runs the capability check on demand. It tests microphone permission, each offered audio-source preset and sample rate (8, 16, 44.1, 48 and 96 kHz) with real `AudioRecord` initialization, native PFFFT availability, the storage destination and free space, notification permission, screen wake and display refresh information. Each row shows status, evidence and a next action, clearly separating unsupported, denied, unverified and emulator-only results; it links to validation guidance, can be re-run or retried, and never changes settings, starts recording or creates capture files.
 
@@ -161,6 +162,8 @@ peaks, inspection, CSV or waterfall. 1/3-octave and Constant-Q bands already smo
 band modes ignore FFT size, window and Subtract DC, but keep interval, filter, max hold, peaks,
 harmonics and waterfall.
 
+In Settings, only the control matching the averaging mode is enabled (frame count for Power average, time constant for Exponential), and the max-hold decay rate is disabled while decay is off. Display smoothing and beta snap-to-peak are on by default; existing installs migrate once.
+
 ### 3.2 Recording
 
 | Use | Recording settings | Why / notes |
@@ -173,7 +176,7 @@ harmonics and waterfall.
 | Baseline comparison | Save SPLG + CSV on for both states | The baseline overlay is not written to files; captures let you revisit the comparison with other settings |
 
 dB range: Auto dB range fits the running extrema of the visible frequency span after a 1 s
-warm-up (45–120 dB span, no smoothing), with a few dB of headroom above the strongest bin.
+warm-up (45–120 dB span, no smoothing, bottom never below −120 dBFS), with a few dB of headroom above the strongest bin.
 Changing the frequency range clears the statistics. A vertical two-finger pinch suspends automatic tracking, and a
 double-tap resets the view and re-enables it. For comparisons, turn Auto off (defaults to
 0 to −120 dBFS) and use the same top and bottom for every run.
@@ -275,6 +278,7 @@ them only to see something else, and compare against None before drawing conclus
    Exponential 500 ms, Max hold off, Signal filter None, and a fixed dB range.
 2. Open Settings → Transform → **Baseline** and choose **Save current spectrum as baseline**
    (the same menu has **Clear baseline** and **Cancel**).
+   A short hint under the button explains that it stores the current spectrum as a comparison reference.
 3. Change the condition you are testing (for example, load, location, covers or a changed
    component). Keep the analysis mode and actual sample rate unchanged, and keep the filter, effective hop, averaging and microphone correction the same. For FFT, also keep FFT size, window and Subtract DC; for band modes, keep the mode, rate and centre sequence (inactive FFT settings do not matter). Replay uses the file's actual rate.
 4. The footer shows "Baseline: current − baseline shown" and the app overlays the difference
@@ -482,7 +486,7 @@ The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown key
   but not the SPLG audio. Band modes have their own smoothing.
 - **Auto range vs manual range.** Auto dB range fits the running extrema of the visible span
   after a 1 s warm-up (45–120 dB, no smoothing), resets when the frequency range changes, and
-  follows the observed floor; it changes the view, not the data. Any manual vertical gesture
+  clamps the bottom to −120 dBFS or higher (the FFT floor no longer drags it down); it changes the view, not the data. Any manual vertical gesture
   suspends it; double-tap re-enables it and resets the frequency view. Auto range on different
   frames can make two screenshots look different even when the data is similar; use a fixed
   range for comparisons.

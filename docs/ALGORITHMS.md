@@ -270,7 +270,7 @@ Readings are weighted RMS in dBFS, **not dB SPL** (no microphone/ADC calibration
 
 ### Recommended dB display window
 
-Default is **0 to −120 dBFS** with a log frequency axis starting at 20 Hz. With automatic range enabled, the dB window fits the running minimum and maximum of the visible frequency span after a 1 s warm-up (45–120 dB span, no smoothing), so quiet noise is not crushed at the bottom of a fixed 120 dB range; changing the frequency range clears the accumulated statistics. Manual vertical pinch/pan adjusts the dB span and suspends automatic tracking, and double-tap resets the view and re-enables it. A horizontal two-finger gesture locks to the frequency axis and a vertical one locks to the dB axis for the duration of the gesture, with damped increments.
+Default is **0 to −120 dBFS** with a log frequency axis starting at 20 Hz. With automatic range enabled, the dB window fits the running minimum and maximum of the visible frequency span after a 1 s warm-up (45–120 dB span, no smoothing; the bottom is clamped at −120 dBFS), so quiet noise is not crushed at the bottom of a fixed 120 dB range; changing the frequency range clears the accumulated statistics. Manual vertical pinch/pan adjusts the dB span and suspends automatic tracking, and double-tap resets the view and re-enables it. A horizontal two-finger gesture locks to the frequency axis and a vertical one locks to the dB axis for the duration of the gesture, with damped increments.
 
 | Goal | Suggested window | Reason |
 |---|---|---|
