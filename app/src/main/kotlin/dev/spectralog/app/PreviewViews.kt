@@ -8,9 +8,15 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
 import android.view.View
+import dev.spectralog.core.dsp.MicCorrectionCurve
 import dev.spectralog.core.dsp.WindowFunction
 import dev.spectralog.R
+import kotlin.math.ceil
 import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
@@ -172,5 +178,118 @@ class ColormapPreviewView(context: Context) : View(context) {
                 canvas.drawRect(x0, y0, x0 + cellW + 0.5f, y0 + cellH + 0.5f, cellPaint)
             }
         }
+    }
+}
+
+/**
+ * Preview of a microphone correction curve: gain (dB) against log frequency
+ * with a zero-gain reference line. The drawn curve is what
+ * [MicCorrectionCurve.gainDbAt] returns across the calibrated span; outside
+ * that span the analysis clamps to the endpoint gains instead of extrapolating.
+ */
+class CorrectionCurvePreviewView(context: Context) : View(context) {
+    private var curve: MicCorrectionCurve? = null
+    private val density = resources.displayMetrics.density
+    private val background = context.getColor(R.color.panel)
+    private val grid = context.getColor(R.color.grid)
+    private val accent = context.getColor(R.color.accent)
+    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = background }
+    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = grid
+        style = Paint.Style.STROKE
+        strokeWidth = density
+    }
+    private val zeroPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = grid
+        style = Paint.Style.STROKE
+        strokeWidth = 1.4f * density
+    }
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = accent
+        style = Paint.Style.STROKE
+        strokeWidth = 1.8f * density
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(40, Color.red(accent), Color.green(accent), Color.blue(accent))
+        style = Paint.Style.FILL
+    }
+    private val path = Path()
+    private val fillPath = Path()
+
+    init {
+        minimumHeight = (140 * density).toInt()
+        contentDescription = context.getString(R.string.calibration_curve_preview_empty)
+    }
+
+    fun setCurve(value: MicCorrectionCurve?) {
+        curve = value
+        contentDescription = if (value == null) {
+            context.getString(R.string.calibration_curve_preview_empty)
+        } else {
+            context.getString(
+                R.string.calibration_curve_preview_desc,
+                value.points.size,
+                value.minFrequencyHz,
+                value.maxFrequencyHz,
+                value.minGainDb,
+                value.maxGainDb,
+            )
+        }
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val radius = 8f * density
+        canvas.drawRoundRect(0f, 0f, w, h, radius, radius, bgPaint)
+        val current = curve ?: return
+
+        val pad = 12f * density
+        val left = pad
+        val right = w - pad
+        val top = pad
+        val bottom = h - pad
+        if (right <= left || bottom <= top) return
+
+        val logMin = log10(current.minFrequencyHz.toDouble())
+        val logMax = log10(current.maxFrequencyHz.toDouble())
+        val logSpan = if (logMax > logMin) logMax - logMin else 1.0
+        val gainLow = min(0f, current.minGainDb)
+        val gainHigh = max(0f, current.maxGainDb)
+        val gainSpan = (gainHigh - gainLow).takeIf { it > 0f } ?: 1f
+        fun xFor(ratio: Double): Float = left + (right - left) * ratio.toFloat()
+        fun yFor(db: Float): Float = bottom - (bottom - top) * ((db - gainLow) / gainSpan)
+
+        canvas.drawLine(left, bottom, right, bottom, gridPaint)
+        canvas.drawLine(left, top, right, top, gridPaint)
+        var decade = ceil(logMin)
+        while (decade <= floor(logMax)) {
+            val x = xFor((decade - logMin) / logSpan)
+            canvas.drawLine(x, top, x, bottom, gridPaint)
+            decade += 1.0
+        }
+        val zeroY = yFor(0f)
+        canvas.drawLine(left, zeroY, right, zeroY, zeroPaint)
+
+        path.reset()
+        val samples = 200
+        for (i in 0..samples) {
+            val ratio = i.toDouble() / samples
+            val hz = 10.0.pow(logMin + logSpan * ratio).toFloat()
+            val x = xFor(ratio)
+            val y = yFor(current.gainDbAt(hz))
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        fillPath.set(path)
+        fillPath.lineTo(right, zeroY)
+        fillPath.lineTo(left, zeroY)
+        fillPath.close()
+        canvas.drawPath(fillPath, fillPaint)
+        canvas.drawPath(path, linePaint)
     }
 }

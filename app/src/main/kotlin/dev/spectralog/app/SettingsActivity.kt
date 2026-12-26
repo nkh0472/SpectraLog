@@ -2,9 +2,11 @@ package dev.spectralog.app
 
 import dev.spectralog.R
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -30,13 +32,17 @@ import dev.spectralog.BuildConfig
 import dev.spectralog.core.dsp.AcousticWeighting
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
+import dev.spectralog.core.dsp.LevelSnapshot
+import dev.spectralog.core.dsp.LoudnessSnapshot
 import dev.spectralog.core.dsp.MicCorrectionCurve
+import dev.spectralog.core.dsp.SpectrumFrame
 import dev.spectralog.core.dsp.SpectrumAveraging
 import dev.spectralog.core.dsp.WindowFunction
 import dev.spectralog.core.format.SplgFormat
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.roundToInt
+import java.util.Locale
 import java.util.UUID
 
 /**
@@ -56,6 +62,32 @@ class SettingsActivity : Activity() {
     private var benchmarkThread: Thread? = null
     private var benchmarkDialog: AlertDialog? = null
     private var micCorrectionStatus: TextView? = null
+    private var micWizard: MicCorrectionWizardState? = null
+    private var micWizardDialog: AlertDialog? = null
+    private var micWizardContent: LinearLayout? = null
+    private var splWizard: SplOffsetWizardState? = null
+    private var splWizardDialog: AlertDialog? = null
+    private var splWizardContent: LinearLayout? = null
+    private var splWizardConfig: AnalysisConfig? = null
+    private var splWizardStatus: TextView? = null
+    private var splWizardProgress: ProgressBar? = null
+    private var splReferenceField: EditText? = null
+    private var splReferenceError: TextView? = null
+    private var splWizardNotice: String? = null
+    private var pendingSplMeasurement = false
+    private val calibrationSessionListener = object : AnalysisSession.Listener {
+        override fun onFrame(frame: SpectrumFrame, level: LevelSnapshot, sequence: Long) {
+            onCalibrationFrame(level)
+        }
+
+        override fun onLoudness(loudness: LoudnessSnapshot) {
+            onCalibrationLoudness(loudness)
+        }
+
+        override fun onStatus(state: AnalysisSession.State, message: String?) {
+            if (state == AnalysisSession.State.ERROR) onCalibrationSessionError(message)
+        }
+    }
     private var recordingSummary: TextView? = null
     private var storageEstimate: TextView? = null
     private var recordingValidation: TextView? = null
@@ -354,6 +386,13 @@ class SettingsActivity : Activity() {
         numberInput(list, R.string.pref_spl_offset_db, cfg.splOffsetDb, -200f, 200f) { v ->
             update { it.copy(splOffsetDb = v) }
         }
+        list.addView(Button(this).apply {
+            text = getString(R.string.action_spl_offset_wizard)
+            isAllCaps = false
+            minimumHeight = dp(48)
+            setTextColor(color(R.color.accent))
+            setOnClickListener { openSplOffsetWizard() }
+        })
         toggle(list, R.string.pref_mic_correction, cfg.micCorrectionEnabled) { v ->
             update { it.copy(micCorrectionEnabled = v) }
             updateMicCorrectionStatus()
@@ -369,6 +408,13 @@ class SettingsActivity : Activity() {
             isAllCaps = false
             setTextColor(color(R.color.accent))
             setOnClickListener { pickMicCorrectionFile() }
+        })
+        list.addView(Button(this).apply {
+            text = getString(R.string.action_mic_calibration_wizard)
+            isAllCaps = false
+            minimumHeight = dp(48)
+            setTextColor(color(R.color.accent))
+            setOnClickListener { openMicCorrectionWizard() }
         })
         updateMicCorrectionStatus()
         val peakCounts = listOf(0, 2, 4, 6, 8, 10, 12)
@@ -617,6 +663,34 @@ class SettingsActivity : Activity() {
         initialResumeDone = true
     }
 
+    override fun onPause() {
+        super.onPause()
+        // A reference measurement runs a foreground capture; never leave the
+        // microphone running once this screen is no longer visible.
+        if (splWizard?.step == SplOffsetStep.MEASURING) {
+            abortSplMeasurement()
+            splWizardDialog?.dismiss()
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_CALIBRATION_MIC) return
+        val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        val pending = pendingSplMeasurement
+        pendingSplMeasurement = false
+        if (!pending) return
+        if (granted) {
+            beginSplMeasurement()
+        } else {
+            showCalibrationAlert(R.string.calibration_spl_permission_needed)
+        }
+    }
+
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun color(res: Int): Int = UiTheme.color(this, res)
@@ -745,6 +819,10 @@ class SettingsActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_MIC_CORRECTION_WIZARD) {
+            if (resultCode == RESULT_OK) data?.data?.let { handleMicCorrectionWizardFile(it) }
+            return
+        }
         if (requestCode != REQ_MIC_CORRECTION || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         if (!SafUris.isAllowed(uri)) {
@@ -800,6 +878,771 @@ class SettingsActivity : Activity() {
                 }
         }
         return name
+    }
+
+    // --- Optional calibration wizard (TODO K1) --------------------------------
+
+    private fun calibrationText(
+        parent: LinearLayout,
+        text: String,
+        sizeSp: Float = 14f,
+        colorRes: Int = R.color.text_primary,
+        topPadding: Int = 0,
+        bottomPadding: Int = 0,
+    ): TextView {
+        val view = TextView(this).apply {
+            this.text = text
+            setTextColor(color(colorRes))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            setPadding(0, dp(topPadding), 0, dp(bottomPadding))
+            setLineSpacing(0f, 1.1f)
+        }
+        parent.addView(
+            view,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        return view
+    }
+
+    private fun calibrationButton(parent: LinearLayout, labelRes: Int, onClick: () -> Unit): Button {
+        val button = Button(this).apply {
+            text = getString(labelRes)
+            isAllCaps = false
+            minimumHeight = dp(48)
+            setTextColor(color(R.color.accent))
+            setOnClickListener { onClick() }
+        }
+        parent.addView(
+            button,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(6) },
+        )
+        return button
+    }
+
+    /** Formats a frequency value with the dot decimal separator used by the CSV format. */
+    private fun calibrationHz(value: Float): String =
+        if (value == value.toInt().toFloat()) {
+            value.toInt().toString()
+        } else {
+            String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
+        }
+
+    /** Formats a level/gain value; [signed] adds an explicit sign for offsets and gains. */
+    private fun calibrationDb(value: Float, signed: Boolean = true): String =
+        String.format(Locale.US, if (signed) "%+.2f" else "%.1f", value)
+
+    private fun openMicCorrectionWizard() {
+        micWizard = MicCorrectionWizardState()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        micWizardContent = content
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.calibration_mic_title)
+            .setView(ScrollView(this).apply { addView(content) })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        dialog.setOnDismissListener { handleMicWizardDismissed() }
+        micWizardDialog = dialog
+        renderMicWizard()
+    }
+
+    private fun handleMicWizardDismissed() {
+        val state = micWizard
+        if (state != null && state.step != MicCorrectionWizardState.Step.APPLIED) {
+            state.cancel()
+        }
+        micWizard = null
+        micWizardDialog = null
+        micWizardContent = null
+    }
+
+    private fun renderMicWizard() {
+        val content = micWizardContent ?: return
+        val state = micWizard ?: return
+        content.removeAllViews()
+        val preview = state.preview
+        if (state.step == MicCorrectionWizardState.Step.PREVIEW && preview != null) {
+            renderMicWizardPreview(content, preview)
+            return
+        }
+        calibrationText(content, getString(R.string.calibration_mic_intro))
+        calibrationText(content, getString(R.string.calibration_mic_steps), topPadding = 8)
+        calibrationText(content, getString(R.string.calibration_mic_format), topPadding = 8)
+        calibrationText(
+            content,
+            getString(R.string.calibration_mic_example_title),
+            12f,
+            R.color.text_secondary,
+            topPadding = 10,
+        )
+        calibrationText(
+            content,
+            MicCorrectionCsvValidator.EXAMPLE_CSV.trimEnd(),
+            12f,
+            R.color.text_secondary,
+            topPadding = 4,
+        ).apply { typeface = Typeface.MONOSPACE }
+        val issue = state.issue
+        if (state.step == MicCorrectionWizardState.Step.INVALID && issue != null) {
+            calibrationText(content, getString(R.string.calibration_mic_invalid_heading), topPadding = 12)
+                .apply { setTextColor(color(R.color.accent)) }
+            calibrationText(content, micCorrectionIssueText(issue), 13f, R.color.text_secondary, topPadding = 4)
+        }
+        calibrationButton(
+            content,
+            if (state.step == MicCorrectionWizardState.Step.INVALID) {
+                R.string.calibration_mic_choose_another
+            } else {
+                R.string.calibration_mic_choose_file
+            },
+        ) { pickMicCorrectionWizardFile() }
+    }
+
+    private fun renderMicWizardPreview(content: LinearLayout, preview: MicCorrectionCsvPreview) {
+        calibrationText(
+            content,
+            getString(R.string.calibration_mic_preview_heading, preview.displayName),
+            15f,
+        ).apply { setTypeface(typeface, Typeface.BOLD) }
+        calibrationText(
+            content,
+            getString(R.string.calibration_mic_preview_points, preview.pointCount),
+            13f,
+            R.color.text_secondary,
+            topPadding = 4,
+        )
+        calibrationText(
+            content,
+            getString(
+                R.string.calibration_mic_preview_range,
+                calibrationHz(preview.minFrequencyHz),
+                calibrationHz(preview.maxFrequencyHz),
+                calibrationDb(preview.minGainDb),
+                calibrationDb(preview.maxGainDb),
+            ),
+            13f,
+            R.color.text_secondary,
+        )
+        val columns = if (preview.frequencyColumn != null && preview.gainColumn != null) {
+            getString(
+                R.string.calibration_mic_preview_header,
+                preview.frequencyColumn,
+                preview.gainColumn,
+                preview.delimiter.toString(),
+            )
+        } else {
+            getString(R.string.calibration_mic_preview_no_header, preview.delimiter.toString())
+        }
+        calibrationText(content, columns, 13f, R.color.text_secondary)
+        calibrationText(
+            content,
+            getString(R.string.calibration_mic_preview_sha, preview.sha256),
+            11f,
+            R.color.text_secondary,
+        ).apply { typeface = Typeface.MONOSPACE }
+        if (!preview.coversAudibleBand) {
+            calibrationText(
+                content,
+                getString(
+                    R.string.calibration_mic_preview_coverage,
+                    calibrationHz(preview.minFrequencyHz),
+                    calibrationHz(preview.maxFrequencyHz),
+                ),
+                13f,
+                R.color.text_secondary,
+                topPadding = 6,
+            )
+        }
+        calibrationText(
+            content,
+            getString(R.string.calibration_mic_preview_curve_title),
+            13f,
+            topPadding = 10,
+        )
+        content.addView(
+            CorrectionCurvePreviewView(this).apply { setCurve(preview.curve) },
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(150),
+            ).apply { topMargin = dp(4) },
+        )
+        calibrationText(
+            content,
+            getString(R.string.calibration_mic_preview_table_title),
+            13f,
+            topPadding = 10,
+        )
+        val points = preview.previewPoints()
+        val table = StringBuilder()
+        for (point in points) {
+            if (table.isNotEmpty()) table.append('\n')
+            table.append(
+                getString(
+                    R.string.calibration_mic_preview_point,
+                    calibrationHz(point.frequencyHz),
+                    calibrationDb(point.gainDb),
+                ),
+            )
+        }
+        calibrationText(content, table.toString(), 12f, R.color.text_secondary, topPadding = 4)
+            .apply { typeface = Typeface.MONOSPACE }
+        if (preview.hasHiddenPoints) {
+            calibrationText(
+                content,
+                getString(R.string.calibration_mic_preview_more, preview.pointCount - points.size),
+                12f,
+                R.color.text_secondary,
+                topPadding = 4,
+            )
+        }
+        calibrationButton(content, R.string.calibration_mic_apply) { applyMicCorrectionWizard() }
+        calibrationButton(content, R.string.calibration_mic_choose_another) { pickMicCorrectionWizardFile() }
+    }
+
+    private fun applyMicCorrectionWizard() {
+        val state = micWizard ?: return
+        val pending = state.apply() ?: return
+        update {
+            it.copy(
+                micCorrectionEnabled = pending.micCorrectionEnabled,
+                micCorrectionCsv = pending.micCorrectionCsv,
+                micCorrectionName = pending.micCorrectionName,
+            )
+        }
+        updateMicCorrectionStatus()
+        micWizardDialog?.dismiss()
+        Toast.makeText(this, R.string.calibration_mic_applied, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun pickMicCorrectionWizardFile() {
+        @Suppress("DEPRECATION")
+        startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*")
+                .putExtra(
+                    Intent.EXTRA_MIME_TYPES,
+                    arrayOf("text/csv", "text/plain", "application/csv", "text/comma-separated-values"),
+                ),
+            REQ_MIC_CORRECTION_WIZARD,
+        )
+    }
+
+    private fun handleMicCorrectionWizardFile(uri: Uri) {
+        if (micWizard == null) openMicCorrectionWizard()
+        val state = micWizard ?: return
+        if (!SafUris.isAllowed(uri)) {
+            Toast.makeText(
+                this,
+                getString(R.string.mic_correction_invalid, "unsupported document URI"),
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
+        try {
+            val bytes = readCalibrationFile(uri)
+            val name = queryName(uri) ?: uri.lastPathSegment ?: MicCorrectionCsvValidator.DEFAULT_NAME
+            state.load(bytes, name)
+            renderMicWizard()
+        } catch (t: Throwable) {
+            Toast.makeText(
+                this,
+                getString(R.string.mic_correction_invalid, t.message ?: t.javaClass.simpleName),
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    /** Reads a picked CSV, stopping one byte past the limit so the validator reports it as too large. */
+    private fun readCalibrationFile(uri: Uri): ByteArray {
+        // SafUris validates the URI and applies the normalized-path guard before
+        // opening the provider stream.
+        val input = SafUris.openInput(contentResolver, uri)
+            ?: throw IllegalArgumentException("no input stream")
+        return input.use { stream ->
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val read = stream.read(buffer)
+                if (read < 0) break
+                out.write(buffer, 0, read)
+                if (out.size() > MAX_MIC_CORRECTION_BYTES) return@use out.toByteArray()
+            }
+            out.toByteArray()
+        }
+    }
+
+    private fun micCorrectionIssueText(issue: MicCorrectionIssue): String = when (issue.kind) {
+        MicCorrectionIssueKind.EMPTY_FILE -> getString(R.string.calibration_mic_issue_empty)
+        MicCorrectionIssueKind.FILE_TOO_LARGE ->
+            getString(R.string.calibration_mic_issue_too_large, MAX_MIC_CORRECTION_BYTES / 1_000_000)
+        MicCorrectionIssueKind.INVALID_UTF8 -> getString(R.string.calibration_mic_issue_utf8)
+        MicCorrectionIssueKind.HEADER_COLUMN_COUNT ->
+            getString(R.string.calibration_mic_issue_header_columns, issue.line ?: 1, issue.columnCount)
+        MicCorrectionIssueKind.UNKNOWN_FREQUENCY_COLUMN ->
+            getString(R.string.calibration_mic_issue_unknown_freq, issue.line ?: 1, issue.columnName)
+        MicCorrectionIssueKind.UNSUPPORTED_FREQUENCY_UNIT ->
+            getString(R.string.calibration_mic_issue_freq_unit, issue.line ?: 1, issue.columnName)
+        MicCorrectionIssueKind.UNKNOWN_GAIN_COLUMN ->
+            getString(R.string.calibration_mic_issue_unknown_gain, issue.line ?: 1, issue.columnName)
+        MicCorrectionIssueKind.UNSUPPORTED_GAIN_UNIT ->
+            getString(R.string.calibration_mic_issue_gain_unit, issue.line ?: 1, issue.columnName)
+        MicCorrectionIssueKind.CSV_PARSE_ERROR ->
+            getString(R.string.calibration_mic_issue_parse, issue.detail)
+        MicCorrectionIssueKind.FREQUENCY_RANGE -> getString(
+            R.string.calibration_mic_issue_range,
+            calibrationHz(issue.minFrequencyHz),
+            calibrationHz(issue.maxFrequencyHz),
+            calibrationHz(MicCorrectionCsvValidator.MIN_FREQUENCY_HZ),
+            calibrationHz(MicCorrectionCsvValidator.MAX_FREQUENCY_HZ),
+        )
+    }
+
+    private fun openSplOffsetWizard() {
+        if (AnalysisSession.isActive()) {
+            showCalibrationAlert(R.string.calibration_spl_stop_first)
+            return
+        }
+        if (cfg.useTestSignal) {
+            showCalibrationAlert(R.string.calibration_spl_blocked_test_signal)
+            return
+        }
+        if (cfg.tunerMode) {
+            showCalibrationAlert(R.string.calibration_spl_blocked_tuner)
+            return
+        }
+        splWizard = SplOffsetWizardState()
+        splWizardConfig = cfg
+        splWizardNotice = null
+        pendingSplMeasurement = false
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        splWizardContent = content
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.calibration_spl_title)
+            .setView(ScrollView(this).apply { addView(content) })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        dialog.setOnDismissListener { handleSplWizardDismissed() }
+        splWizardDialog = dialog
+        renderSplWizard()
+    }
+
+    private fun showCalibrationAlert(messageRes: Int) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.calibration_spl_title)
+            .setMessage(messageRes)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun handleSplWizardDismissed() {
+        val state = splWizard
+        if (state != null && state.step == SplOffsetStep.MEASURING) abortSplMeasurement()
+        if (state != null && state.step != SplOffsetStep.APPLIED) state.cancel()
+        splWizard = null
+        splWizardDialog = null
+        splWizardContent = null
+        splWizardConfig = null
+        splWizardStatus = null
+        splWizardProgress = null
+        splReferenceField = null
+        splReferenceError = null
+        splWizardNotice = null
+        pendingSplMeasurement = false
+    }
+
+    /** Stops a reference measurement; the microphone must never keep running without a visible wizard. */
+    private fun abortSplMeasurement() {
+        AnalysisSession.setListener(null)
+        AnalysisSession.stopCapture()
+        splWizard?.abortMeasurement()
+    }
+
+    private fun renderSplWizard() {
+        val content = splWizardContent ?: return
+        val state = splWizard ?: return
+        val config = splWizardConfig ?: cfg
+        content.removeAllViews()
+        splWizardStatus = null
+        splWizardProgress = null
+        splReferenceField = null
+        splReferenceError = null
+        when (state.step) {
+            SplOffsetStep.CONFIGURE -> renderSplConfigure(content, state, config)
+            SplOffsetStep.MEASURING -> renderSplMeasuring(content, state)
+            SplOffsetStep.RESULT -> renderSplResult(content, state, config)
+            SplOffsetStep.INVALID -> renderSplInvalid(content, state)
+            SplOffsetStep.APPLIED, SplOffsetStep.CANCELLED -> Unit
+        }
+    }
+
+    private fun splReferenceSourceLabel(source: SplReferenceSource): String = when (source) {
+        SplReferenceSource.ACOUSTIC_CALIBRATOR -> getString(R.string.calibration_spl_calibrator)
+        SplReferenceSource.EXTERNAL_SPL_METER -> getString(R.string.calibration_spl_meter)
+    }
+
+    private fun renderSplConfigure(content: LinearLayout, state: SplOffsetWizardState, config: AnalysisConfig) {
+        calibrationText(content, getString(R.string.calibration_spl_intro))
+        calibrationText(
+            content,
+            getString(
+                R.string.calibration_spl_config_summary,
+                AppPrefs.sourceLabel(this, config.source),
+                calibrationHz(config.sampleRate.toFloat()),
+                calibrationHz(config.sampleRate / 2f),
+                UiLabels.filter(this, config.filter),
+                calibrationDb(config.splOffsetDb),
+            ),
+            13f,
+            R.color.text_secondary,
+            topPadding = 6,
+        )
+        splWizardNotice?.let { notice ->
+            calibrationText(content, notice, 13f, R.color.accent, topPadding = 8)
+        }
+        val sources = SplReferenceSource.entries
+        spinner(
+            content,
+            R.string.calibration_spl_reference,
+            sources.map { splReferenceSourceLabel(it) },
+            sources.indexOf(state.referenceSource).coerceAtLeast(0),
+        ) { index ->
+            state.selectReferenceSource(sources[index])
+            renderSplWizard()
+        }
+        if (state.referenceSource == SplReferenceSource.ACOUSTIC_CALIBRATOR) {
+            val levels = SplOffsetWizardState.CALIBRATOR_SPL_LEVELS
+            spinner(
+                content,
+                R.string.calibration_spl_calibrator_level,
+                levels.map { getString(R.string.calibration_spl_level_option, calibrationHz(it)) },
+                levels.indexOf(state.referenceSplDb).coerceAtLeast(0),
+            ) { index -> state.setReferenceSplDb(levels[index]) }
+        } else {
+            rowLabel(content, R.string.calibration_spl_reference_level)
+            val field = EditText(this).apply {
+                setText(calibrationHz(state.referenceSplDb))
+                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                setSingleLine(true)
+                imeOptions = EditorInfo.IME_ACTION_DONE
+                setTextColor(color(R.color.text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                hint = getString(R.string.calibration_spl_reference_hint)
+            }
+            val error = TextView(this).apply {
+                setTextColor(color(R.color.accent))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(0, dp(2), 0, 0)
+                visibility = View.GONE
+            }
+            field.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    val parsed = s?.toString()?.trim()?.replace(',', '.')?.toFloatOrNull()
+                    if (parsed != null && state.setReferenceSplDb(parsed)) {
+                        error.visibility = View.GONE
+                    } else {
+                        error.text = getString(R.string.calibration_spl_reference_invalid)
+                        error.visibility = View.VISIBLE
+                    }
+                }
+            })
+            content.addView(
+                field,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(4) },
+            )
+            content.addView(
+                error,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            splReferenceField = field
+            splReferenceError = error
+        }
+        val weightings = AcousticWeighting.entries
+        spinner(
+            content,
+            R.string.calibration_spl_weighting,
+            weightings.map { UiLabels.weighting(this, it) },
+            weightings.indexOf(state.weighting).coerceAtLeast(0),
+        ) { index -> state.selectWeighting(weightings[index]) }
+        calibrationText(
+            content,
+            getString(R.string.calibration_spl_weighting_note, calibrationHz(config.sampleRate / 2f)),
+            12f,
+            R.color.text_secondary,
+            topPadding = 6,
+        )
+        calibrationText(
+            content,
+            getString(R.string.calibration_spl_quality_note),
+            12f,
+            R.color.text_secondary,
+            topPadding = 6,
+        )
+        calibrationButton(content, R.string.calibration_spl_start) { beginSplMeasurement() }
+    }
+
+    private fun beginSplMeasurement() {
+        val state = splWizard ?: return
+        if (state.step != SplOffsetStep.CONFIGURE) return
+        splReferenceField?.let { field ->
+            val parsed = field.text?.toString()?.trim()?.replace(',', '.')?.toFloatOrNull()
+            if (parsed == null || !state.setReferenceSplDb(parsed)) {
+                splReferenceError?.text = getString(R.string.calibration_spl_reference_invalid)
+                splReferenceError?.visibility = View.VISIBLE
+                return
+            }
+        }
+        val snapshot = splWizardConfig ?: cfg
+        if (AnalysisSession.isActive()) {
+            showCalibrationAlert(R.string.calibration_spl_stop_first)
+            return
+        }
+        if (snapshot.useTestSignal) {
+            showCalibrationAlert(R.string.calibration_spl_blocked_test_signal)
+            return
+        }
+        if (snapshot.tunerMode) {
+            showCalibrationAlert(R.string.calibration_spl_blocked_tuner)
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingSplMeasurement = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_CALIBRATION_MIC)
+            return
+        }
+        if (!state.startMeasurement(snapshot.sampleRate)) {
+            renderSplWizard()
+            return
+        }
+        pendingSplMeasurement = false
+        splWizardNotice = null
+        AnalysisSession.setListener(calibrationSessionListener)
+        // Weighting is read from the config when the capture starts, so the wizard passes a
+        // measurement-only copy. Nothing is persisted until the user applies the offset.
+        val measurement = if (state.weighting == AcousticWeighting.Z) {
+            snapshot
+        } else {
+            snapshot.copy(showWeighting = true, weighting = state.weighting)
+        }
+        // recording = false: the wizard only reads levels and never creates files.
+        AnalysisSession.startCapture(this, measurement, recording = false)
+        renderSplWizard()
+    }
+
+    private fun renderSplMeasuring(content: LinearLayout, state: SplOffsetWizardState) {
+        calibrationText(content, getString(R.string.calibration_spl_measuring))
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            isIndeterminate = false
+            contentDescription = getString(R.string.calibration_spl_measuring)
+        }
+        content.addView(
+            bar,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(12),
+            ).apply { topMargin = dp(10) },
+        )
+        splWizardProgress = bar
+        splWizardStatus = calibrationText(content, "", 13f, R.color.text_secondary, topPadding = 6)
+        updateSplWizardProgress()
+    }
+
+    private fun updateSplWizardProgress() {
+        val state = splWizard ?: return
+        if (state.step != SplOffsetStep.MEASURING) return
+        val elapsed = state.elapsedSeconds()
+        val total = ReferenceLevelRecorder.MEASURE_SECONDS
+        splWizardProgress?.progress = (100f * elapsed / total).roundToInt().coerceIn(0, 100)
+        val level = state.currentLevelDbfs()
+        val peak = state.currentPeakDbfs()
+        splWizardStatus?.text = if (level == null || peak == null) {
+            getString(R.string.calibration_spl_measuring_waiting)
+        } else {
+            getString(
+                R.string.calibration_spl_measuring_status,
+                calibrationDb(elapsed, signed = false),
+                calibrationDb(total, signed = false),
+                calibrationDb(level, signed = false),
+                calibrationDb(peak, signed = false),
+            )
+        }
+    }
+
+    private fun renderSplResult(content: LinearLayout, state: SplOffsetWizardState, config: AnalysisConfig) {
+        val result = state.result ?: return
+        calibrationText(content, getString(R.string.calibration_spl_result_heading), 15f)
+            .apply { setTypeface(typeface, Typeface.BOLD) }
+        calibrationText(
+            content,
+            getString(
+                R.string.calibration_spl_result_summary,
+                calibrationDb(result.referenceSplDb, signed = false),
+                calibrationDb(result.measuredDbfs, signed = false),
+                UiLabels.weighting(this, result.weighting),
+                calibrationDb(result.offsetDb),
+            ),
+            14f,
+            topPadding = 6,
+        )
+        calibrationText(
+            content,
+            getString(
+                R.string.calibration_spl_result_details,
+                calibrationDb(result.peakDbfs, signed = false),
+                calibrationDb(result.headroomDb, signed = false),
+                calibrationDb(result.stabilitySpreadDb, signed = false),
+                calibrationDb(result.durationSeconds, signed = false),
+            ),
+            13f,
+            R.color.text_secondary,
+            topPadding = 4,
+        )
+        result.truePeakDbfs?.let { truePeak ->
+            calibrationText(
+                content,
+                getString(R.string.calibration_spl_result_true_peak, calibrationDb(truePeak, signed = false)),
+                13f,
+                R.color.text_secondary,
+            )
+        }
+        calibrationText(
+            content,
+            getString(
+                R.string.calibration_spl_caveat,
+                AppPrefs.sourceLabel(this, config.source),
+                calibrationHz(config.sampleRate.toFloat()),
+                calibrationHz(config.sampleRate / 2f),
+                UiLabels.weighting(this, result.weighting),
+                UiLabels.filter(this, config.filter),
+            ),
+            12f,
+            R.color.text_secondary,
+            topPadding = 8,
+        )
+        calibrationButton(content, R.string.calibration_spl_apply) { confirmSplApply(result, config) }
+        calibrationButton(content, R.string.calibration_spl_retry) {
+            state.retry()
+            renderSplWizard()
+        }
+    }
+
+    private fun confirmSplApply(result: SplOffsetResult, config: AnalysisConfig) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.calibration_spl_confirm_title)
+            .setMessage(
+                getString(
+                    R.string.calibration_spl_confirm_message,
+                    calibrationDb(result.offsetDb),
+                    AppPrefs.sourceLabel(this, config.source),
+                    calibrationHz(config.sampleRate.toFloat()),
+                    calibrationDb(config.splOffsetDb),
+                ),
+            )
+            .setPositiveButton(R.string.calibration_spl_confirm_apply) { _, _ -> applySplOffset() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun applySplOffset() {
+        val state = splWizard ?: return
+        val pending = state.confirmApply() ?: return
+        update {
+            it.copy(
+                showSplOffset = pending.showSplOffset,
+                splOffsetDb = pending.splOffsetDb,
+            )
+        }
+        splWizardDialog?.dismiss()
+        Toast.makeText(
+            this,
+            getString(R.string.calibration_spl_applied, calibrationDb(pending.splOffsetDb)),
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    private fun renderSplInvalid(content: LinearLayout, state: SplOffsetWizardState) {
+        calibrationText(content, getString(R.string.calibration_spl_failure_heading), 15f)
+            .apply { setTypeface(typeface, Typeface.BOLD) }
+        state.failure?.let { failure ->
+            calibrationText(content, splFailureText(failure), 14f, topPadding = 6)
+        }
+        calibrationButton(content, R.string.calibration_spl_retry) {
+            state.retry()
+            renderSplWizard()
+        }
+    }
+
+    private fun splFailureText(failure: SplOffsetFailure): String = when (failure) {
+        SplOffsetFailure.INVALID_REFERENCE -> getString(R.string.calibration_spl_failure_invalid_reference)
+        SplOffsetFailure.EMPTY -> getString(R.string.calibration_spl_failure_empty)
+        SplOffsetFailure.TOO_SHORT -> getString(R.string.calibration_spl_failure_short)
+        SplOffsetFailure.TOO_QUIET -> getString(R.string.calibration_spl_failure_quiet)
+        SplOffsetFailure.UNSTABLE -> getString(R.string.calibration_spl_failure_unstable)
+        SplOffsetFailure.CLIPPED -> getString(R.string.calibration_spl_failure_clipped)
+        SplOffsetFailure.LOW_HEADROOM -> getString(R.string.calibration_spl_failure_headroom)
+        SplOffsetFailure.NO_WEIGHTED_LEVEL -> getString(R.string.calibration_spl_failure_no_weighted)
+        SplOffsetFailure.OFFSET_OUT_OF_RANGE -> getString(R.string.calibration_spl_failure_range)
+    }
+
+    private fun onCalibrationFrame(level: LevelSnapshot) {
+        val state = splWizard ?: return
+        if (state.step != SplOffsetStep.MEASURING) return
+        state.addBlock(level.rmsDb, level.peakDb, level.sampleCount)
+        if (state.measurementComplete()) {
+            completeSplMeasurement()
+        } else {
+            updateSplWizardProgress()
+        }
+    }
+
+    private fun onCalibrationLoudness(loudness: LoudnessSnapshot) {
+        val state = splWizard ?: return
+        if (state.step != SplOffsetStep.MEASURING) return
+        state.observeLoudness(loudness.truePeakDb, loudness.weighting?.leqDb)
+    }
+
+    private fun completeSplMeasurement() {
+        val state = splWizard ?: return
+        if (state.step != SplOffsetStep.MEASURING) return
+        AnalysisSession.setListener(null)
+        AnalysisSession.stopCapture()
+        state.finishMeasurement()
+        if (splWizardDialog?.isShowing == true) {
+            renderSplWizard()
+        } else {
+            handleSplWizardDismissed()
+        }
+    }
+
+    private fun onCalibrationSessionError(message: String?) {
+        val state = splWizard ?: return
+        if (state.step != SplOffsetStep.MEASURING) return
+        AnalysisSession.setListener(null)
+        AnalysisSession.stopCapture()
+        state.abortMeasurement()
+        splWizardNotice = getString(R.string.calibration_spl_measure_failed, message ?: "")
+        if (splWizardDialog?.isShowing == true) renderSplWizard()
     }
 
     private fun showAboutDialog() {
@@ -1651,12 +2494,19 @@ class SettingsActivity : Activity() {
         benchmarkThread = null
         benchmarkDialog?.dismiss()
         benchmarkDialog = null
+        if (splWizard?.step == SplOffsetStep.MEASURING) abortSplMeasurement()
+        micWizardDialog?.dismiss()
+        micWizardDialog = null
+        splWizardDialog?.dismiss()
+        splWizardDialog = null
         super.onDestroy()
     }
 
     private companion object {
         const val SLIDER_STEPS = 1000
         const val REQ_MIC_CORRECTION = 301
+        const val REQ_MIC_CORRECTION_WIZARD = 302
+        const val REQ_CALIBRATION_MIC = 303
         const val MAX_MIC_CORRECTION_BYTES = 1_000_000
         val LN_MIN = ln(5.0)
         val LN_MAX = ln(3600.0)
