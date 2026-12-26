@@ -267,7 +267,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 
 - 导入 / 回放：通过 `FilesActivity` 的 SAF 选择器选取文件；`Imports.importDocument` 把文件复制到采集目录（文件名经清理并保证唯一）后交给回放。回放输入：SPLG、WAV / RF64（`WavCodec.import`），以及 MP3 / M4A / AAC / FLAC（`AudioDecode` 经 `MediaExtractor` + `MediaCodec` 解码）；WAV 与解码输入先转为单声道 PCM16 SPLG，转换得到的输入会经过 `ReplayCache`。
 - 导出：在“文件”中可对 CSV 条目打开只读滚动预览对话框（最多前 200 行或约 120,000 个字符，并提示截断）。把 SPLG 捕获经 `WavCodec.export` 导出为 WAV、直接把 SPLG 文件复制到用户选择的位置、通过 `SessionArchive` 导出会话 ZIP（可带 CSV 伴随文件、Markdown 报告及在“文件”导出对话框中选择的可选截图），或在设置启用扩展统计后通过 `ExtendedStatsCsv` 导出扩展统计 CSV；每秒实时 CSV 保持不变，扩展分析只在用户显式导出时执行。
-- SAF URI 处理：`SafUris.isAllowed` / `SafUris.isAllowedDocumentUri` 要求 `content` scheme 与语法有效的 authority，此后才允许设置页麦克风校正导入、“文件”页导入/导出/截图、`ExportOperations` 与 `Playback.Imports` 调用 `ContentResolver` 与持久授权接口。被拒绝的 URI 会作为无效输入或提供方错误报告，不会到达这些调用。对剩余用户选择 SAF 调用的 CodeQL 告警抑制仅适用于这些选择器入口，并附有理由：选择器提供任意 authority 都是合法的；罕见自定义 authority 会被拒绝，设备上的选择器流程仍待验证。
+- SAF URI 处理：`SafUris.isAllowed` / `SafUris.isAllowedDocumentUri` 要求 `content` scheme 与语法有效的 authority，才会允许设置页麦克风校正导入、“文件”页导入/导出/截图、`ExportOperations` 与 `Playback.Imports` 的持久授权调用。`SafUris.openInput`、`SafUris.openOutput` 与 `SafUris.openAssetFileDescriptor` 集中封装上述流程的全部 `ContentResolver` 打开调用：每个 helper 都会再次校验 URI，拒绝空路径与规范化后以 `/data` 开头的文档路径，然后再打开提供方流或描述符。被拒绝的 URI 会作为无效输入或提供方错误报告，不会到达 resolver。罕见自定义 authority 与设备上的选择器流程仍待验证。
 - 活动输出文件：`AnalysisSession` 发布当前打开的 SPLG/当前段与 CSV 配套文件的规范化路径，合并各工作线程的集合并通知 `FilesActivity`。文件行把活动输出标为“正在写入”并禁用导出/删除操作；每次操作前重新检查当前活动集合和行、对话框或 SAF 选择器打开时记录的文件身份（规范化路径、大小、修改/创建时间与文件键），导出执行线程也会再检查。该保护是检查-执行式校验，不是文件系统锁；界面、SAF 与元数据路径仍待设备验证。
 - 可恢复文件操作：导入与导出先写入私有临时文件，在发布前校验 SPLG/WAV/CSV 内容与帧数，导入以不冲突名称发布，并区分取消、空间不足、访问失败、源文件变化、源文件损坏、不支持、提供方与截图错误，给出可操作的重试提示；只清理本次操作创建的临时文件与孤立的零字节目标。回放缓存命中会完整校验，损坏项会重建；活动文件检查保持有效。设备上的 SAF 提供方、授权过期与进程终止行为仍待验证。
 - 只读分析对比：SPLG 行的**比较分析设置**操作会校验文件，在只读对话框中把存储的可选分析元数据与当前设置进行比较，并标注未知或不适用字段；它从不写入文件或应用设置。设备对话框与 SAF 路径仍待验证。
@@ -299,7 +299,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - 应用频段功率：`BandPowerReadingTest`（23 个测试）覆盖内部频点选择、48 kHz/4096 矩形窗下 1500 Hz 0.25 参考给出约 −15.05 dBFS、第二个等功率频点增加约 3.01 dB、包含端点的频点中心、实际边界、非有限电平、窗函数/ENBW 处理、DC/奈奎斯特/非法范围/频带帧/过期/无来源拒绝、NO_LEVEL 处理与 RMS 格式化。设备上的选区、确认/结果对话框与 TalkBack 行为仍待验证。
 - 应用配置槽位：`ConfigSlotTest`（21 个测试）覆盖槽位序列化往返、带版本的容错解码与默认值、重名/重复 ID 处理、保存/应用/重命名/删除结果、脏状态、校准引用以及录制/回放切换策略。设备上的槽位管理对话框、页脚/指示器渲染、翻译字符串与重启流程仍待验证。
 - 应用触发阈值预检：`TriggerPreviewTest`（14 个测试）覆盖安静背景、单次脉冲、持续单音与阈值附近波动；相同 PCM 下与 `TriggeredCaptureGate` 判定一致；包含阈值的相等比较；预录/后录假想音频与片段合并；跳步时长依赖；自动停止；重叠提示；空/非法输入的防御处理；以及设置跳步公式。设备界面、真实音频预检、无障碍与翻译字符串仍待验证。
-- 应用 SAF URI 校验：`SafUrisTest`（3 个测试）覆盖合法 content authority，并拒绝非 content、空与格式错误的 scheme/authority；设备选择器流程、罕见自定义提供方与 GitHub CodeQL 重新扫描仍待验证。
+- 应用 SAF URI 校验：`SafUrisTest`（3 个测试）覆盖合法 content authority，并拒绝非 content、空与格式错误的 scheme/authority；`SafUris.openInput`/`openOutput`/`openAssetFileDescriptor` 在打开提供方流前拒绝空路径与规范化后以 `/data` 开头的文档路径，GitHub CodeQL 的 content URI 解析告警已修复。设备选择器流程与罕见自定义提供方仍待验证。
 - 应用硬件能力检查：`CapabilityCheckTest`（32 个测试）覆盖首次启动提示/跳过记忆、权限拒绝分类、每个音源预设的成功/回退/失败、每个采样率拒绝、原生 FFT 可用性/初始化失败、存储目标/可用空间结果、通知/亮屏/显示行、仅模拟器分类、报告顺序与下一步而不修改设置；设备探针、真实界面与翻译字符串仍待验证。
 - 应用文件列表加载：`FileListLoaderTest`（8 个测试）覆盖空目录与目录缺失、扩展名过滤、按最新优先排序并捕获元数据与文件身份、同名不同后缀、取消以及过期/被取代请求的拒绝、请求代次，以及文件正在写入时操作顺序与启用/禁用策略。设备上的 ListView 行复用、滚动、TalkBack 焦点恢复与滚动后删除仍待验证。
 - 应用仅采集分析：`RecordOnlyAnalysisTest`（3 个测试）覆盖仅 SPLG 时无操作、CSV 模式滤波/分析仪推进，以及与完整分析参考的 CSV/PCM 等价性；`RecordOnlyDataEquivalenceTest`（3 个测试）覆盖原始/Deflate、触发与分段的解码 PCM/时间戳/元数据等价及无 CSV 工作的轮转。端到端 AudioRecord 采集、全部滤波/平均组合与设备性能仍待验证。
