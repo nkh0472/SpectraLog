@@ -19,6 +19,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.TypedValue
+import android.view.Choreographer
 import android.view.Display
 import android.view.Gravity
 import android.view.KeyEvent
@@ -64,6 +65,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity(), AnalysisSession.Listener {
+    private data class DisplayFrame(val frame: SpectrumFrame, val level: LevelSnapshot, val sequence: Long)
+
     private val viewModel: MainViewModel by viewModels()
     private lateinit var spectrum: SpectrumView
     private lateinit var spectrumHolder: FrameLayout
@@ -139,6 +142,10 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private val autoDbRange = AutoDbRange()
     private var spectrumAutoRangeSuspended = false
     private var lastFrame: SpectrumFrame? = null
+    private val displayFrames = DisplayFrameCoalescer<DisplayFrame>()
+    private val displayFrameCallback = Choreographer.FrameCallback { drainDisplayFrame() }
+    private val scopeFrames = DisplayFrameCoalescer<FloatArray>()
+    private val scopeFrameCallback = Choreographer.FrameCallback { drainScopeFrame() }
     private var baseline: BaselineSnapshot? = null
     private var baselineWarnSignature: String? = null
     private var timeGestureActive = false
@@ -1534,6 +1541,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         lastTunerLevel = null
         lastLoudness = null
         clearPerformanceEvidence()
+        clearPendingDisplayFrames()
         lastFrame = null
         inspectDb = Float.NaN
         resetRangeOnNextFrame = true
@@ -1591,6 +1599,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         lastLoudness = null
         lastPitch = null
         clearPerformanceEvidence()
+        clearPendingDisplayFrames()
         lastFrame = null
         spectrum.setDifferenceFrame(null)
         inspectDb = Float.NaN
@@ -1664,6 +1673,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             lastLevel = null
             lastLoudness = null
             clearPerformanceEvidence()
+            clearPendingDisplayFrames()
             lastFrame = null
             inspectDb = Float.NaN
         }
@@ -1688,6 +1698,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         ) {
             AnalysisSession.stopCapture()
             resetRangeOnNextFrame = true
+            clearPendingDisplayFrames()
             waterfall.clear()
             CaptureService.start(this, recording)
             viewModel.syncSession()
@@ -1832,6 +1843,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         if (!scopeVisible) {
             scope.setHold(false)
             scope.clear()
+            scopeFrames.clear()
         }
         scope.configure(
             sampleRate = config.sampleRate,
@@ -1955,6 +1967,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         invalidateTriggerPreview(TriggerPreviewInvalidation.BACKGROUNDED, notify = false)
         if (blackoutActive) exitBlackout()
         AnalysisSession.setListener(null)
+        clearPendingDisplayFrames()
         clearPerformanceEvidence()
         waterfall.onHostPause()
         super.onPause()
@@ -1987,6 +2000,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             resumeMonitorAfterReplay = true
             resetRangeOnNextFrame = true
             lastPitch = null
+            clearPendingDisplayFrames()
             lastFrame = null
             spectrum.setDifferenceFrame(null)
             waterfall.clear()
@@ -2078,6 +2092,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             lastLoudness = null
             lastPitch = null
             clearPerformanceEvidence()
+            clearPendingDisplayFrames()
             inspectDb = Float.NaN
             if (::tunerReadout.isInitialized) {
                 tunerReadout.visibility = View.GONE
@@ -2141,26 +2156,50 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             applyWaterfallMap(viewMap)
         }
         if (config.autoRange && !spectrumAutoRangeSuspended) {
-            val range = autoDbRange.update(
+            // Observation stays per delivery so the running extrema are exact;
+            // applying the fitted range to the views is display-only and waits
+            // for drainDisplayFrame().
+            autoDbRange.update(
                 frame = frame,
                 minHz = viewMap.minHz,
                 maxHz = viewMap.maxHz,
                 nowMs = SystemClock.elapsedRealtime(),
             )
+        }
+        waterfall.pushFrame(frame)
+        if (displayFrames.submit(DisplayFrame(frame, level, sequence))) {
+            Choreographer.getInstance().postFrameCallback(displayFrameCallback)
+        }
+    }
+
+    /**
+     * Consumes the newest frame once per display refresh. Waterfall history,
+     * live-check delivery timing and auto-range observation remain per
+     * delivery; only work whose final visible result depends on the newest
+     * frame is deferred to the display cadence.
+     */
+    private fun drainDisplayFrame() {
+        val display = displayFrames.take() ?: return
+        if (!AnalysisSession.isActive() || config.tunerMode) return
+        val provenance = display.frame.provenance
+        if (provenance == null || provenance.sessionToken != AnalysisSession.sessionId) return
+        if (config.autoRange && !spectrumAutoRangeSuspended) {
+            val range = autoDbRange.range
             if (viewMap.topDb != range.topDb || viewMap.bottomDb != range.bottomDb) {
                 viewMap = viewMap.copy(topDb = range.topDb, bottomDb = range.bottomDb)
                 spectrum.updateMap(viewMap)
                 applyWaterfallMap(viewMap)
             }
         }
-        lastLevel = level
+        val frame = display.frame
+        val sequence = display.sequence
+        lastLevel = display.level
         lastFrame = frame
         updateBaselineDifference(frame)
         spectrum.setFrame(frame, sequence)
         inspectFrequency = spectrum.inspectedFrequency
         inspectDb = spectrum.inspectedDb
         updateCopyReadingAvailability()
-        waterfall.pushFrame(frame)
         waterfallOverlay.cursorFrequencyHz = inspectFrequency
         updateWaterfallGuides()
         val now = System.currentTimeMillis()
@@ -2171,8 +2210,21 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     override fun onWaveform(samples: FloatArray) {
-        if (!AnalysisSession.isActive() || config.tunerMode) return
-        if (config.showScope) scope.setSamples(samples)
+        if (!AnalysisSession.isActive() || config.tunerMode || !config.showScope) return
+        if (scopeFrames.submit(samples)) {
+            Choreographer.getInstance().postFrameCallback(scopeFrameCallback)
+        }
+    }
+
+    private fun drainScopeFrame() {
+        val samples = scopeFrames.take() ?: return
+        if (!AnalysisSession.isActive() || config.tunerMode || !config.showScope) return
+        scope.setSamples(samples)
+    }
+
+    private fun clearPendingDisplayFrames() {
+        displayFrames.clear()
+        scopeFrames.clear()
     }
 
     override fun onPitch(pitch: PitchResult) {
@@ -2191,7 +2243,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         if (!AnalysisSession.isActive() || config.tunerMode) return
         lastLoudness = loudness
         val now = System.currentTimeMillis()
-        if (now - lastFooterUpdate >= 200) {
+        if (now - lastFooterUpdate >= 200 && !displayFrames.hasPendingValue) {
             lastFooterUpdate = now
             updateFooter()
         }
@@ -3720,6 +3772,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
                 val recording = !restored.tunerMode && AnalysisSession.recording
                 AnalysisSession.stopCapture()
                 resetRangeOnNextFrame = true
+                clearPendingDisplayFrames()
                 waterfall.clear()
                 CaptureService.start(this, recording)
                 viewModel.syncSession()
