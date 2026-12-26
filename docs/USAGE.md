@@ -372,6 +372,7 @@ them only to see something else, and compare against None before drawing conclus
    change with the curve; Leq, L10/L50/L90, crest and harmonicity do not.
 6. Keep the CSV file and note its hash if the provenance matters: the hash identifies the CSV
    text, not who produced it or whether it is correct.
+7. Alternatively, **Frequency response wizard** in the same Settings section walks through the import: it explains why an external reference is required, shows the expected CSV format and an example, validates the file, previews the parsed points and resulting curve, and applies only after confirmation; cancel keeps the previous curve.
 
 ### 4.8 (h) Use the approximate dB SPL offset safely
 
@@ -391,6 +392,7 @@ them only to see something else, and compare against None before drawing conclus
    Microphone correction for that) and is not valid across those changes.
 5. Do not use the approximate readout for compliance, occupational-health or hearing-safety
    decisions. Use a calibrated sound level meter for those.
+6. Alternatively, **SPL offset wizard** in the same section measures a calibrator (94 or 114 dB SPL) or external-meter reference for about 3 s, checks weighting, duration, headroom, clipping, noise and stability, shows the measured level and computed offset, and saves only after confirmation; cancel keeps the previous offset. Both wizards are refused while recording, playback, test signal or tuner mode is active.
 
 ### 4.9 (i) Oscilloscope, trigger and tuner
 
