@@ -445,6 +445,10 @@ them only to see something else, and compare against None before drawing conclus
    a separate decoded cache entry (1, 2, 4 or 8 files). Android may evict cache entries.
    Clearing this cache does not remove the imported SPLG.
 
+### 4.11 (k) Keyboard and accessibility alternatives
+
+The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown keys) and exposes custom accessibility actions to step the inspected frequency, zoom frequency, reset the view, save or clear the baseline, and select, zoom or cancel a range selection. The waterfall overlay exposes inspected-frequency steps, longer or shorter history and a center-click cursor action; the scope exposes cursor A and B steps and reset; the waterfall divider exposes height steps. Primary controls are at least 48 dp and state is conveyed by text or a check mark as well as colour. Accessibility announcements occur only for user actions and state transitions.
+
 ## 5. Interpretation pitfalls
 
 - **Leakage and scalloping.** A tone that is not on a bin centre leaks into neighbouring bins
