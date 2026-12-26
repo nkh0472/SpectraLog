@@ -26,7 +26,7 @@
     <string name="error_capture">Aufnahme fehlgeschlagen: %1$s</string>
     <string name="error_replay">Wiedergabe fehlgeschlagen: %1$s</string>
     <string name="error_replay_storage">Wiedergabe fehlgeschlagen: Der Speicherplatz reicht nicht aus. Geben Sie Speicher frei und versuchen Sie es erneut.</string>
-    <string name="hint_gestures">Spektrum: ein Finger: Frequenz prüfen · zwei Finger: Achse sperren (horizontal = Frequenz, vertikal = dB) · Doppeltippen: Zurücksetzen + Auto-Bereich · Spektrum lange drücken: Basislinie\nWasserfall: Zwei-Finger-Senkrecht-Pinch = Zeitbereich des Verlaufs · Trennlinie nach oben = höher</string>
+    <string name="hint_gestures">Spektrum: ein Finger: Frequenz prüfen · zwei Finger: Achse sperren (horizontal = Frequenz, vertikal = dB) · Doppeltippen: Zurücksetzen + Auto-Bereich · Spektrum lange drücken: Ablesung kopieren\nWasserfall: Zwei-Finger-Senkrecht-Pinch = Zeitbereich des Verlaufs · Trennlinie nach oben = höher</string>
     <string name="spectrum_label">Frequenzspektrum</string>
     <string name="waterfall_label">Wasserfallverlauf</string>
     <string name="scope_label">Oszilloskop-Wellenform</string>
@@ -288,7 +288,7 @@
     <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
     <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
     <string name="gesture_guide_title">Berührungsgesten</string>
-    <string name="gesture_guide_message">Spektrum: Mit einem Finger ziehen, um eine Frequenz zu prüfen; mit zwei Fingern zusammenziehen oder verschieben, um die Frequenz- und Pegelachse zu zoomen; doppelt tippen, um die Ansicht zurückzusetzen.\n\nWasserfall: Mit zwei Fingern vertikal zusammenziehen, um den sichtbaren Zeitraum zu ändern; den Trenner ziehen, um die Bereiche zu vergrößern oder zu verkleinern.\n\nOszilloskop (falls aktiviert): Die Schaltflächen unter dem Streifen für Zeitbasis, Bereich, Trigger, Anhalten und Cursor verwenden; die A/B-Linien ziehen, wenn Cursor angezeigt werden.\n\nAufzeichnung: Die Schaltflächen Aufnahme starten und Aufnahme stoppen in der oberen Leiste verwenden; die Live-Überwachung startet von selbst.</string>
+    <string name="gesture_guide_message">Spektrum: Mit einem Finger ziehen, um eine Frequenz zu prüfen; mit zwei Fingern zusammenziehen oder verschieben, um die Frequenz- und Pegelachse zu zoomen; doppelt tippen, um die Ansicht zurückzusetzen. Das Spektrum lange drücken (Finger ruhig halten), um die angezeigte Ablesung zu kopieren; den Basislinien-Dialog findest du in den Einstellungen.\n\nWasserfall: Mit zwei Fingern vertikal zusammenziehen, um den sichtbaren Zeitraum zu ändern; den Trenner ziehen, um die Bereiche zu vergrößern oder zu verkleinern.\n\nOszilloskop (falls aktiviert): Die Schaltflächen unter dem Streifen für Zeitbasis, Bereich, Trigger, Anhalten und Cursor verwenden; die A/B-Linien ziehen, wenn Cursor angezeigt werden.\n\nAufzeichnung: Die Schaltflächen Aufnahme starten und Aufnahme stoppen in der oberen Leiste verwenden; die Live-Überwachung startet von selbst.</string>
     <string name="gesture_guide_ok">Verstanden</string>
     <string name="pref_auto_range">Auto-dB-Bereich</string>
     <string name="diagram_off">Aus</string>
@@ -812,4 +812,5 @@
     <string name="capability_action_grant_notifications">Optional: Benachrichtigungen in den Android-Einstellungen erlauben, um Aufnahmebenachrichtigungen zu sehen.</string>
     <string name="capability_action_enable_screen_wake">Unter Anzeige in den Einstellungen „Bildschirm eingeschaltet lassen“ aktivieren, wenn der Bildschirm während der Überwachung wach bleiben soll.</string>
     <string name="capability_action_verify_device">Diese Prüfung auf einem physischen Gerät erneut ausführen; Emulator-Ergebnisse belegen keine Hardwareunterstützung.</string>
+    <string name="settings_live_check_hint">Prüfe Frame-Timing und Bildwiederholrate der laufenden Live-Anzeige. Starte zuerst die Live-Überwachung; die Prüfung startet weder Aufnahme noch Erfassung. Während sie läuft, erscheint ein kompakter Status im Spektrum, der zum Abbrechen angetippt werden kann.</string>
 </resources>

@@ -340,6 +340,31 @@ class SettingsActivity : Activity() {
         val tauEnabled = cfg.spectrumAveraging == SpectrumAveraging.EXPONENTIAL
         averageTauSpinner.isEnabled = tauEnabled
         averageTauSpinner.alpha = if (tauEnabled) 1f else 0.4f
+        list.addView(Button(this).apply {
+            text = getString(R.string.action_baseline)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            setOnClickListener {
+                setResult(RESULT_OK, Intent().putExtra(EXTRA_ACTION, ACTION_BASELINE))
+                finish()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(6) }
+        })
 
         section(list, R.string.section_display)
         toggle(list, R.string.pref_log_scale, cfg.logScale) { v -> update { it.copy(logScale = v) } }
@@ -603,10 +628,10 @@ class SettingsActivity : Activity() {
             setTextColor(color(R.color.accent))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             isAllCaps = false
-            minWidth = dp(48)
-            minimumWidth = dp(48)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = GradientDrawable().apply {
                 cornerRadius = dp(6).toFloat()
@@ -618,7 +643,38 @@ class SettingsActivity : Activity() {
                 startActivity(Intent(this@SettingsActivity, CapabilityCheckActivity::class.java))
             }
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        })
+        list.addView(TextView(this).apply {
+            text = getString(R.string.settings_live_check_hint)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(10), 0, dp(6))
+        })
+        list.addView(Button(this).apply {
+            text = getString(R.string.live_check_start)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            setOnClickListener {
+                setResult(RESULT_OK, Intent().putExtra(EXTRA_ACTION, ACTION_LIVE_CHECK))
+                finish()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
         })
@@ -2551,13 +2607,16 @@ class SettingsActivity : Activity() {
         super.onDestroy()
     }
 
-    private companion object {
-        const val SLIDER_STEPS = 1000
-        const val REQ_MIC_CORRECTION = 301
-        const val REQ_MIC_CORRECTION_WIZARD = 302
-        const val REQ_CALIBRATION_MIC = 303
-        const val MAX_MIC_CORRECTION_BYTES = 1_000_000
-        val LN_MIN = ln(5.0)
-        val LN_MAX = ln(3600.0)
+    companion object {
+        const val EXTRA_ACTION = "settings_action"
+        const val ACTION_LIVE_CHECK = "live_check"
+        const val ACTION_BASELINE = "baseline"
+        private const val SLIDER_STEPS = 1000
+        private const val REQ_MIC_CORRECTION = 301
+        private const val REQ_MIC_CORRECTION_WIZARD = 302
+        private const val REQ_CALIBRATION_MIC = 303
+        private const val MAX_MIC_CORRECTION_BYTES = 1_000_000
+        private val LN_MIN = ln(5.0)
+        private val LN_MAX = ln(3600.0)
     }
 }

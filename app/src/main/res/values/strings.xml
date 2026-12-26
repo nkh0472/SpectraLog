@@ -33,7 +33,7 @@
     <string name="error_replay">Playback failed: %1$s</string>
     <string name="error_replay_storage">Playback failed: there is not enough free storage. Free some space and try again.</string>
     <string name="recording_outputs_disabled">Enable at least one save option in Settings before recording.</string>
-    <string name="hint_gestures">Spectrum: 1 finger inspect · 2 fingers lock to one axis (horizontal = frequency, vertical = dB) · Double tap = reset + auto range · Long-press spectrum = baseline\nWaterfall: 2-finger vertical pinch = history time · drag the divider up = taller waterfall</string>
+    <string name="hint_gestures">Spectrum: 1 finger inspect · 2 fingers lock to one axis (horizontal = frequency, vertical = dB) · Double tap = reset + auto range · Long-press spectrum = copy reading\nWaterfall: 2-finger vertical pinch = history time · drag the divider up = taller waterfall</string>
     <string name="spectrum_label">Frequency spectrum</string>
     <string name="waterfall_label">Waterfall history</string>
     <string name="scope_label">Oscilloscope waveform</string>
@@ -296,7 +296,7 @@
     <string name="action_close">Close</string>
     <string name="about_message">Real-time audio spectrum and waterfall analyzer.</string>
     <string name="gesture_guide_title">Touch gestures</string>
-    <string name="gesture_guide_message">Spectrum: drag with one finger to inspect a frequency; pinch or pan with two fingers to zoom the frequency and level axes; double-tap to reset the view.\n\nWaterfall: pinch vertically with two fingers to change the visible time span; drag the divider to resize the panes.\n\nOscilloscope (when enabled): use the buttons below the strip for time base, range, trigger, hold and cursors; drag the A/B lines when cursors are shown.\n\nRecording: use the top-bar Start recording and Stop recording buttons; live monitoring starts on its own.</string>
+    <string name="gesture_guide_message">Spectrum: drag with one finger to inspect a frequency; pinch or pan with two fingers to zoom the frequency and level axes; double-tap to reset the view. Long-press the spectrum while keeping the finger still to copy the inspected reading; the baseline dialog is in Settings.\n\nWaterfall: pinch vertically with two fingers to change the visible time span; drag the divider to resize the panes.\n\nOscilloscope (when enabled): use the buttons below the strip for time base, range, trigger, hold and cursors; drag the A/B lines when cursors are shown.\n\nRecording: use the top-bar Start recording and Stop recording buttons; live monitoring starts on its own.</string>
     <string name="gesture_guide_ok">Got it</string>
     <string name="pref_extended_stats">Extended statistics export</string>
     <string name="help_extended_stats">Adds an Extended stats action for SPLG files in Files. On user export it writes a versioned CSV with Leq, L10/L50/L90, crest factor, PSD noise floor, robust noise-floor statistics, peak confidence and harmonicity score. The per-second CSV is unchanged; nothing runs in the background.</string>
@@ -813,4 +813,5 @@
     <string name="capability_action_grant_notifications">Optional: allow notifications in Android Settings to see capture notifications.</string>
     <string name="capability_action_enable_screen_wake">Turn on Keep screen on under Display in Settings if the screen should stay awake while monitoring.</string>
     <string name="capability_action_verify_device">Re-run this check on a physical device; emulator results do not establish hardware support.</string>
+    <string name="settings_live_check_hint">Check frame timing and refresh rate of the running live display. Start live monitoring first; the check never starts capture or recording. While it runs, a compact status appears on the spectrum and can be tapped to cancel.</string>
 </resources>

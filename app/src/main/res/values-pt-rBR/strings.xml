@@ -26,7 +26,7 @@
     <string name="error_capture">Falha na captura: %1$s</string>
     <string name="error_replay">Falha na reprodução: %1$s</string>
     <string name="error_replay_storage">Falha na reprodução: não há espaço livre suficiente. Libere espaço e tente novamente.</string>
-    <string name="hint_gestures">Espectro: um dedo inspeciona uma frequência · dois dedos: travar um eixo (horizontal = frequência, vertical = dB) · toque duplo: redefinir + faixa automática · toque longo no espectro = linha de base\nWaterfall: pinça vertical com dois dedos = tempo do histórico · arraste o divisor para cima = altura</string>
+    <string name="hint_gestures">Espectro: um dedo inspeciona uma frequência · dois dedos: travar um eixo (horizontal = frequência, vertical = dB) · toque duplo: redefinir + faixa automática · toque longo no espectro = copiar leitura\nWaterfall: pinça vertical com dois dedos = tempo do histórico · arraste o divisor para cima = altura</string>
     <string name="spectrum_label">Espectro de frequências</string>
     <string name="waterfall_label">Histórico do waterfall</string>
     <string name="scope_label">Forma de onda do osciloscópio</string>
@@ -288,7 +288,7 @@
     <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
     <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
     <string name="gesture_guide_title">Gestos de toque</string>
-    <string name="gesture_guide_message">Espectro: arraste com um dedo para inspecionar uma frequência; faça pinça ou arraste com dois dedos para ampliar os eixos de frequência e nível; toque duas vezes para redefinir a visualização.\n\nWaterfall: faça pinça vertical com dois dedos para alterar o intervalo de tempo visível; arraste o divisor para redimensionar os painéis.\n\nOsciloscópio (quando ativado): use os botões abaixo da faixa para base de tempo, faixa, disparo, retenção e cursores; arraste as linhas A/B quando os cursores estiverem visíveis.\n\nGravação: use os botões Iniciar gravação e Parar gravação da barra superior; o monitoramento ao vivo começa sozinho.</string>
+    <string name="gesture_guide_message">Espectro: arraste com um dedo para inspecionar uma frequência; faça pinça ou arraste com dois dedos para ampliar os eixos de frequência e nível; toque duas vezes para redefinir a visualização. Mantenha o dedo imóvel pressionando o espectro para copiar a leitura inspecionada; a caixa de diálogo de linha de base fica em Configurações.\n\nWaterfall: faça pinça vertical com dois dedos para alterar o intervalo de tempo visível; arraste o divisor para redimensionar os painéis.\n\nOsciloscópio (quando ativado): use os botões abaixo da faixa para base de tempo, faixa, disparo, retenção e cursores; arraste as linhas A/B quando os cursores estiverem visíveis.\n\nGravação: use os botões Iniciar gravação e Parar gravação da barra superior; o monitoramento ao vivo começa sozinho.</string>
     <string name="gesture_guide_ok">Entendi</string>
     <string name="pref_auto_range">Faixa automática de dB</string>
     <string name="diagram_off">Desligado</string>
@@ -812,4 +812,5 @@
     <string name="capability_action_grant_notifications">Opcional: permita notificações nas Configurações do Android para ver as notificações de captura.</string>
     <string name="capability_action_enable_screen_wake">Ative Manter tela ligada em Exibição nas Configurações se a tela precisar ficar acesa durante o monitoramento.</string>
     <string name="capability_action_verify_device">Execute esta verificação novamente em um dispositivo físico; resultados de emulador não estabelecem suporte de hardware.</string>
+    <string name="settings_live_check_hint">Verifique o tempo de quadro e a taxa de atualização da exibição ao vivo em execução. Inicie primeiro o monitoramento ao vivo; a verificação nunca inicia captura ou gravação. Enquanto é executada, um status compacto aparece no espectro e pode ser tocado para cancelar.</string>
 </resources>

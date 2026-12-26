@@ -200,13 +200,13 @@ class FilesActivity : Activity() {
     private fun smallButton(text: String, onClick: () -> Unit): Button = Button(this).apply {
         this.text = text
         setTextColor(color(R.color.text_primary))
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         isAllCaps = false
-        minWidth = dp(48)
-        minimumWidth = dp(48)
-        minHeight = dp(48)
-        minimumHeight = dp(48)
-        setPadding(dp(8), dp(4), dp(8), dp(4))
+        minWidth = 0
+        minimumWidth = 0
+        minHeight = 0
+        minimumHeight = 0
+        setPadding(dp(10), dp(6), dp(10), dp(6))
         background = GradientDrawable().apply {
             cornerRadius = dp(6).toFloat()
             setColor(color(R.color.button_bg))

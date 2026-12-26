@@ -26,7 +26,7 @@
     <string name="error_capture">Échec de la capture : %1$s</string>
     <string name="error_replay">Échec de la lecture : %1$s</string>
     <string name="error_replay_storage">Échec de la lecture : espace libre insuffisant. Libérez de l’espace et réessayez.</string>
-    <string name="hint_gestures">Spectre : un doigt : inspecter une fréquence · deux doigts : verrouiller un axe (horizontal = fréquence, vertical = dB) · double appui : réinitialiser + plage auto · appui long sur le spectre = référence\nWaterfall : pincement vertical à deux doigts = durée de l’historique · faites glisser le séparateur vers le haut = plus haut</string>
+    <string name="hint_gestures">Spectre : un doigt : inspecter une fréquence · deux doigts : verrouiller un axe (horizontal = fréquence, vertical = dB) · double appui : réinitialiser + plage auto · appui long sur le spectre = copier la lecture\nWaterfall : pincement vertical à deux doigts = durée de l’historique · faites glisser le séparateur vers le haut = plus haut</string>
     <string name="spectrum_label">Spectre de fréquences</string>
     <string name="waterfall_label">Historique du waterfall</string>
     <string name="scope_label">Forme d’onde de l’oscilloscope</string>
@@ -288,7 +288,7 @@
     <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
     <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
     <string name="gesture_guide_title">Gestes tactiles</string>
-    <string name="gesture_guide_message">Spectre : faites glisser avec un doigt pour examiner une fréquence ; pincez ou faites glisser avec deux doigts pour zoomer sur les axes de fréquence et de niveau ; double-touchez pour réinitialiser l’affichage.\n\nWaterfall : pincez verticalement avec deux doigts pour modifier la plage temporelle visible ; faites glisser le séparateur pour redimensionner les volets.\n\nOscilloscope (si activé) : utilisez les boutons sous la bande pour la base de temps, la plage, le déclenchement, le maintien et les curseurs ; faites glisser les lignes A/B lorsque les curseurs sont affichés.\n\nEnregistrement : utilisez les boutons Démarrer l’enregistrement et Arrêter l’enregistrement de la barre supérieure ; la surveillance en direct démarre d’elle-même.</string>
+    <string name="gesture_guide_message">Spectre : faites glisser avec un doigt pour examiner une fréquence ; pincez ou faites glisser avec deux doigts pour zoomer sur les axes de fréquence et de niveau ; double-touchez pour réinitialiser l’affichage. Maintenez le doigt immobile sur le spectre pour copier la lecture examinée ; la boîte de dialogue de référence se trouve dans Paramètres.\n\nWaterfall : pincez verticalement avec deux doigts pour modifier la plage temporelle visible ; faites glisser le séparateur pour redimensionner les volets.\n\nOscilloscope (si activé) : utilisez les boutons sous la bande pour la base de temps, la plage, le déclenchement, le maintien et les curseurs ; faites glisser les lignes A/B lorsque les curseurs sont affichés.\n\nEnregistrement : utilisez les boutons Démarrer l’enregistrement et Arrêter l’enregistrement de la barre supérieure ; la surveillance en direct démarre d’elle-même.</string>
     <string name="gesture_guide_ok">J’ai compris</string>
     <string name="pref_auto_range">Plage dB automatique</string>
     <string name="diagram_off">Désactivé</string>
@@ -812,4 +812,5 @@
     <string name="capability_action_grant_notifications">Facultatif : autorisez les notifications dans Paramètres Android pour voir les notifications de capture.</string>
     <string name="capability_action_enable_screen_wake">Activez Garder l’écran allumé dans Affichage, dans Paramètres, si l’écran doit rester éveillé pendant la surveillance.</string>
     <string name="capability_action_verify_device">Relancez cette vérification sur un appareil physique ; les résultats d’un émulateur n’établissent pas la prise en charge matérielle.</string>
+    <string name="settings_live_check_hint">Vérifiez la cadence des images et la fréquence de rafraîchissement de cet affichage en direct. Lancez la surveillance en direct au préalable ; la vérification ne démarre jamais ni capture ni enregistrement. Pendant son exécution, un statut compact apparaît sur le spectre et peut être touché pour annuler.</string>
 </resources>

@@ -26,7 +26,7 @@
     <string name="error_capture">擷取失敗：%1$s</string>
     <string name="error_replay">播放失敗：%1$s</string>
     <string name="error_replay_storage">播放失敗：可用空間不足。請釋放空間後重試。</string>
-    <string name="hint_gestures">頻譜：單指檢視頻點 · 雙指先鎖定單一方向（水平=頻率，垂直=dB）· 點兩下重設並恢復自動範圍 · 長按頻譜=基線\n瀑布圖：雙指垂直捏合調整歷史時間 · 向上拖曳分隔列=瀑布圖變高</string>
+    <string name="hint_gestures">頻譜：單指檢視頻點 · 雙指先鎖定單一方向（水平=頻率，垂直=dB）· 點兩下重設並恢復自動範圍 · 長按頻譜=複製讀數\n瀑布圖：雙指垂直捏合調整歷史時間 · 向上拖曳分隔列=瀑布圖變高</string>
     <string name="spectrum_label">頻譜</string>
     <string name="waterfall_label">瀑布圖歷史</string>
     <string name="scope_label">示波器波形</string>
@@ -288,7 +288,7 @@
     <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
     <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
     <string name="gesture_guide_title">觸控手勢</string>
-    <string name="gesture_guide_message">頻譜：單指拖曳以檢視頻率；雙指捏合或平移可縮放頻率軸與電平軸；連點兩下可重設檢視。\n\n瀑布圖：雙指縱向捏合可變更可見時間跨度；拖曳分隔條可調整窗格大小。\n\n示波器（啟用時）：使用條帶下方的按鈕調整時基、範圍、觸發、保持與游標；顯示游標時拖曳 A/B 線。\n\n錄製：使用頂部列上的「開始錄製」與「停止錄製」按鈕；即時監聽會自動開始。</string>
+    <string name="gesture_guide_message">頻譜：單指拖曳以檢視頻率；雙指捏合或平移可縮放頻率軸與電平軸；連點兩下可重設檢視。 長按頻譜（手指幾乎保持不動）可複製目前檢視的讀數；基線對話框位於設定中。\n\n瀑布圖：雙指縱向捏合可變更可見時間跨度；拖曳分隔條可調整窗格大小。\n\n示波器（啟用時）：使用條帶下方的按鈕調整時基、範圍、觸發、保持與游標；顯示游標時拖曳 A/B 線。\n\n錄製：使用頂部列上的「開始錄製」與「停止錄製」按鈕；即時監聽會自動開始。</string>
     <string name="gesture_guide_ok">知道了</string>
     <string name="pref_auto_range">自動 dB 範圍</string>
     <string name="diagram_off">關閉</string>
@@ -812,4 +812,5 @@
     <string name="capability_action_grant_notifications">選用：在 Android 設定中允許通知以查看擷取通知。</string>
     <string name="capability_action_enable_screen_wake">如果監聽期間需要螢幕保持喚醒，請在設定的顯示部分開啟保持螢幕常亮。</string>
     <string name="capability_action_verify_device">請在實體裝置上重新執行此檢查；模擬器結果不能確定硬體支援。</string>
+    <string name="settings_live_check_hint">檢查執行中的即時顯示畫面時序與重新整理率。請先開始即時監聽；此檢查不會啟動擷取或錄製。檢查執行時會在頻譜圖上顯示精簡狀態，可點擊取消。</string>
 </resources>

@@ -12,9 +12,11 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.util.AttributeSet
 import android.view.GestureDetector
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.PeakDetector
@@ -57,7 +59,10 @@ class SpectrumView @JvmOverloads constructor(
     var onMapChanged: ((DisplayMap) -> Unit)? = null
     var onViewReset: (() -> Unit)? = null
     var onInspect: ((Float, Float) -> Unit)? = null
+    /** Long-press on the spectrum copies the current reading. */
     var onLongPress: (() -> Unit)? = null
+    /** Accessibility / Settings entry for the spectrum baseline dialog. */
+    var onBaselineAction: (() -> Unit)? = null
     var onRangeSelectionChanged: ((Boolean) -> Unit)? = null
     /** Called from [onDraw] with the sequence of the spectrum being drawn; null except during a live check. */
     var onFrameDrawn: ((Long) -> Unit)? = null
@@ -88,6 +93,9 @@ class SpectrumView @JvmOverloads constructor(
     private var selectionEndX = Float.NaN
     private val recentPeaksHz = ArrayList<Float>()
     private var multiTouch = false
+    private var downX = 0f
+    private var downY = 0f
+    private val longPressSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private var lastMidX = 0f
     private var lastMidY = 0f
     private var lastDx = 0f
@@ -181,7 +189,13 @@ class SpectrumView @JvmOverloads constructor(
             }
 
             override fun onLongPress(e: MotionEvent) {
-                onLongPress?.invoke()
+                val callback = onLongPress ?: return
+                // The copy action must only fire when the finger stays almost
+                // still, so a slow drag or a settling pan never copies a reading.
+                if (multiTouch) return
+                if (abs(e.x - downX) > longPressSlop || abs(e.y - downY) > longPressSlop) return
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                callback()
             }
         },
     )
@@ -616,6 +630,9 @@ class SpectrumView @JvmOverloads constructor(
         info.addAction(accessibilityAction(R.id.a11y_action_zoom_out, R.string.a11y_action_zoom_out))
         info.addAction(accessibilityAction(R.id.a11y_action_reset_view, R.string.a11y_action_reset_view))
         if (onLongPress != null) {
+            info.addAction(accessibilityAction(R.id.a11y_action_copy_reading, R.string.action_copy_reading))
+        }
+        if (onBaselineAction != null) {
             info.addAction(accessibilityAction(R.id.a11y_action_baseline, R.string.action_baseline))
         }
         when (AccessibilitySteps.rangeSelectionAction(rangeSelectMode, hasSelection)) {
@@ -657,6 +674,12 @@ class SpectrumView @JvmOverloads constructor(
                 return true
             }
             R.id.a11y_action_baseline -> {
+                val callback = onBaselineAction
+                if (callback == null) return false
+                callback()
+                return true
+            }
+            R.id.a11y_action_copy_reading -> {
                 val callback = onLongPress
                 if (callback == null) return false
                 callback()
@@ -759,6 +782,8 @@ class SpectrumView @JvmOverloads constructor(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 multiTouch = false
+                downX = event.x
+                downY = event.y
                 inspectAt(event.x, event.y)
                 parent?.requestDisallowInterceptTouchEvent(true)
             }

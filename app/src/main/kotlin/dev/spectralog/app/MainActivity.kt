@@ -95,17 +95,12 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var perfWarningRow: LinearLayout
     private lateinit var perfWarningReview: Button
     private lateinit var perfWarningRepeat: Button
-    private lateinit var liveCheckRow: LinearLayout
-    private lateinit var liveCheckButton: Button
     private lateinit var liveCheckStatus: TextView
-    private lateinit var triggerPreviewRow: LinearLayout
     private lateinit var triggerPreviewButton: Button
     private lateinit var triggerPreviewStatus: TextView
+    private lateinit var triggerPreviewOverlay: LinearLayout
     private lateinit var blackoutButton: Button
-    private lateinit var copyReadingRow: LinearLayout
-    private lateinit var copyReadingButton: Button
     private lateinit var bandPowerButton: Button
-    private var copyReadingAvailable: Boolean? = null
     private lateinit var replayPauseButton: Button
     private lateinit var blackoutOverlay: View
     private lateinit var rootContainer: FrameLayout
@@ -156,6 +151,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private var permissionRequestInFlight = false
     private var resumeMonitorAfterReplay = false
     private var gestureGuideShowing = false
+    private var pendingLiveCheck = false
+    private var pendingBaseline = false
     private var capabilityPromptShowing = false
     private var liveCheck: LiveDisplayCheck? = null
     private var liveCheckConfig: AnalysisConfig? = null
@@ -244,7 +241,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         }
         toolbar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         settingsButton = toolButton(R.string.action_settings) {
-            startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+            openSettings()
         }
         filesButton = toolButton(R.string.action_files) {
             @Suppress("DEPRECATION")
@@ -329,6 +326,99 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply {
                 topMargin = dp(6)
                 marginEnd = dp(6)
+            },
+        )
+        // Contextual overlays: Band power only exists while a frequency range is
+        // selected, trigger preview only while a trigger is enabled for capture,
+        // and the live check shows a compact status pill while it runs.
+        bandPowerButton = toolButton(R.string.action_band_power) {
+            onBandPowerClick()
+        }.apply {
+            visibility = View.GONE
+        }
+        spectrumHolder.addView(
+            bandPowerButton,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.END,
+            ).apply {
+                bottomMargin = dp(6)
+                marginEnd = dp(6)
+            },
+        )
+        triggerPreviewOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        triggerPreviewButton = toolButton(R.string.trigger_preview_start, accent = true) {
+            onTriggerPreviewClicked()
+        }.apply {
+            contentDescription = text
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        triggerPreviewOverlay.addView(triggerPreviewButton)
+        triggerPreviewStatus = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setPadding(dp(6), dp(3), dp(6), dp(3))
+            maxWidth = dp(220)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(4).toFloat()
+                setColor(color(R.color.panel))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            visibility = View.GONE
+        }
+        triggerPreviewOverlay.addView(
+            triggerPreviewStatus,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        spectrumHolder.addView(
+            triggerPreviewOverlay,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.START,
+            ).apply {
+                bottomMargin = dp(6)
+                marginStart = dp(6)
+            },
+        )
+        liveCheckStatus = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setPadding(dp(6), dp(3), dp(6), dp(3))
+            maxWidth = dp(320)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(4).toFloat()
+                setColor(color(R.color.panel))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            isClickable = true
+            isFocusable = true
+            visibility = View.GONE
+            setOnClickListener {
+                if (liveCheck != null) {
+                    invalidateLiveCheck(LiveCheckInvalidation.CANCELLED_BY_USER, notify = false)
+                }
+            }
+        }
+        spectrumHolder.addView(
+            liveCheckStatus,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.START,
+            ).apply {
+                topMargin = dp(6)
+                marginStart = dp(6)
             },
         )
 
@@ -558,37 +648,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             ).apply { marginStart = dp(6); bottomMargin = dp(6) },
         )
 
-        copyReadingRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), 0, dp(6), 0)
-        }
-        copyReadingButton = toolButton(R.string.action_copy_reading) {
-            copyCurrentReading()
-        }.apply {
-            minimumHeight = dp(48)
-            minHeight = dp(48)
-            setPadding(dp(14), dp(8), dp(14), dp(8))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        }
-        copyReadingRow.addView(copyReadingButton)
-        bandPowerButton = toolButton(R.string.action_band_power) {
-            onBandPowerClick()
-        }.apply {
-            minimumHeight = dp(48)
-            minHeight = dp(48)
-            setPadding(dp(14), dp(8), dp(14), dp(8))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { marginStart = dp(6) }
-        }
-        copyReadingRow.addView(bandPowerButton)
-        root.addView(copyReadingRow)
-
         slotIndicator = TextView(this).apply {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
@@ -610,7 +669,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(dp(10), 0, dp(10), dp(6))
             setOnClickListener {
-                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+                openSettings()
             }
         }
         perfWarningRow = LinearLayout(this).apply {
@@ -670,132 +729,15 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             ),
         )
         root.addView(perfWarningRow)
-        liveCheckRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        blackoutButton = toolButton(R.string.action_black_screen, accent = true) {
+            enterBlackout()
+        }.apply {
             visibility = View.GONE
-        }
-        liveCheckButton = Button(this).apply {
-            text = getString(R.string.live_check_start)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            isAllCaps = false
-            minWidth = dp(48)
-            minimumWidth = dp(48)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener { onLiveCheckClicked() }
-        }
-        liveCheckRow.addView(
-            liveCheckButton,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
-        liveCheckStatus = TextView(this).apply {
-            setTextColor(color(R.color.text_secondary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setPadding(dp(8), 0, dp(10), 0)
-            visibility = View.GONE
-        }
-        liveCheckRow.addView(
-            liveCheckStatus,
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        root.addView(
-            liveCheckRow,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                marginStart = dp(10)
-                marginEnd = dp(10)
-                bottomMargin = dp(8)
-            },
-        )
-        triggerPreviewRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-        }
-        triggerPreviewButton = Button(this).apply {
-            text = getString(R.string.trigger_preview_start)
-            contentDescription = text
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            isAllCaps = false
-            minWidth = dp(48)
-            minimumWidth = dp(48)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener { onTriggerPreviewClicked() }
-        }
-        triggerPreviewRow.addView(
-            triggerPreviewButton,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
-        triggerPreviewStatus = TextView(this).apply {
-            setTextColor(color(R.color.text_secondary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setPadding(dp(8), 0, dp(10), 0)
-            visibility = View.GONE
-        }
-        triggerPreviewRow.addView(
-            triggerPreviewStatus,
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        root.addView(
-            triggerPreviewRow,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                marginStart = dp(10)
-                marginEnd = dp(10)
-                bottomMargin = dp(8)
-            },
-        )
-        blackoutButton = Button(this).apply {
-            text = getString(R.string.action_black_screen)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            isAllCaps = false
-            minWidth = dp(48)
-            minimumWidth = dp(48)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            visibility = View.GONE
-            setOnClickListener { enterBlackout() }
         }
         root.addView(
             blackoutButton,
             LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply {
                 marginStart = dp(10)
@@ -866,7 +808,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         spectrum.onInspect = { freq, db ->
             inspectFrequency = freq
             inspectDb = db
-            updateCopyReadingAvailability()
             waterfallOverlay.cursorFrequencyHz = freq
             updateWaterfallGuides()
             val now = System.currentTimeMillis()
@@ -875,7 +816,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
                 updateFooter()
             }
         }
-        spectrum.onLongPress = { showBaselineDialog() }
+        spectrum.onLongPress = { copyCurrentReading() }
+        spectrum.onBaselineAction = { showBaselineDialog() }
         spectrum.onRangeSelectionChanged = {
             updateZoomSelectionButton()
             updateBandPowerAvailability()
@@ -1720,7 +1662,31 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         updateRunState(state)
         updateFooter(state)
         updatePerformanceWarning(state)
+        maybeStartPendingLiveCheck()
+        maybeShowPendingBaseline()
         maybeShowFirstRunPrompts()
+    }
+
+    private fun maybeShowPendingBaseline() {
+        if (!pendingBaseline) return
+        pendingBaseline = false
+        showBaselineDialog()
+    }
+
+    private fun maybeStartPendingLiveCheck() {
+        if (!pendingLiveCheck) return
+        if (viewModel.uiState.value.sessionState != AnalysisSession.State.CAPTURING) return
+        pendingLiveCheck = false
+        if (liveCheck != null) return
+        if (config.tunerMode || blackoutActive) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.live_check_title)
+                .setMessage(R.string.live_check_need_live)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        onLiveCheckClicked()
     }
 
     private fun maybeShowFirstRunPrompts() {
@@ -1798,8 +1764,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         tunerEntryButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
         statusText.visibility = if (visibility.footer) View.VISIBLE else View.GONE
         slotIndicator.visibility = if (visibility.footer) View.VISIBLE else View.GONE
-        liveCheckRow.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
-        triggerPreviewRow.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
         if (liveCheck != null) {
             if (liveCheckConfig != null && liveCheckConfig != config) {
                 invalidateLiveCheck(LiveCheckInvalidation.SETTINGS_CHANGED, notify = false)
@@ -1882,6 +1846,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         updateWaterfallGuides()
         updateZoomSelectionButton()
         updateBandPowerAvailability()
+        updateTriggerPreviewUi()
         updateFooter(state)
         updatePerformanceWarning(state)
         updateTunerReadout(state)
@@ -1902,6 +1867,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         invalidateTriggerPreview(TriggerPreviewInvalidation.BACKGROUNDED, notify = false)
         blackoutActive = true
         blackoutOverlay.visibility = View.VISIBLE
+        updateTriggerPreviewUi()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Dropping this window's brightness to zero makes the remaining system
         // icons and gesture handle visually disappear, without hiding the bars
@@ -1960,6 +1926,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         }
         UiTheme.applySystemBars(this, rootView)
         rootKeepScreenOn(config.keepScreenOn)
+        updateTriggerPreviewUi()
     }
 
     override fun onPause() {
@@ -1992,6 +1959,13 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_SETTINGS && resultCode == RESULT_OK) {
+            when (data?.getStringExtra(SettingsActivity.EXTRA_ACTION)) {
+                SettingsActivity.ACTION_LIVE_CHECK -> pendingLiveCheck = true
+                SettingsActivity.ACTION_BASELINE -> pendingBaseline = true
+            }
+            return
+        }
         if (requestCode == REQ_FILES && resultCode == RESULT_OK && !config.tunerMode) {
             val path = data?.getStringExtra(FilesActivity.EXTRA_PLAY_PATH) ?: return
             val file = File(path)
@@ -2024,6 +1998,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             )
         }
         blackoutButton.visibility = if (recording && !tunerMode) View.VISIBLE else View.GONE
+        updateTriggerPreviewUi()
         if ((!recording || tunerMode) && blackoutActive) exitBlackout()
         val showReplayPause = state.isReplaying && !tunerMode
         replayPauseButton.visibility = if (showReplayPause) View.VISIBLE else View.GONE
@@ -2049,7 +2024,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         updatePerformanceWarning(state)
         updateTunerReadout(state)
         updateTunerPanel(state)
-        updateCopyReadingAvailability()
     }
 
     override fun onDestroy() {
@@ -2120,7 +2094,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
                 beginCapture(recording = false)
             }
         }
-        updateCopyReadingAvailability()
+        updateTriggerPreviewUi()
+        maybeStartPendingLiveCheck()
     }
 
     override fun onFrame(frame: SpectrumFrame, level: LevelSnapshot, sequence: Long) {
@@ -2199,7 +2174,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         spectrum.setFrame(frame, sequence)
         inspectFrequency = spectrum.inspectedFrequency
         inspectDb = spectrum.inspectedDb
-        updateCopyReadingAvailability()
         waterfallOverlay.cursorFrequencyHz = inspectFrequency
         updateWaterfallGuides()
         val now = System.currentTimeMillis()
@@ -2527,7 +2501,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun openSettings() {
-        startActivity(Intent(this, SettingsActivity::class.java))
+        startActivityForResult(Intent(this, SettingsActivity::class.java), REQ_SETTINGS)
     }
 
     private fun readingCopyLabels(): ReadingCopyLabels = ReadingCopyLabels(
@@ -2537,24 +2511,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         baselineDifference = getString(R.string.reading_copy_baseline),
         lineTemplate = getString(R.string.reading_copy_line),
     )
-
-    private fun updateCopyReadingAvailability() {
-        if (!::copyReadingButton.isInitialized) return
-        val available = ReadingCopy.canCopy(
-            frame = lastFrame,
-            inspectedFrequencyHz = inspectFrequency,
-            active = AnalysisSession.isActive() && !config.tunerMode,
-            activeSessionToken = AnalysisSession.sessionId,
-        )
-        if (copyReadingAvailable == available) return
-        copyReadingAvailable = available
-        copyReadingButton.isEnabled = available
-        copyReadingButton.alpha = if (available) 1f else 0.45f
-        copyReadingButton.setAccessibleLabelAndState(
-            getString(R.string.action_copy_reading),
-            if (available) null else getString(R.string.reading_copy_unavailable),
-        )
-    }
 
     private fun copyCurrentReading() {
         val snapshot = ReadingCopy.snapshot(
@@ -2569,7 +2525,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         )
         if (snapshot == null) {
             Toast.makeText(this, R.string.reading_copy_unavailable, Toast.LENGTH_SHORT).show()
-            updateCopyReadingAvailability()
             return
         }
         val locale = resources.configuration.locales[0]
@@ -2603,7 +2558,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             )
         ) {
             Toast.makeText(this, R.string.reading_copy_unavailable, Toast.LENGTH_SHORT).show()
-            updateCopyReadingAvailability()
             return
         }
         val clipboard = getSystemService(ClipboardManager::class.java) ?: return
@@ -2626,19 +2580,17 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         if (!::bandPowerButton.isInitialized || !::spectrum.isInitialized) return
         val range = spectrum.selectedRangeHz
         val state = BandPowerQuery.actionState(range, config.tunerMode)
-        val enabled = state == BandPowerActionState.ENABLED
-        bandPowerButton.isEnabled = enabled
-        bandPowerButton.alpha = if (enabled) 1f else 0.45f
+        val visible = state == BandPowerActionState.ENABLED && range != null
+        bandPowerButton.visibility = if (visible) View.VISIBLE else View.GONE
+        if (!visible) return
+        bandPowerButton.isEnabled = true
+        bandPowerButton.alpha = 1f
         val locale = resources.configuration.locales[0]
-        val stateText = if (enabled && range != null) {
-            getString(
-                R.string.a11y_band_power_ready,
-                BandPowerFormat.frequencyText(range.start, locale),
-                BandPowerFormat.frequencyText(range.endInclusive, locale),
-            )
-        } else {
-            getString(R.string.a11y_band_power_unavailable)
-        }
+        val stateText = getString(
+            R.string.a11y_band_power_ready,
+            BandPowerFormat.frequencyText(range.start, locale),
+            BandPowerFormat.frequencyText(range.endInclusive, locale),
+        )
         bandPowerButton.setAccessibleLabelAndState(getString(R.string.action_band_power), stateText)
     }
 
@@ -2709,10 +2661,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         if (::spectrum.isInitialized) {
             spectrum.baselineStatus = baselineStatusLine().takeIf { it.isNotBlank() }
         }
-        if (::copyReadingRow.isInitialized) {
-            copyReadingRow.visibility = if (config.tunerMode) View.GONE else View.VISIBLE
-        }
-        updateCopyReadingAvailability()
         updateSlotIndicator()
         if (config.tunerMode) {
             statusText.text = ""
@@ -3055,23 +3003,30 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun updateLiveCheckUi() {
-        if (!::liveCheckButton.isInitialized) return
+        if (!::liveCheckStatus.isInitialized) return
         val check = liveCheck
         if (check == null) {
-            liveCheckButton.text = getString(R.string.live_check_start)
             liveCheckStatus.text = ""
+            liveCheckStatus.contentDescription = null
             liveCheckStatus.visibility = View.GONE
             return
         }
-        liveCheckButton.text = getString(R.string.live_check_cancel)
-        liveCheckStatus.text = when (check.phase) {
+        val phaseText = when (check.phase) {
             LiveDisplayCheck.Phase.WAITING_FIRST_FRAME -> getString(R.string.live_check_waiting)
             LiveDisplayCheck.Phase.SETTLING -> getString(R.string.live_check_settling)
             LiveDisplayCheck.Phase.COLLECTING -> getString(R.string.live_check_collecting)
             else -> ""
         }
-        liveCheckStatus.visibility =
-            if (liveCheckStatus.text.isEmpty()) View.GONE else View.VISIBLE
+        if (phaseText.isEmpty()) {
+            liveCheckStatus.text = ""
+            liveCheckStatus.contentDescription = null
+            liveCheckStatus.visibility = View.GONE
+            return
+        }
+        val cancel = getString(R.string.live_check_cancel)
+        liveCheckStatus.text = "$phaseText  ·  $cancel ✕"
+        liveCheckStatus.setAccessibleLabelAndState(cancel, phaseText)
+        liveCheckStatus.visibility = View.VISIBLE
     }
 
     private fun scheduleLiveCheckTimer(check: LiveDisplayCheck) {
@@ -3213,8 +3168,15 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun updateTriggerPreviewUi() {
-        if (!::triggerPreviewButton.isInitialized) return
+        if (!::triggerPreviewOverlay.isInitialized) return
         val preview = triggerPreview
+        val state = viewModel.uiState.value
+        val configured = config.triggeredRecording && config.saveCapture &&
+            !config.tunerMode && !blackoutActive &&
+            AnalysisSession.state == AnalysisSession.State.CAPTURING &&
+            !state.isRecording && !AnalysisSession.recording
+        triggerPreviewOverlay.visibility =
+            if (preview != null || configured) View.VISIBLE else View.GONE
         if (preview == null) {
             triggerPreviewButton.text = getString(R.string.trigger_preview_start)
             triggerPreviewButton.contentDescription = getString(R.string.trigger_preview_start)
@@ -3943,5 +3905,6 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     companion object {
         private const val REQ_PERMISSIONS = 100
         private const val REQ_FILES = 101
+        private const val REQ_SETTINGS = 102
     }
 }

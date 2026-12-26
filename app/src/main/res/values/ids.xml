@@ -5,6 +5,7 @@
     <item name="a11y_action_zoom_in" type="id" />
     <item name="a11y_action_zoom_out" type="id" />
     <item name="a11y_action_reset_view" type="id" />
+    <item name="a11y_action_copy_reading" type="id" />
     <item name="a11y_action_baseline" type="id" />
     <item name="a11y_action_select_range" type="id" />
     <item name="a11y_action_zoom_selection" type="id" />

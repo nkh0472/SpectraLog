@@ -26,7 +26,7 @@
     <string name="error_capture">采集失败：%1$s</string>
     <string name="error_replay">播放失败：%1$s</string>
     <string name="error_replay_storage">播放失败：可用空间不足。请释放空间后重试。</string>
-    <string name="hint_gestures">频谱：单指查看频点 · 双指先锁定单一方向（水平=频率，垂直=dB）· 双击复位并恢复自动范围 · 长按频谱=基线\n瀑布图：双指纵向捏合调整历史时间 · 向上拖动分隔条=瀑布图变高</string>
+    <string name="hint_gestures">频谱：单指查看频点 · 双指先锁定单一方向（水平=频率，垂直=dB）· 双击复位并恢复自动范围 · 长按频谱=复制读数\n瀑布图：双指纵向捏合调整历史时间 · 向上拖动分隔条=瀑布图变高</string>
     <string name="spectrum_label">频谱</string>
     <string name="waterfall_label">瀑布图历史</string>
     <string name="scope_label">示波器波形</string>
@@ -296,7 +296,7 @@
     <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
     <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
     <string name="gesture_guide_title">触摸手势</string>
-    <string name="gesture_guide_message">频谱：单指拖动以查看频率；双指捏合或平移可缩放频率轴和电平轴；双击可重置视图。\n\n瀑布图：双指纵向捏合可更改可见时间跨度；拖动分隔条可调整窗格大小。\n\n示波器（启用时）：使用波形条下方的按钮调整时基、量程、触发、保持和光标；显示光标时拖动 A/B 线。\n\n录制：使用顶栏的开始录制和停止录制按钮；实时监听会自动开始。</string>
+    <string name="gesture_guide_message">频谱：单指拖动以查看频率；双指捏合或平移可缩放频率轴和电平轴；双击可重置视图。长按频谱（手指基本保持不动）可复制当前查看的读数；基线对话框位于设置中。\n\n瀑布图：双指纵向捏合可更改可见时间跨度；拖动分隔条可调整窗格大小。\n\n示波器（启用时）：使用波形条下方的按钮调整时基、量程、触发、保持和光标；显示光标时拖动 A/B 线。\n\n录制：使用顶栏的开始录制和停止录制按钮；实时监听会自动开始。</string>
     <string name="gesture_guide_ok">明白了</string>
     <string name="pref_extended_stats">扩展统计导出</string>
     <string name="help_extended_stats">在“文件”中为 SPLG 文件添加“扩展统计”操作。用户导出时写出带版本的 CSV，包含 Leq、L10/L50/L90、峰值因数、PSD 底噪、稳健底噪统计、峰值置信度与谐波度分数。每秒 CSV 保持不变；不会在后台运行。</string>
@@ -812,4 +812,5 @@
     <string name="capability_action_grant_notifications">可选：在 Android 设置中允许通知以查看采集通知。</string>
     <string name="capability_action_enable_screen_wake">如果监听期间需要屏幕保持唤醒，请在设置的显示部分开启保持屏幕常亮。</string>
     <string name="capability_action_verify_device">请在物理设备上重新运行此检查；模拟器结果不能确定硬件支持。</string>
+    <string name="settings_live_check_hint">检查运行中的实时显示帧时序和刷新率。请先开始实时监听；此检查不会启动采集或录制。检查运行时会在频谱图上显示紧凑状态，可点击取消。</string>
 </resources>

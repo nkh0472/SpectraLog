@@ -26,7 +26,7 @@
     <string name="error_capture">Error de captura: %1$s</string>
     <string name="error_replay">Error de reproducción: %1$s</string>
     <string name="error_replay_storage">Error de reproducción: no hay suficiente espacio libre. Libere espacio e inténtelo de nuevo.</string>
-    <string name="hint_gestures">Espectro: un dedo inspecciona una frecuencia · dos dedos: bloquear un eje (horizontal = frecuencia, vertical = dB) · doble toque: restablecer + rango automático · pulsación larga en el espectro = línea base\nWaterfall: pinza vertical de dos dedos = tiempo del historial · arrastra el divisor hacia arriba = más alto</string>
+    <string name="hint_gestures">Espectro: un dedo inspecciona una frecuencia · dos dedos: bloquear un eje (horizontal = frecuencia, vertical = dB) · doble toque: restablecer + rango automático · pulsación larga en el espectro = copiar lectura\nWaterfall: pinza vertical de dos dedos = tiempo del historial · arrastra el divisor hacia arriba = más alto</string>
     <string name="spectrum_label">Espectro de frecuencias</string>
     <string name="waterfall_label">Historial del waterfall</string>
     <string name="scope_label">Forma de onda del osciloscopio</string>
@@ -288,7 +288,7 @@
     <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
     <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
     <string name="gesture_guide_title">Gestos táctiles</string>
-    <string name="gesture_guide_message">Espectro: arrastra con un dedo para inspeccionar una frecuencia; pellizca o desplaza con dos dedos para ampliar los ejes de frecuencia y nivel; toca dos veces para restablecer la vista.\n\nWaterfall: pellizca verticalmente con dos dedos para cambiar el intervalo de tiempo visible; arrastra el divisor para cambiar el tamaño de los paneles.\n\nOsciloscopio (cuando está activado): usa los botones debajo de la franja para la base de tiempo, el rango, el disparo, la retención y los cursores; arrastra las líneas A/B cuando se muestren los cursores.\n\nGrabación: usa los botones Iniciar grabación y Detener grabación de la barra superior; la monitorización en directo se inicia sola.</string>
+    <string name="gesture_guide_message">Espectro: arrastra con un dedo para inspeccionar una frecuencia; pellizca o desplaza con dos dedos para ampliar los ejes de frecuencia y nivel; toca dos veces para restablecer la vista. Mantén pulsado el espectro sin mover el dedo para copiar la lectura inspeccionada; el diálogo de línea base está en Ajustes.\n\nWaterfall: pellizca verticalmente con dos dedos para cambiar el intervalo de tiempo visible; arrastra el divisor para cambiar el tamaño de los paneles.\n\nOsciloscopio (cuando está activado): usa los botones debajo de la franja para la base de tiempo, el rango, el disparo, la retención y los cursores; arrastra las líneas A/B cuando se muestren los cursores.\n\nGrabación: usa los botones Iniciar grabación y Detener grabación de la barra superior; la monitorización en directo se inicia sola.</string>
     <string name="gesture_guide_ok">Entendido</string>
     <string name="pref_auto_range">Rango automático de dB</string>
     <string name="diagram_off">Desactivado</string>
@@ -812,4 +812,5 @@
     <string name="capability_action_grant_notifications">Opcional: permite las notificaciones en Ajustes de Android para ver las notificaciones de captura.</string>
     <string name="capability_action_enable_screen_wake">Activa Mantener pantalla encendida en Visualización dentro de Ajustes si la pantalla debe permanecer despierta durante la monitorización.</string>
     <string name="capability_action_verify_device">Vuelve a ejecutar esta comprobación en un dispositivo físico; los resultados del emulador no establecen compatibilidad de hardware.</string>
+    <string name="settings_live_check_hint">Comprueba el tiempo de fotograma y la frecuencia de refresco de la pantalla en vivo. Inicia primero la monitorización en vivo; la comprobación nunca inicia captura ni grabación. Mientras se ejecuta, aparece un estado compacto en el espectro que se puede tocar para cancelar.</string>
 </resources>
