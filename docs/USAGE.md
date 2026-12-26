@@ -111,6 +111,8 @@ restarts, which also restarts an active capture. Set them **before** you press S
 Display-only settings (dB range, axis, palettes, markers, max hold, scope, weighting, SPL offset)
 apply immediately. "Save SPLG capture" and "Save CSV statistics" apply to the next recording.
 
+**Configuration slots.** Settings can save the current setup as a named local slot and later apply, rename or delete slots (with confirmation). A slot stores the full analysis, display, recording, triggering and calibration configuration (including the microphone-correction curve), but not baselines, the active session, file list, replay position or capture files. The active slot name and an unsaved-changes marker appear in Settings and the footer. Applying while monitoring restarts capture if any worker setting changed; applying is blocked while recording or file replay is active.
+
 ### 3.1 Analysis and display
 
 | Scenario | Analysis mode, FFT size, window | Sample rate, interval, averaging | dB range and display | Why |

@@ -90,6 +90,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 #### Settings and performance
 
 - Settings for analysis mode, FFT size and window, spectrum averaging, display range, waterfall background subtraction, A/C/Z weighting, tuner readout, tuner mode, approximate SPL offset, loudness meter, oscilloscope, triggered and segmented recording, microphone correction CSV, waterfall height and time span, palettes, keep-screen-on, record-only, capture encoding and replay cache size. Every option has a "?" help popup.
+- Configuration slots in Settings save and restore named setups of the complete analysis/display/recording/calibration configuration; the footer shows the active slot and unsaved changes, applying restarts capture when required, and switching is blocked during recording or file replay.
 - Previews in Settings for the window shape (with coherent gain and ENBW) and each color palette.
 - A real-time overload warning appears if analysis cannot keep up, with an evidence-based recommendation; a built-in benchmark measures analysis cost for representative configurations, and **Check live display** on the analyzer screen measures the running session's hop, delivery and draw timing without starting capture; a second check after changing one option compares the two results and can restore the previous value after confirmation.
 - Gesture-only actions have focusable keyboard and TalkBack alternatives with 48 dp targets, custom actions, state descriptions and spoken units; state is shown by text or a mark, not colour alone.
