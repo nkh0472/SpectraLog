@@ -13,6 +13,10 @@ internal data class DbRange(val topDb: Float, val bottomDb: Float)
  * not permanently widen the range. The running peak and floor inside the
  * current X window are retained until the frequency window changes, which
  * avoids per-frame jumping while keeping slow level changes visible.
+ *
+ * The fitted bottom never drops below [DEFAULT_BOTTOM_DB] (-120 dB), so
+ * floor-clamped FFT bins (around -140 dB) cannot pull the display down to
+ * an unreadable range.
  */
 internal class AutoDbRange(
     private val minSpanDb: Float = 45f,
@@ -73,7 +77,7 @@ internal class AutoDbRange(
         val floor = observedFloor
         val span = (peak - floor + marginDb * 2f).coerceIn(minSpanDb, maxSpanDb)
         var top = (peak + marginDb).coerceAtMost(0f)
-        var bottom = (top - span).coerceAtLeast(FLOOR_DB)
+        var bottom = (top - span).coerceAtLeast(DEFAULT_BOTTOM_DB)
         if (top - bottom < minSpanDb) {
             top = (bottom + minSpanDb).coerceAtMost(0f)
         }
@@ -87,6 +91,5 @@ internal class AutoDbRange(
     companion object {
         const val DEFAULT_TOP_DB = 0f
         const val DEFAULT_BOTTOM_DB = -120f
-        const val FLOOR_DB = -160f
     }
 }

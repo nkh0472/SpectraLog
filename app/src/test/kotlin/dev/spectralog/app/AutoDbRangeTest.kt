@@ -46,7 +46,7 @@ class AutoDbRangeTest {
         assertEquals(-106f, first.bottomDb, 0.001f)
         val wider = auto.update(frame(-120f, -20f, -70f), 100f, 5000f, nowMs = 1025L)
         assertEquals(-14f, wider.topDb, 0.001f)
-        assertEquals(-126f, wider.bottomDb, 0.001f)
+        assertEquals(-120f, wider.bottomDb, 0.001f)
         val unchanged = auto.update(frame(-110f, -40f, -60f), 100f, 5000f, nowMs = 1050L)
         assertEquals(wider, unchanged)
 
@@ -54,6 +54,47 @@ class AutoDbRangeTest {
         val reset = auto.update(frame(-80f, -30f, -60f), 100f, 5000f, nowMs = 1075L)
         assertEquals(-24f, reset.topDb, 0.001f)
         assertEquals(-86f, reset.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun floorClampedBinsNeverPullBottomBelowMinus120() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val range = auto.update(frame(-140f, -40f, -140f), 100f, 5000f, nowMs = 1000L)
+        assertEquals(-34f, range.topDb, 0.001f)
+        assertEquals(-120f, range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun quietPeakKeepsMinimumSpanAboveCappedBottom() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val range = auto.update(frame(-140f, -100f, -140f), 100f, 5000f, nowMs = 1000L)
+        assertEquals(-120f, range.bottomDb, 0.001f)
+        assertEquals(-75f, range.topDb, 0.001f)
+        assertEquals(45f, range.topDb - range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun allFloorFrameDoesNotDropBelowMinus120() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val range = auto.update(frame(-140f, -140f, -140f), 100f, 5000f, nowMs = 1000L)
+        assertEquals(-120f, range.bottomDb, 0.001f)
+        assertEquals(-75f, range.topDb, 0.001f)
+        assertEquals(45f, range.topDb - range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun increasinglyQuietFramesStayWithinBottomAndSpanBounds() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.update(frame(-140f, -40f, -140f), 100f, 5000f, nowMs = 1000L)
+        val quiet = auto.update(frame(-140f, -138f, -140f), 100f, 5000f, nowMs = 1025L)
+        assertEquals(-34f, quiet.topDb, 0.001f)
+        assertEquals(-120f, quiet.bottomDb, 0.001f)
+        assertEquals(86f, quiet.topDb - quiet.bottomDb, 0.001f)
+        // Top stays capped at 0 dB even when the span would reach above it.
+        val loud = auto.update(frame(-140f, 5f, -140f), 100f, 5000f, nowMs = 1050L)
+        assertEquals(0f, loud.topDb, 0.001f)
+        assertEquals(-120f, loud.bottomDb, 0.001f)
+        assertEquals(120f, loud.topDb - loud.bottomDb, 0.001f)
     }
 
     @Test
