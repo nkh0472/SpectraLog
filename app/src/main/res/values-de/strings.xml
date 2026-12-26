@@ -25,6 +25,7 @@
     <string name="error_audio_start">Das Audiogerät wurde nicht gestartet</string>
     <string name="error_capture">Aufnahme fehlgeschlagen: %1$s</string>
     <string name="error_replay">Wiedergabe fehlgeschlagen: %1$s</string>
+    <string name="error_replay_storage">Wiedergabe fehlgeschlagen: Der Speicherplatz reicht nicht aus. Geben Sie Speicher frei und versuchen Sie es erneut.</string>
     <string name="hint_gestures">Spektrum: ein Finger: Frequenz prüfen · zwei Finger: Achse sperren (horizontal = Frequenz, vertikal = dB) · Doppeltippen: Zurücksetzen + Auto-Bereich · Spektrum lange drücken: Basislinie\nWasserfall: Zwei-Finger-Senkrecht-Pinch = Zeitbereich des Verlaufs · Trennlinie nach oben = höher</string>
     <string name="spectrum_label">Frequenzspektrum</string>
     <string name="waterfall_label">Wasserfallverlauf</string>
@@ -143,6 +144,22 @@
     <string name="files_exporting">Wird exportiert…</string>
     <string name="files_export_done">Export abgeschlossen</string>
     <string name="files_export_failed">Export fehlgeschlagen</string>
+    <string name="files_picker_unavailable">Die Dateiauswahl konnte nicht geöffnet werden. Nichts wurde geändert. Versuchen Sie es erneut.</string>
+    <string name="files_operation_in_progress">Eine Dateioperation läuft bereits. Warten Sie, bis sie abgeschlossen ist.</string>
+    <string name="files_import_cancelled">Import abgebrochen. Nichts wurde hinzugefügt.</string>
+    <string name="files_import_failed_storage">Import fehlgeschlagen: Der Speicherplatz reicht nicht aus. Geben Sie Speicher frei und versuchen Sie es erneut.</string>
+    <string name="files_import_failed_access">Import fehlgeschlagen: Auf die ausgewählte Datei kann nicht mehr zugegriffen werden. Wählen Sie die Datei erneut aus.</string>
+    <string name="files_import_failed_bad_file">Import fehlgeschlagen: Die Datei ist beschädigt oder wird nicht unterstützt. Nichts wurde hinzugefügt. Versuchen Sie eine andere Datei oder konvertieren Sie sie in WAV/SPLG.</string>
+    <string name="files_import_failed_provider">Import fehlgeschlagen: Die Datei konnte nicht gelesen werden. Prüfen Sie, ob sie noch verfügbar ist, und versuchen Sie es erneut.</string>
+    <string name="files_export_cancelled">Export abgebrochen. Nichts wurde geschrieben.</string>
+    <string name="files_export_failed_storage">Export fehlgeschlagen: Der Speicherplatz reicht nicht aus. Geben Sie Speicher frei und versuchen Sie es erneut.</string>
+    <string name="files_export_failed_access">Export fehlgeschlagen: Der Zugriff auf das Ziel wurde verweigert. Wählen Sie einen anderen Speicherort und versuchen Sie es erneut.</string>
+    <string name="files_export_failed_damaged">Export fehlgeschlagen: Die Quelldatei ist beschädigt oder unvollständig. Die Quelldatei wurde nicht geändert.</string>
+    <string name="files_export_failed_source">Export fehlgeschlagen: Die Quelldatei wurde geändert oder entfernt. Öffnen Sie die Dateiliste erneut und versuchen Sie es noch einmal.</string>
+    <string name="files_export_failed_provider">Export fehlgeschlagen: Das Ziel konnte nicht geschrieben werden. Wählen Sie einen anderen Speicherort und versuchen Sie es erneut.</string>
+    <string name="files_export_failed_partial">Export fehlgeschlagen und die unvollständige Zieldatei konnte nicht entfernt werden. Löschen Sie sie und versuchen Sie es erneut.</string>
+    <string name="files_export_failed_screenshots">Export fehlgeschlagen: Ein ausgewählter Screenshot konnte nicht gelesen werden, war zu groß oder der Zugriff ist abgelaufen. Wählen Sie die Screenshots erneut aus.</string>
+    <string name="files_export_failed_too_many_screenshots">Export fehlgeschlagen: Zu viele Screenshots ausgewählt (maximal %1$d). Wählen Sie weniger aus und versuchen Sie es erneut.</string>
 
     <string name="notification_channel">Aufnahme</string>
     <string name="notification_channel_desc">Laufender Spektrum-Aufnahmedienst</string>

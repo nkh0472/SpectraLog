@@ -25,6 +25,7 @@
     <string name="error_audio_start">O dispositivo de áudio não iniciou</string>
     <string name="error_capture">Falha na captura: %1$s</string>
     <string name="error_replay">Falha na reprodução: %1$s</string>
+    <string name="error_replay_storage">Falha na reprodução: não há espaço livre suficiente. Libere espaço e tente novamente.</string>
     <string name="hint_gestures">Espectro: um dedo inspeciona uma frequência · dois dedos: travar um eixo (horizontal = frequência, vertical = dB) · toque duplo: redefinir + faixa automática · toque longo no espectro = linha de base\nWaterfall: pinça vertical com dois dedos = tempo do histórico · arraste o divisor para cima = altura</string>
     <string name="spectrum_label">Espectro de frequências</string>
     <string name="waterfall_label">Histórico do waterfall</string>
@@ -143,6 +144,22 @@
     <string name="files_exporting">Exportando…</string>
     <string name="files_export_done">Exportação concluída</string>
     <string name="files_export_failed">Falha na exportação</string>
+    <string name="files_picker_unavailable">Não foi possível abrir o seletor de arquivos. Nada foi alterado. Tente novamente.</string>
+    <string name="files_operation_in_progress">Uma operação de arquivo já está em andamento. Aguarde até que ela termine.</string>
+    <string name="files_import_cancelled">Importação cancelada. Nada foi adicionado.</string>
+    <string name="files_import_failed_storage">Falha na importação: não há espaço livre suficiente. Libere espaço e tente novamente.</string>
+    <string name="files_import_failed_access">Falha na importação: o arquivo selecionado não está mais acessível. Selecione o arquivo novamente e tente outra vez.</string>
+    <string name="files_import_failed_bad_file">Falha na importação: o arquivo está danificado ou não é compatível. Nada foi adicionado. Tente outro arquivo ou converta-o para WAV/SPLG.</string>
+    <string name="files_import_failed_provider">Falha na importação: não foi possível ler o arquivo. Verifique se ele ainda está disponível e tente novamente.</string>
+    <string name="files_export_cancelled">Exportação cancelada. Nada foi gravado.</string>
+    <string name="files_export_failed_storage">Falha na exportação: não há espaço livre suficiente. Libere espaço e tente novamente.</string>
+    <string name="files_export_failed_access">Falha na exportação: o acesso ao destino foi negado. Escolha outro local e tente novamente.</string>
+    <string name="files_export_failed_damaged">Falha na exportação: o arquivo de origem está danificado ou incompleto. A origem não foi alterada.</string>
+    <string name="files_export_failed_source">Falha na exportação: o arquivo de origem mudou ou foi removido. Reabra a lista de arquivos e tente novamente.</string>
+    <string name="files_export_failed_provider">Falha na exportação: não foi possível gravar no destino. Escolha outro local e tente novamente.</string>
+    <string name="files_export_failed_partial">Falha na exportação e não foi possível remover o arquivo de destino incompleto. Exclua-o e tente novamente.</string>
+    <string name="files_export_failed_screenshots">Falha na exportação: uma captura selecionada não pôde ser lida, era grande demais ou o acesso expirou. Selecione as capturas novamente.</string>
+    <string name="files_export_failed_too_many_screenshots">Falha na exportação: muitas capturas selecionadas (máximo %1$d). Selecione menos e tente novamente.</string>
 
     <string name="notification_channel">Captura</string>
     <string name="notification_channel_desc">Serviço contínuo de captura de espectro</string>

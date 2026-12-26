@@ -25,6 +25,7 @@
     <string name="error_audio_start">Le périphérique audio n’a pas démarré</string>
     <string name="error_capture">Échec de la capture : %1$s</string>
     <string name="error_replay">Échec de la lecture : %1$s</string>
+    <string name="error_replay_storage">Échec de la lecture : espace libre insuffisant. Libérez de l’espace et réessayez.</string>
     <string name="hint_gestures">Spectre : un doigt : inspecter une fréquence · deux doigts : verrouiller un axe (horizontal = fréquence, vertical = dB) · double appui : réinitialiser + plage auto · appui long sur le spectre = référence\nWaterfall : pincement vertical à deux doigts = durée de l’historique · faites glisser le séparateur vers le haut = plus haut</string>
     <string name="spectrum_label">Spectre de fréquences</string>
     <string name="waterfall_label">Historique du waterfall</string>
@@ -143,6 +144,22 @@
     <string name="files_exporting">Exportation…</string>
     <string name="files_export_done">Exportation terminée</string>
     <string name="files_export_failed">Échec de l’exportation</string>
+    <string name="files_picker_unavailable">Impossible d’ouvrir le sélecteur de fichiers. Rien n’a été modifié. Réessayez.</string>
+    <string name="files_operation_in_progress">Une opération de fichier est déjà en cours. Attendez qu’elle se termine.</string>
+    <string name="files_import_cancelled">Importation annulée. Rien n’a été ajouté.</string>
+    <string name="files_import_failed_storage">Échec de l’importation : espace libre insuffisant. Libérez de l’espace et réessayez.</string>
+    <string name="files_import_failed_access">Échec de l’importation : le fichier sélectionné n’est plus accessible. Sélectionnez-le à nouveau et réessayez.</string>
+    <string name="files_import_failed_bad_file">Échec de l’importation : le fichier est endommagé ou non pris en charge. Rien n’a été ajouté. Essayez un autre fichier ou convertissez-le en WAV/SPLG.</string>
+    <string name="files_import_failed_provider">Échec de l’importation : impossible de lire le fichier. Vérifiez qu’il est toujours disponible et réessayez.</string>
+    <string name="files_export_cancelled">Exportation annulée. Rien n’a été écrit.</string>
+    <string name="files_export_failed_storage">Échec de l’exportation : espace libre insuffisant. Libérez de l’espace et réessayez.</string>
+    <string name="files_export_failed_access">Échec de l’exportation : l’accès à la destination a été refusé. Choisissez un autre emplacement et réessayez.</string>
+    <string name="files_export_failed_damaged">Échec de l’exportation : le fichier source est endommagé ou incomplet. La source n’a pas été modifiée.</string>
+    <string name="files_export_failed_source">Échec de l’exportation : le fichier source a été modifié ou supprimé. Rouvrez la liste des fichiers et réessayez.</string>
+    <string name="files_export_failed_provider">Échec de l’exportation : impossible d’écrire à destination. Choisissez un autre emplacement et réessayez.</string>
+    <string name="files_export_failed_partial">Échec de l’exportation et impossible de supprimer le fichier de destination incomplet. Supprimez-le et réessayez.</string>
+    <string name="files_export_failed_screenshots">Échec de l’exportation : une capture sélectionnée n’a pas pu être lue, est trop volumineuse ou l’accès a expiré. Sélectionnez à nouveau les captures.</string>
+    <string name="files_export_failed_too_many_screenshots">Échec de l’exportation : trop de captures sélectionnées (maximum %1$d). Sélectionnez-en moins et réessayez.</string>
 
     <string name="notification_channel">Capture</string>
     <string name="notification_channel_desc">Service continu de capture du spectre</string>

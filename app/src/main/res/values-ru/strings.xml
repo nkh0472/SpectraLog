@@ -25,6 +25,7 @@
     <string name="error_audio_start">Аудиоустройство не запустилось</string>
     <string name="error_capture">Ошибка записи: %1$s</string>
     <string name="error_replay">Ошибка воспроизведения: %1$s</string>
+    <string name="error_replay_storage">Ошибка воспроизведения: недостаточно свободного места. Освободите место и повторите попытку.</string>
     <string name="hint_gestures">Спектр: один палец — просмотр частоты · два пальца: фиксация одной оси (горизонтально = частота, вертикально = дБ) · двойное касание — сброс + авто-диапазон · долгое нажатие на спектр = базовая линия\nВодопад: вертикальный щипок двумя пальцами = время истории · перетащите разделитель вверх = высота</string>
     <string name="spectrum_label">Спектр частот</string>
     <string name="waterfall_label">История водопада</string>
@@ -143,6 +144,22 @@
     <string name="files_exporting">Экспорт…</string>
     <string name="files_export_done">Экспорт завершён</string>
     <string name="files_export_failed">Ошибка экспорта</string>
+    <string name="files_picker_unavailable">Не удалось открыть выбор файлов. Ничего не изменено. Повторите попытку.</string>
+    <string name="files_operation_in_progress">Операция с файлом уже выполняется. Дождитесь её завершения.</string>
+    <string name="files_import_cancelled">Импорт отменён. Ничего не добавлено.</string>
+    <string name="files_import_failed_storage">Ошибка импорта: недостаточно свободного места. Освободите место и повторите попытку.</string>
+    <string name="files_import_failed_access">Ошибка импорта: выбранный файл больше недоступен. Выберите файл снова и повторите попытку.</string>
+    <string name="files_import_failed_bad_file">Ошибка импорта: файл повреждён или не поддерживается. Ничего не добавлено. Попробуйте другой файл или преобразуйте его в WAV/SPLG.</string>
+    <string name="files_import_failed_provider">Ошибка импорта: не удалось прочитать файл. Убедитесь, что он доступен, и повторите попытку.</string>
+    <string name="files_export_cancelled">Экспорт отменён. Ничего не записано.</string>
+    <string name="files_export_failed_storage">Ошибка экспорта: недостаточно свободного места. Освободите место и повторите попытку.</string>
+    <string name="files_export_failed_access">Ошибка экспорта: доступ к месту сохранения запрещён. Выберите другое место и повторите попытку.</string>
+    <string name="files_export_failed_damaged">Ошибка экспорта: исходный файл повреждён или неполон. Исходный файл не изменён.</string>
+    <string name="files_export_failed_source">Ошибка экспорта: исходный файл изменён или удалён. Откройте список файлов заново и повторите попытку.</string>
+    <string name="files_export_failed_provider">Ошибка экспорта: не удалось записать в место сохранения. Выберите другое место и повторите попытку.</string>
+    <string name="files_export_failed_partial">Ошибка экспорта, и неполный файл назначения не удалось удалить. Удалите его и повторите попытку.</string>
+    <string name="files_export_failed_screenshots">Ошибка экспорта: выбранный снимок экрана не удалось прочитать, он слишком велик или срок доступа истёк. Выберите снимки снова и повторите попытку.</string>
+    <string name="files_export_failed_too_many_screenshots">Ошибка экспорта: выбрано слишком много снимков экрана (не более %1$d). Выберите меньше и повторите попытку.</string>
 
     <string name="notification_channel">Запись</string>
     <string name="notification_channel_desc">Постоянная служба захвата спектра</string>

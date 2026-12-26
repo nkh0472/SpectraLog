@@ -1,7 +1,6 @@
 package dev.spectralog.app
 
 import android.content.Context
-import dev.spectralog.core.format.SplgFormat
 import java.io.File
 import java.security.MessageDigest
 import java.util.Collections
@@ -22,8 +21,8 @@ import java.util.UUID
  * entry eventually falls out of the bounded cache.
  */
 object ReplayCache {
-    private const val PREFIX = "cache-"
-    private const val SUFFIX = ".splg"
+    internal const val PREFIX = "cache-"
+    internal const val SUFFIX = ".splg"
     const val TMP_PREFIX = ".tmp-"
 
     /** Files currently being read or written by an analysis worker. */
@@ -56,14 +55,19 @@ object ReplayCache {
         return File(base, "replay").apply { mkdirs() }
     }
 
-    private fun entryFile(context: Context, source: SourceKey): File =
-        File(cacheDir(context), PREFIX + source.digest() + SUFFIX)
+    internal fun entryFile(dir: File, source: SourceKey): File =
+        File(dir, PREFIX + source.digest() + SUFFIX)
 
     /** Returns an existing cache entry, refreshing its recency, or null. */
     @Synchronized
-    fun find(context: Context, source: SourceKey): File? {
-        val file = entryFile(context, source)
-        if (!file.isFile || file.length() <= SplgFormat.HEADER_SIZE) return null
+    fun find(context: Context, source: SourceKey): File? = findIn(cacheDir(context), source)
+
+    @Synchronized
+    internal fun findIn(dir: File, source: SourceKey): File? {
+        val file = entryFile(dir, source)
+        // Only a file with the END1 footer is a finished entry. A partial
+        // write left by a crash or a full disk must be rebuilt, never played.
+        if (!file.isFile || !SplgFiles.hasCompleteFooter(file)) return null
         file.setLastModified(System.currentTimeMillis())
         return file
     }
@@ -79,28 +83,32 @@ object ReplayCache {
         source: SourceKey,
         limit: Int,
         build: (File) -> Unit,
+    ): File = obtainIn(cacheDir(context), source, limit, build)
+
+    @Synchronized
+    internal fun obtainIn(
+        dir: File,
+        source: SourceKey,
+        limit: Int,
+        build: (File) -> Unit,
     ): File {
-        find(context, source)?.let {
-            trim(context, limit)
+        findIn(dir, source)?.let {
+            trimIn(dir, limit)
             return it
         }
-        val dir = cacheDir(context)
         dir.mkdirs()
         val tmp = File(dir, "$TMP_PREFIX${UUID.randomUUID()}$SUFFIX")
         active.add(tmp.absolutePath)
         try {
             build(tmp)
-            require(tmp.isFile && tmp.length() > SplgFormat.HEADER_SIZE) {
-                "decoder produced no audio"
+            val verified = SplgFiles.requireComplete(tmp)
+            if (verified.frameCount <= 0L) {
+                throw FileOperationException(FileFailureKind.DAMAGED_SOURCE, "decoder produced no audio")
             }
-            val dest = entryFile(context, source)
-            if (dest.exists()) dest.delete()
-            if (!tmp.renameTo(dest)) {
-                tmp.copyTo(dest, overwrite = true)
-                tmp.delete()
-            }
+            val dest = entryFile(dir, source)
+            AtomicFiles.publishReplace(tmp, dest, TMP_PREFIX)
             dest.setLastModified(System.currentTimeMillis())
-            trim(context, limit, keep = dest)
+            trimIn(dir, limit, keep = dest)
             return dest
         } catch (t: Throwable) {
             tmp.delete()
@@ -125,7 +133,16 @@ object ReplayCache {
      */
     @Synchronized
     fun trim(context: Context, limit: Int, cleanupTemps: Boolean = false, keep: File? = null) {
-        val dir = cacheDir(context)
+        trimIn(cacheDir(context), limit, cleanupTemps, keep)
+    }
+
+    @Synchronized
+    internal fun trimIn(
+        dir: File,
+        limit: Int,
+        cleanupTemps: Boolean = false,
+        keep: File? = null,
+    ) {
         val max = limit.coerceAtLeast(1)
         val protected = synchronized(active) { active.toHashSet() }.apply {
             keep?.let { add(it.absolutePath) }

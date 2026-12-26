@@ -25,6 +25,7 @@
     <string name="error_audio_start">オーディオデバイスが開始されませんでした</string>
     <string name="error_capture">キャプチャに失敗しました: %1$s</string>
     <string name="error_replay">再生に失敗しました: %1$s</string>
+    <string name="error_replay_storage">再生に失敗しました: 空き容量が不足しています。容量を空けて再試行してください。</string>
     <string name="hint_gestures">スペクトル: 1 本指で周波数を検査 · 2 本指: 軸を固定 (横 = 周波数、縦 = dB) · ダブルタップ: リセット + 自動範囲 · スペクトルを長押し = ベースライン\nウォーターフォール: 2 本指の垂直ピンチで履歴の時間、仕切りを上へドラッグで高さ</string>
     <string name="spectrum_label">周波数スペクトル</string>
     <string name="waterfall_label">ウォーターフォールの履歴</string>
@@ -143,6 +144,22 @@
     <string name="files_exporting">エクスポート中…</string>
     <string name="files_export_done">エクスポートが完了しました</string>
     <string name="files_export_failed">エクスポートに失敗しました</string>
+    <string name="files_picker_unavailable">ファイル選択画面を開けませんでした。変更は加えられていません。もう一度お試しください。</string>
+    <string name="files_operation_in_progress">ファイル操作がすでに進行中です。完了するまでお待ちください。</string>
+    <string name="files_import_cancelled">インポートをキャンセルしました。何も追加されていません。</string>
+    <string name="files_import_failed_storage">インポートに失敗しました: 空き容量が不足しています。容量を空けて再試行してください。</string>
+    <string name="files_import_failed_access">インポートに失敗しました: 選択したファイルにアクセスできなくなりました。ファイルを選び直して再試行してください。</string>
+    <string name="files_import_failed_bad_file">インポートに失敗しました: ファイルが破損しているか、対応していない形式です。何も追加されていません。別のファイルを試すか、WAV/SPLG に変換してください。</string>
+    <string name="files_import_failed_provider">インポートに失敗しました: ファイルを読み込めませんでした。ファイルが利用可能か確認して再試行してください。</string>
+    <string name="files_export_cancelled">エクスポートをキャンセルしました。何も書き込まれていません。</string>
+    <string name="files_export_failed_storage">エクスポートに失敗しました: 空き容量が不足しています。容量を空けて再試行してください。</string>
+    <string name="files_export_failed_access">エクスポートに失敗しました: 保存先へのアクセスが拒否されました。別の場所を選んで再試行してください。</string>
+    <string name="files_export_failed_damaged">エクスポートに失敗しました: 元のファイルが破損しているか不完全です。元のファイルは変更されていません。</string>
+    <string name="files_export_failed_source">エクスポートに失敗しました: 元のファイルが変更または削除されました。ファイル一覧を開き直して再試行してください。</string>
+    <string name="files_export_failed_provider">エクスポートに失敗しました: 保存先に書き込めませんでした。別の場所を選んで再試行してください。</string>
+    <string name="files_export_failed_partial">エクスポートに失敗し、不完全な保存先ファイルを削除できませんでした。手動で削除して再試行してください。</string>
+    <string name="files_export_failed_screenshots">エクスポートに失敗しました: 選択したスクリーンショットを読み込めないか、サイズが大きすぎるか、アクセスが期限切れです。選び直して再試行してください。</string>
+    <string name="files_export_failed_too_many_screenshots">エクスポートに失敗しました: スクリーンショットを選びすぎました（最大 %1$d 枚）。減らして再試行してください。</string>
 
     <string name="notification_channel">キャプチャ</string>
     <string name="notification_channel_desc">実行中のスペクトルキャプチャサービス</string>

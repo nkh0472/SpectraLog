@@ -25,6 +25,7 @@
     <string name="error_audio_start">音频设备未启动</string>
     <string name="error_capture">采集失败：%1$s</string>
     <string name="error_replay">播放失败：%1$s</string>
+    <string name="error_replay_storage">播放失败：可用空间不足。请释放空间后重试。</string>
     <string name="hint_gestures">频谱：单指查看频点 · 双指先锁定单一方向（水平=频率，垂直=dB）· 双击复位并恢复自动范围 · 长按频谱=基线\n瀑布图：双指纵向捏合调整历史时间 · 向上拖动分隔条=瀑布图变高</string>
     <string name="spectrum_label">频谱</string>
     <string name="waterfall_label">瀑布图历史</string>
@@ -144,6 +145,22 @@
     <string name="files_exporting">正在导出…</string>
     <string name="files_export_done">导出完成</string>
     <string name="files_export_failed">导出失败</string>
+    <string name="files_picker_unavailable">无法打开文件选择器。未做任何更改。请重试。</string>
+    <string name="files_operation_in_progress">已有文件操作正在进行。请等待其完成。</string>
+    <string name="files_import_cancelled">已取消导入。未添加任何内容。</string>
+    <string name="files_import_failed_storage">导入失败：可用空间不足。请释放空间后重试。</string>
+    <string name="files_import_failed_access">导入失败：无法再访问所选文件。请重新选择文件后重试。</string>
+    <string name="files_import_failed_bad_file">导入失败：文件已损坏或不受支持。未添加任何内容。请尝试其他文件，或将其转换为 WAV/SPLG。</string>
+    <string name="files_import_failed_provider">导入失败：无法读取文件。请确认文件仍可用后重试。</string>
+    <string name="files_export_cancelled">已取消导出。未写入任何内容。</string>
+    <string name="files_export_failed_storage">导出失败：可用空间不足。请释放空间后重试。</string>
+    <string name="files_export_failed_access">导出失败：目标位置访问被拒绝。请选择其他位置后重试。</string>
+    <string name="files_export_failed_damaged">导出失败：源文件已损坏或不完整。源文件未被更改。</string>
+    <string name="files_export_failed_source">导出失败：源文件已更改或被删除。请重新打开文件列表后重试。</string>
+    <string name="files_export_failed_provider">导出失败：无法写入目标位置。请选择其他位置后重试。</string>
+    <string name="files_export_failed_partial">导出失败，且无法删除不完整的目标文件。请手动删除后重试。</string>
+    <string name="files_export_failed_screenshots">导出失败：所选截图无法读取、过大或访问权限已过期。请重新选择截图后重试。</string>
+    <string name="files_export_failed_too_many_screenshots">导出失败：所选截图过多（最多 %1$d 张）。请减少后重试。</string>
 
     <string name="notification_channel">采集</string>
     <string name="notification_channel_desc">持续运行的频谱采集服务</string>

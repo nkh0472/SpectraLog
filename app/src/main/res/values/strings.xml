@@ -29,6 +29,7 @@
     <string name="error_audio_start">The audio device did not start</string>
     <string name="error_capture">Capture failed: %1$s</string>
     <string name="error_replay">Playback failed: %1$s</string>
+    <string name="error_replay_storage">Playback failed: there is not enough free storage. Free some space and try again.</string>
     <string name="recording_outputs_disabled">Enable at least one save option in Settings before recording.</string>
     <string name="hint_gestures">Spectrum: 1 finger inspect · 2 fingers lock to one axis (horizontal = frequency, vertical = dB) · Double tap = reset + auto range · Long-press spectrum = baseline\nWaterfall: 2-finger vertical pinch = history time · drag the divider up = taller waterfall</string>
     <string name="spectrum_label">Frequency spectrum</string>
@@ -261,6 +262,22 @@
     <string name="files_exporting">Exporting…</string>
     <string name="files_export_done">Export complete</string>
     <string name="files_export_failed">Export failed</string>
+    <string name="files_picker_unavailable">Could not open the file picker. Nothing was changed. Try again.</string>
+    <string name="files_operation_in_progress">A file operation is already in progress. Wait for it to finish.</string>
+    <string name="files_import_cancelled">Import cancelled. Nothing was added.</string>
+    <string name="files_import_failed_storage">Import failed: there is not enough free storage. Free some space and try again.</string>
+    <string name="files_import_failed_access">Import failed: the selected file is no longer accessible. Pick the file again and retry.</string>
+    <string name="files_import_failed_bad_file">Import failed: the file is damaged or unsupported. Nothing was added. Try another file or convert it to WAV/SPLG.</string>
+    <string name="files_import_failed_provider">Import failed: the file could not be read. Make sure it is still available and try again.</string>
+    <string name="files_export_cancelled">Export cancelled. Nothing was written.</string>
+    <string name="files_export_failed_storage">Export failed: there is not enough free storage. Free some space and try again.</string>
+    <string name="files_export_failed_access">Export failed: access to the destination was denied. Choose another location and try again.</string>
+    <string name="files_export_failed_damaged">Export failed: the source file is damaged or incomplete. The source was not changed.</string>
+    <string name="files_export_failed_source">Export failed: the source file changed or was removed. Reopen the file list and try again.</string>
+    <string name="files_export_failed_provider">Export failed: the destination could not be written. Choose another location and try again.</string>
+    <string name="files_export_failed_partial">Export failed and the incomplete destination file could not be removed. Delete it and try again.</string>
+    <string name="files_export_failed_screenshots">Export failed: a selected screenshot could not be read, was too large, or access expired. Select the screenshots again and retry.</string>
+    <string name="files_export_failed_too_many_screenshots">Export failed: too many screenshots were selected (maximum %1$d). Select fewer and try again.</string>
 
     <string name="notification_channel">Capture</string>
     <string name="notification_channel_desc">Ongoing spectrum capture service</string>

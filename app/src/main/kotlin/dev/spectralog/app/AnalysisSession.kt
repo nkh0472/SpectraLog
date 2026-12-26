@@ -1196,12 +1196,34 @@ object AnalysisSession {
             var file = source
             val magic = ByteArray(4).also { m -> source.inputStream().use { it.read(m) } }
                 .let { String(it, Charsets.US_ASCII) }
+            // A live capture is still being appended to, so its missing
+            // footer is expected; every other SPLG source must be complete
+            // before its readable prefix is presented as a finished replay.
+            val replayingActiveOutput =
+                magic == "SPLG" && AnalysisSession.activeOutputs.contains(source)
+            if (magic == "SPLG" && !replayingActiveOutput &&
+                !SplgFiles.hasCompleteFooter(source)
+            ) {
+                throw FileOperationException(
+                    FileFailureKind.DAMAGED_SOURCE,
+                    "SPLG file is incomplete",
+                )
+            }
             if (magic != "SPLG") {
                 // Decode WAV or compressed input into a bounded, reusable cache
                 // entry. Replay never holds the whole source or decoded PCM.
                 val key = ReplayCache.sourceForFile(source)
                 val decoded = ReplayCache.obtain(app, key, cfg.cacheFileLimit) { tmp ->
                     if (magic == "RIFF" || magic == "RF64") {
+                        // Do not turn a truncated WAV into a shorter cache
+                        // entry that later looks like a complete recording.
+                        val info = WavCodec.info(source, strict = true)
+                        if (info.frames <= 0) {
+                            throw FileOperationException(
+                                FileFailureKind.DAMAGED_SOURCE,
+                                "WAV file contains no audio",
+                            )
+                        }
                         WavCodec.import(source, tmp)
                     } else {
                         AudioDecode.decodeFileToSplg(source, tmp)
@@ -1325,11 +1347,20 @@ object AnalysisSession {
                 }
             }
             if (!cancel.get()) {
+                val truncated = if (replayingActiveOutput) null else reader.error
+                if (truncated != null) {
+                    throw FileOperationException(FileFailureKind.DAMAGED_SOURCE, truncated)
+                }
                 setState(State.IDLE, app.getString(R.string.status_replay_done))
             }
         } catch (t: Throwable) {
             if (!cancel.get()) {
-                setState(State.ERROR, app.getString(R.string.error_replay, t.message ?: t.javaClass.simpleName))
+                val message = if (FileFailures.isStorageFull(t)) {
+                    app.getString(R.string.error_replay_storage)
+                } else {
+                    app.getString(R.string.error_replay, t.message ?: t.javaClass.simpleName)
+                }
+                setState(State.ERROR, message)
             }
         } finally {
             runCatching { reader?.close() }

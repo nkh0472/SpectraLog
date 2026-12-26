@@ -25,6 +25,7 @@
     <string name="error_audio_start">音訊裝置未啟動</string>
     <string name="error_capture">擷取失敗：%1$s</string>
     <string name="error_replay">播放失敗：%1$s</string>
+    <string name="error_replay_storage">播放失敗：可用空間不足。請釋放空間後重試。</string>
     <string name="hint_gestures">頻譜：單指檢視頻點 · 雙指先鎖定單一方向（水平=頻率，垂直=dB）· 點兩下重設並恢復自動範圍 · 長按頻譜=基線\n瀑布圖：雙指垂直捏合調整歷史時間 · 向上拖曳分隔列=瀑布圖變高</string>
     <string name="spectrum_label">頻譜</string>
     <string name="waterfall_label">瀑布圖歷史</string>
@@ -143,6 +144,22 @@
     <string name="files_exporting">正在匯出…</string>
     <string name="files_export_done">匯出完成</string>
     <string name="files_export_failed">匯出失敗</string>
+    <string name="files_picker_unavailable">無法開啟檔案選擇器。未做任何變更。請重試。</string>
+    <string name="files_operation_in_progress">已有檔案操作正在進行。請等待其完成。</string>
+    <string name="files_import_cancelled">已取消匯入。未新增任何內容。</string>
+    <string name="files_import_failed_storage">匯入失敗：可用空間不足。請釋放空間後重試。</string>
+    <string name="files_import_failed_access">匯入失敗：無法再存取所選檔案。請重新選擇檔案後重試。</string>
+    <string name="files_import_failed_bad_file">匯入失敗：檔案已損毀或不受支援。未新增任何內容。請嘗試其他檔案，或將其轉換為 WAV/SPLG。</string>
+    <string name="files_import_failed_provider">匯入失敗：無法讀取檔案。請確認檔案仍可用後重試。</string>
+    <string name="files_export_cancelled">已取消匯出。未寫入任何內容。</string>
+    <string name="files_export_failed_storage">匯出失敗：可用空間不足。請釋放空間後重試。</string>
+    <string name="files_export_failed_access">匯出失敗：目的地存取被拒絕。請選擇其他位置後重試。</string>
+    <string name="files_export_failed_damaged">匯出失敗：來源檔案已損毀或不完整。來源檔案未被變更。</string>
+    <string name="files_export_failed_source">匯出失敗：來源檔案已變更或遭刪除。請重新開啟檔案清單後重試。</string>
+    <string name="files_export_failed_provider">匯出失敗：無法寫入目的地。請選擇其他位置後重試。</string>
+    <string name="files_export_failed_partial">匯出失敗，且無法刪除不完整的目的地檔案。請手動刪除後重試。</string>
+    <string name="files_export_failed_screenshots">匯出失敗：所選截圖無法讀取、過大或存取權限已過期。請重新選擇截圖後重試。</string>
+    <string name="files_export_failed_too_many_screenshots">匯出失敗：所選截圖過多（最多 %1$d 張）。請減少後重試。</string>
 
     <string name="notification_channel">擷取</string>
     <string name="notification_channel_desc">持續執行的頻譜擷取服務</string>
