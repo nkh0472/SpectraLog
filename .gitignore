@@ -17,3 +17,4 @@ captures/
 *.apk
 .smoke/
 local-ci.properties
+agent.md
