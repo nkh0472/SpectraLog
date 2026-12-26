@@ -237,7 +237,7 @@ them only to see something else, and compare against None before drawing conclus
 4. On an SPLG row, **Play** sends the file to the analyzer, **Export WAV** writes a WAV, **SPLG**
    exports the raw container, **Export archive** creates a session ZIP, **Compare analysis**
    shows recorded versus current analysis settings with unknown or not-applicable fields in a
-   read-only dialog, **Integrity check** verifies the closed SPLG sequentially in the background and reports complete, verified prefix, no usable audio or read failure, and **Delete** removes the file after confirmation. CSV rows have **Export** and **Delete**; WAV rows have **Play**,
+   read-only dialog, **Integrity check** verifies the closed SPLG sequentially in the background and reports complete, verified prefix, no usable audio or read failure, and **Delete** removes the file after confirmation. After an Integrity check finds a verified prefix, **Save recovered copy** writes a validated copy under a new name and explains what was retained or discarded; the original and its CSV are untouched. CSV rows have **Export** and **Delete**; WAV rows have **Play**,
    **Export** and **Delete**. CSV rows also have **Preview**, which opens a read-only scrollable
    dialog with the first 200 lines or about 120,000 characters (a note says when the preview is
    truncated). Exports open the system save dialog and leave the original in place. Imports and exports are staged and verified before they count as complete: cancellation or storage, access, damaged-source and provider failures are reported separately with retry guidance, and only files created by the current attempt are cleaned up.
