@@ -303,6 +303,8 @@
     <string name="baseline_cleared">Référence effacée</string>
     <string name="baseline_no_spectrum">Aucun spectre actuel — lancez d’abord la surveillance ou la lecture</string>
     <string name="baseline_invalid_settings">Référence non valide : la fréquence d’échantillonnage ou les réglages FFT ont changé</string>
+    <string name="baseline_invalid_grid">Référence masquée : le mode d’analyse ou la grille de fréquences a changé</string>
+    <string name="baseline_invalid_processing">Référence masquée : le filtre, le saut, le moyennage ou la correction du micro a changé</string>
     <string name="footer_baseline">Référence : spectre actuel − référence affiché</string>
     <string name="footer_baseline_invalid">Référence non valide : la fréquence d’échantillonnage ou les réglages FFT ont changé</string>
     <string name="pref_waterfall_subtract_background">Soustraire le fond du waterfall</string>

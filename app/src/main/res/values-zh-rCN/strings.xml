@@ -303,6 +303,8 @@
     <string name="baseline_cleared">基线已清除</string>
     <string name="baseline_no_spectrum">没有当前频谱——请先开始监测或回放</string>
     <string name="baseline_invalid_settings">基线已失效：采样率或 FFT 设置已更改</string>
+    <string name="baseline_invalid_grid">已隐藏基线：分析模式或频率网格已更改</string>
+    <string name="baseline_invalid_processing">已隐藏基线：滤波器、步进、平均或麦克风校正已更改</string>
     <string name="footer_baseline">基线：已显示当前 − 基线</string>
     <string name="footer_baseline_invalid">基线已失效：采样率或 FFT 设置已更改</string>
     <string name="pref_waterfall_subtract_background">瀑布图减去背景</string>

@@ -72,6 +72,7 @@ class SpectrumAverager(
             timestampMs = frame.timestampMs,
             binFrequenciesHz = frame.binFrequenciesHz,
             analysisMode = frame.analysisMode,
+            provenance = frame.provenance,
         )
     }
 

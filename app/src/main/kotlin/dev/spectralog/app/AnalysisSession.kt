@@ -17,6 +17,7 @@ import dev.spectralog.core.dsp.AcousticWeighting
 import dev.spectralog.core.dsp.BandSpectrumAnalyzer
 import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.DisplayMap
+import dev.spectralog.core.dsp.FrameProvenance
 import dev.spectralog.core.dsp.LevelSnapshot
 import dev.spectralog.core.dsp.LevelStats
 import dev.spectralog.core.dsp.LoudnessMeter
@@ -617,6 +618,14 @@ object AnalysisSession {
         val rate = cfg.sampleRate
         val fftSize = cfg.fftSize
         val hop = (rate.toLong() * cfg.intervalMs / 1000L).toInt().coerceIn(64, fftSize)
+        // Derived once per worker run; only the live microphone correction can
+        // change it after the session starts.
+        var provenance: FrameProvenance = AnalysisContext.provenance(
+            cfg = cfg,
+            actualSampleRate = rate,
+            sessionToken = generation,
+            micCorrectionSha256 = micCorrection?.sha256,
+        )
         val ring = FloatArray(fftSize)
         val waveformRing = FloatArray(ScopeMath.WAVEFORM_SAMPLES)
         var ringSamples = 0L
@@ -903,14 +912,19 @@ object AnalysisSession {
                     continue
                 }
                 val now = SystemClock.elapsedRealtime()
-                val frame: SpectrumFrame? = if (cfg.analysisMode == AnalysisMode.FFT) {
+                val rawFrame: SpectrumFrame? = if (cfg.analysisMode == AnalysisMode.FFT) {
                     if (ringSamples >= fftSize) spectrumAnalyzer!!.analyze(ring, now) else null
                 } else {
                     bandAnalyzerLocal!!.analyze(floatBuf, 0, hop, now)
                 }
+                val curve = micCorrection
+                val frame = rawFrame?.let { raw ->
+                    provenance = AnalysisContext.withMicCorrection(provenance, curve?.sha256)
+                    raw.copy(provenance = provenance)
+                }
                 if (frame != null) {
                     val averaged = spectrumAverager.process(frame)
-                        .let { micCorrection?.apply(it) ?: it }
+                        .let { curve?.apply(it) ?: it }
                     val levelSnap = level.takeSnapshot()
                     val waveform = if (waveformEnabled) waveformRing.copyOf() else null
                     val loudnessSnap = loudness?.snapshot()?.let { snap ->
@@ -1213,6 +1227,12 @@ object AnalysisSession {
             }
             val fftSize = cfg.fftSize
             val hop = (rate.toLong() * cfg.intervalMs / 1000L).toInt().coerceIn(64, fftSize)
+            var provenance: FrameProvenance = AnalysisContext.provenance(
+                cfg = cfg,
+                actualSampleRate = rate,
+                sessionToken = generation,
+                micCorrectionSha256 = micCorrection?.sha256,
+            )
             val ring = FloatArray(fftSize)
             val waveformRing = FloatArray(ScopeMath.WAVEFORM_SAMPLES)
             val floatBuf = FloatArray(hop)
@@ -1274,9 +1294,13 @@ object AnalysisSession {
                         } else {
                             bandAnalyzer!!.analyze(floatBuf, 0, hop, ringSamples * 1000L / rate)
                         }
-                        val frame = rawFrame?.let {
+                        val curve = micCorrection
+                        val frame = rawFrame?.let { raw ->
+                            provenance = AnalysisContext.withMicCorrection(provenance, curve?.sha256)
+                            raw.copy(provenance = provenance)
+                        }?.let {
                             spectrumAverager.process(it).let { averaged ->
-                                micCorrection?.apply(averaged) ?: averaged
+                                curve?.apply(averaged) ?: averaged
                             }
                         }
                         // Wait only for positive slack against the absolute

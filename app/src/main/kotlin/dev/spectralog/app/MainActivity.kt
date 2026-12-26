@@ -37,6 +37,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.spectralog.core.dsp.AnalysisMode
+import dev.spectralog.core.dsp.BaselineCheck
+import dev.spectralog.core.dsp.BaselineCompatibility
+import dev.spectralog.core.dsp.BaselineMismatch
+import dev.spectralog.core.dsp.BaselineSnapshot
 import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.LevelSnapshot
@@ -48,7 +52,6 @@ import dev.spectralog.core.dsp.ScopeMath
 import dev.spectralog.core.dsp.SpectrumFrame
 import dev.spectralog.core.dsp.ThirdOctave
 import dev.spectralog.core.dsp.WeightingStats
-import dev.spectralog.core.dsp.WindowFunction
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
@@ -122,12 +125,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private val autoDbRange = AutoDbRange()
     private var spectrumAutoRangeSuspended = false
     private var lastFrame: SpectrumFrame? = null
-    private var baselineFrame: SpectrumFrame? = null
-    private var baselineSampleRate = 0
-    private var baselineFftSize = 0
-    private var baselineWindow = WindowFunction.VON_HANN
-    private var baselineAnalysisMode = AnalysisMode.FFT
-    private var baselineSubtractDc = true
+    private var baseline: BaselineSnapshot? = null
     private var baselineWarnSignature: String? = null
     private var timeGestureActive = false
     private var pendingTimeSpanSeconds = 30f
@@ -698,66 +696,79 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         }
     }
 
-    private fun baselineMatchesConfig(): Boolean =
-        baselineFrame != null &&
-            baselineSampleRate == config.sampleRate &&
-            baselineFftSize == config.fftSize &&
-            baselineWindow == config.window &&
-            baselineAnalysisMode == config.analysisMode &&
-            baselineSubtractDc == config.subtractDc
-
-    private fun buildDifferenceFrame(
-        frame: SpectrumFrame,
-        baseline: SpectrumFrame,
-    ): SpectrumFrame? {
-        if (frame.binsDb.size != baseline.binsDb.size) return null
-        val difference = FloatArray(frame.binsDb.size) { index ->
-            frame.binsDb[index] - baseline.binsDb[index]
+    private fun baselineCheck(frame: SpectrumFrame? = lastFrame): BaselineCheck? {
+        val baseline = baseline ?: return null
+        if (frame == null) {
+            return BaselineCheck(listOf(BaselineMismatch.MISSING_CONTEXT))
         }
-        return frame.copy(
-            binsDb = difference,
-            binFrequenciesHz = frame.binFrequenciesHz?.copyOf(),
-        )
+        return BaselineCompatibility.check(baseline, frame, AnalysisSession.sessionId)
+    }
+
+    private fun baselineHasSettingsMismatch(check: BaselineCheck): Boolean =
+        check.mismatches.any {
+            it != BaselineMismatch.STALE_FRAME && it != BaselineMismatch.MISSING_CONTEXT
+        }
+
+    private fun baselineReasonRes(check: BaselineCheck): Int {
+        val gridChanged = check.mismatches.any {
+            it == BaselineMismatch.MODE ||
+                it == BaselineMismatch.SAMPLE_RATE ||
+                it == BaselineMismatch.FFT_SIZE ||
+                it == BaselineMismatch.WINDOW ||
+                it == BaselineMismatch.DC_REMOVAL ||
+                it == BaselineMismatch.GRID
+        }
+        if (gridChanged) return R.string.baseline_invalid_grid
+        val processingChanged = check.mismatches.any {
+            it == BaselineMismatch.FILTER ||
+                it == BaselineMismatch.HOP ||
+                it == BaselineMismatch.AVERAGING ||
+                it == BaselineMismatch.MIC_CORRECTION
+        }
+        if (processingChanged) return R.string.baseline_invalid_processing
+        return R.string.baseline_invalid_settings
+    }
+
+    private fun maybeWarnBaseline(check: BaselineCheck) {
+        if (!baselineHasSettingsMismatch(check)) return
+        val signature = check.mismatches.joinToString(",")
+        if (baselineWarnSignature != signature) {
+            baselineWarnSignature = signature
+            Toast.makeText(this, baselineReasonRes(check), Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun updateBaselineDifference(frame: SpectrumFrame) {
-        val baseline = baselineFrame
-        if (baseline == null || !baselineMatchesConfig() ||
-            frame.sampleRate != baselineSampleRate ||
-            frame.fftSize != baselineFftSize ||
-            frame.analysisMode != baselineAnalysisMode
-        ) {
+        val baseline = baseline
+        if (baseline == null) {
             spectrum.setDifferenceFrame(null)
             return
         }
-        spectrum.setDifferenceFrame(buildDifferenceFrame(frame, baseline))
+        val check = BaselineCompatibility.check(baseline, frame, AnalysisSession.sessionId)
+        if (check.compatible) baselineWarnSignature = null
+        spectrum.setDifferenceFrame(
+            BaselineCompatibility.difference(baseline, frame, AnalysisSession.sessionId),
+        )
+        maybeWarnBaseline(check)
     }
 
     private fun refreshBaseline(showWarning: Boolean) {
-        val baseline = baselineFrame
+        val baseline = baseline
         if (baseline == null) {
             spectrum.setDifferenceFrame(null)
             return
         }
         val frame = lastFrame
-        if (baselineMatchesConfig() && frame != null &&
-            frame.sampleRate == baselineSampleRate &&
-            frame.fftSize == baselineFftSize &&
-            frame.analysisMode == baselineAnalysisMode
-        ) {
+        val check = baselineCheck(frame)
+        if (frame != null && check != null && check.compatible) {
             baselineWarnSignature = null
-            spectrum.setDifferenceFrame(buildDifferenceFrame(frame, baseline))
+            spectrum.setDifferenceFrame(
+                BaselineCompatibility.difference(baseline, frame, AnalysisSession.sessionId),
+            )
             return
         }
         spectrum.setDifferenceFrame(null)
-        if (!baselineMatchesConfig() && showWarning) {
-            val signature = "${config.sampleRate}/${config.fftSize}/${config.window}/" +
-                "${config.analysisMode}/${config.subtractDc}"
-            if (baselineWarnSignature != signature) {
-                baselineWarnSignature = signature
-                Toast.makeText(this, R.string.baseline_invalid_settings, Toast.LENGTH_LONG).show()
-            }
-        }
+        if (showWarning && check != null) maybeWarnBaseline(check)
     }
 
     private fun showBaselineDialog() {
@@ -779,23 +790,20 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     private fun saveBaseline() {
         val frame = lastFrame
-        if (frame == null ||
-            frame.sampleRate != config.sampleRate ||
-            frame.fftSize != config.fftSize ||
-            frame.analysisMode != config.analysisMode
+        // Only a frame produced by the active session carries usable provenance;
+        // a stale frame left over from a stopped worker is rejected.
+        val snapshot = if (frame != null &&
+            frame.provenance?.sessionToken == AnalysisSession.sessionId
         ) {
+            BaselineSnapshot.from(frame)
+        } else {
+            null
+        }
+        if (snapshot == null) {
             Toast.makeText(this, R.string.baseline_no_spectrum, Toast.LENGTH_SHORT).show()
             return
         }
-        baselineFrame = frame.copy(
-            binsDb = frame.binsDb.copyOf(),
-            binFrequenciesHz = frame.binFrequenciesHz?.copyOf(),
-        )
-        baselineSampleRate = config.sampleRate
-        baselineFftSize = config.fftSize
-        baselineWindow = config.window
-        baselineAnalysisMode = config.analysisMode
-        baselineSubtractDc = config.subtractDc
+        baseline = snapshot
         baselineWarnSignature = null
         refreshBaseline(showWarning = false)
         updateFooter()
@@ -803,17 +811,21 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun clearBaseline() {
-        baselineFrame = null
+        baseline = null
         baselineWarnSignature = null
         spectrum.setDifferenceFrame(null)
         updateFooter()
         Toast.makeText(this, R.string.baseline_cleared, Toast.LENGTH_SHORT).show()
     }
 
-    private fun baselineStatusLine(): String = when {
-        baselineFrame == null -> ""
-        baselineMatchesConfig() -> getString(R.string.footer_baseline)
-        else -> getString(R.string.footer_baseline_invalid)
+    private fun baselineStatusLine(): String {
+        if (baseline == null) return ""
+        val check = baselineCheck() ?: return ""
+        return when {
+            check.compatible -> getString(R.string.footer_baseline)
+            baselineHasSettingsMismatch(check) -> getString(baselineReasonRes(check))
+            else -> getString(R.string.footer_baseline_invalid)
+        }
     }
 
     private fun toolButton(labelRes: Int, accent: Boolean = false, onClick: () -> Unit): Button =
@@ -1698,6 +1710,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         // A stopped worker may still have a frame queued on the main queue.
         // Do not let it repopulate the UI after the IDLE transition cleared it.
         if (!AnalysisSession.isActive() || config.tunerMode) return
+        val provenance = frame.provenance
+        if (provenance == null || provenance.sessionToken != AnalysisSession.sessionId) return
         val check = liveCheck
         if (check != null) {
             if (AnalysisSession.sessionId != liveCheckSessionId ||

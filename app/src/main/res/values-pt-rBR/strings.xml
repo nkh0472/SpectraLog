@@ -303,6 +303,8 @@
     <string name="baseline_cleared">Linha de base limpa</string>
     <string name="baseline_no_spectrum">Nenhum espectro atual — inicie o monitoramento ou a reprodução primeiro</string>
     <string name="baseline_invalid_settings">Linha de base inválida: taxa de amostragem ou configurações de FFT alteradas</string>
+    <string name="baseline_invalid_grid">Linha de base oculta: modo de análise ou grade de frequências alterados</string>
+    <string name="baseline_invalid_processing">Linha de base oculta: filtro, salto, média ou correção do microfone alterados</string>
     <string name="footer_baseline">Linha de base: atual − linha de base exibido</string>
     <string name="footer_baseline_invalid">Linha de base inválida: taxa de amostragem ou configurações de FFT alteradas</string>
     <string name="pref_waterfall_subtract_background">Subtrair fundo do waterfall</string>

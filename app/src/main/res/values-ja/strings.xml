@@ -303,6 +303,8 @@
     <string name="baseline_cleared">ベースラインを消去しました</string>
     <string name="baseline_no_spectrum">現在のスペクトルがありません。先に監視または再生を開始してください</string>
     <string name="baseline_invalid_settings">ベースラインは無効です。サンプルレートまたは FFT 設定が変更されました</string>
+    <string name="baseline_invalid_grid">ベースラインを非表示: 解析モードまたは周波数グリッドが変更されました</string>
+    <string name="baseline_invalid_processing">ベースラインを非表示: フィルター、ホップ、平均化、またはマイク補正が変更されました</string>
     <string name="footer_baseline">ベースライン：現在 − ベースラインを表示</string>
     <string name="footer_baseline_invalid">ベースラインは無効です。サンプルレートまたは FFT 設定が変更されました</string>
     <string name="pref_waterfall_subtract_background">ウォーターフォールの背景を減算</string>

@@ -303,6 +303,8 @@
     <string name="baseline_cleared">Baseline cleared</string>
     <string name="baseline_no_spectrum">No current spectrum — start monitoring or replay first</string>
     <string name="baseline_invalid_settings">Baseline invalid: sample rate or FFT settings changed</string>
+    <string name="baseline_invalid_grid">Baseline hidden: analysis mode or frequency grid changed</string>
+    <string name="baseline_invalid_processing">Baseline hidden: filter, hop, averaging or microphone correction changed</string>
     <string name="footer_baseline">Baseline: current − baseline shown</string>
     <string name="footer_baseline_invalid">Baseline invalid: sample rate or FFT settings changed</string>
     <string name="pref_waterfall_subtract_background">Subtract waterfall background</string>

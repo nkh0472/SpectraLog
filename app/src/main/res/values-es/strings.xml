@@ -303,6 +303,8 @@
     <string name="baseline_cleared">Línea base borrada</string>
     <string name="baseline_no_spectrum">No hay espectro actual: inicie la monitorización o la reproducción primero</string>
     <string name="baseline_invalid_settings">Línea base no válida: cambiaron la frecuencia de muestreo o los ajustes de FFT</string>
+    <string name="baseline_invalid_grid">Línea base oculta: cambió el modo de análisis o la rejilla de frecuencias</string>
+    <string name="baseline_invalid_processing">Línea base oculta: cambiaron el filtro, el salto, el promedio o la corrección del micrófono</string>
     <string name="footer_baseline">Línea base: se muestra actual − línea base</string>
     <string name="footer_baseline_invalid">Línea base no válida: cambiaron la frecuencia de muestreo o los ajustes de FFT</string>
     <string name="pref_waterfall_subtract_background">Restar fondo del waterfall</string>

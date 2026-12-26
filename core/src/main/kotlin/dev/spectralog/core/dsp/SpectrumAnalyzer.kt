@@ -24,6 +24,12 @@ data class SpectrumFrame(
      */
     val binFrequenciesHz: FloatArray? = null,
     val analysisMode: AnalysisMode = AnalysisMode.FFT,
+    /**
+     * Processing context stamped by the analysis session when the frame was
+     * produced. Null for frames that were not produced by a session (for
+     * example synthetic test frames).
+     */
+    val provenance: FrameProvenance? = null,
 ) {
     init {
         require(binsDb.isNotEmpty()) { "binsDb must not be empty" }
