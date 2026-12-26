@@ -113,6 +113,8 @@ apply immediately. "Save SPLG capture" and "Save CSV statistics" apply to the ne
 
 **Configuration slots.** Settings can save the current setup as a named local slot and later apply, rename or delete slots (with confirmation). A slot stores the full analysis, display, recording, triggering and calibration configuration (including the microphone-correction curve), but not baselines, the active session, file list, replay position or capture files. The active slot name and an unsaved-changes marker appear in Settings and the footer. Applying while monitoring restarts capture if any worker setting changed; applying is blocked while recording or file replay is active.
 
+**Device check.** A skippable prompt on first launch, and the Device check entry in Settings, runs the capability check on demand. It tests microphone permission, each offered audio-source preset and sample rate (8, 16, 44.1, 48 and 96 kHz) with real `AudioRecord` initialization, native PFFFT availability, the storage destination and free space, notification permission, screen wake and display refresh information. Each row shows status, evidence and a next action, clearly separating unsupported, denied, unverified and emulator-only results; it links to validation guidance, can be re-run or retried, and never changes settings, starts recording or creates capture files.
+
 ### 3.1 Analysis and display
 
 | Scenario | Analysis mode, FFT size, window | Sample rate, interval, averaging | dB range and display | Why |
