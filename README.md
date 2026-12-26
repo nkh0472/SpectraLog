@@ -81,6 +81,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 - SPLG captures carry optional analysis metadata (actual mode, effective hop, applicable FFT/filter/averaging settings and the microphone-correction digest); **Compare analysis** in Files shows recorded versus current settings read-only and marks unknown or not-applicable fields.
 - **Integrity check** in Files verifies a closed SPLG on demand (sequential background scan) and reports whether it is complete, has a verified prefix, has no usable audio, or could not be read; it never modifies the file.
 - When an **Integrity check** finds a verified prefix, **Save recovered copy** writes a strictly validated copy under a new name, explaining what was retained or discarded; the original and its CSV stay unchanged.
+- Large capture folders load off the main thread; the Files list recycles rows and binds every action to the current file identity rather than a list position.
 - Replay **SPLG**, **WAV / RF64**, and **MP3 / M4A / AAC / FLAC** decoded by the platform media decoders. Decoded replays are cached and reused.
 
 #### Settings and performance

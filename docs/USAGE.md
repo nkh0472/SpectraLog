@@ -233,7 +233,7 @@ them only to see something else, and compare against None before drawing conclus
    the SPLG and CSV.
 3. Press **Stop recording** to close the files. Open **Files**. The list shows only SPLG, WAV and
    CSV files from the app's captures folder, newest first. A normal recording is
-   `capture-YYYYMMDD-HHMMSS.splg` with a matching `.csv` when CSV saving is enabled.
+   `capture-YYYYMMDD-HHMMSS.splg` with a matching `.csv` when CSV saving is enabled. Large folders load in the background and rows are reused while scrolling; each action rechecks the current file before running.
 4. On an SPLG row, **Play** sends the file to the analyzer, **Export WAV** writes a WAV, **SPLG**
    exports the raw container, **Export archive** creates a session ZIP, **Compare analysis**
    shows recorded versus current analysis settings with unknown or not-applicable fields in a
