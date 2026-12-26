@@ -139,6 +139,8 @@ object AppPrefs {
     private const val FILE = "analysis_prefs"
     private const val KEY_GESTURE_GUIDE_SEEN = "gestureGuideSeen"
     private const val KEY_CAPABILITY_CHECK_SEEN = "capabilityCheckSeen"
+    private const val KEY_TUNER_INSTRUMENT = "tunerInstrument"
+    private const val KEY_TUNER_VIOLIN_STRING = "tunerViolinString"
 
     fun capturesDir(context: Context): File {
         val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
@@ -432,6 +434,32 @@ object AppPrefs {
     fun markCapabilityCheckSeen(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_CAPABILITY_CHECK_SEEN, true)
+            .apply()
+    }
+
+    /** Tuner reference mode (chromatic or violin), kept outside AnalysisConfig. */
+    fun tunerInstrument(context: Context): TunerInstrument =
+        TunerInstrument.fromPref(
+            context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+                .getString(KEY_TUNER_INSTRUMENT, null),
+        )
+
+    fun saveTunerInstrument(context: Context, instrument: TunerInstrument) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_TUNER_INSTRUMENT, instrument.prefValue)
+            .apply()
+    }
+
+    /** Violin string target selection (auto or a specific open string). */
+    fun tunerViolinString(context: Context): ViolinStringChoice =
+        ViolinStringChoice.fromPref(
+            context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+                .getString(KEY_TUNER_VIOLIN_STRING, null),
+        )
+
+    fun saveTunerViolinString(context: Context, choice: ViolinStringChoice) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_TUNER_VIOLIN_STRING, choice.prefValue)
             .apply()
     }
 }

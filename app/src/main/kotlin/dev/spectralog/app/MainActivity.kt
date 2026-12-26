@@ -26,6 +26,9 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.FrameLayout
@@ -91,6 +94,19 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var tunerPanelStatus: TextView
     private lateinit var tunerStartStopButton: Button
     private lateinit var tunerExitButton: Button
+    private lateinit var tunerPanelScroll: ScrollView
+    private lateinit var tunerNeedle: TunerNeedleView
+    private lateinit var tunerGaugeState: TextView
+    private lateinit var tunerTarget: TextView
+    private lateinit var tunerClarity: TextView
+    private lateinit var tunerInstrumentChromatic: Button
+    private lateinit var tunerInstrumentViolin: Button
+    private lateinit var tunerStringRow: LinearLayout
+    private lateinit var tunerStringAuto: Button
+    private lateinit var tunerStringG: Button
+    private lateinit var tunerStringD: Button
+    private lateinit var tunerStringA: Button
+    private lateinit var tunerStringE: Button
     private lateinit var perfWarning: TextView
     private lateinit var perfWarningRow: LinearLayout
     private lateinit var perfWarningReview: Button
@@ -132,6 +148,11 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private var savedStatusBarColor = 0
     private var savedNavigationBarColor = 0
     private var savedScreenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+    private var savedSystemUiVisibility = 0
+    private var savedSystemBarsBehavior = 0
+    private var savedLayoutInDisplayCutoutMode = 0
+    private var tunerInstrument = TunerInstrument.CHROMATIC
+    private var tunerViolinChoice = ViolinStringChoice.AUTO
     private var lastFooterUpdate = 0L
     private var resetRangeOnNextFrame = true
     private val autoDbRange = AutoDbRange()
@@ -179,6 +200,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         config = AppPrefs.load(this)
+        tunerInstrument = AppPrefs.tunerInstrument(this)
+        tunerViolinChoice = AppPrefs.tunerViolinString(this)
         slotLibrary = ConfigSlotStore.load(this)
         tunerFormatter = TunerReadoutFormatter(
             okTemplate = getString(R.string.tuner_ok),
@@ -201,6 +224,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             )
         }
         buildUi()
+        updateTunerSelectorUi()
         appliedConfig = config
         viewModel.syncSession()
         val state = viewModel.uiState.value
@@ -463,9 +487,54 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
         tunerPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(16), dp(24), dp(16), dp(16))
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(12), dp(16), dp(16))
+        }
+        val tunerInstrumentRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        tunerInstrumentChromatic = toolButton(R.string.tuner_instrument_chromatic) {
+            setTunerInstrument(TunerInstrument.CHROMATIC)
+        }
+        tunerInstrumentViolin = toolButton(R.string.tuner_instrument_violin) {
+            setTunerInstrument(TunerInstrument.VIOLIN)
+        }
+        tunerInstrumentRow.addView(tunerInstrumentChromatic)
+        tunerInstrumentRow.addView(tunerInstrumentViolin)
+        tunerStringRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
             visibility = View.GONE
+        }
+        tunerStringAuto = toolButton(R.string.tuner_string_auto) {
+            setViolinStringChoice(ViolinStringChoice.AUTO)
+        }
+        tunerStringG = toolButton(R.string.tuner_string_g) {
+            setViolinStringChoice(ViolinStringChoice.G)
+        }
+        tunerStringD = toolButton(R.string.tuner_string_d) {
+            setViolinStringChoice(ViolinStringChoice.D)
+        }
+        tunerStringA = toolButton(R.string.tuner_string_a) {
+            setViolinStringChoice(ViolinStringChoice.A)
+        }
+        tunerStringE = toolButton(R.string.tuner_string_e) {
+            setViolinStringChoice(ViolinStringChoice.E)
+        }
+        tunerStringRow.addView(tunerStringAuto)
+        tunerStringRow.addView(tunerStringG)
+        tunerStringRow.addView(tunerStringD)
+        tunerStringRow.addView(tunerStringA)
+        tunerStringRow.addView(tunerStringE)
+        tunerNeedle = TunerNeedleView(this)
+        tunerGaugeState = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(0, dp(2), 0, dp(2))
+            text = getString(R.string.tuner_state_no_pitch)
         }
         tunerNote = TextView(this).apply {
             gravity = Gravity.CENTER
@@ -488,12 +557,28 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             typeface = Typeface.MONOSPACE
             text = getString(R.string.tuner_mode_cents, "—")
         }
+        tunerTarget = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(4), 0, 0)
+            text = getString(R.string.tuner_mode_target, "—", "—")
+            visibility = View.GONE
+        }
+        tunerClarity = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.MONOSPACE
+            text = getString(R.string.tuner_mode_clarity, "0")
+        }
         tunerLevel = TextView(this).apply {
             gravity = Gravity.CENTER
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.MONOSPACE
-            setPadding(0, dp(16), 0, dp(4))
+            setPadding(0, dp(10), 0, dp(4))
             text = getString(R.string.tuner_mode_level, "—", "—")
         }
         tunerPanelStatus = TextView(this).apply {
@@ -511,14 +596,38 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         tunerExitButton = toolButton(R.string.action_exit_tuner_mode) { setTunerMode(false) }
         tunerButtons.addView(tunerStartStopButton)
         tunerButtons.addView(tunerExitButton)
+        tunerPanel.addView(tunerInstrumentRow)
+        tunerPanel.addView(tunerStringRow)
+        tunerPanel.addView(
+            tunerNeedle,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(180),
+            ).apply { topMargin = dp(6) },
+        )
+        tunerPanel.addView(tunerGaugeState)
         tunerPanel.addView(tunerNote)
+        tunerPanel.addView(tunerTarget)
         tunerPanel.addView(tunerFrequency)
         tunerPanel.addView(tunerCents)
+        tunerPanel.addView(tunerClarity)
         tunerPanel.addView(tunerLevel)
         tunerPanel.addView(tunerPanelStatus)
         tunerPanel.addView(tunerButtons)
+        tunerPanelScroll = ScrollView(this).apply {
+            visibility = View.GONE
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(
+                tunerPanel,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
         root.addView(
-            tunerPanel,
+            tunerPanelScroll,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
         )
 
@@ -1472,6 +1581,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
      */
     private fun setTunerMode(enabled: Boolean) {
         if (config.tunerMode == enabled) return
+        if (blackoutActive) exitBlackout()
         val updated = config.copy(tunerMode = enabled)
         config = updated
         AppPrefs.save(this, updated)
@@ -1498,6 +1608,74 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         } else if (!permissionRequestInFlight) {
             pendingRecording = false
             requestCapturePermissions()
+        }
+    }
+
+    private fun setTunerInstrument(instrument: TunerInstrument) {
+        if (tunerInstrument == instrument) return
+        tunerInstrument = instrument
+        AppPrefs.saveTunerInstrument(this, instrument)
+        updateTunerSelectorUi()
+        updateTunerPanel()
+    }
+
+    private fun setViolinStringChoice(choice: ViolinStringChoice) {
+        if (tunerViolinChoice == choice) return
+        tunerViolinChoice = choice
+        AppPrefs.saveTunerViolinString(this, choice)
+        updateTunerSelectorUi()
+        updateTunerPanel()
+    }
+
+    private fun styleTunerChoiceButton(button: Button, label: String, selected: Boolean) {
+        button.isSelected = selected
+        button.setTextColor(color(if (selected) R.color.accent else R.color.text_primary))
+        (button.background as? GradientDrawable)?.apply {
+            setColor(color(R.color.button_bg))
+            setStroke(dp(1), color(if (selected) R.color.accent else R.color.button_stroke))
+        }
+        button.setAccessibleLabelAndState(
+            label,
+            if (selected) getString(R.string.a11y_selected) else null,
+        )
+    }
+
+    /** Updates the instrument/string selector styling without touching the live readouts. */
+    private fun updateTunerSelectorUi() {
+        if (!::tunerStringAuto.isInitialized) return
+        val violin = tunerInstrument == TunerInstrument.VIOLIN
+        tunerStringRow.visibility = if (violin) View.VISIBLE else View.GONE
+        styleTunerChoiceButton(
+            tunerInstrumentChromatic,
+            getString(R.string.tuner_instrument_chromatic),
+            tunerInstrument == TunerInstrument.CHROMATIC,
+        )
+        styleTunerChoiceButton(
+            tunerInstrumentViolin,
+            getString(R.string.tuner_instrument_violin),
+            violin,
+        )
+        styleTunerChoiceButton(
+            tunerStringAuto,
+            getString(R.string.tuner_string_auto),
+            tunerViolinChoice == ViolinStringChoice.AUTO,
+        )
+        val stringButtons = listOf(
+            tunerStringG to ViolinString.G,
+            tunerStringD to ViolinString.D,
+            tunerStringA to ViolinString.A,
+            tunerStringE to ViolinString.E,
+        )
+        for ((button, string) in stringButtons) {
+            styleTunerChoiceButton(
+                button,
+                getString(
+                    R.string.tuner_string_a11y,
+                    string.letter,
+                    String.format(Locale.US, "%.2f", string.frequencyHz),
+                ),
+                tunerViolinChoice.string == string,
+            )
         }
     }
 
@@ -1757,7 +1935,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         zoomSelectionButton.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
         divider.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
         waterfallHolder.visibility = if (visibility.waterfall) View.VISIBLE else View.GONE
-        tunerPanel.visibility = if (visibility.tunerPanel) View.VISIBLE else View.GONE
+        tunerPanelScroll.visibility = if (visibility.tunerPanel) View.VISIBLE else View.GONE
         settingsButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
         filesButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
         startButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
@@ -1854,55 +2032,75 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun rootKeepScreenOn(enabled: Boolean) {
-        if (enabled) {
+        if (enabled || blackoutActive) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
+    /** Flags that make the legacy (API 26-29) window draw fullscreen and hide the bars. */
+    @Suppress("DEPRECATION")
+    private fun legacyBlackoutFlags(): Int =
+        View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+
+    private fun applyLegacyBlackoutImmersive() {
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = savedSystemUiVisibility or legacyBlackoutFlags()
+    }
+
     private fun enterBlackout() {
         if (blackoutActive) return
+        if (config.tunerMode || !AnalysisSession.recording) return
         invalidateLiveCheck(LiveCheckInvalidation.DISPLAY_HIDDEN, notify = false)
         invalidateTriggerPreview(TriggerPreviewInvalidation.BACKGROUNDED, notify = false)
         blackoutActive = true
         blackoutOverlay.visibility = View.VISIBLE
         updateTriggerPreviewUi()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Dropping this window's brightness to zero makes the remaining system
-        // icons and gesture handle visually disappear, without hiding the bars
-        // (which would trigger the system immersive confirmation dialog).
-        savedScreenBrightness = window.attributes.screenBrightness
+
+        // Dim this window and let the black overlay cover the whole display,
+        // including the cutout area, while the system bars are hidden below.
         val attrs = window.attributes
+        savedScreenBrightness = attrs.screenBrightness
         attrs.screenBrightness = 0f
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            savedLayoutInDisplayCutoutMode = attrs.layoutInDisplayCutoutMode
+            attrs.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         window.attributes = attrs
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // Do not hide the bars: the system's immersive confirmation dialog
-            // would break the "any tap wakes" behaviour. The black overlay covers
-            // the transparent bar backgrounds and dark icons make them invisible.
-            val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(mask, mask)
+            // Hiding the bars keeps status/navigation icons from long-term burn-in.
+            // Transient bars can still appear on an edge swipe; any tap on the
+            // overlay exits blackout, so the wake interaction is unchanged.
+            val controller = window.insetsController
+            if (controller != null) {
+                savedSystemBarsBehavior = controller.systemBarsBehavior
+                controller.systemBarsBehavior =
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsets.Type.systemBars())
+                val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                controller.setSystemBarsAppearance(0, mask)
+            }
         } else {
             savedStatusBarColor = window.statusBarColor
             savedNavigationBarColor = window.navigationBarColor
             window.statusBarColor = 0xFF000000.toInt()
             window.navigationBarColor = 0xFF000000.toInt()
             @Suppress("DEPRECATION")
-            var flags = window.decorView.systemUiVisibility or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                @Suppress("DEPRECATION")
-                flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                @Suppress("DEPRECATION")
-                flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            }
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = flags
+            savedSystemUiVisibility = window.decorView.systemUiVisibility
+            applyLegacyBlackoutImmersive()
         }
     }
 
@@ -1912,21 +2110,37 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         blackoutOverlay.visibility = View.GONE
         val attrs = window.attributes
         attrs.screenBrightness = savedScreenBrightness
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            attrs.layoutInDisplayCutoutMode = savedLayoutInDisplayCutoutMode
+        }
         window.attributes = attrs
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.let { controller ->
+                controller.show(WindowInsets.Type.systemBars())
+                controller.systemBarsBehavior = savedSystemBarsBehavior
+            }
+        } else {
             window.statusBarColor = savedStatusBarColor
             window.navigationBarColor = savedNavigationBarColor
             @Suppress("DEPRECATION")
-            var flags = window.decorView.systemUiVisibility and
-                (View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE).inv()
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = flags
+            window.decorView.systemUiVisibility = savedSystemUiVisibility
         }
         UiTheme.applySystemBars(this, rootView)
         rootKeepScreenOn(config.keepScreenOn)
         updateTriggerPreviewUi()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || !blackoutActive) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val controller = window.insetsController ?: return
+            controller.systemBarsBehavior =
+                WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsets.Type.systemBars())
+        } else {
+            applyLegacyBlackoutImmersive()
+        }
     }
 
     override fun onPause() {
@@ -2027,6 +2241,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     override fun onDestroy() {
+        if (blackoutActive) exitBlackout()
         liveCheckHandler.removeCallbacks(liveCheckTick)
         if (liveCheck != null || liveCheckDisplayRegistered) stopLiveCheck()
         triggerPreviewHandler.removeCallbacks(triggerPreviewTick)
@@ -2263,30 +2478,75 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun updateTunerPanel(state: MainUiState = viewModel.uiState.value) {
-        if (!::tunerPanel.isInitialized) return
+        if (!::tunerPanelScroll.isInitialized) return
         val visible = config.tunerMode
-        tunerPanel.visibility = if (visible) View.VISIBLE else View.GONE
+        tunerPanelScroll.visibility = if (visible) View.VISIBLE else View.GONE
         if (!visible) return
         val active = state.isActive && AnalysisSession.isActive()
         val pitch = if (active) lastPitch else null
-        tunerNote.text = pitch?.noteName ?: "—"
-        tunerNote.setTextColor(
-            color(
-                when {
-                    pitch == null -> R.color.text_secondary
-                    pitch.status == PitchStatus.OK -> R.color.accent
-                    pitch.status == PitchStatus.LOW_CONFIDENCE -> R.color.peak
-                    else -> R.color.text_secondary
-                },
-            ),
-        )
+        val violin = tunerInstrument == TunerInstrument.VIOLIN
+        val violinReading = if (violin) {
+            TunerTargets.reading(pitch, active, tunerViolinChoice)
+        } else {
+            null
+        }
+        val chromaticReading = if (violin) TunerNeedleMath.NEUTRAL else TunerNeedleMath.reading(pitch, active)
+        val gaugeReading = violinReading?.needle ?: chromaticReading
+        val gaugeLabel = if (violin) {
+            violinReading?.target?.noteName ?: tunerViolinChoice.string?.noteName
+        } else {
+            pitch?.noteName
+        }
+        tunerNeedle.setReading(gaugeReading, gaugeLabel)
+
+        if (violin) {
+            val target = violinReading?.target ?: tunerViolinChoice.string
+            tunerNote.text = target?.noteName ?: "—"
+            tunerNote.setTextColor(
+                color(
+                    when {
+                        violinReading == null -> R.color.text_secondary
+                        violinReading.inTune -> R.color.accent
+                        violinReading.lowConfidence -> R.color.peak
+                        violinReading.offTarget -> R.color.max_hold
+                        else -> R.color.text_primary
+                    },
+                ),
+            )
+            tunerTarget.visibility = View.VISIBLE
+            tunerTarget.text = getString(
+                R.string.tuner_mode_target,
+                target?.noteName ?: "—",
+                target?.let { String.format(Locale.US, "%.2f", it.frequencyHz) } ?: "—",
+            )
+        } else {
+            tunerNote.text = pitch?.noteName ?: "—"
+            tunerNote.setTextColor(
+                color(
+                    when {
+                        pitch == null -> R.color.text_secondary
+                        pitch.status == PitchStatus.OK -> R.color.accent
+                        pitch.status == PitchStatus.LOW_CONFIDENCE -> R.color.peak
+                        else -> R.color.text_secondary
+                    },
+                ),
+            )
+            tunerTarget.visibility = View.GONE
+        }
+
         tunerFrequency.text = getString(
             R.string.tuner_mode_frequency,
             pitch?.frequencyHz?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
         )
+        val cents = if (violin) violinReading?.cents else pitch?.centsOffset
         tunerCents.text = getString(
             R.string.tuner_mode_cents,
-            pitch?.centsOffset?.let { String.format(Locale.US, "%+d", it.roundToInt()) } ?: "—",
+            cents?.let { String.format(Locale.US, "%+d", it.roundToInt()) } ?: "—",
+        )
+        val clarity = pitch?.takeIf { it.status != PitchStatus.NOT_APPLICABLE }?.confidence
+        tunerClarity.text = getString(
+            R.string.tuner_mode_clarity,
+            clarity?.let { (it * 100f).roundToInt().coerceIn(0, 100).toString() } ?: "—",
         )
         val level = if (active) lastTunerLevel else null
         tunerLevel.text = getString(
@@ -2294,6 +2554,44 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             level?.let { String.format(Locale.US, "%.1f", it.rmsDb) } ?: "—",
             level?.let { String.format(Locale.US, "%.1f", it.peakDb) } ?: "—",
         )
+
+        val stateRes: Int
+        val stateColor: Int
+        when {
+            !active -> {
+                stateRes = R.string.tuner_mode_stopped
+                stateColor = R.color.text_secondary
+            }
+            gaugeReading.cents == null -> {
+                stateRes = R.string.tuner_state_no_pitch
+                stateColor = R.color.text_secondary
+            }
+            gaugeReading.lowConfidence -> {
+                stateRes = R.string.tuner_state_low_confidence
+                stateColor = R.color.peak
+            }
+            gaugeReading.inTune -> {
+                stateRes = R.string.tuner_state_in_tune
+                stateColor = R.color.accent
+            }
+            gaugeReading.direction == TunerNeedleMath.Direction.FLAT -> {
+                val far = violin && violinReading?.offTarget == true
+                stateRes = if (far) R.string.tuner_state_far_flat else R.string.tuner_state_flat
+                stateColor = if (far) R.color.max_hold else R.color.peak
+            }
+            gaugeReading.direction == TunerNeedleMath.Direction.SHARP -> {
+                val far = violin && violinReading?.offTarget == true
+                stateRes = if (far) R.string.tuner_state_far_sharp else R.string.tuner_state_sharp
+                stateColor = if (far) R.color.max_hold else R.color.peak
+            }
+            else -> {
+                stateRes = R.string.tuner_state_in_tune
+                stateColor = R.color.accent
+            }
+        }
+        tunerGaugeState.text = getString(stateRes)
+        tunerGaugeState.setTextColor(color(stateColor))
+
         tunerPanelStatus.text = if (active) {
             state.statusMessage ?: getString(R.string.tuner_mode_active)
         } else {
