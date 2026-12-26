@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private var permissionRequestInFlight = false
     private var resumeMonitorAfterReplay = false
     private var gestureGuideShowing = false
+    private var capabilityPromptShowing = false
     private var liveCheck: LiveDisplayCheck? = null
     private var liveCheckConfig: AnalysisConfig? = null
     private var liveCheckSessionId = 0L
@@ -1633,10 +1634,11 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         pendingRecording = false
         if (granted) {
             beginCapture(recording)
-            maybeShowGestureGuide()
+            maybeShowFirstRunPrompts()
         } else {
             Toast.makeText(this, R.string.status_permission_required, Toast.LENGTH_LONG).show()
             updateRunState()
+            maybeShowFirstRunPrompts()
         }
     }
 
@@ -1707,7 +1709,49 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         updateRunState(state)
         updateFooter(state)
         updatePerformanceWarning(state)
+        maybeShowFirstRunPrompts()
+    }
+
+    private fun maybeShowFirstRunPrompts() {
+        if (capabilityPromptShowing || gestureGuideShowing) return
+        if (maybeShowCapabilityCheckPrompt()) return
         maybeShowGestureGuide()
+    }
+
+    private fun maybeShowCapabilityCheckPrompt(): Boolean {
+        val prompt = CapabilityFirstRunPrompt(PrefsCapabilityCheckStore(this))
+        val shouldShow = prompt.shouldShow(
+            tunerMode = config.tunerMode,
+            blackoutActive = blackoutActive,
+            dialogShowing = gestureGuideShowing || capabilityPromptShowing,
+            permissionRequestInFlight = permissionRequestInFlight,
+        )
+        if (!shouldShow) return false
+        capabilityPromptShowing = true
+        var opened = false
+        AlertDialog.Builder(this)
+            .setTitle(R.string.capability_first_run_title)
+            .setMessage(R.string.capability_first_run_message)
+            .setPositiveButton(R.string.capability_first_run_run) { _, _ ->
+                opened = true
+                prompt.runCheck {
+                    startActivity(Intent(this, CapabilityCheckActivity::class.java))
+                }
+            }
+            .setNegativeButton(R.string.capability_first_run_skip) { _, _ ->
+                // Recorded as skipped in the dismiss listener below.
+            }
+            .setOnDismissListener {
+                capabilityPromptShowing = false
+                // Skip, back and outside dismissal all count as answered so the
+                // prompt is not repeated on later launches.
+                if (!opened) {
+                    prompt.dismiss()
+                    maybeShowGestureGuide()
+                }
+            }
+            .show()
+        return true
     }
 
     private fun maybeShowGestureGuide() {

@@ -40,6 +40,11 @@
             android:label="@string/title_settings" />
 
         <activity
+            android:name="dev.spectralog.app.CapabilityCheckActivity"
+            android:exported="false"
+            android:label="@string/title_capability_check" />
+
+        <activity
             android:name="dev.spectralog.app.FilesActivity"
             android:exported="false"
             android:label="@string/files_title" />

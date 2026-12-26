@@ -112,6 +112,7 @@ data class AnalysisConfig(
 object AppPrefs {
     private const val FILE = "analysis_prefs"
     private const val KEY_GESTURE_GUIDE_SEEN = "gestureGuideSeen"
+    private const val KEY_CAPABILITY_CHECK_SEEN = "capabilityCheckSeen"
 
     fun capturesDir(context: Context): File {
         val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
@@ -388,6 +389,17 @@ object AppPrefs {
     fun markGestureGuideSeen(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_GESTURE_GUIDE_SEEN, true)
+            .apply()
+    }
+
+    /** True once the one-time capability-check prompt was answered (run or skip). */
+    fun capabilityCheckSeen(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_CAPABILITY_CHECK_SEEN, false)
+
+    fun markCapabilityCheckSeen(context: Context) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_CAPABILITY_CHECK_SEEN, true)
             .apply()
     }
 }

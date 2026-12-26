@@ -202,7 +202,7 @@ class SettingsActivity : Activity() {
             sources.map { AppPrefs.sourceLabel(this, it) },
             sources.indexOf(cfg.source).coerceAtLeast(0),
         ) { index -> update { it.copy(source = sources[index]) } }
-        val rates = listOf(8000, 16000, 44100, 48000, 96000)
+        val rates = CapabilityCheckEvaluator.SAMPLE_RATES
         spinner(
             list,
             R.string.pref_sample_rate,
@@ -537,6 +537,38 @@ class SettingsActivity : Activity() {
             setOnClickListener { runBenchmark() }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        })
+
+        section(list, R.string.section_capability)
+        list.addView(TextView(this).apply {
+            text = getString(R.string.capability_settings_hint)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(4), 0, dp(6))
+        })
+        list.addView(Button(this).apply {
+            text = getString(R.string.capability_settings_button)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            isAllCaps = false
+            minWidth = dp(48)
+            minimumWidth = dp(48)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            setOnClickListener {
+                startActivity(Intent(this@SettingsActivity, CapabilityCheckActivity::class.java))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
         })
