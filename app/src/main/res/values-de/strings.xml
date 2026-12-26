@@ -526,4 +526,20 @@
     <string name="files_integrity_invalid_block_offset">Erster fehlerhafter Block bei Byte-Offset %1$d</string>
     <string name="files_integrity_truncation_offset">Unvollständige Daten bei Byte-Offset %1$d</string>
     <string name="files_integrity_error">Details: %1$s</string>
+    <string name="action_save_recovered_copy">Wiederhergestellte Kopie speichern</string>
+    <string name="files_recovery_title">Wiederhergestellte Kopie speichern?</string>
+    <string name="files_recovery_retained">Erhalten: %1$d Frames in %2$d vollständigen Blöcken (%3$s s)</string>
+    <string name="files_recovery_tail_corrupt">Die Datei ist bei Byte-Offset %1$d beschädigt. Audio ab dieser Stelle ist unsicher und wird verworfen; es kann nicht durch Zusammenfügen über die Beschädigung hinweg wiederhergestellt werden.</string>
+    <string name="files_recovery_tail_missing_footer">Alle vollständigen Audioblöcke wurden geprüft. Nur der Footer fehlt oder ist abgeschnitten, daher lässt sich kein verlorenes Audio feststellen; die wiederhergestellte Kopie fügt einen neuen Footer hinzu.</string>
+    <string name="files_recovery_tail_footer_mismatch">Der Footer gibt %1$d Frames an, aber nur %2$d Frames wurden geprüft. Die wiederhergestellte Kopie schreibt einen Footer für die erhaltenen Frames; Audio jenseits davon wird nicht wiederhergestellt.</string>
+    <string name="files_recovery_tail_trailing_bytes">Nach dem Footer wurden unerwartete zusätzliche Bytes gefunden. Die wiederhergestellte Kopie endet beim letzten geprüften Audioblock.</string>
+    <string name="files_recovery_original_untouched">Die Originaldatei, ihre CSV und andere Dateien bleiben unverändert. Die Kopie wird unter einem neuen Namen gespeichert und keine CSV wird kopiert.</string>
+    <string name="files_recovery_cancelled">Wiederherstellung abgebrochen. Es wurde nichts geändert.</string>
+    <string name="files_recovery_saving">Wiederhergestellte Kopie wird gespeichert…</string>
+    <string name="files_recovery_done">%1$s gespeichert (%2$d Frames, %3$s s).</string>
+    <string name="files_recovery_failed_storage">Nicht genügend Speicher, um die wiederhergestellte Kopie zu speichern. Die Originaldatei wurde nicht geändert.</string>
+    <string name="files_recovery_failed_access">Beim Speichern der wiederhergestellten Kopie wurde der Zugriff verweigert. Die Originaldatei wurde nicht geändert.</string>
+    <string name="files_recovery_failed_source">Die Quelldatei hat sich geändert oder wird gerade geschrieben. Aktualisieren Sie die Liste und prüfen Sie die Datei erneut.</string>
+    <string name="files_recovery_failed_damaged">Die wiederhergestellte Kopie hat die Überprüfung nicht bestanden und wurde verworfen. Die Originaldatei wurde nicht geändert.</string>
+    <string name="files_recovery_failed_provider">Die wiederhergestellte Kopie konnte nicht gespeichert werden. Die Originaldatei wurde nicht geändert.</string>
 </resources>

@@ -526,4 +526,20 @@
     <string name="files_integrity_invalid_block_offset">Первый повреждённый блок со смещения %1$d байт</string>
     <string name="files_integrity_truncation_offset">Неполные данные со смещения %1$d байт</string>
     <string name="files_integrity_error">Подробности: %1$s</string>
+    <string name="action_save_recovered_copy">Сохранить восстановленную копию</string>
+    <string name="files_recovery_title">Сохранить восстановленную копию?</string>
+    <string name="files_recovery_retained">Сохранено: %1$d кадров в %2$d полных блоках (%3$s с)</string>
+    <string name="files_recovery_tail_corrupt">Файл повреждён со смещения %1$d байт. Аудио после этого места недостоверно и будет отброшено; его нельзя восстановить, склеивая через повреждение.</string>
+    <string name="files_recovery_tail_missing_footer">Все полные аудиоблоки проверены. Отсутствует или обрезан только футер, поэтому установить потерю аудио нельзя; восстановленная копия добавляет новый футер.</string>
+    <string name="files_recovery_tail_footer_mismatch">Футер указывает %1$d кадров, но проверено только %2$d кадров. Восстановленная копия записывает футер для сохранённых кадров; аудио за их пределами не восстанавливается.</string>
+    <string name="files_recovery_tail_trailing_bytes">После футера найдены неожиданные лишние байты. Восстановленная копия заканчивается на последнем проверенном аудиоблоке.</string>
+    <string name="files_recovery_original_untouched">Исходный файл, его CSV и другие файлы остаются без изменений. Копия сохраняется под новым именем, CSV не копируется.</string>
+    <string name="files_recovery_cancelled">Восстановление отменено. Ничего не изменено.</string>
+    <string name="files_recovery_saving">Сохранение восстановленной копии…</string>
+    <string name="files_recovery_done">Сохранено: %1$s (%2$d кадров, %3$s с).</string>
+    <string name="files_recovery_failed_storage">Недостаточно места для сохранения восстановленной копии. Исходный файл не изменён.</string>
+    <string name="files_recovery_failed_access">При сохранении восстановленной копии отказано в доступе. Исходный файл не изменён.</string>
+    <string name="files_recovery_failed_source">Исходный файл изменился или сейчас записывается. Обновите список и проверьте файл снова.</string>
+    <string name="files_recovery_failed_damaged">Восстановленная копия не прошла проверку и была удалена. Исходный файл не изменён.</string>
+    <string name="files_recovery_failed_provider">Не удалось сохранить восстановленную копию. Исходный файл не изменён.</string>
 </resources>

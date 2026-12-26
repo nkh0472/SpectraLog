@@ -526,4 +526,20 @@
     <string name="files_integrity_invalid_block_offset">首個失敗區塊位於位元組位移 %1$d</string>
     <string name="files_integrity_truncation_offset">資料不完整，位元組位移 %1$d</string>
     <string name="files_integrity_error">詳情：%1$s</string>
+    <string name="action_save_recovered_copy">儲存復原副本</string>
+    <string name="files_recovery_title">儲存復原副本？</string>
+    <string name="files_recovery_retained">保留：%1$d 個影格，%2$d 個完整區塊（%3$s 秒）</string>
+    <string name="files_recovery_tail_corrupt">檔案在位元組位移 %1$d 處損毀。該位置之後的音訊不確定，將會捨棄；無法跨越損毀處拼接復原。</string>
+    <string name="files_recovery_tail_missing_footer">所有完整音訊區塊皆已驗證。僅頁尾遺失或被截斷，因此無法判定有音訊遺失；復原副本會加入新的頁尾。</string>
+    <string name="files_recovery_tail_footer_mismatch">頁尾宣稱有 %1$d 個影格，但僅驗證了 %2$d 個影格。復原副本會為保留的影格寫入頁尾；不會復原其後的音訊。</string>
+    <string name="files_recovery_tail_trailing_bytes">在頁尾之後發現意外的多餘位元組。復原副本止於最後一個已驗證的音訊區塊。</string>
+    <string name="files_recovery_original_untouched">原始檔案、其 CSV 及其他檔案維持不變。副本以新名稱儲存，且不會複製 CSV。</string>
+    <string name="files_recovery_cancelled">已取消復原。未變更任何內容。</string>
+    <string name="files_recovery_saving">正在儲存復原副本…</string>
+    <string name="files_recovery_done">已儲存 %1$s（%2$d 個影格，%3$s 秒）。</string>
+    <string name="files_recovery_failed_storage">儲存空間不足，無法儲存復原副本。原始檔案未被變更。</string>
+    <string name="files_recovery_failed_access">儲存復原副本時存取遭拒。原始檔案未被變更。</string>
+    <string name="files_recovery_failed_source">來源檔案已變更或正在寫入。請重新整理清單並重新檢查檔案。</string>
+    <string name="files_recovery_failed_damaged">復原副本未通過驗證，已被捨棄。原始檔案未被變更。</string>
+    <string name="files_recovery_failed_provider">無法儲存復原副本。原始檔案未被變更。</string>
 </resources>

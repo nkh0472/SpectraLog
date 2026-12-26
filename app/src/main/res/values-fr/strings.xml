@@ -526,4 +526,20 @@
     <string name="files_integrity_invalid_block_offset">Premier bloc défectueux à l’offset d’octet %1$d</string>
     <string name="files_integrity_truncation_offset">Données incomplètes à l’offset d’octet %1$d</string>
     <string name="files_integrity_error">Détails : %1$s</string>
+    <string name="action_save_recovered_copy">Enregistrer la copie récupérée</string>
+    <string name="files_recovery_title">Enregistrer la copie récupérée ?</string>
+    <string name="files_recovery_retained">Conservé : %1$d trames dans %2$d blocs complets (%3$s s)</string>
+    <string name="files_recovery_tail_corrupt">Le fichier est endommagé à l’offset d’octet %1$d. L’audio au-delà de ce point est incertain et sera écarté ; il ne peut pas être récupéré en recollant par-dessus la zone endommagée.</string>
+    <string name="files_recovery_tail_missing_footer">Tous les blocs audio complets ont été vérifiés. Seul le pied est manquant ou tronqué, donc aucune perte audio ne peut être établie ; la copie récupérée ajoute un nouveau pied.</string>
+    <string name="files_recovery_tail_footer_mismatch">Le pied annonce %1$d trames, mais seules %2$d trames ont été vérifiées. La copie récupérée écrit un pied pour les trames conservées ; aucun audio au-delà n’est récupéré.</string>
+    <string name="files_recovery_tail_trailing_bytes">Des octets inattendus ont été trouvés après le pied. La copie récupérée s’arrête au dernier bloc audio vérifié.</string>
+    <string name="files_recovery_original_untouched">Le fichier d’origine, son CSV et les autres fichiers restent inchangés. La copie est enregistrée sous un nouveau nom et aucun CSV n’est copié.</string>
+    <string name="files_recovery_cancelled">Récupération annulée. Rien n’a été modifié.</string>
+    <string name="files_recovery_saving">Enregistrement de la copie récupérée…</string>
+    <string name="files_recovery_done">%1$s enregistré (%2$d trames, %3$s s).</string>
+    <string name="files_recovery_failed_storage">Espace de stockage insuffisant pour enregistrer la copie récupérée. Le fichier d’origine n’a pas été modifié.</string>
+    <string name="files_recovery_failed_access">L’accès a été refusé lors de l’enregistrement de la copie récupérée. Le fichier d’origine n’a pas été modifié.</string>
+    <string name="files_recovery_failed_source">Le fichier source a changé ou est en cours d’écriture. Actualisez la liste et vérifiez à nouveau le fichier.</string>
+    <string name="files_recovery_failed_damaged">La copie récupérée n’a pas passé la vérification et a été écartée. Le fichier d’origine n’a pas été modifié.</string>
+    <string name="files_recovery_failed_provider">La copie récupérée n’a pas pu être enregistrée. Le fichier d’origine n’a pas été modifié.</string>
 </resources>

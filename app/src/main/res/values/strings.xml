@@ -526,4 +526,20 @@
     <string name="files_integrity_invalid_block_offset">First failed block at byte offset %1$d</string>
     <string name="files_integrity_truncation_offset">Incomplete data at byte offset %1$d</string>
     <string name="files_integrity_error">Details: %1$s</string>
+    <string name="action_save_recovered_copy">Save recovered copy</string>
+    <string name="files_recovery_title">Save recovered copy?</string>
+    <string name="files_recovery_retained">Retained: %1$d frames in %2$d complete blocks (%3$s s)</string>
+    <string name="files_recovery_tail_corrupt">The file is damaged at byte offset %1$d. Audio after that point is uncertain and will be discarded; it cannot be recovered by splicing across the damage.</string>
+    <string name="files_recovery_tail_missing_footer">Every complete audio block was verified. Only the footer is missing or truncated, so no lost audio can be established; the recovered copy adds a new footer.</string>
+    <string name="files_recovery_tail_footer_mismatch">The footer claims %1$d frames, but only %2$d frames were verified. The recovered copy writes a footer for the retained frames; no audio is recovered from beyond them.</string>
+    <string name="files_recovery_tail_trailing_bytes">Unexpected trailing bytes were found after the footer. The recovered copy ends at the last verified audio block.</string>
+    <string name="files_recovery_original_untouched">The original file, its CSV and other files are left unchanged. The copy is saved under a new name and no CSV is copied.</string>
+    <string name="files_recovery_cancelled">Recovery cancelled. Nothing was changed.</string>
+    <string name="files_recovery_saving">Saving recovered copy…</string>
+    <string name="files_recovery_done">Saved %1$s (%2$d frames, %3$s s).</string>
+    <string name="files_recovery_failed_storage">Not enough storage to save the recovered copy. The original file was not changed.</string>
+    <string name="files_recovery_failed_access">Access was denied while saving the recovered copy. The original file was not changed.</string>
+    <string name="files_recovery_failed_source">The source file changed or is being written. Refresh the list and check the file again.</string>
+    <string name="files_recovery_failed_damaged">The recovered copy did not pass verification and was discarded. The original file was not changed.</string>
+    <string name="files_recovery_failed_provider">The recovered copy could not be saved. The original file was not changed.</string>
 </resources>

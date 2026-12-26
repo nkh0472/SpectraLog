@@ -526,4 +526,20 @@
     <string name="files_integrity_invalid_block_offset">Primeiro bloco com falha no deslocamento de byte %1$d</string>
     <string name="files_integrity_truncation_offset">Dados incompletos no deslocamento de byte %1$d</string>
     <string name="files_integrity_error">Detalhes: %1$s</string>
+    <string name="action_save_recovered_copy">Salvar cópia recuperada</string>
+    <string name="files_recovery_title">Salvar cópia recuperada?</string>
+    <string name="files_recovery_retained">Retido: %1$d quadros em %2$d blocos completos (%3$s s)</string>
+    <string name="files_recovery_tail_corrupt">O arquivo está danificado no deslocamento de byte %1$d. O áudio após esse ponto é incerto e será descartado; não pode ser recuperado emendando através do dano.</string>
+    <string name="files_recovery_tail_missing_footer">Todos os blocos de áudio completos foram verificados. Apenas o rodapé está ausente ou truncado, portanto não é possível afirmar que houve perda de áudio; a cópia recuperada adiciona um novo rodapé.</string>
+    <string name="files_recovery_tail_footer_mismatch">O rodapé indica %1$d quadros, mas apenas %2$d quadros foram verificados. A cópia recuperada grava um rodapé para os quadros retidos; nenhum áudio além disso é recuperado.</string>
+    <string name="files_recovery_tail_trailing_bytes">Bytes inesperados foram encontrados após o rodapé. A cópia recuperada termina no último bloco de áudio verificado.</string>
+    <string name="files_recovery_original_untouched">O arquivo original, seu CSV e outros arquivos permanecem inalterados. A cópia é salva com um novo nome e nenhum CSV é copiado.</string>
+    <string name="files_recovery_cancelled">Recuperação cancelada. Nada foi alterado.</string>
+    <string name="files_recovery_saving">Salvando cópia recuperada…</string>
+    <string name="files_recovery_done">%1$s salvo (%2$d quadros, %3$s s).</string>
+    <string name="files_recovery_failed_storage">Armazenamento insuficiente para salvar a cópia recuperada. O arquivo original não foi alterado.</string>
+    <string name="files_recovery_failed_access">O acesso foi negado ao salvar a cópia recuperada. O arquivo original não foi alterado.</string>
+    <string name="files_recovery_failed_source">O arquivo de origem mudou ou está sendo gravado. Atualize a lista e verifique o arquivo novamente.</string>
+    <string name="files_recovery_failed_damaged">A cópia recuperada não passou na verificação e foi descartada. O arquivo original não foi alterado.</string>
+    <string name="files_recovery_failed_provider">Não foi possível salvar a cópia recuperada. O arquivo original não foi alterado.</string>
 </resources>

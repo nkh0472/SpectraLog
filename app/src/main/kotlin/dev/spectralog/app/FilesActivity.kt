@@ -41,6 +41,7 @@ class FilesActivity : Activity() {
     private var pendingExport: PendingExport? = null
     private var integrityCheckInProgress = false
     private var integrityDialog: AlertDialog? = null
+    private var recoveryInProgress = false
     private val outputObserver: () -> Unit = {
         if (!isFinishing && !isDestroyed) refresh()
     }
@@ -474,6 +475,7 @@ class FilesActivity : Activity() {
     private fun showIntegrityReport(file: File, identity: FileIdentity?, report: IntegrityReport) {
         if (isFinishing || isDestroyed) return
         integrityDialog?.dismiss()
+        val recoveryPlan = RecoveryPlan.of(report)
         val builder = AlertDialog.Builder(this)
             .setTitle(file.name)
             .setMessage(IntegrityReportUi.text(this, report))
@@ -482,10 +484,94 @@ class FilesActivity : Activity() {
                 startIntegrityCheck(file, identity)
             }
             builder.setNegativeButton(R.string.action_close, null)
+        } else if (recoveryPlan != null) {
+            builder.setPositiveButton(R.string.action_save_recovered_copy) { _, _ ->
+                confirmRecovery(file, identity, recoveryPlan)
+            }
+            builder.setNegativeButton(R.string.action_close, null)
         } else {
             builder.setPositiveButton(android.R.string.ok, null)
         }
         integrityDialog = builder.show()
+    }
+
+    /**
+     * Explains what a recovered copy would retain and what it would discard
+     * before starting the background recovery. The original and any CSV are
+     * never changed or copied.
+     */
+    private fun confirmRecovery(file: File, identity: FileIdentity?, plan: RecoveryPlan) {
+        if (isFinishing || isDestroyed) return
+        if (!revalidate(file, identity)) return
+        integrityDialog?.dismiss()
+        val builder = AlertDialog.Builder(this)
+            .setTitle(R.string.files_recovery_title)
+            .setMessage(RecoveryUi.text(this, plan))
+            .setPositiveButton(R.string.action_save_recovered_copy) { _, _ ->
+                startRecovery(file, identity)
+            }
+            .setNegativeButton(R.string.action_cancel) { _, _ ->
+                toast(R.string.files_recovery_cancelled)
+            }
+        integrityDialog = builder.show()
+    }
+
+    private fun startRecovery(file: File, identity: FileIdentity?) {
+        if (recoveryInProgress) {
+            toast(R.string.files_operation_in_progress)
+            return
+        }
+        if (!revalidate(file, identity)) return
+        recoveryInProgress = true
+        toast(R.string.files_recovery_saving)
+        val appContext = applicationContext
+        val destinationDir = AppPrefs.capturesDir(appContext)
+        val tempDir = File(appContext.cacheDir, "recovery")
+        val active = AnalysisSession.activeOutputs
+        FileTaskRunner.submit({
+            RecoveredCopies.recover(
+                source = file,
+                prepared = identity,
+                active = active,
+                destinationDir = destinationDir,
+                tempDir = tempDir,
+            )
+        }) { result ->
+            recoveryInProgress = false
+            val outcome = result.getOrElse {
+                RecoveryOutcome(
+                    file = null,
+                    failure = FileFailures.classify(it),
+                    retainedFrames = 0L,
+                    retainedDurationMs = 0L,
+                    discardedTailBytes = 0L,
+                )
+            }
+            showRecoveryOutcome(outcome, appContext)
+            if (!isFinishing && !isDestroyed) refresh()
+        }
+    }
+
+    private fun showRecoveryOutcome(outcome: RecoveryOutcome, appContext: android.content.Context) {
+        val message = when {
+            outcome.succeeded -> appContext.getString(
+                R.string.files_recovery_done,
+                outcome.file?.name.orEmpty(),
+                outcome.retainedFrames,
+                IntegrityCheck.formatDurationSeconds(outcome.retainedDurationMs),
+            )
+            else -> when (outcome.failure) {
+                FileFailureKind.STORAGE_FULL -> appContext.getString(R.string.files_recovery_failed_storage)
+                FileFailureKind.ACCESS_DENIED -> appContext.getString(R.string.files_recovery_failed_access)
+                FileFailureKind.SOURCE_CHANGED -> appContext.getString(R.string.files_recovery_failed_source)
+                FileFailureKind.ACTIVE_OUTPUT -> appContext.getString(R.string.files_active_blocked)
+                FileFailureKind.DAMAGED_SOURCE, FileFailureKind.UNSUPPORTED ->
+                    appContext.getString(R.string.files_recovery_failed_damaged)
+                FileFailureKind.SCREENSHOT, FileFailureKind.PROVIDER_ERROR, null ->
+                    appContext.getString(R.string.files_recovery_failed_provider)
+            }
+        }
+        Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
     }
 
     private fun previewCsv(file: File) {

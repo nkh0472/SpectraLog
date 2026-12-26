@@ -526,4 +526,20 @@
     <string name="files_integrity_invalid_block_offset">首个失败块位于字节偏移 %1$d</string>
     <string name="files_integrity_truncation_offset">数据不完整，字节偏移 %1$d</string>
     <string name="files_integrity_error">详情：%1$s</string>
+    <string name="action_save_recovered_copy">保存恢复副本</string>
+    <string name="files_recovery_title">保存恢复副本？</string>
+    <string name="files_recovery_retained">保留：%1$d 帧，%2$d 个完整数据块（%3$s 秒）</string>
+    <string name="files_recovery_tail_corrupt">文件在字节偏移 %1$d 处损坏。该位置之后的音频不确定，将被丢弃；不能跨过损坏处拼接恢复。</string>
+    <string name="files_recovery_tail_missing_footer">所有完整音频块均已验证。仅页脚缺失或被截断，因此无法确定有音频丢失；恢复副本会添加新的页脚。</string>
+    <string name="files_recovery_tail_footer_mismatch">页脚声称有 %1$d 帧，但仅验证了 %2$d 帧。恢复副本会为保留的帧写入页脚；不会恢复它们之后的音频。</string>
+    <string name="files_recovery_tail_trailing_bytes">页脚之后发现意外的多余字节。恢复副本止于最后一个已验证的音频块。</string>
+    <string name="files_recovery_original_untouched">原文件、其 CSV 及其他文件保持不变。副本以新文件名保存，且不复制 CSV。</string>
+    <string name="files_recovery_cancelled">已取消恢复。未更改任何内容。</string>
+    <string name="files_recovery_saving">正在保存恢复副本…</string>
+    <string name="files_recovery_done">已保存 %1$s（%2$d 帧，%3$s 秒）。</string>
+    <string name="files_recovery_failed_storage">存储空间不足，无法保存恢复副本。原文件未被更改。</string>
+    <string name="files_recovery_failed_access">保存恢复副本时访问被拒绝。原文件未被更改。</string>
+    <string name="files_recovery_failed_source">源文件已更改或正在写入。请刷新列表并重新检查文件。</string>
+    <string name="files_recovery_failed_damaged">恢复副本未通过验证，已被丢弃。原文件未被更改。</string>
+    <string name="files_recovery_failed_provider">无法保存恢复副本。原文件未被更改。</string>
 </resources>

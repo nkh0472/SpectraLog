@@ -526,4 +526,20 @@
     <string name="files_integrity_invalid_block_offset">最初の失敗ブロック (バイトオフセット %1$d)</string>
     <string name="files_integrity_truncation_offset">不完全なデータ (バイトオフセット %1$d)</string>
     <string name="files_integrity_error">詳細: %1$s</string>
+    <string name="action_save_recovered_copy">復元コピーを保存</string>
+    <string name="files_recovery_title">復元コピーを保存しますか?</string>
+    <string name="files_recovery_retained">保持: %1$d フレーム (%2$d 個の完全なブロック、%3$s 秒)</string>
+    <string name="files_recovery_tail_corrupt">ファイルはバイトオフセット %1$d で破損しています。その位置より後の音声は不確実なため破棄されます。破損箇所をつなぎ合わせて復元することはできません。</string>
+    <string name="files_recovery_tail_missing_footer">完全な音声ブロックはすべて検証されました。フッターのみが欠落または切り捨てられているため、音声が失われたとは判断できません。復元コピーには新しいフッターが追加されます。</string>
+    <string name="files_recovery_tail_footer_mismatch">フッターは %1$d フレームを示していますが、検証できたのは %2$d フレームのみです。復元コピーは保持されたフレームのフッターを書き込みます。それ以降の音声は復元されません。</string>
+    <string name="files_recovery_tail_trailing_bytes">フッターの後に予期しない余分なバイトが見つかりました。復元コピーは検証済みの最後の音声ブロックで終了します。</string>
+    <string name="files_recovery_original_untouched">元のファイル、CSV、その他のファイルは変更されません。コピーは新しい名前で保存され、CSV はコピーされません。</string>
+    <string name="files_recovery_cancelled">復元をキャンセルしました。何も変更されていません。</string>
+    <string name="files_recovery_saving">復元コピーを保存中…</string>
+    <string name="files_recovery_done">%1$s を保存しました (%2$d フレーム、%3$s 秒)。</string>
+    <string name="files_recovery_failed_storage">復元コピーを保存するためのストレージが不足しています。元のファイルは変更されていません。</string>
+    <string name="files_recovery_failed_access">復元コピーの保存時にアクセスが拒否されました。元のファイルは変更されていません。</string>
+    <string name="files_recovery_failed_source">元のファイルが変更されたか、書き込み中です。一覧を更新してファイルを再確認してください。</string>
+    <string name="files_recovery_failed_damaged">復元コピーは検証に合格しなかったため破棄されました。元のファイルは変更されていません。</string>
+    <string name="files_recovery_failed_provider">復元コピーを保存できませんでした。元のファイルは変更されていません。</string>
 </resources>
