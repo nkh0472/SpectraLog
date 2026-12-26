@@ -124,8 +124,7 @@ object Imports {
         // SafUris in importDocument. SAF allows any user-chosen document
         // provider, so the authority cannot be allow-listed; Android enforces
         // this app's access to the provider.
-        // codeql[java/android/unsafe-content-uri-resolution]
-        val input = context.contentResolver.openInputStream(uri)
+        val input = context.contentResolver.openInputStream(uri) // lgtm[java/android/unsafe-content-uri-resolution]
             ?: throw FileOperationException(
                 FileFailureKind.PROVIDER_ERROR,
                 "The document provider returned no input stream",
@@ -147,8 +146,7 @@ object Imports {
     private fun copyInput(context: Context, uri: Uri, out: File) {
         try {
             // Validated by SafUris in importDocument before any resolver call.
-            // codeql[java/android/unsafe-content-uri-resolution]
-            val input = context.contentResolver.openInputStream(uri)
+            val input = context.contentResolver.openInputStream(uri) // lgtm[java/android/unsafe-content-uri-resolution]
                 ?: throw FileOperationException(
                     FileFailureKind.PROVIDER_ERROR,
                     "The document provider returned no input stream",

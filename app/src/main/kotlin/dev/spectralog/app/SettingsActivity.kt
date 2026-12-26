@@ -728,8 +728,7 @@ class SettingsActivity : Activity() {
             // content:// URI by SafUris. SAF allows any user-chosen document
             // provider, so the authority cannot be allow-listed; Android enforces
             // this app's access to the provider.
-            // codeql[java/android/unsafe-content-uri-resolution]
-            val bytes = contentResolver.openInputStream(uri)?.use { input ->
+            val bytes = contentResolver.openInputStream(uri)?.use { input -> // lgtm[java/android/unsafe-content-uri-resolution]
                 val out = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
                 while (true) {

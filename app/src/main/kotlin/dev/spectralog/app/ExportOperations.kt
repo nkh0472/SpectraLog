@@ -240,8 +240,7 @@ internal object Exports {
                     // was validated above as a well-formed content:// URI. Any
                     // user-chosen document provider is legitimate; Android
                     // enforces this app's access to the provider.
-                    // codeql[java/android/unsafe-content-uri-resolution]
-                    val input = context.contentResolver.openInputStream(uri)
+                    val input = context.contentResolver.openInputStream(uri) // lgtm[java/android/unsafe-content-uri-resolution]
                         ?: throw FileOperationException(
                             FileFailureKind.SCREENSHOT,
                             "The screenshot provider returned no input stream",
@@ -318,8 +317,7 @@ internal object Exports {
             // The destination was validated as a content:// URI above (SafUris).
             // SAF lets the user pick any document provider, so the authority
             // cannot be allow-listed; Android enforces provider access for this app.
-            // codeql[java/android/unsafe-content-uri-resolution]
-            val output = resolver.openOutputStream(destination)
+            val output = resolver.openOutputStream(destination) // lgtm[java/android/unsafe-content-uri-resolution]
                 ?: throw FileOperationException(
                     FileFailureKind.PROVIDER_ERROR,
                     "The destination provider returned no output stream",
@@ -363,8 +361,7 @@ internal object Exports {
             // SAF intentionally allows any document provider the user picks, so
             // the authority cannot be allow-listed; Android enforces provider
             // access for this app.
-            // codeql[java/android/unsafe-content-uri-resolution]
-            resolver.openAssetFileDescriptor(uri, "r")?.use { fd -> fd.length }
+            resolver.openAssetFileDescriptor(uri, "r")?.use { fd -> fd.length } // lgtm[java/android/unsafe-content-uri-resolution]
         }.getOrNull()
         return fdLength?.takeIf { it >= 0L }
     }
