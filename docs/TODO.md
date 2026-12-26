@@ -88,7 +88,7 @@ Plan by user outcome. Each phase can span several releases or end with maintenan
 | --- | --- | --- | --- |
 | 1 · Reliable capture | Identify active outputs and check files after stopping | Relevant B0 cases → U4 with short V1 runs. | Sample and rotation tests pass, failures are visible and active files are protected |
 | 2 · Repeatable comparisons | Compare two inputs under equivalent conditions and interpret differences | M1 → M3 with U3 and V2 | Baseline differences are reproducible, source and configuration differences are visible and legacy files remain usable |
-| 3 · Long sessions | Estimate storage, identify usable data and verify exports | R2, R3 → R4 if recovery is needed, with longer V1 runs | Users can complete a trial capture and export, retain damaged originals and identify uncertain intervals |
+| 3 · Long sessions | Identify usable data and verify exports | R3 → R4 if recovery is needed, with longer V1 runs | Users can complete a trial capture and export, retain damaged originals and identify uncertain intervals |
 | 4 · Selective extensions | Reduce manual transcription or external analysis steps | Trial **one** of A1–A5 with a concrete use case | Record completion rate, time, interpretation errors and resource use. Stop if the benefit is unclear |
 
 Apply P1–P4 when the corresponding issue is observed. Schedule T1 around tuner verification. Keep D1 deferred. Address newly discovered integrity issues immediately regardless of phase.
@@ -112,7 +112,7 @@ Apply P1–P4 when the corresponding issue is observed. Schedule T1 around tuner
 
 ### 3 · Long sessions and recovery
 
-- [ ] **R2 · Estimate capture storage.** Show mono PCM16 reference size in existing recording settings using `sample rate × 2 bytes × duration` and free space on the actual destination volume. Update only on entry, relevant changes or before starting. Show the uncompressed reference for Deflate, unknown duty cycle for triggers and block overshoot for size limits. Avoid a guaranteed remaining runtime.
+- [x] **R2 · Estimate capture storage.** Show mono PCM16 reference size in existing recording settings using `sample rate × 2 bytes × duration` and free space on the actual destination volume. Update only on entry, relevant changes or before starting. Show the uncompressed reference for Deflate, unknown duty cycle for triggers and block overshoot for size limits. Avoid a guaranteed remaining runtime. Implemented in `9d00995` (`StorageEstimateTest`, 15 tests; device Settings layout, locale decimal separator and `StatFs` paths pending).
   - **Accept when** 48 kHz gives 345.6 MB per hour and 57.6 MB per ten minutes. Distinguish decimal MB from the MiB used by rotation. Retention includes the active segment and zero disables count-based deletion. Handle CSV-only, failed space queries and missing external volumes without false estimates or automatic deletion.
 - [ ] **R3 · On-demand integrity check.** Reuse `SplgFormat.verify` from a secondary action on one closed SPLG. Read sequentially in the background. Never scan entire files during listing or startup. Distinguish complete, verified prefix, no usable audio and read failure. Report validated frames, duration, footer status and known failure offsets. Drop results after the view is gone.
   - **Accept when** `SplgStrictTest` fixtures cover valid end, missing footer, truncated payload, failed block checksum, damaged header, valid empty file and lost access. Original bytes remain unchanged and memory stays bounded as recordings grow.

@@ -74,6 +74,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 - **Record-only** mode (used while recording) skips the spectrum, waterfall and scope to save battery while still writing the SPLG capture and one CSV statistics row per second; live monitoring still shows the spectrum.
 - Optional **triggered recording** opens a separate SPLG file per event using a configurable RMS threshold with pre-roll and post-roll. Raw PCM is unchanged and the per-second CSV is disabled in this mode.
 - Optional **segmented recording** rotates normal captures by duration or size and can keep only the newest N segments (SPLG plus matching CSV), never deleting the active segment.
+- Recording settings show a storage reference: mono PCM16 payload in decimal MB per ten minutes and per hour, destination free space for the actual capture volume (or internal fallback), and notes for Deflate, triggered/CSV-only/no-output, retention and MiB size-limit overshoot; the estimate is informational and never triggers deletion.
 - **Black screen** button hides the display while recording continues.
 - **Files** screen: import audio with the system file picker, play a file through the analyzer, preview CSV statistics, export captures (SPLG and WAV), export extended statistics CSV, create a session ZIP (SPLG, sidecar CSVs and optional screenshots, with an on-device Markdown report), and export or delete CSV statistics.
 - Replay **SPLG**, **WAV / RF64**, and **MP3 / M4A / AAC / FLAC** decoded by the platform media decoders. Decoded replays are cached and reused.
