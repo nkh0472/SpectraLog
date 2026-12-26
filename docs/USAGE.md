@@ -42,7 +42,7 @@ The settings test runs eight fixed synthetic workloads at the selected sample ra
 | High live load only during recording | Compare a short saved trial with monitoring under identical conditions. Live timing includes synchronous writes. Check storage and rotation before reducing resolution. |
 | High FFT cost even without recording | Try 25 → 30 ms if this increases the effective hop. At 48 kHz and 4096 samples, bin spacing stays 11.72 Hz while nominal update rate drops from 40 to 33.3/s. A shorter FFT changes resolution. |
 
-The footer normally refreshes at most about five times per second during continuous analysis. Readout cadence alone cannot establish animation or capture performance. **Check live display** on the analyzer screen measures the running session without starting capture; after changing one option, a later check compares the two results and can restore the previous value after confirmation. See the [current performance check](TODO.md#current-settings-performance-check).
+The footer normally refreshes at most about five times per second during continuous analysis. Readout cadence alone cannot establish animation or capture performance. **Check live display** in Settings → Device check returns to the analyzer and measures the running session without starting capture; a compact tappable status over the spectrum cancels a running check; after changing one option, a later check compares the two results and can restore the previous value after confirmation. See the [current performance check](TODO.md#current-settings-performance-check).
 
 ## 1. Scope, safety and accuracy
 
@@ -205,7 +205,7 @@ them only to see something else, and compare against None before drawing conclus
    peaks in the visible range as frequency plus level relative to the strongest peak. The floating
    **⤢** button starts box selection: drag a frequency region, then press **⤢** again to zoom that
    region into the display range. The beta **Snap to recent peaks** option moves the one-finger
-   inspection to a nearby detected peak within about 10 dp when enabled. When a current reading is shown, **Copy reading** above the footer copies the selected frequency, level, unit and analysis mode from one frame (cursor or nearest interpolated peak, absolute or baseline difference, with a chooser when several apply); it is disabled without a valid current frame and copies no path or history. After selecting a spectrum range, **Band power** confirms the chosen range, effective bin-cell edges and included bin count, then reports the RMS-equivalent level in dBFS; only interior bins are used, and no file, setting or recording is changed.
+   inspection to a nearby detected peak within about 10 dp when enabled. When a current reading is shown, **long-press the spectrum** to copy the selected frequency, level, unit and analysis mode from one frame (cursor or nearest interpolated peak, absolute or baseline difference, with a chooser when several apply); it is refused without a valid current frame and copies no path or history. After selecting a spectrum range, a compact **Band power** floating button appears at the lower-right of the spectrum; pressing it confirms the chosen range, effective bin-cell edges and included bin count, then reports the RMS-equivalent level in dBFS; only interior bins are used, and no file, setting or recording is changed. The button is hidden when no valid selection exists.
 6. Read peak markers: they mark the strongest spectrum peaks in the visible range, and their
    frequency is interpolated between bins. The level is the peak bin's dB, not corrected for
    scalloping. Switch to Flat top when the level matters more than the frequency.
@@ -214,11 +214,11 @@ them only to see something else, and compare against None before drawing conclus
    eyes; move the inspected frequency if the spacing does not fit. On the waterfall, a single-finger
    tap or drag moves the same inspected frequency; optional dashed peak/harmonic guides can be
    enabled in Settings → Display → Waterfall guide lines. Guides are hidden while you touch the
-   waterfall, leaving a solid cursor with a gap and handle; the spectrum's peak/harmonic markers are
-   suppressed during that interaction.
+   waterfall, leaving two thin flanking lines around the selected frequency with a small top handle
+   and the middle clear; the spectrum's peak/harmonic markers are suppressed during that interaction.
 8. Two fingers on the spectrum zoom or pan the frequency axis (horizontal) or the dB axis
-   (vertical). Double-tap resets both axes and clears max hold. Long-press opens the baseline
-   menu (see 4.3).
+   (vertical). Double-tap resets both axes and clears max hold. Long-press copies the current
+   reading; save or clear a baseline from Settings → Transform → **Baseline** (see 4.3).
 9. Turn Max hold off and wait for a fresh trace before judging the noise floor; the trace has
    been rising statistically while it was on. If you want hold peaks to fade, enable **Decay max
    hold** in Settings → Display and set a rate in dB/s; decay is display-only.
@@ -273,8 +273,8 @@ them only to see something else, and compare against None before drawing conclus
 
 1. Set up the analysis as in 3.1: for example FFT 4096–8192, von Hann, Power average 8 or
    Exponential 500 ms, Max hold off, Signal filter None, and a fixed dB range.
-2. Long-press the spectrum and choose **Save current spectrum as baseline** (the same menu has
-   **Clear baseline** and **Cancel**).
+2. Open Settings → Transform → **Baseline** and choose **Save current spectrum as baseline**
+   (the same menu has **Clear baseline** and **Cancel**).
 3. Change the condition you are testing (for example, load, location, covers or a changed
    component). Keep the analysis mode and actual sample rate unchanged, and keep the filter, effective hop, averaging and microphone correction the same. For FFT, also keep FFT size, window and Subtract DC; for band modes, keep the mode, rate and centre sequence (inactive FFT settings do not matter). Replay uses the file's actual rate.
 4. The footer shows "Baseline: current − baseline shown" and the app overlays the difference
@@ -306,7 +306,7 @@ them only to see something else, and compare against None before drawing conclus
 
 ### 4.5 (e) Triggered recording with pre-roll and post-roll
 
-**Preview the threshold before recording.** While monitoring (not recording or replaying), press **Preview trigger** on the main screen. The app collects 10 seconds of raw hops and compares each hop's unfiltered RMS dBFS with the current threshold using the same comparison as the recorder. Results report the hops observed, how many reached the threshold and their percentage, the background (below-threshold) dBFS range, whether any hop crossed, the effective hop duration and the hypothetical pre-roll/post-roll segments and audio the current settings would have included. These are hop and preview statistics, never saved events or files. Preview creates no files, changes no settings, stops automatically and is cancelled by leaving monitoring, starting recording, replaying, tuning, changing settings or activating the black screen. If background and intended event levels overlap, the result notes that a single level threshold cannot reliably separate them.
+**Preview the threshold before recording.** While monitoring (not recording or replaying) and with trigger saving enabled, press the compact **Preview trigger** floating button at the lower-left of the spectrum. The app collects 10 seconds of raw hops and compares each hop's unfiltered RMS dBFS with the current threshold using the same comparison as the recorder. Results report the hops observed, how many reached the threshold and their percentage, the background (below-threshold) dBFS range, whether any hop crossed, the effective hop duration and the hypothetical pre-roll/post-roll segments and audio the current settings would have included. These are hop and preview statistics, never saved events or files. Preview creates no files, changes no settings, stops automatically and is cancelled by leaving monitoring, starting recording, replaying, tuning, changing settings or activating the black screen. If background and intended event levels overlap, the result notes that a single level threshold cannot reliably separate them.
 
 1. Settings → Recording: enable **Save SPLG capture for replay** (triggered mode refuses to run
    without it), turn **Triggered recording** on, and set **Trigger threshold (dBFS)** (default
@@ -455,7 +455,7 @@ them only to see something else, and compare against None before drawing conclus
 
 ### 4.11 (k) Keyboard and accessibility alternatives
 
-The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown keys) and exposes custom accessibility actions to step the inspected frequency, zoom frequency, reset the view, save or clear the baseline, and select, zoom or cancel a range selection. The waterfall overlay exposes inspected-frequency steps, longer or shorter history and a center-click cursor action; the scope exposes cursor A and B steps and reset; the waterfall divider exposes height steps. Primary controls are at least 48 dp and state is conveyed by text or a check mark as well as colour. Accessibility announcements occur only for user actions and state transitions.
+The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown keys) and exposes custom accessibility actions to step the inspected frequency, zoom frequency, reset the view, copy the current reading, save or clear the baseline, and select, zoom or cancel a range selection. The waterfall overlay exposes inspected-frequency steps, longer or shorter history and a center-click cursor action; the scope exposes cursor A and B steps and reset; the waterfall divider exposes height steps. Primary gesture and selection targets are 48 dp; compact secondary toolbar, spectrum-overlay and Files buttons are intentionally denser; state is conveyed by text or a check mark as well as colour. Accessibility announcements occur only for user actions and state transitions.
 
 ## 5. Interpretation pitfalls
 
