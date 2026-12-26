@@ -201,7 +201,7 @@ them only to see something else, and compare against None before drawing conclus
    peaks in the visible range as frequency plus level relative to the strongest peak. The floating
    **⤢** button starts box selection: drag a frequency region, then press **⤢** again to zoom that
    region into the display range. The beta **Snap to recent peaks** option moves the one-finger
-   inspection to a nearby detected peak within about 10 dp when enabled. When a current reading is shown, **Copy reading** above the footer copies the selected frequency, level, unit and analysis mode from one frame (cursor or nearest interpolated peak, absolute or baseline difference, with a chooser when several apply); it is disabled without a valid current frame and copies no path or history.
+   inspection to a nearby detected peak within about 10 dp when enabled. When a current reading is shown, **Copy reading** above the footer copies the selected frequency, level, unit and analysis mode from one frame (cursor or nearest interpolated peak, absolute or baseline difference, with a chooser when several apply); it is disabled without a valid current frame and copies no path or history. After selecting a spectrum range, **Band power** confirms the chosen range, effective bin-cell edges and included bin count, then reports the RMS-equivalent level in dBFS; only interior bins are used, and no file, setting or recording is changed.
 6. Read peak markers: they mark the strongest spectrum peaks in the visible range, and their
    frequency is interpolated between bins. The level is the peak bin's dB, not corrected for
    scalloping. Switch to Flat top when the level matters more than the frequency.
