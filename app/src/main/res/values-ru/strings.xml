@@ -490,4 +490,24 @@
     <string name="live_trial_value_samples">%1$d отсчётов</string>
     <string name="live_trial_value_on">Вкл.</string>
     <string name="live_trial_value_off">Выкл.</string>
+
+    <string name="action_compare_analysis">Сравнить анализ</string>
+    <string name="analysis_compare_title">Параметры анализа</string>
+    <string name="analysis_compare_legend">Записано → Сейчас</string>
+    <string name="analysis_compare_row">%1$s: %2$s → %3$s</string>
+    <string name="analysis_compare_note">Сравнение только для чтения. Текущие настройки не применяются к этому файлу.</string>
+    <string name="analysis_compare_error">Не удалось прочитать метаданные анализа SPLG.</string>
+    <string name="analysis_label_mode">Режим</string>
+    <string name="analysis_label_fft_size">Размер БПФ</string>
+    <string name="analysis_label_window">Окно</string>
+    <string name="analysis_label_hop">Шаг</string>
+    <string name="analysis_label_dc_removal">Удаление DC</string>
+    <string name="analysis_label_filter_preset">Фильтр</string>
+    <string name="analysis_label_averaging">Усреднение</string>
+    <string name="analysis_value_unknown">Неизвестно</string>
+    <string name="analysis_value_not_applicable">Не применимо</string>
+    <string name="analysis_value_on">Вкл.</string>
+    <string name="analysis_value_off">Выкл.</string>
+    <string name="analysis_mode_fft_record_only_sparse">БПФ (только запись, CSV, разреженно)</string>
+    <string name="analysis_mode_record_only">Только запись (без анализа)</string>
 </resources>

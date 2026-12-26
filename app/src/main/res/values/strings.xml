@@ -490,4 +490,24 @@
     <string name="live_trial_value_samples">%1$d samples</string>
     <string name="live_trial_value_on">On</string>
     <string name="live_trial_value_off">Off</string>
+
+    <string name="action_compare_analysis">Compare analysis</string>
+    <string name="analysis_compare_title">Analysis settings</string>
+    <string name="analysis_compare_legend">Recorded → Current</string>
+    <string name="analysis_compare_row">%1$s: %2$s → %3$s</string>
+    <string name="analysis_compare_note">Read-only comparison. Current preferences are not applied to this file.</string>
+    <string name="analysis_compare_error">Could not read the SPLG analysis metadata.</string>
+    <string name="analysis_label_mode">Mode</string>
+    <string name="analysis_label_fft_size">FFT size</string>
+    <string name="analysis_label_window">Window</string>
+    <string name="analysis_label_hop">Hop</string>
+    <string name="analysis_label_dc_removal">DC removal</string>
+    <string name="analysis_label_filter_preset">Filter</string>
+    <string name="analysis_label_averaging">Averaging</string>
+    <string name="analysis_value_unknown">Unknown</string>
+    <string name="analysis_value_not_applicable">Not applicable</string>
+    <string name="analysis_value_on">On</string>
+    <string name="analysis_value_off">Off</string>
+    <string name="analysis_mode_fft_record_only_sparse">FFT (record-only CSV, sparse)</string>
+    <string name="analysis_mode_record_only">Record only (no analysis)</string>
 </resources>

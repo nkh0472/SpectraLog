@@ -32,7 +32,43 @@ data class SplgAnalysisMetadata(
     val dcRemoval: Boolean = false,
     val filterPreset: String = "",
     val averaging: String = "",
-)
+) {
+    companion object {
+        /** Normal per-hop FFT analysis. */
+        const val MODE_FFT = "FFT"
+
+        /** Normal 1/3-octave band analysis; FFT-only fields do not apply. */
+        const val MODE_THIRD_OCTAVE = "THIRD_OCTAVE"
+
+        /** Normal constant-Q band analysis; FFT-only fields do not apply. */
+        const val MODE_CQT = "CQT"
+
+        /**
+         * Record-only capture with CSV: a sparse FFT is run only when a CSV row is
+         * due (roughly once per second), with the FFT parameters below.
+         */
+        const val MODE_FFT_RECORD_ONLY_SPARSE = "FFT_RECORD_ONLY_SPARSE"
+
+        /** Record-only capture without CSV: no spectrum analysis is run. */
+        const val MODE_RECORD_ONLY = "RECORD_ONLY"
+
+        /** True for modes that actually run an FFT and therefore use FFT fields. */
+        fun isFftMode(mode: String): Boolean =
+            mode == MODE_FFT || mode == MODE_FFT_RECORD_ONLY_SPARSE
+
+        /** True for band modes whose records deliberately omit FFT-only fields. */
+        fun isBandMode(mode: String): Boolean =
+            mode == MODE_THIRD_OCTAVE || mode == MODE_CQT
+
+        /**
+         * True for known modes that do not use the FFT-only fields at all. Unknown
+         * legacy mode names keep any FFT fields they carry because their meaning
+         * cannot be inferred from the string alone.
+         */
+        fun omitsFftFields(mode: String): Boolean =
+            isBandMode(mode) || mode == MODE_RECORD_ONLY
+    }
+}
 
 /**
  * Optional source-file context for a converted recording.
@@ -521,29 +557,47 @@ internal object SplgMetadataCodec {
         fun field(tag: Int, payload: ByteArray) {
             out.write(encodeField(tag, payload))
         }
-        field(
-            ANALYSIS_TAG_MODE,
-            utf8(analysis.mode, SplgMetadata.MAX_ANALYSIS_STRING_BYTES, "analysis.mode"),
-        )
-        field(ANALYSIS_TAG_FFT_SIZE, u32(analysis.fftSize.toLong()))
-        field(
-            ANALYSIS_TAG_WINDOW,
-            utf8(analysis.window, SplgMetadata.MAX_ANALYSIS_STRING_BYTES, "analysis.window"),
-        )
-        field(ANALYSIS_TAG_HOP, u32(analysis.hop.toLong()))
-        field(ANALYSIS_TAG_DC_REMOVAL, u8(if (analysis.dcRemoval) 1 else 0))
-        field(
-            ANALYSIS_TAG_FILTER_PRESET,
-            utf8(
-                analysis.filterPreset,
-                SplgMetadata.MAX_ANALYSIS_STRING_BYTES,
-                "analysis.filterPreset",
-            ),
-        )
-        field(
-            ANALYSIS_TAG_AVERAGING,
-            utf8(analysis.averaging, SplgMetadata.MAX_ANALYSIS_STRING_BYTES, "analysis.averaging"),
-        )
+        // Default/empty values mean "not recorded"; omitted fields decode to the same
+        // defaults, so old readers remain compatible and inapplicable fields take no space.
+        if (analysis.mode.isNotEmpty()) {
+            field(
+                ANALYSIS_TAG_MODE,
+                utf8(analysis.mode, SplgMetadata.MAX_ANALYSIS_STRING_BYTES, "analysis.mode"),
+            )
+        }
+        if (analysis.fftSize != 0) {
+            field(ANALYSIS_TAG_FFT_SIZE, u32(analysis.fftSize.toLong()))
+        }
+        if (analysis.window.isNotEmpty()) {
+            field(
+                ANALYSIS_TAG_WINDOW,
+                utf8(analysis.window, SplgMetadata.MAX_ANALYSIS_STRING_BYTES, "analysis.window"),
+            )
+        }
+        if (analysis.hop != 0) {
+            field(ANALYSIS_TAG_HOP, u32(analysis.hop.toLong()))
+        }
+        // In FFT modes dc_removal is applicable even when off, so keep the explicit
+        // false value; band/record-only records omit it entirely.
+        if (analysis.dcRemoval || SplgAnalysisMetadata.isFftMode(analysis.mode)) {
+            field(ANALYSIS_TAG_DC_REMOVAL, u8(if (analysis.dcRemoval) 1 else 0))
+        }
+        if (analysis.filterPreset.isNotEmpty()) {
+            field(
+                ANALYSIS_TAG_FILTER_PRESET,
+                utf8(
+                    analysis.filterPreset,
+                    SplgMetadata.MAX_ANALYSIS_STRING_BYTES,
+                    "analysis.filterPreset",
+                ),
+            )
+        }
+        if (analysis.averaging.isNotEmpty()) {
+            field(
+                ANALYSIS_TAG_AVERAGING,
+                utf8(analysis.averaging, SplgMetadata.MAX_ANALYSIS_STRING_BYTES, "analysis.averaging"),
+            )
+        }
         return out.toByteArray()
     }
 

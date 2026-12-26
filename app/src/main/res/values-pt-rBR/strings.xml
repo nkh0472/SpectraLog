@@ -490,4 +490,24 @@
     <string name="live_trial_value_samples">%1$d amostras</string>
     <string name="live_trial_value_on">Ligado</string>
     <string name="live_trial_value_off">Desligado</string>
+
+    <string name="action_compare_analysis">Comparar análise</string>
+    <string name="analysis_compare_title">Configurações de análise</string>
+    <string name="analysis_compare_legend">Gravado → Atual</string>
+    <string name="analysis_compare_row">%1$s: %2$s → %3$s</string>
+    <string name="analysis_compare_note">Comparação somente leitura. As preferências atuais não são aplicadas a este arquivo.</string>
+    <string name="analysis_compare_error">Não foi possível ler os metadados de análise do SPLG.</string>
+    <string name="analysis_label_mode">Modo</string>
+    <string name="analysis_label_fft_size">Tamanho FFT</string>
+    <string name="analysis_label_window">Janela</string>
+    <string name="analysis_label_hop">Hop</string>
+    <string name="analysis_label_dc_removal">Remoção DC</string>
+    <string name="analysis_label_filter_preset">Filtro</string>
+    <string name="analysis_label_averaging">Média</string>
+    <string name="analysis_value_unknown">Desconhecido</string>
+    <string name="analysis_value_not_applicable">Não aplicável</string>
+    <string name="analysis_value_on">Ligado</string>
+    <string name="analysis_value_off">Desligado</string>
+    <string name="analysis_mode_fft_record_only_sparse">FFT (somente gravação, CSV, esparso)</string>
+    <string name="analysis_mode_record_only">Somente gravação (sem análise)</string>
 </resources>

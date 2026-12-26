@@ -490,4 +490,24 @@
     <string name="live_trial_value_samples">%1$d 采样</string>
     <string name="live_trial_value_on">开</string>
     <string name="live_trial_value_off">关</string>
+
+    <string name="action_compare_analysis">比较分析设置</string>
+    <string name="analysis_compare_title">分析设置</string>
+    <string name="analysis_compare_legend">录制 → 当前</string>
+    <string name="analysis_compare_row">%1$s: %2$s → %3$s</string>
+    <string name="analysis_compare_note">只读比较。当前偏好不会应用到此文件。</string>
+    <string name="analysis_compare_error">无法读取 SPLG 分析元数据。</string>
+    <string name="analysis_label_mode">模式</string>
+    <string name="analysis_label_fft_size">FFT 大小</string>
+    <string name="analysis_label_window">窗函数</string>
+    <string name="analysis_label_hop">跳数</string>
+    <string name="analysis_label_dc_removal">直流移除</string>
+    <string name="analysis_label_filter_preset">滤波器</string>
+    <string name="analysis_label_averaging">平均</string>
+    <string name="analysis_value_unknown">未知</string>
+    <string name="analysis_value_not_applicable">不适用</string>
+    <string name="analysis_value_on">开</string>
+    <string name="analysis_value_off">关</string>
+    <string name="analysis_mode_fft_record_only_sparse">FFT（仅录制 CSV，稀疏）</string>
+    <string name="analysis_mode_record_only">仅录制（不分析）</string>
 </resources>

@@ -490,4 +490,24 @@
     <string name="live_trial_value_samples">%1$d サンプル</string>
     <string name="live_trial_value_on">オン</string>
     <string name="live_trial_value_off">オフ</string>
+
+    <string name="action_compare_analysis">分析設定を比較</string>
+    <string name="analysis_compare_title">分析設定</string>
+    <string name="analysis_compare_legend">記録 → 現在</string>
+    <string name="analysis_compare_row">%1$s: %2$s → %3$s</string>
+    <string name="analysis_compare_note">読み取り専用の比較です。現在の設定はこのファイルに適用されません。</string>
+    <string name="analysis_compare_error">SPLG の分析メタデータを読み取れませんでした。</string>
+    <string name="analysis_label_mode">モード</string>
+    <string name="analysis_label_fft_size">FFT サイズ</string>
+    <string name="analysis_label_window">窓関数</string>
+    <string name="analysis_label_hop">ホップ</string>
+    <string name="analysis_label_dc_removal">DC 除去</string>
+    <string name="analysis_label_filter_preset">フィルター</string>
+    <string name="analysis_label_averaging">平均化</string>
+    <string name="analysis_value_unknown">不明</string>
+    <string name="analysis_value_not_applicable">該当なし</string>
+    <string name="analysis_value_on">オン</string>
+    <string name="analysis_value_off">オフ</string>
+    <string name="analysis_mode_fft_record_only_sparse">FFT（録音のみ CSV、疎）</string>
+    <string name="analysis_mode_record_only">録音のみ（分析なし）</string>
 </resources>

@@ -727,26 +727,27 @@ object AnalysisSession {
                 return stem
             }
             fun createWriter(stem: String, startMs: Long): SplgWriter {
-                val metadata = if (cfg.showSplOffset || micCorrection != null) {
-                    SplgMetadata(
-                        audioSource = sourceName,
-                        sampleRate = rate,
-                        channels = 1,
-                        bitsPerSample = 16,
-                        codec = cfg.codec,
-                        blockFrames = 4096,
-                        startTimeMs = startMs,
-                        calibrationOffsetDb = if (cfg.showSplOffset) {
-                            cfg.splOffsetDb.toDouble()
-                        } else {
-                            null
-                        },
-                        appVersion = BuildConfig.VERSION_NAME,
-                        micCorrectionSha256 = micCorrection?.sha256,
-                    )
-                } else {
-                    null
-                }
+                val metadata = SplgMetadata(
+                    audioSource = sourceName,
+                    sampleRate = rate,
+                    channels = 1,
+                    bitsPerSample = 16,
+                    codec = cfg.codec,
+                    blockFrames = 4096,
+                    startTimeMs = startMs,
+                    analysis = CaptureMetadata.analysis(
+                        config = cfg,
+                        recordOnly = recordOnly,
+                        saveCsv = saveStats,
+                    ),
+                    calibrationOffsetDb = if (cfg.showSplOffset) {
+                        cfg.splOffsetDb.toDouble()
+                    } else {
+                        null
+                    },
+                    appVersion = BuildConfig.VERSION_NAME,
+                    micCorrectionSha256 = micCorrection?.sha256,
+                )
                 return SplgWriter(
                     file = File(outputDir!!, "$stem.splg"),
                     sampleRate = rate,

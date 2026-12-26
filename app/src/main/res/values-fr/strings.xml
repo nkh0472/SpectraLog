@@ -490,4 +490,24 @@
     <string name="live_trial_value_samples">%1$d échantillons</string>
     <string name="live_trial_value_on">Activé</string>
     <string name="live_trial_value_off">Désactivé</string>
+
+    <string name="action_compare_analysis">Comparer l’analyse</string>
+    <string name="analysis_compare_title">Paramètres d’analyse</string>
+    <string name="analysis_compare_legend">Enregistré → Actuel</string>
+    <string name="analysis_compare_row">%1$s : %2$s → %3$s</string>
+    <string name="analysis_compare_note">Comparaison en lecture seule. Les préférences actuelles ne sont pas appliquées à ce fichier.</string>
+    <string name="analysis_compare_error">Impossible de lire les métadonnées d’analyse SPLG.</string>
+    <string name="analysis_label_mode">Mode</string>
+    <string name="analysis_label_fft_size">Taille FFT</string>
+    <string name="analysis_label_window">Fenêtre</string>
+    <string name="analysis_label_hop">Hop</string>
+    <string name="analysis_label_dc_removal">Suppression DC</string>
+    <string name="analysis_label_filter_preset">Filtre</string>
+    <string name="analysis_label_averaging">Moyenne</string>
+    <string name="analysis_value_unknown">Inconnu</string>
+    <string name="analysis_value_not_applicable">Non applicable</string>
+    <string name="analysis_value_on">Activé</string>
+    <string name="analysis_value_off">Désactivé</string>
+    <string name="analysis_mode_fft_record_only_sparse">FFT (enregistrement seul, CSV, éparse)</string>
+    <string name="analysis_mode_record_only">Enregistrement seul (sans analyse)</string>
 </resources>

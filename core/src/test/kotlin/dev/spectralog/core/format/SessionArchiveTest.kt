@@ -344,6 +344,7 @@ class SessionArchiveTest {
         assertTrue(report.contains("- App version: unknown"))
         assertFalse("No timestamp may appear when generatedAtMs is null", Regex("\\d{4}-\\d{2}-\\d{2}T").containsMatchIn(report))
         assertTrue(report.contains("No optional metadata section is present in the SPLG file."))
+        assertTrue(report.contains("Analysis metadata: unknown"))
         assertTrue(report.contains("| plain.splg |"))
         assertTrue(report.contains("| plain-report.md | This report |"))
         assertTrue(report.contains("| Frames | 1500 |"))
@@ -551,5 +552,94 @@ class SessionArchiveTest {
         // The table row count must stay stable: one table line per field.
         assertTrue(report.lines().any { it == "| audioSource | Mic \\| Left Right |" })
         assertTrue(report.lines().any { it == "| analysis.mode | A\\|B C |" })
+    }
+
+    @Test
+    fun write_bandMetadataOmitsFftOnlyReportRows() {
+        val metadata = fullMetadata.copy(
+            analysis = SplgAnalysisMetadata(
+                mode = SplgAnalysisMetadata.MODE_THIRD_OCTAVE,
+                hop = 1200,
+                filterPreset = "SPEECH_BAND",
+                averaging = "POWER_AVERAGE",
+            ),
+        )
+        val splg = splgFile("band.splg", samples(1000), metadata)
+        val result = SessionArchive.write(SessionArchiveRequest(splgFile = splg), ByteArrayOutputStream())
+        val report = result.reportMarkdown
+
+        assertTrue(report.contains("| analysis.mode | THIRD_OCTAVE |"))
+        assertTrue(report.contains("| analysis.hop | 1200 |"))
+        assertTrue(report.contains("| analysis.filterPreset | SPEECH_BAND |"))
+        assertTrue(report.contains("| analysis.averaging | POWER_AVERAGE |"))
+        assertFalse(report.contains("analysis.fftSize"))
+        assertFalse(report.contains("analysis.window"))
+        assertFalse(report.contains("analysis.dcRemoval"))
+    }
+
+    @Test
+    fun write_missingAnalysisReportsModeUnknown() {
+        val metadata = fullMetadata.copy(analysis = null)
+        val splg = splgFile("no-analysis.splg", samples(1000), metadata)
+        val result = SessionArchive.write(SessionArchiveRequest(splgFile = splg), ByteArrayOutputStream())
+        val report = result.reportMarkdown
+
+        assertTrue(report.contains("| analysis.mode | unknown |"))
+        assertFalse(report.contains("analysis.fftSize"))
+        assertFalse(report.contains("analysis.window"))
+    }
+
+    @Test
+    fun write_recordOnlyWithoutAnalysisOmitsProcessingRows() {
+        val metadata = fullMetadata.copy(
+            analysis = SplgAnalysisMetadata(
+                mode = SplgAnalysisMetadata.MODE_RECORD_ONLY,
+                hop = 1200,
+            ),
+        )
+        val splg = splgFile("record-only.splg", samples(1000), metadata)
+        val result = SessionArchive.write(SessionArchiveRequest(splgFile = splg), ByteArrayOutputStream())
+        val report = result.reportMarkdown
+
+        assertTrue(report.contains("| analysis.mode | RECORD_ONLY |"))
+        assertFalse(report.contains("analysis.fftSize"))
+        assertFalse(report.contains("analysis.hop"))
+        assertFalse(report.contains("analysis.filterPreset"))
+        assertFalse(report.contains("analysis.averaging"))
+    }
+
+    @Test
+    fun write_missingAnalysisValuesShowUnknown() {
+        val metadata = fullMetadata.copy(
+            analysis = SplgAnalysisMetadata(
+                mode = SplgAnalysisMetadata.MODE_FFT,
+                hop = 1200,
+            ),
+        )
+        val splg = splgFile("partial-analysis.splg", samples(1000), metadata)
+        val result = SessionArchive.write(SessionArchiveRequest(splgFile = splg), ByteArrayOutputStream())
+        val report = result.reportMarkdown
+
+        assertTrue(report.contains("| analysis.fftSize | unknown |"))
+        assertTrue(report.contains("| analysis.window | unknown |"))
+        assertTrue(report.contains("| analysis.filterPreset | unknown |"))
+        assertTrue(report.contains("| analysis.averaging | unknown |"))
+        assertTrue(report.contains("| analysis.dcRemoval | false |"))
+    }
+
+    @Test
+    fun write_reportUsesFileMetadataOnlyAndIsRepeatable() {
+        val splg = splgFile("repeat.splg", samples(1500), fullMetadata)
+        val first = SessionArchive.write(
+            SessionArchiveRequest(splgFile = splg, appVersion = "2.1.0"),
+            ByteArrayOutputStream(),
+        )
+        val second = SessionArchive.write(
+            SessionArchiveRequest(splgFile = splg, appVersion = "2.1.0"),
+            ByteArrayOutputStream(),
+        )
+
+        assertEquals(first.reportMarkdown, second.reportMarkdown)
+        assertTrue(first.reportMarkdown.contains("| analysis.mode | Spectral |"))
     }
 }

@@ -321,6 +321,8 @@ object SessionArchive {
             line()
             if (metadata == null) {
                 line("No optional metadata section is present in the SPLG file.")
+                line()
+                line("Analysis metadata: unknown")
             } else {
                 line("| Field | Value |")
                 line("| --- | --- |")
@@ -335,14 +337,34 @@ object SessionArchive {
                 metadata.appVersion?.let { row("appVersion", stripAbsolutePath(it)) }
                 metadata.calibrationOffsetDb?.let { row("calibrationOffsetDb", it.toString()) }
                 metadata.micCorrectionSha256?.let { row("micCorrectionSha256", it) }
-                metadata.analysis?.let { analysis ->
-                    row("analysis.mode", stripAbsolutePath(analysis.mode))
-                    row("analysis.fftSize", analysis.fftSize.toString())
-                    row("analysis.window", stripAbsolutePath(analysis.window))
-                    row("analysis.hop", analysis.hop.toString())
-                    row("analysis.dcRemoval", analysis.dcRemoval.toString())
-                    row("analysis.filterPreset", stripAbsolutePath(analysis.filterPreset))
-                    row("analysis.averaging", stripAbsolutePath(analysis.averaging))
+                val analysis = metadata.analysis
+                if (analysis == null) {
+                    row("analysis.mode", "unknown")
+                } else {
+                    val mode = stripAbsolutePath(analysis.mode)
+                    row("analysis.mode", mode.ifEmpty { "unknown" })
+                    if (mode != SplgAnalysisMetadata.MODE_RECORD_ONLY) {
+                        if (!SplgAnalysisMetadata.omitsFftFields(mode)) {
+                            row(
+                                "analysis.fftSize",
+                                analysis.fftSize.takeIf { it > 0 }?.toString() ?: "unknown",
+                            )
+                            row("analysis.window", stripAbsolutePath(analysis.window).ifEmpty { "unknown" })
+                            row("analysis.dcRemoval", analysis.dcRemoval.toString())
+                        }
+                        row(
+                            "analysis.hop",
+                            analysis.hop.takeIf { it > 0 }?.toString() ?: "unknown",
+                        )
+                        row(
+                            "analysis.filterPreset",
+                            stripAbsolutePath(analysis.filterPreset).ifEmpty { "unknown" },
+                        )
+                        row(
+                            "analysis.averaging",
+                            stripAbsolutePath(analysis.averaging).ifEmpty { "unknown" },
+                        )
+                    }
                 }
                 metadata.source?.let { source ->
                     source.channels?.let { row("source.channels", it.toString()) }

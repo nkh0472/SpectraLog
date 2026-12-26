@@ -204,6 +204,32 @@ class SplgMetadataTest {
         return tags
     }
 
+    /** Tags of the nested analysis TLV payload, or an empty list when tag 9 is absent. */
+    private fun analysisFieldTags(section: ByteArray): List<Int> {
+        val payload = section.copyOfRange(SplgFormat.META_HEADER_SIZE, section.size)
+        val b = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN)
+        while (b.hasRemaining()) {
+            val tag = b.short.toInt() and 0xffff
+            b.short
+            val len = b.int
+            if (tag == 9) {
+                val nested = ByteBuffer.wrap(payload, b.position(), len)
+                    .slice().order(ByteOrder.LITTLE_ENDIAN)
+                val tags = ArrayList<Int>()
+                while (nested.hasRemaining()) {
+                    val nestedTag = nested.short.toInt() and 0xffff
+                    nested.short
+                    val nestedLen = nested.int
+                    tags.add(nestedTag)
+                    nested.position(nested.position() + nestedLen)
+                }
+                return tags
+            }
+            b.position(b.position() + len)
+        }
+        return emptyList()
+    }
+
     private fun fullMetadata() = SplgMetadata(
         schemaVersion = SplgMetadata.SCHEMA_VERSION,
         audioSource = "built-in microphone",
@@ -876,6 +902,127 @@ class SplgMetadataTest {
         SplgReader(file).use { reader ->
             assertEquals(2, reader.metadata?.source?.channels)
             assertEquals(24, reader.metadata?.source?.bitsPerSample)
+        }
+    }
+
+    @Test
+    fun bandAnalysisOmitsFftOnlyFieldsAndRoundTrips() {
+        val analysis = SplgAnalysisMetadata(
+            mode = SplgAnalysisMetadata.MODE_THIRD_OCTAVE,
+            hop = 1200,
+            filterPreset = "SPEECH_BAND",
+            averaging = "POWER_AVERAGE",
+        )
+        val section = SplgFormat.encodeMetadata(SplgMetadata(analysis = analysis))
+
+        assertEquals(listOf(1, 4, 6, 7), analysisFieldTags(section))
+        assertEquals(analysis, SplgFormat.decodeMetadata(section).analysis)
+    }
+
+    @Test
+    fun fftAnalysisKeepsExplicitDcRemovalFalse() {
+        val analysis = SplgAnalysisMetadata(
+            mode = SplgAnalysisMetadata.MODE_FFT,
+            fftSize = 2048,
+            window = "VON_HANN",
+            hop = 512,
+            dcRemoval = false,
+            filterPreset = "NONE",
+            averaging = "NONE",
+        )
+        val section = SplgFormat.encodeMetadata(SplgMetadata(analysis = analysis))
+
+        assertEquals(listOf(1, 2, 3, 4, 5, 6, 7), analysisFieldTags(section))
+        val decoded = SplgFormat.decodeMetadata(section).analysis
+        assertEquals(analysis, decoded)
+        assertEquals(false, decoded?.dcRemoval)
+        assertEquals(true, SplgAnalysisMetadata.isFftMode(decoded!!.mode))
+    }
+
+    @Test
+    fun sparseRecordOnlyFftIsIdentifiedAndCarriesFftFields() {
+        val analysis = SplgAnalysisMetadata(
+            mode = SplgAnalysisMetadata.MODE_FFT_RECORD_ONLY_SPARSE,
+            fftSize = 4096,
+            window = "WELCH",
+            hop = 1200,
+            dcRemoval = true,
+            filterPreset = "DC_BLOCK",
+            averaging = "EXPONENTIAL",
+        )
+        val section = SplgFormat.encodeMetadata(SplgMetadata(analysis = analysis))
+
+        assertEquals(listOf(1, 2, 3, 4, 5, 6, 7), analysisFieldTags(section))
+        assertEquals(analysis, SplgFormat.decodeMetadata(section).analysis)
+        val decoded = SplgFormat.decodeMetadata(section).analysis!!
+        assertTrue(SplgAnalysisMetadata.isFftMode(decoded.mode))
+        assertEquals(
+            SplgAnalysisMetadata.MODE_FFT_RECORD_ONLY_SPARSE,
+            decoded.mode,
+        )
+    }
+
+    @Test
+    fun recordOnlyWithoutAnalysisCarriesOnlyModeAndHop() {
+        val analysis = SplgAnalysisMetadata(
+            mode = SplgAnalysisMetadata.MODE_RECORD_ONLY,
+            hop = 1200,
+        )
+        val section = SplgFormat.encodeMetadata(SplgMetadata(analysis = analysis))
+
+        assertEquals(listOf(1, 4), analysisFieldTags(section))
+        assertEquals(analysis, SplgFormat.decodeMetadata(section).analysis)
+        assertTrue(SplgAnalysisMetadata.omitsFftFields(analysis.mode))
+    }
+
+    @Test
+    fun emptyAnalysisRoundTripsAsPresentDefaultsWithoutSubfields() {
+        val metadata = SplgMetadata(analysis = SplgAnalysisMetadata())
+        val section = SplgFormat.encodeMetadata(metadata)
+
+        assertTrue(fieldTags(section).contains(9))
+        assertEquals(emptyList<Int>(), analysisFieldTags(section))
+        assertEquals(SplgAnalysisMetadata(), SplgFormat.decodeMetadata(section).analysis)
+    }
+
+    @Test
+    fun bandMetadataGrowthEqualsChunkSizeAndIsSmallerThanFftMetadata() {
+        val band = SplgMetadata(
+            audioSource = "built-in microphone",
+            sampleRate = sampleRate,
+            analysis = SplgAnalysisMetadata(
+                mode = SplgAnalysisMetadata.MODE_THIRD_OCTAVE,
+                hop = 1200,
+                filterPreset = "NONE",
+                averaging = "NONE",
+            ),
+        )
+        val fft = band.copy(
+            analysis = band.analysis!!.copy(
+                mode = SplgAnalysisMetadata.MODE_FFT,
+                fftSize = 4096,
+                window = "VON_HANN",
+                dcRemoval = true,
+            ),
+        )
+        val bandSection = SplgFormat.encodeMetadata(band)
+        val fftSection = SplgFormat.encodeMetadata(fft)
+
+        assertTrue(bandSection.size < fftSection.size)
+        val legacy = writeWithMetadata("legacy_no_meta_for_growth", metadata = null)
+        val withBand = writeWithMetadata("band_for_growth", metadata = band)
+        assertEquals(bandSection.size.toLong(), withBand.length() - legacy.length())
+        val verified = SplgFormat.verify(withBand)
+        assertTrue(verified.error ?: "no error", verified.valid)
+        assertEquals(fileFrames.toLong(), SplgReader.countFrames(withBand))
+        SplgReader(withBand).use { reader ->
+            assertEquals(band.analysis, reader.metadata?.analysis)
+            var frames = 0L
+            while (true) {
+                val block = reader.readNext() ?: break
+                frames += block.pcm16.size
+            }
+            assertEquals(fileFrames.toLong(), frames)
         }
     }
 }

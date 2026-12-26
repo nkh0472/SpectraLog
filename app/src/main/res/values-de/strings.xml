@@ -490,4 +490,24 @@
     <string name="live_trial_value_samples">%1$d Abtastwerte</string>
     <string name="live_trial_value_on">Ein</string>
     <string name="live_trial_value_off">Aus</string>
+
+    <string name="action_compare_analysis">Analyse vergleichen</string>
+    <string name="analysis_compare_title">Analyse-Einstellungen</string>
+    <string name="analysis_compare_legend">Aufgezeichnet → Aktuell</string>
+    <string name="analysis_compare_row">%1$s: %2$s → %3$s</string>
+    <string name="analysis_compare_note">Nur-Lese-Vergleich. Die aktuellen Einstellungen werden nicht auf diese Datei angewendet.</string>
+    <string name="analysis_compare_error">SPLG-Analysemetadaten konnten nicht gelesen werden.</string>
+    <string name="analysis_label_mode">Modus</string>
+    <string name="analysis_label_fft_size">FFT-Größe</string>
+    <string name="analysis_label_window">Fenster</string>
+    <string name="analysis_label_hop">Hop</string>
+    <string name="analysis_label_dc_removal">DC-Entfernung</string>
+    <string name="analysis_label_filter_preset">Filter</string>
+    <string name="analysis_label_averaging">Mittelung</string>
+    <string name="analysis_value_unknown">Unbekannt</string>
+    <string name="analysis_value_not_applicable">Nicht anwendbar</string>
+    <string name="analysis_value_on">Ein</string>
+    <string name="analysis_value_off">Aus</string>
+    <string name="analysis_mode_fft_record_only_sparse">FFT (nur Aufnahme, CSV, spärlich)</string>
+    <string name="analysis_mode_record_only">Nur Aufnahme (keine Analyse)</string>
 </resources>

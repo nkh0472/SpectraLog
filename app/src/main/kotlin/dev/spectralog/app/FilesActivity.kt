@@ -20,6 +20,10 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.HorizontalScrollView
+import dev.spectralog.core.format.SplgAnalysisComparison
+import dev.spectralog.core.format.SplgAnalysisComparisonRow
+import dev.spectralog.core.format.SplgAnalysisMetadata
+import dev.spectralog.core.format.SplgFormat
 import dev.spectralog.core.format.SessionArchive
 import java.io.File
 import java.text.DateFormat
@@ -339,6 +343,9 @@ class FilesActivity : Activity() {
             })
         }
         if (ext == "splg") {
+            actions.addView(guardedButton(getString(R.string.action_compare_analysis)) {
+                compareAnalysis(file)
+            })
             actions.addView(guardedButton(getString(R.string.action_export_wav)) {
                 launchExportPicker(
                     file = file,
@@ -479,6 +486,109 @@ class FilesActivity : Activity() {
                         .show()
                 }
             }
+        }
+    }
+
+    /** Shows recorded analysis metadata next to current preferences without changing either. */
+    private fun compareAnalysis(file: File) {
+        val config = AppPrefs.load(this)
+        executor.execute {
+            val result = runCatching {
+                val verified = SplgFormat.verify(file)
+                if (!verified.valid) {
+                    throw IllegalArgumentException(verified.error ?: "invalid SPLG file")
+                }
+                verified.metadata?.analysis
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.onSuccess { recorded ->
+                    val rows = CaptureMetadata.compare(recorded, config)
+                    val text = TextView(this).apply {
+                        text = formatAnalysisComparison(rows)
+                        typeface = Typeface.MONOSPACE
+                        setTextColor(color(R.color.text_primary))
+                        setTextIsSelectable(true)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                        setPadding(dp(16), dp(8), dp(16), dp(8))
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.analysis_compare_title)
+                        .setView(ScrollView(this).apply { addView(text) })
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }.onFailure {
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.analysis_compare_title)
+                        .setMessage(R.string.analysis_compare_error)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            }
+        }
+    }
+
+    private fun formatAnalysisComparison(rows: List<SplgAnalysisComparisonRow>): String = buildString {
+        append(getString(R.string.analysis_compare_legend))
+        append("\n\n")
+        if (rows.isEmpty()) {
+            append(getString(R.string.analysis_value_unknown))
+            append("\n")
+        }
+        for (row in rows) {
+            append(
+                getString(
+                    R.string.analysis_compare_row,
+                    fieldLabel(row.field),
+                    displayRecorded(row),
+                    displayCurrent(row),
+                ),
+            )
+            append("\n")
+        }
+        append("\n")
+        append(getString(R.string.analysis_compare_note))
+    }
+
+    private fun fieldLabel(field: String): String = getString(
+        when (field) {
+            SplgAnalysisComparison.FIELD_MODE -> R.string.analysis_label_mode
+            SplgAnalysisComparison.FIELD_FFT_SIZE -> R.string.analysis_label_fft_size
+            SplgAnalysisComparison.FIELD_WINDOW -> R.string.analysis_label_window
+            SplgAnalysisComparison.FIELD_HOP -> R.string.analysis_label_hop
+            SplgAnalysisComparison.FIELD_DC_REMOVAL -> R.string.analysis_label_dc_removal
+            SplgAnalysisComparison.FIELD_FILTER_PRESET -> R.string.analysis_label_filter_preset
+            SplgAnalysisComparison.FIELD_AVERAGING -> R.string.analysis_label_averaging
+            else -> R.string.analysis_label_mode
+        },
+    )
+
+    private fun displayRecorded(row: SplgAnalysisComparisonRow): String =
+        displayValue(row.field, row.recorded)
+            ?: getString(R.string.analysis_value_unknown)
+
+    private fun displayCurrent(row: SplgAnalysisComparisonRow): String =
+        displayValue(row.field, row.current)
+            ?: getString(R.string.analysis_value_not_applicable)
+
+    private fun displayValue(field: String, value: String?): String? {
+        if (value == null) return null
+        return when (field) {
+            SplgAnalysisComparison.FIELD_MODE -> when (value) {
+                SplgAnalysisMetadata.MODE_FFT -> getString(R.string.analysis_mode_fft)
+                SplgAnalysisMetadata.MODE_THIRD_OCTAVE -> getString(R.string.analysis_mode_third_octave)
+                SplgAnalysisMetadata.MODE_CQT -> getString(R.string.analysis_mode_cqt)
+                SplgAnalysisMetadata.MODE_FFT_RECORD_ONLY_SPARSE ->
+                    getString(R.string.analysis_mode_fft_record_only_sparse)
+                SplgAnalysisMetadata.MODE_RECORD_ONLY -> getString(R.string.analysis_mode_record_only)
+                else -> value
+            }
+            SplgAnalysisComparison.FIELD_DC_REMOVAL -> when (value) {
+                "true" -> getString(R.string.analysis_value_on)
+                "false" -> getString(R.string.analysis_value_off)
+                else -> value
+            }
+            else -> value
         }
     }
 

@@ -490,4 +490,24 @@
     <string name="live_trial_value_samples">%1$d 샘플</string>
     <string name="live_trial_value_on">켜짐</string>
     <string name="live_trial_value_off">꺼짐</string>
+
+    <string name="action_compare_analysis">분석 비교</string>
+    <string name="analysis_compare_title">분석 설정</string>
+    <string name="analysis_compare_legend">기록 → 현재</string>
+    <string name="analysis_compare_row">%1$s: %2$s → %3$s</string>
+    <string name="analysis_compare_note">읽기 전용 비교입니다. 현재 환경설정은 이 파일에 적용되지 않습니다.</string>
+    <string name="analysis_compare_error">SPLG 분석 메타데이터를 읽지 못했습니다.</string>
+    <string name="analysis_label_mode">모드</string>
+    <string name="analysis_label_fft_size">FFT 크기</string>
+    <string name="analysis_label_window">창</string>
+    <string name="analysis_label_hop">홉</string>
+    <string name="analysis_label_dc_removal">DC 제거</string>
+    <string name="analysis_label_filter_preset">필터</string>
+    <string name="analysis_label_averaging">평균화</string>
+    <string name="analysis_value_unknown">알 수 없음</string>
+    <string name="analysis_value_not_applicable">해당 없음</string>
+    <string name="analysis_value_on">켜짐</string>
+    <string name="analysis_value_off">꺼짐</string>
+    <string name="analysis_mode_fft_record_only_sparse">FFT(녹음 전용 CSV, 희소)</string>
+    <string name="analysis_mode_record_only">녹음 전용(분석 없음)</string>
 </resources>
