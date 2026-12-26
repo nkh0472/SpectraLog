@@ -86,7 +86,7 @@ Plan by user outcome. Each phase can span several releases or end with maintenan
 
 | Phase | User outcome | Suggested order | Evidence for moving on |
 | --- | --- | --- | --- |
-| 1 · Reliable capture | Identify active outputs and check files after stopping | Relevant B0 cases → R1, U4 with short V1 runs. | Sample and rotation tests pass, failures are visible and active files are protected |
+| 1 · Reliable capture | Identify active outputs and check files after stopping | Relevant B0 cases → U4 with short V1 runs. | Sample and rotation tests pass, failures are visible and active files are protected |
 | 2 · Repeatable comparisons | Compare two inputs under equivalent conditions and interpret differences | M1 → M2, M3 with U3 and V2 | Baseline differences are reproducible, source and configuration differences are visible and legacy files remain usable |
 | 3 · Long sessions | Estimate storage, identify usable data and verify exports | R2, R3 → R4 if recovery is needed, with longer V1 runs | Users can complete a trial capture and export, retain damaged originals and identify uncertain intervals |
 | 4 · Selective extensions | Reduce manual transcription or external analysis steps | Trial **one** of A1–A5 with a concrete use case | Record completion rate, time, interpretation errors and resource use. Stop if the benefit is unclear |
@@ -95,7 +95,7 @@ Apply P1–P4 when the corresponding issue is observed. Schedule T1 around tuner
 
 ### 1 · Files in use
 
-- [ ] **R1 · Protect active files and sidecars.** Check whether users can open Files during capture, keep a stale list after refresh or confirm deletion during rotation. Inspect `FilesActivity.fileRow`, `AnalysisSession` and `SegmentRotation`. If existing protection is complete, add regression coverage and stop.
+- [x] **R1 · Protect active files and sidecars.** Check whether users can open Files during capture, keep a stale list after refresh or confirm deletion during rotation. Inspect `FilesActivity.fileRow`, `AnalysisSession` and `SegmentRotation`. If existing protection is complete, add regression coverage and stop. Implemented in `0d8d5f6` (11 `ActiveFilePolicyTest` tests and 2 new `SegmentRotationTest` cases; device UI/SAF validation pending; check-then-act guard rather than a filesystem lock).
   - Expose the identity of open outputs for CSV-only, normal and triggered capture. Mark active rows as writing. Disable deletion, final integrity checks and exports requiring closed files. Recheck identity and existence when executing actions, including rotation while a dialog is open. Check deletion results.
   - **Accept when** armed, event-writing, rotating, stopped and failed states are covered. Stale rows cannot delete newer files. Unrelated history stays available and closed files regain actions. If navigation is already blocked, verify that restriction first. Avoid a file-lock service.
 
