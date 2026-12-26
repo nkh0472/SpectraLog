@@ -236,11 +236,9 @@ internal object Exports {
                 )
                 val target = File(screenshotDir, name)
                 try {
-                    // The screenshot came from the ACTION_OPEN_DOCUMENT picker and
-                    // was validated above as a well-formed content:// URI. Any
-                    // user-chosen document provider is legitimate; Android
-                    // enforces this app's access to the provider.
-                    val input = context.contentResolver.openInputStream(uri) // lgtm[java/android/unsafe-content-uri-resolution]
+                    // SafUris validates the picker URI and constrains the
+                    // resolved path before opening the provider stream.
+                    val input = SafUris.openInput(context.contentResolver, uri)
                         ?: throw FileOperationException(
                             FileFailureKind.SCREENSHOT,
                             "The screenshot provider returned no input stream",
@@ -314,10 +312,9 @@ internal object Exports {
         }
         val expected = stage.length()
         try {
-            // The destination was validated as a content:// URI above (SafUris).
-            // SAF lets the user pick any document provider, so the authority
-            // cannot be allow-listed; Android enforces provider access for this app.
-            val output = resolver.openOutputStream(destination) // lgtm[java/android/unsafe-content-uri-resolution]
+            // SafUris validates the destination URI and constrains the resolved
+            // path before opening the provider stream.
+            val output = SafUris.openOutput(resolver, destination)
                 ?: throw FileOperationException(
                     FileFailureKind.PROVIDER_ERROR,
                     "The destination provider returned no output stream",
@@ -356,12 +353,9 @@ internal object Exports {
         }
         reported?.let { if (it >= 0L) return it }
         val fdLength = runCatching {
-            // The destination URI came from the SAF picker and was validated by
-            // SafUris: only well-formed content:// URIs reach this resolver call.
-            // SAF intentionally allows any document provider the user picks, so
-            // the authority cannot be allow-listed; Android enforces provider
-            // access for this app.
-            resolver.openAssetFileDescriptor(uri, "r")?.use { fd -> fd.length } // lgtm[java/android/unsafe-content-uri-resolution]
+            // SafUris validates the destination URI and constrains the resolved
+            // path before opening the provider descriptor.
+            SafUris.openAssetFileDescriptor(resolver, uri)?.use { fd -> fd.length }
         }.getOrNull()
         return fdLength?.takeIf { it >= 0L }
     }

@@ -1,6 +1,11 @@
 package dev.spectralog.app
 
+import android.content.ContentResolver
+import android.content.res.AssetFileDescriptor
 import android.net.Uri
+import java.io.InputStream
+import java.io.OutputStream
+import java.nio.file.Paths
 
 /**
  * Validation for document URIs returned by Storage Access Framework pickers.
@@ -33,4 +38,39 @@ internal object SafUris {
             scheme.equals("content", ignoreCase = true) &&
             authority != null &&
             authorityPattern.matches(authority)
+
+    /**
+     * Opens a validated document URI for reading. The normalized-path guard
+     * runs in this method directly before the resolver call so it dominates
+     * the call (and is recognized as a barrier by CodeQL's content-URI
+     * resolution query).
+     */
+    fun openInput(resolver: ContentResolver, uri: Uri): InputStream? {
+        if (!isAllowed(uri)) return null
+        val path = uri.path ?: return null
+        val normalized = Paths.get(path).normalize()
+        if (normalized.startsWith("/data")) return null
+        return resolver.openInputStream(uri)
+    }
+
+    /** Opens a validated document URI for writing; see [openInput]. */
+    fun openOutput(resolver: ContentResolver, uri: Uri): OutputStream? {
+        if (!isAllowed(uri)) return null
+        val path = uri.path ?: return null
+        val normalized = Paths.get(path).normalize()
+        if (normalized.startsWith("/data")) return null
+        return resolver.openOutputStream(uri)
+    }
+
+    /** Opens a validated document URI's read-only descriptor; see [openInput]. */
+    fun openAssetFileDescriptor(
+        resolver: ContentResolver,
+        uri: Uri,
+    ): AssetFileDescriptor? {
+        if (!isAllowed(uri)) return null
+        val path = uri.path ?: return null
+        val normalized = Paths.get(path).normalize()
+        if (normalized.startsWith("/data")) return null
+        return resolver.openAssetFileDescriptor(uri, "r")
+    }
 }

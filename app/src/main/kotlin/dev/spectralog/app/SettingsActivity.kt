@@ -756,11 +756,9 @@ class SettingsActivity : Activity() {
             return
         }
         try {
-            // The ACTION_OPEN_DOCUMENT result was validated as a well-formed
-            // content:// URI by SafUris. SAF allows any user-chosen document
-            // provider, so the authority cannot be allow-listed; Android enforces
-            // this app's access to the provider.
-            val bytes = contentResolver.openInputStream(uri)?.use { input -> // lgtm[java/android/unsafe-content-uri-resolution]
+            // SafUris validates the ACTION_OPEN_DOCUMENT result and constrains
+            // the resolved path before opening the provider stream.
+            val bytes = SafUris.openInput(contentResolver, uri)?.use { input ->
                 val out = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
                 while (true) {

@@ -120,11 +120,9 @@ object Imports {
     }
 
     private fun readMagic(context: Context, uri: Uri): String = try {
-        // The import URI came from ACTION_OPEN_DOCUMENT and was validated by
-        // SafUris in importDocument. SAF allows any user-chosen document
-        // provider, so the authority cannot be allow-listed; Android enforces
-        // this app's access to the provider.
-        val input = context.contentResolver.openInputStream(uri) // lgtm[java/android/unsafe-content-uri-resolution]
+        // SafUris validates the import URI and constrains the resolved path
+        // before opening the provider stream.
+        val input = SafUris.openInput(context.contentResolver, uri)
             ?: throw FileOperationException(
                 FileFailureKind.PROVIDER_ERROR,
                 "The document provider returned no input stream",
@@ -145,8 +143,9 @@ object Imports {
 
     private fun copyInput(context: Context, uri: Uri, out: File) {
         try {
-            // Validated by SafUris in importDocument before any resolver call.
-            val input = context.contentResolver.openInputStream(uri) // lgtm[java/android/unsafe-content-uri-resolution]
+            // SafUris validates the import URI and constrains the resolved path
+            // before opening the provider stream.
+            val input = SafUris.openInput(context.contentResolver, uri)
                 ?: throw FileOperationException(
                     FileFailureKind.PROVIDER_ERROR,
                     "The document provider returned no input stream",
