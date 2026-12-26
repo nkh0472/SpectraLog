@@ -395,4 +395,4 @@ For example, rows at 86 and 1094 ms are plausible. A 100 ms burst between those 
 ## Other
 
 - Spectrum frames, display mapping, peaks and level statistics are in-memory data structures and are not persisted; see [ARCHITECTURE.md](ARCHITECTURE.md).
-- Codecs such as Opus / FLAC are **not implemented**; SPLG v1 currently supports only the two codecs above, `PCM16_RAW` and `PCM16_DEFLATE`. Remaining work is tracked in [TODO.md](TODO.md).
+- A D1 study evaluated Opus / FLAC as SPLG codecs (desktop benchmarks only; see [TODO.md](TODO.md)); neither is **implemented**. SPLG v1 still supports only `PCM16_RAW` and `PCM16_DEFLATE`, and no codec IDs or version slots are reserved. Opus is unsuitable for exact-PCM analysis archives; lossless FLAC is deferred pending real-session savings, device measurements, APK-budget and migration gates. Any lossy option must be a separate, explicitly labeled export/share feature rather than an SPLG codec.

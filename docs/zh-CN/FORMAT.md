@@ -358,4 +358,4 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 ## 其他
 
 - 频谱帧、显示映射、峰值、电平统计都是内存中的数据结构，不落盘；详见 [ARCHITECTURE.md](ARCHITECTURE.md)。
-- Opus / FLAC 等编码**尚未实现**，SPLG v1 目前只支持上述 `PCM16_RAW` 与 `PCM16_DEFLATE` 两种编码；剩余工作见 [TODO.md](TODO.md)。
+- D1 已调研把 Opus / FLAC 用作 SPLG 编码（仅桌面基准，见 [TODO.md](TODO.md)）；两者均**尚未实现**。SPLG v1 仍只支持 `PCM16_RAW` 与 `PCM16_DEFLATE`，未预留任何编码编号或版本槽位。Opus 不适合精确 PCM 分析归档；无损 FLAC 暂缓，待真实录音节省率、真机测量、包体预算与迁移条件满足后再考虑。任何有损选项都必须作为单独、明确标注的导出/分享功能，而不能用作 SPLG 编码。
