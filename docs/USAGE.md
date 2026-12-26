@@ -304,6 +304,8 @@ them only to see something else, and compare against None before drawing conclus
 
 ### 4.5 (e) Triggered recording with pre-roll and post-roll
 
+**Preview the threshold before recording.** While monitoring (not recording or replaying), press **Preview trigger** on the main screen. The app collects 10 seconds of raw hops and compares each hop's unfiltered RMS dBFS with the current threshold using the same comparison as the recorder. Results report the hops observed, how many reached the threshold and their percentage, the background (below-threshold) dBFS range, whether any hop crossed, the effective hop duration and the hypothetical pre-roll/post-roll segments and audio the current settings would have included. These are hop and preview statistics, never saved events or files. Preview creates no files, changes no settings, stops automatically and is cancelled by leaving monitoring, starting recording, replaying, tuning, changing settings or activating the black screen. If background and intended event levels overlap, the result notes that a single level threshold cannot reliably separate them.
+
 1. Settings → Recording: enable **Save SPLG capture for replay** (triggered mode refuses to run
    without it), turn **Triggered recording** on, and set **Trigger threshold (dBFS)** (default
    −30), **Pre-roll (seconds)** (default 5) and **Post-roll (seconds)** (default 5), each 0–60.

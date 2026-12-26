@@ -74,7 +74,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 - Captures use **SPLG**, an append-only, prefix-recoverable container with CRC32 checks; choose raw PCM16 or lossless Deflate encoding (default: **Deflate**).
 - Capture keeps running with the screen off through a foreground service.
 - **Record-only** mode (used while recording) skips the spectrum, waterfall and scope to save battery while still writing the SPLG capture and one CSV statistics row per second; live monitoring still shows the spectrum.
-- Optional **triggered recording** opens a separate SPLG file per event using a configurable RMS threshold with pre-roll and post-roll. Raw PCM is unchanged and the per-second CSV is disabled in this mode.
+- Optional **triggered recording** opens a separate SPLG file per event using a configurable RMS threshold with pre-roll and post-roll. Raw PCM is unchanged and the per-second CSV is disabled in this mode. A monitoring-only 10-second **preview** counts raw hops at or above the threshold, shows the background range and estimates pre/post-roll segments without creating files or changing settings.
 - Optional **segmented recording** rotates normal captures by duration or size and can keep only the newest N segments (SPLG plus matching CSV), never deleting the active segment.
 - Recording settings show a storage reference: mono PCM16 payload in decimal MB per ten minutes and per hour, destination free space for the actual capture volume (or internal fallback), and notes for Deflate, triggered/CSV-only/no-output, retention and MiB size-limit overshoot; the estimate is informational and never triggers deletion.
 - **Black screen** button hides the display while recording continues.
