@@ -24,7 +24,7 @@ Android 8.0+　 / 　Offline　 / 　10 languages　 / 　~941 KiB universal APK
 
 | Oscilloscope strip | Trigger preview | Tuner mode |
 | :---: | :---: | :---: |
-| <img src="docs/images/readme/oscilloscope.png" width="190" alt="Spectrum, oscilloscope strip and waterfall together"><br><sub><b>Time domain</b> — waveform with Vpp, RMS and frequency</sub> | <img src="docs/images/readme/trigger-preview.png" width="190" alt="Trigger threshold preview result dialog"><br><sub><b>Trigger preview</b> — hops, crossings and hypothetical segments; nothing is saved</sub> | <img src="docs/images/readme/tuner.png" width="190" alt="Tuner mode showing B5 at 1000.0 Hz"><br><sub><b>Tuner mode</b> — note, frequency and cents</sub> |
+| <img src="docs/images/readme/oscilloscope.png" width="190" alt="Spectrum, oscilloscope strip and waterfall together"><br><sub><b>Time domain</b> — waveform with Vpp, RMS and frequency</sub> | <img src="docs/images/readme/trigger-preview.png" width="190" alt="Trigger threshold preview result dialog"><br><sub><b>Trigger preview</b> — hops, crossings and hypothetical segments; nothing is saved</sub> | <img src="docs/images/readme/tuner.png" width="190" alt="Tuner mode showing a needle gauge, B5 at 1000.0 Hz and +21 cents"><br><sub><b>Tuner mode</b> — needle gauge, note, frequency and cents</sub> |
 
 | Files | Settings |
 | :---: | :---: |
@@ -36,7 +36,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 
 | Live analysis | Review and export |
 | --- | --- |
-| **Isolate a sound.** Tap a peak for its frequency, box-zoom into a narrow range or long-press to save a baseline before changing conditions. | **Check again.** Replay an SPLG capture with a different window or filter. The file keeps the mono PCM from before the app’s filters. |
+| **Isolate a sound.** Tap a peak for its frequency, box-zoom into a narrow range or save a baseline from Settings before changing conditions. | **Check again.** Replay an SPLG capture with a different window or filter. The file keeps the mono PCM from before the app’s filters. |
 | **Monitor events.** Set the waterfall span to one hour or use triggered recording to keep the sound just before and after a threshold crossing. | **Export.** Export WAV for an audio editor, CSV for trends or a session ZIP with the capture, report and selected attachments. |
 
 ### Quick start · 1 kHz signal check
@@ -56,7 +56,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 | Which frequencies got louder after a speed change? | Keep position and scale fixed. Compare broad regions in 1/3 octave or use Constant-Q for finer logarithmic spacing. [Field techniques](docs/USAGE.md) |
 | Why do peak, RMS and loudness disagree? | Inspect the waveform on the scope and watch loudness accumulate. [Experiments and standards](docs/VALIDATION.md) |
 | Why did the CSV miss a short chirp? | Its spectral columns sample individual frames. Keep SPLG for replay. [Files and timestamps](docs/FORMAT.md) |
-| Can I tune a single instrument? | Enable the optional tuner readout, or open tuner mode for a simplified pitch-only screen with note, frequency and cents. [Field guide](docs/USAGE.md) |
+| Can I tune a single instrument? | Enable the optional tuner readout, or open tuner mode for a simplified pitch-only screen with a needle gauge, note, frequency, cents, Chromatic/Violin selection and violin open-string targets. [Field guide](docs/USAGE.md) |
 
 <details>
 <summary>Full feature list</summary>
@@ -77,7 +77,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 
 - Footer readouts for RMS and peak level (dBFS), loudness measured either as **LUFS** (ITU-R BS.1770-4) or unweighted **RMS**, and **true peak** (dBTP, 4× oversampling). Loudness and true peak use the unfiltered input before the analysis filter.
 - Optional **A/C/Z frequency weighting** readings (dBFS, not dB SPL) and a **tuner** readout (YIN pitch, note and cents, with explicit low-confidence/not-applicable states).
-- Independent **tuner mode**: a simplified note/frequency/cents/level screen with its own lightweight pitch-only analysis (low-pass filter, decimation to 8–16 kHz, ~8 Hz detection), without enabling the normal spectrum/waterfall analysis and without recording SPLG/CSV.
+- Independent **tuner mode**: a simplified screen with a needle gauge (±50 cents, ±5-cent in-tune zone), note/frequency/target/cents/clarity/level readouts, Chromatic/Violin selection, violin Auto/G/D/A/E open-string targets, and its own lightweight pitch-only analysis (low-pass filter, decimation to 8–16 kHz, ~8 Hz detection), without enabling the normal spectrum/waterfall analysis and without recording SPLG/CSV.
 - An optional approximate **dB SPL offset** display (uncalibrated, −200 to +200 dB, clearly labelled); captured audio and dBFS readouts are unchanged.
 - Optional **oscilloscope mode**: an 8×4 gridded time-domain view with adjustable time/div and vertical range, edge trigger (level and rising/falling slope), run/hold, draggable A/B time cursors (ΔT and 1/ΔT), and Vpp/RMS/frequency readouts. It is for audio frequencies only (microphone/analysis input, no voltage probes or RF).
 - Optional analysis-only filter chain (DC blocker, high-pass, low-pass, speech band, notch and mains-hum presets); your capture and the loudness/true-peak measurements are never filtered.
@@ -93,7 +93,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 - Optional **triggered recording** opens a separate SPLG file per event using a configurable RMS threshold with pre-roll and post-roll. Raw PCM is unchanged and the per-second CSV is disabled in this mode. A monitoring-only 10-second **preview** counts raw hops at or above the threshold, shows the background range and estimates pre/post-roll segments without creating files or changing settings. While trigger saving is enabled in normal monitoring, a compact **Preview trigger** floating button appears at the lower-left of the spectrum; it is hidden when triggering is off, in tuner mode, during blackout or recording, and in replay.
 - Optional **segmented recording** rotates normal captures by duration or size and can keep only the newest N segments (SPLG plus matching CSV), never deleting the active segment.
 - Recording settings show a storage reference: mono PCM16 payload in decimal MB per ten minutes and per hour, destination free space for the actual capture volume (or internal fallback), and notes for Deflate, triggered/CSV-only/no-output, retention and MiB size-limit overshoot; the estimate is informational and never triggers deletion.
-- **Black screen** button hides the display while recording continues.
+- **Black screen** button hides the display and system bars while recording continues; a tap wakes it (the first use per device may show the one-time full-screen confirmation).
 - **Files** screen: import audio with the system file picker, play a file through the analyzer, preview CSV statistics, export captures (SPLG and WAV), export extended statistics CSV, create a session ZIP (SPLG, sidecar CSVs and optional screenshots, with an on-device Markdown report), and export or delete CSV statistics.
 - File imports and exports are staged and verified before they count as complete: cancellation and storage/access/provider/format failures are reported separately with retry guidance, original captures are not overwritten, and only temporary files created by the current attempt are cleaned up.
 - SPLG captures carry optional analysis metadata (actual mode, effective hop, applicable FFT/filter/averaging settings and the microphone-correction digest); **Compare analysis** in Files shows recorded versus current settings read-only and marks unknown or not-applicable fields.
@@ -105,14 +105,14 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 
 #### Settings and performance
 
-- Settings for analysis mode, FFT size and window, spectrum averaging, display range, waterfall background subtraction, A/C/Z weighting, tuner readout, tuner mode, approximate SPL offset, loudness meter, oscilloscope, triggered and segmented recording, microphone correction CSV, waterfall height and time span, palettes, keep-screen-on, record-only, capture encoding and replay cache size. Every option has a "?" help popup.
+- Settings for analysis mode, FFT size and window, spectrum averaging, display range, waterfall background subtraction, A/C/Z weighting, tuner readout, tuner mode, tuner instrument and violin string target, approximate SPL offset, loudness meter, oscilloscope, triggered and segmented recording, microphone correction CSV, waterfall height and time span, palettes, keep-screen-on, record-only, capture encoding, replay cache size and display language. Most options have a "?" help popup; the Language section shows its hint inline.
 - Configuration slots in Settings save and restore named setups of the complete analysis/display/recording/calibration configuration; the footer shows the active slot and unsaved changes, applying restarts capture when required, and switching is blocked during recording or file replay. The section also shows a **Save as new slot…** action.
 - Calibration wizards in Settings guide frequency-response CSV import (format example, validation, parsed-point and curve preview, SHA-256) and SPL-offset measurement against a calibrator or external meter (steady-signal checks, measured level, computed offset, confirmation); manual fields and CSV import remain available.
 - A skippable first-run (and on-demand from Settings) **Device check** tests microphone permission, each offered audio-source preset and sample rate (8, 16, 44.1, 48 and 96 kHz) with real `AudioRecord` initialization, native PFFFT, storage and free space, notifications, screen wake and display refresh; each row shows status, evidence and next action and never changes settings or records audio.
 - Previews in Settings for the window shape (with coherent gain and ENBW) and each color palette.
 - A real-time overload warning appears if analysis cannot keep up, with an evidence-based recommendation; a built-in benchmark measures analysis cost for representative configurations, and **Check live display** in Settings → Device check returns to the analyzer and measures the running session's hop, delivery and draw timing without starting capture; a compact status over the spectrum can be tapped to cancel a running check; a second check after changing one option compares the two results and can restore the previous value after confirmation.
 - Gesture-only actions have focusable keyboard and TalkBack alternatives with 48 dp targets for primary gestures and selection controls, custom actions, state descriptions and spoken units; compact secondary toolbar, spectrum-overlay and Files buttons are intentionally denser; state is shown by text or a mark, not colour alone.
-- Native PFFFT FFT with a JVM fallback. Interface in English plus 9 translations: Simplified and Traditional Chinese, Japanese, Korean, Spanish, French, German, Russian and Brazilian Portuguese. On Android 13 and newer, the system per-app language picker lists all supported locales.
+- Native PFFFT FFT with a JVM fallback. Interface in English plus 9 translations: Simplified and Traditional Chinese, Japanese, Korean, Spanish, French, German, Russian and Brazilian Portuguese. Settings also has an in-app language selector (System default plus ten explicit languages) that works on Android 8+ and stays in sync with the system picker on Android 13+.
 
 </details>
 

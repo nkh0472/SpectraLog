@@ -116,6 +116,8 @@ apply immediately. "Save SPLG capture" and "Save CSV statistics" apply to the ne
 
 **Device check.** A skippable prompt on first launch, and the Device check entry in Settings, runs the capability check on demand. It tests microphone permission, each offered audio-source preset and sample rate (8, 16, 44.1, 48 and 96 kHz) with real `AudioRecord` initialization, native PFFFT availability, the storage destination and free space, notification permission, screen wake and display refresh information. Each row shows status, evidence and a next action, clearly separating unsupported, denied, unverified and emulator-only results; it links to validation guidance, can be re-run or retried, and never changes settings, starts recording or creates capture files.
 
+**App language.** Settings → Language selects **System default** or one of ten explicit languages (English, Deutsch, Español, Français, 日本語, 한국어, Português (Brasil), Русский, 简体中文, 繁體中文). The change applies immediately to the whole UI and dialogs; on Android 13+ it stays in sync with the system per-app language picker, and on Android 8–12 the choice is stored in the app. **System default** follows the device language.
+
 ### 3.1 Analysis and display
 
 | Scenario | Analysis mode, FFT size, window | Sample rate, interval, averaging | dB range and display | Why |
@@ -422,13 +424,20 @@ them only to see something else, and compare against None before drawing conclus
 7. **Tuner mode** (independent of the tuner readout and of the normal analysis UI):
    toggle **Tuner mode** in Settings → Display, or press **Tuner mode** in the toolbar. The
    normal spectrum, waterfall, scope, readout, status footer and recording controls are hidden;
-   a large note name, frequency, cents deviation, input level and a Start/Stop (plus Exit) button
-   are shown instead. The mode persists separately from the tuner readout and does not enable the
-   normal spectrum analysis. It runs a lightweight pitch-only path (4th-order low-pass filter,
-   decimation to 8–16 kHz, 125 ms detection cadence, 0.5 confidence threshold) without FFT
-   frames, waterfall, SPLG or CSV recording. Both the device microphone and the built-in test
-   signal work; recording is disabled while tuner mode is active. Turning it off restores the
-   normal UI and analysis unchanged.
+   the scrollable tuner panel shows a needle gauge (−50 to +50 cents, with a ±5-cent in-tune
+   zone and flat/sharp labels), note, target, frequency, true cents, clarity, input level and
+   Start/Stop (plus Exit) controls. Choose **Chromatic** or **Violin**; for violin, choose the
+   target string **Auto**, **G**, **D**, **A** or **E** (G3 196.00 Hz, D4 293.66 Hz,
+   A4 440.00 Hz, E5 659.26 Hz). Low-confidence and not-applicable results stay neutral and are
+   never marked in tune. The mode and violin string selection persist separately from the
+   tuner readout and do not enable normal spectrum analysis. It runs a lightweight pitch-only
+   path (4th-order low-pass filter, decimation to 8–16 kHz, 125 ms detection cadence, 0.5
+   confidence threshold) without FFT frames, waterfall, SPLG or CSV recording. Both the device
+   microphone and the built-in test signal work; recording is disabled while tuner mode is
+   active. Turning it off restores the normal UI and analysis unchanged.
+8. **Black screen** while recording hides the display and system bars; the first use per device
+   may show a one-time full-screen confirmation, and a tap wakes the display while capture
+   continues.
 
 ### 4.10 (j) Replay and import WAV/RF64 or compressed audio
 
