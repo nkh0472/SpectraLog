@@ -7,10 +7,13 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
+import android.os.Bundle
 import android.util.AttributeSet
 import android.util.TypedValue
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import dev.spectralog.core.dsp.ScopeMath
 import dev.spectralog.core.dsp.ScopeTrace
 import dev.spectralog.core.dsp.TriggerSlope
@@ -22,6 +25,8 @@ class ScopeView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
+    /** Invoked by the accessible reset action; the host owns the persisted settings. */
+    var onResetRequest: (() -> Unit)? = null
     private var samples = FloatArray(0)
     private var trace: ScopeTrace? = null
     private var sampleRate = 48000
@@ -105,7 +110,7 @@ class ScopeView @JvmOverloads constructor(
 
     init {
         contentDescription = context.getString(R.string.scope_label)
-        isClickable = true
+        isFocusable = true
     }
 
     fun configure(
@@ -199,6 +204,123 @@ class ScopeView @JvmOverloads constructor(
             R.string.scope_cursor_readout,
             formatScopeTime(context, deltaMs),
             formatScopeFrequency(context, if (deltaMs > 0f) 1000f / deltaMs else Float.NaN),
+        )
+    }
+
+    private fun cursorTimeMs(fraction: Float): Float =
+        fraction * ScopeMath.HORIZONTAL_DIVISIONS * timePerDivisionMs
+
+    private fun accessibilityStateDescription(): String {
+        val parts = ArrayList<String>(6)
+        parts.add(
+            context.getString(
+                R.string.a11y_scope_time_base,
+                formatScopeTime(context, timePerDivisionMs),
+            ),
+        )
+        parts.add(context.getString(R.string.a11y_scope_range, rangeLabel))
+        parts.add(
+            context.getString(
+                R.string.a11y_scope_trigger,
+                context.getString(if (triggerRising) R.string.scope_slope_rising else R.string.scope_slope_falling),
+                formatScopeNumber(triggerLevel),
+            ),
+        )
+        parts.add(
+            if (trace == null) context.getString(R.string.a11y_scope_no_waveform) else readout,
+        )
+        parts.add(context.getString(if (held) R.string.a11y_scope_held else R.string.a11y_scope_running))
+        if (cursorsEnabled) {
+            val deltaMs = abs(cursorB - cursorA) * ScopeMath.HORIZONTAL_DIVISIONS * timePerDivisionMs
+            parts.add(
+                context.getString(
+                    R.string.a11y_scope_cursors,
+                    formatScopeTime(context, cursorTimeMs(cursorA)),
+                    formatScopeTime(context, cursorTimeMs(cursorB)),
+                    formatScopeTime(context, deltaMs),
+                    formatScopeFrequency(context, if (deltaMs > 0f) 1000f / deltaMs else Float.NaN),
+                ),
+            )
+        }
+        return parts.joinToString(" · ")
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        applyNodeState(info, context.getString(R.string.scope_label), accessibilityStateDescription())
+        if (cursorsEnabled) {
+            info.addAction(accessibilityAction(R.id.a11y_action_cursor_a_left, R.string.a11y_action_cursor_a_left))
+            info.addAction(accessibilityAction(R.id.a11y_action_cursor_a_right, R.string.a11y_action_cursor_a_right))
+            info.addAction(accessibilityAction(R.id.a11y_action_cursor_b_left, R.string.a11y_action_cursor_b_left))
+            info.addAction(accessibilityAction(R.id.a11y_action_cursor_b_right, R.string.a11y_action_cursor_b_right))
+        }
+        if (onResetRequest != null) {
+            info.addAction(accessibilityAction(R.id.a11y_action_reset_scope, R.string.a11y_action_reset_scope))
+        }
+    }
+
+    override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
+        when (action) {
+            R.id.a11y_action_cursor_a_left -> {
+                stepCursor(0, -1)
+                return true
+            }
+            R.id.a11y_action_cursor_a_right -> {
+                stepCursor(0, 1)
+                return true
+            }
+            R.id.a11y_action_cursor_b_left -> {
+                stepCursor(1, -1)
+                return true
+            }
+            R.id.a11y_action_cursor_b_right -> {
+                stepCursor(1, 1)
+                return true
+            }
+            R.id.a11y_action_reset_scope -> {
+                val callback = onResetRequest ?: return false
+                callback()
+                return true
+            }
+        }
+        return super.performAccessibilityAction(action, args)
+    }
+
+    // Arrow keys move cursor A; Page Up/Down move cursor B.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
+        KeyEvent.KEYCODE_DPAD_LEFT -> {
+            stepCursor(0, -1)
+            true
+        }
+        KeyEvent.KEYCODE_DPAD_RIGHT -> {
+            stepCursor(0, 1)
+            true
+        }
+        KeyEvent.KEYCODE_PAGE_UP -> {
+            stepCursor(1, -1)
+            true
+        }
+        KeyEvent.KEYCODE_PAGE_DOWN -> {
+            stepCursor(1, 1)
+            true
+        }
+        else -> super.onKeyDown(keyCode, event)
+    }
+
+    private fun stepCursor(which: Int, direction: Int) {
+        if (!cursorsEnabled) return
+        val delta = direction * AccessibilitySteps.SCOPE_CURSOR_STEP_FRACTION
+        val current = if (which == 0) cursorA else cursorB
+        val next = AccessibilitySteps.stepCursorFraction(current, delta)
+        if (which == 0) cursorA = next else cursorB = next
+        updateCursorReadout()
+        invalidate()
+        announceAction(
+            context.getString(
+                R.string.a11y_scope_cursor_moved,
+                if (which == 0) "A" else "B",
+                formatScopeTime(context, cursorTimeMs(next)),
+            ),
         )
     }
 

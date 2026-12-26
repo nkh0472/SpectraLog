@@ -169,10 +169,10 @@ class FilesActivity : Activity() {
         setTextColor(color(R.color.text_primary))
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
         isAllCaps = false
-        minWidth = 0
-        minimumWidth = 0
-        minHeight = 0
-        minimumHeight = 0
+        minWidth = dp(48)
+        minimumWidth = dp(48)
+        minHeight = dp(48)
+        minimumHeight = dp(48)
         setPadding(dp(8), dp(4), dp(8), dp(4))
         background = GradientDrawable().apply {
             cornerRadius = dp(6).toFloat()
@@ -321,12 +321,15 @@ class FilesActivity : Activity() {
         }
         column.addView(TextView(this).apply {
             text = file.name
+            contentDescription = getString(R.string.a11y_file_summary, file.name, meta)
             setTextColor(color(R.color.text_primary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.MONOSPACE
         })
         column.addView(TextView(this).apply {
             text = meta
+            // Folded into the file name's description above; keep it visible but out of TalkBack.
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
         })
@@ -427,6 +430,14 @@ class FilesActivity : Activity() {
                 .setNegativeButton(R.string.action_cancel, null)
                 .show()
         })
+        for (i in 0 until actions.childCount) {
+            val button = actions.getChildAt(i) as? Button ?: continue
+            button.contentDescription = getString(
+                R.string.a11y_file_action,
+                button.text.toString(),
+                file.name,
+            )
+        }
         column.addView(HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             addView(actions)

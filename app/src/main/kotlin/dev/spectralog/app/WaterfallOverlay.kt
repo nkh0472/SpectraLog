@@ -6,9 +6,12 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.os.Bundle
 import android.util.AttributeSet
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import dev.spectralog.core.dsp.DisplayMap
 import kotlin.math.abs
 
@@ -22,8 +25,13 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
     var onTimeSpanScale: ((scale: Float, finished: Boolean) -> Unit)? = null
+    var onTimeSpanStep: ((longer: Boolean) -> Unit)? = null
     var onFrequencySelect: ((frequencyHz: Float) -> Unit)? = null
     var onInteractionChange: ((interacting: Boolean) -> Unit)? = null
+    /** Spoken history span set by the host; included in the node's state description. */
+    var timeSpanText: String? = null
+    /** Spoken waterfall-height percentage set by the host. */
+    var waterfallSharePercent: Int? = null
     var displayMap: DisplayMap? = null
         set(value) {
             if (field == value) return
@@ -68,8 +76,121 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
     }
 
     init {
-        contentDescription = context.getString(R.string.waterfall_time_gesture)
+        contentDescription = context.getString(R.string.waterfall_label)
+        isFocusable = true
         isClickable = true
+    }
+
+    private fun stateDescriptionText(): String {
+        val parts = ArrayList<String>(3)
+        val map = displayMap
+        val cursor = cursorFrequencyHz
+        if (cursor != null && cursor.isFinite() &&
+            (map == null || (cursor >= map.minHz && cursor <= map.maxHz))
+        ) {
+            parts.add(context.getString(R.string.a11y_cursor_frequency, AccessibilitySteps.formatFrequency(cursor)))
+        }
+        timeSpanText?.takeIf { it.isNotBlank() }?.let {
+            parts.add(context.getString(R.string.waterfall_time_current, it))
+        }
+        waterfallSharePercent?.let {
+            parts.add(context.getString(R.string.a11y_waterfall_height, it))
+        }
+        return parts.joinToString(" · ")
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        applyNodeState(info, context.getString(R.string.waterfall_label), stateDescriptionText())
+        if (displayMap != null) {
+            info.addAction(accessibilityAction(R.id.a11y_action_frequency_decrease, R.string.a11y_action_frequency_decrease))
+            info.addAction(accessibilityAction(R.id.a11y_action_frequency_increase, R.string.a11y_action_frequency_increase))
+        }
+        if (onTimeSpanStep != null) {
+            info.addAction(accessibilityAction(R.id.a11y_action_longer_history, R.string.a11y_action_longer_history))
+            info.addAction(accessibilityAction(R.id.a11y_action_shorter_history, R.string.a11y_action_shorter_history))
+        }
+    }
+
+    override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
+        when (action) {
+            R.id.a11y_action_frequency_decrease -> {
+                stepCursor(-1)
+                return true
+            }
+            R.id.a11y_action_frequency_increase -> {
+                stepCursor(1)
+                return true
+            }
+            R.id.a11y_action_longer_history -> {
+                val callback = onTimeSpanStep ?: return false
+                callback(true)
+                return true
+            }
+            R.id.a11y_action_shorter_history -> {
+                val callback = onTimeSpanStep ?: return false
+                callback(false)
+                return true
+            }
+        }
+        return super.performAccessibilityAction(action, args)
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        val map = displayMap ?: return true
+        val center = (map.minHz + map.maxHz) / 2f
+        cursorFrequencyHz = center
+        onFrequencySelect?.invoke(center)
+        announceCursor()
+        return true
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
+        KeyEvent.KEYCODE_DPAD_LEFT -> {
+            stepCursor(-1)
+            true
+        }
+        KeyEvent.KEYCODE_DPAD_RIGHT -> {
+            stepCursor(1)
+            true
+        }
+        KeyEvent.KEYCODE_PAGE_UP -> {
+            val callback = onTimeSpanStep
+            if (callback != null) {
+                callback(true)
+                true
+            } else {
+                super.onKeyDown(keyCode, event)
+            }
+        }
+        KeyEvent.KEYCODE_PAGE_DOWN -> {
+            val callback = onTimeSpanStep
+            if (callback != null) {
+                callback(false)
+                true
+            } else {
+                super.onKeyDown(keyCode, event)
+            }
+        }
+        else -> super.onKeyDown(keyCode, event)
+    }
+
+    private fun stepCursor(direction: Int) {
+        val map = displayMap ?: return
+        val current = cursorFrequencyHz?.takeIf { it.isFinite() }?.coerceIn(map.minHz, map.maxHz)
+            ?: (map.minHz + map.maxHz) / 2f
+        val next = AccessibilitySteps.stepFrequency(current, map, direction)
+        cursorFrequencyHz = next
+        onFrequencySelect?.invoke(next)
+        announceCursor()
+    }
+
+    private fun announceCursor() {
+        val frequency = cursorFrequencyHz ?: return
+        announceAction(
+            context.getString(R.string.a11y_cursor_frequency, AccessibilitySteps.formatFrequency(frequency)),
+        )
     }
 
     override fun onDraw(canvas: Canvas) {

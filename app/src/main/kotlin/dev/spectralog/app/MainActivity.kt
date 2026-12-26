@@ -19,9 +19,11 @@ import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -65,7 +67,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var spectrumHolder: FrameLayout
     private lateinit var zoomSelectionButton: TextView
     private lateinit var scope: ScopeView
-    private lateinit var divider: View
+    private lateinit var divider: FrameLayout
     private lateinit var waterfallHolder: FrameLayout
     private lateinit var waterfallView: View
     private lateinit var waterfall: WaterfallSink
@@ -251,7 +253,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         )
         zoomSelectionButton = TextView(this).apply {
             text = "⤢"
-            contentDescription = getString(R.string.action_zoom_selection)
+            contentDescription = getString(R.string.action_select_range)
             setTextColor(color(R.color.accent))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             typeface = Typeface.DEFAULT_BOLD
@@ -267,7 +269,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         }
         spectrumHolder.addView(
             zoomSelectionButton,
-            FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.END).apply {
+            FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply {
                 topMargin = dp(6)
                 marginEnd = dp(6)
             },
@@ -374,23 +376,88 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         )
 
         divider = FrameLayout(this).apply {
-            contentDescription = getString(R.string.divider_gesture)
-            isClickable = true
-            setBackgroundColor(color(R.color.divider))
+            contentDescription = getString(R.string.a11y_divider_label)
+            isFocusable = true
+            // The framework reports the height percentage as the state; the two
+            // custom actions mirror the drag gesture without needing a pointer.
+            accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(
+                    host: View,
+                    info: AccessibilityNodeInfo,
+                ) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    applyNodeState(
+                        info,
+                        host.context.getString(R.string.a11y_divider_label),
+                        dividerStateText(),
+                    )
+                    info.addAction(
+                        host.accessibilityAction(
+                            R.id.a11y_action_taller_waterfall,
+                            R.string.a11y_action_taller_waterfall,
+                        ),
+                    )
+                    info.addAction(
+                        host.accessibilityAction(
+                            R.id.a11y_action_shorter_waterfall,
+                            R.string.a11y_action_shorter_waterfall,
+                        ),
+                    )
+                }
+
+                override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean =
+                    when (action) {
+                        R.id.a11y_action_taller_waterfall -> {
+                            adjustWaterfallShare(AccessibilitySteps.WATERFALL_SHARE_STEP)
+                            true
+                        }
+                        R.id.a11y_action_shorter_waterfall -> {
+                            adjustWaterfallShare(-AccessibilitySteps.WATERFALL_SHARE_STEP)
+                            true
+                        }
+                        else -> super.performAccessibilityAction(host, action, args)
+                    }
+            }
+            setOnKeyListener { _, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) {
+                    false
+                } else {
+                    when (keyCode) {
+                        KeyEvent.KEYCODE_DPAD_UP -> {
+                            adjustWaterfallShare(AccessibilitySteps.WATERFALL_SHARE_STEP)
+                            true
+                        }
+                        KeyEvent.KEYCODE_DPAD_DOWN -> {
+                            adjustWaterfallShare(-AccessibilitySteps.WATERFALL_SHARE_STEP)
+                            true
+                        }
+                        else -> false
+                    }
+                }
+            }
         }
+        val dividerTrack = View(this).apply {
+            setBackgroundColor(color(R.color.divider))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        divider.addView(
+            dividerTrack,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1), Gravity.CENTER),
+        )
         val handle = View(this).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dp(1).toFloat()
                 setColor(color(R.color.accent))
             }
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        (divider as FrameLayout).addView(
+        divider.addView(
             handle,
             FrameLayout.LayoutParams(dp(44), dp(3), Gravity.CENTER),
         )
         root.addView(
             divider,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)),
         )
 
         waterfallHolder = FrameLayout(this).apply {
@@ -518,10 +585,10 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             setTextColor(color(R.color.accent))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
+            minWidth = dp(48)
+            minimumWidth = dp(48)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
             setPadding(dp(10), dp(6), dp(10), dp(6))
             background = GradientDrawable().apply {
                 cornerRadius = dp(6).toFloat()
@@ -564,10 +631,10 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             setTextColor(color(R.color.accent))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
+            minWidth = dp(48)
+            minimumWidth = dp(48)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
             setPadding(dp(10), dp(6), dp(10), dp(6))
             background = GradientDrawable().apply {
                 cornerRadius = dp(6).toFloat()
@@ -662,12 +729,14 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         }
         spectrum.onLongPress = { showBaselineDialog() }
         spectrum.onRangeSelectionChanged = { updateZoomSelectionButton() }
+        scope.onResetRequest = { resetScopeSettings() }
         spectrum.updateMap(viewMap)
         waterfallOverlay.displayMap = viewMap
         wireDivider()
         waterfallOverlay.onTimeSpanScale = { ratio, finished ->
             onWaterfallTimeScale(ratio, finished)
         }
+        waterfallOverlay.onTimeSpanStep = { longer -> stepWaterfallTimeSpan(longer) }
         waterfallOverlay.onFrequencySelect = { frequency ->
             spectrum.selectFrequency(frequency)
             waterfallOverlay.cursorFrequencyHz = spectrum.inspectedFrequency
@@ -757,6 +826,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         val baseline = baseline
         if (baseline == null) {
             spectrum.setDifferenceFrame(null)
+            spectrum.baselineStatus = null
             return
         }
         val frame = lastFrame
@@ -868,14 +938,27 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     private fun updateScopeButtons() {
         if (!::scopeHoldButton.isInitialized) return
+        val held = scope.isHeld()
         scopeHoldButton.text = getString(
-            if (scope.isHeld()) R.string.scope_run else R.string.scope_hold,
+            if (held) R.string.scope_run else R.string.scope_hold,
         )
         scopeHoldButton.setTextColor(
-            color(if (scope.isHeld()) R.color.accent else R.color.text_primary),
+            color(if (held) R.color.accent else R.color.text_primary),
+        )
+        scopeHoldButton.setAccessibleLabelAndState(
+            getString(if (held) R.string.scope_run else R.string.scope_hold),
+            getString(if (held) R.string.a11y_scope_held else R.string.a11y_scope_running),
         )
         scopeCursorButton.setTextColor(
             color(if (config.scopeCursors) R.color.accent else R.color.text_primary),
+        )
+        // The check mark is a non-colour cue that cursors are enabled.
+        scopeCursorButton.text = getString(
+            if (config.scopeCursors) R.string.scope_cursors_on else R.string.scope_cursors,
+        )
+        scopeCursorButton.setAccessibleLabelAndState(
+            getString(R.string.scope_cursors),
+            getString(if (config.scopeCursors) R.string.a11y_state_on else R.string.a11y_state_off),
         )
     }
 
@@ -900,6 +983,19 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             cursorsEnabled = config.scopeCursors,
         )
         updateScopeButtons()
+    }
+
+    /** Accessible reset of the oscilloscope settings, also used by the settings dialog. */
+    private fun resetScopeSettings() {
+        config = config.copy(
+            scopeTimePerDivMs = AccessibilitySteps.defaultScopeTimePerDivisionMs(config.sampleRate),
+            scopeRange = ScopeRange.AUTO,
+            scopeTriggerLevel = 0f,
+            scopeTriggerRising = true,
+        )
+        applyScopeConfig()
+        AppPrefs.save(this, config)
+        scope.announceAction(getString(R.string.a11y_scope_reset_done))
     }
 
     private fun openScopeSettings() {
@@ -968,6 +1064,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         val timeBar = SeekBar(this).apply {
             max = (available.size - 1).coerceAtLeast(0)
             progress = timeIndex.coerceAtLeast(0)
+            contentDescription = getString(R.string.scope_time_per_div)
         }
         timeBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -989,6 +1086,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         val rangeBar = SeekBar(this).apply {
             max = ranges.lastIndex
             progress = rangeIndex
+            contentDescription = getString(R.string.scope_vertical_range)
         }
         rangeBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -1010,6 +1108,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         val triggerBar = SeekBar(this).apply {
             max = 200
             progress = ((triggerLevel + 1f) * 100f).roundToInt().coerceIn(0, 200)
+            contentDescription = getString(R.string.scope_trigger_level)
         }
         triggerBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -1052,7 +1151,8 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
         val resetButton = dialogButton(getString(R.string.scope_reset))
         resetButton.setOnClickListener {
-            val defaultIndex = available.indices.minByOrNull { abs(available[it] - 2f) } ?: 0
+            val defaultMs = AccessibilitySteps.defaultScopeTimePerDivisionMs(config.sampleRate)
+            val defaultIndex = available.indices.minByOrNull { abs(available[it] - defaultMs) } ?: 0
             timeIndex = defaultIndex
             rangeIndex = ScopeRange.AUTO.ordinal
             triggerLevel = 0f
@@ -1078,6 +1178,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
             slopeButton.text = getString(R.string.scope_slope_rising)
             applyScopeConfig()
             AppPrefs.save(this@MainActivity, config)
+            resetButton.announceAction(getString(R.string.a11y_scope_reset_done))
         }
         container.addView(
             resetButton,
@@ -1135,6 +1236,45 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         val wlp = waterfallHolder.layoutParams as LinearLayout.LayoutParams
         wlp.weight = fractionClamped * 1000f
         waterfallHolder.layoutParams = wlp
+        val percent = AccessibilitySteps.waterfallPercent(fractionClamped)
+        if (::divider.isInitialized) {
+            divider.setAccessibleLabelAndState(
+                getString(R.string.a11y_divider_label),
+                getString(R.string.a11y_waterfall_height, percent),
+            )
+        }
+        if (::waterfallOverlay.isInitialized) {
+            waterfallOverlay.waterfallSharePercent = percent
+        }
+    }
+
+    private fun dividerStateText(): String =
+        getString(R.string.a11y_waterfall_height, AccessibilitySteps.waterfallPercent(config.waterfallFraction))
+
+    private fun adjustWaterfallShare(delta: Float) {
+        val next = AccessibilitySteps.nudgeWaterfallShare(config.waterfallFraction, delta)
+        if (next != config.waterfallFraction) {
+            config = config.copy(waterfallFraction = next)
+            applyWeights(next)
+            AppPrefs.save(this, config)
+        }
+        if (::divider.isInitialized) divider.announceAction(dividerStateText())
+    }
+
+    /** Accessible alternative to the two-finger waterfall history pinch. */
+    private fun stepWaterfallTimeSpan(longer: Boolean) {
+        val next = AccessibilitySteps.stepTimeSpanSeconds(config.waterfallTimeSeconds, longer)
+        if (next != config.waterfallTimeSeconds) {
+            config = config.copy(waterfallTimeSeconds = next)
+            waterfall.timeSpanSeconds = next.toFloat()
+            updateWaterfallTimeLabel()
+            AppPrefs.save(this, config)
+        }
+        if (::waterfallOverlay.isInitialized) {
+            waterfallOverlay.announceAction(
+                getString(R.string.waterfall_time_current, formatTimeSpan(config.waterfallTimeSeconds)),
+            )
+        }
     }
 
     private fun onWaterfallTimeScale(ratio: Float, finished: Boolean) {
@@ -1164,10 +1304,9 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun updateWaterfallTimeLabel() {
-        waterfallTimeLabel.text = getString(
-            R.string.waterfall_time_current,
-            formatTimeSpan(config.waterfallTimeSeconds),
-        )
+        val span = formatTimeSpan(config.waterfallTimeSeconds)
+        waterfallTimeLabel.text = getString(R.string.waterfall_time_current, span)
+        if (::waterfallOverlay.isInitialized) waterfallOverlay.timeSpanText = span
     }
 
     private fun toggleRun() {
@@ -2077,6 +2216,9 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun updateFooter(state: MainUiState = viewModel.uiState.value) {
+        if (::spectrum.isInitialized) {
+            spectrum.baselineStatus = baselineStatusLine().takeIf { it.isNotBlank() }
+        }
         if (config.tunerMode) {
             statusText.text = ""
             return
@@ -2249,16 +2391,28 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
 
     private fun updateZoomSelectionButton() {
         if (!::zoomSelectionButton.isInitialized) return
-        val selecting = spectrum.isRangeSelectMode
-        val selected = spectrum.hasSelection
-        zoomSelectionButton.text = if (selecting && !selected) "✕" else "⤢"
-        zoomSelectionButton.contentDescription = getString(
-            if (selecting && !selected) {
-                R.string.action_cancel_range_selection
-            } else {
-                R.string.action_zoom_selection
-            },
+        val action = AccessibilitySteps.rangeSelectionAction(
+            spectrum.isRangeSelectMode,
+            spectrum.hasSelection,
         )
+        zoomSelectionButton.text = if (action == RangeSelectionAction.CANCEL) "✕" else "⤢"
+        val labelRes = when (action) {
+            RangeSelectionAction.SELECT -> R.string.action_select_range
+            RangeSelectionAction.ZOOM -> R.string.action_zoom_selection
+            RangeSelectionAction.CANCEL -> R.string.action_cancel_range_selection
+        }
+        val state = when (action) {
+            RangeSelectionAction.ZOOM -> spectrum.selectedRangeHz?.let { range ->
+                getString(
+                    R.string.a11y_range_selected,
+                    AccessibilitySteps.formatFrequency(range.start),
+                    AccessibilitySteps.formatFrequency(range.endInclusive),
+                )
+            } ?: getString(R.string.a11y_no_range_selected)
+            RangeSelectionAction.CANCEL -> getString(R.string.a11y_range_selecting)
+            RangeSelectionAction.SELECT -> getString(R.string.a11y_no_range_selected)
+        }
+        zoomSelectionButton.setAccessibleLabelAndState(getString(labelRes), state)
     }
 
     private fun onZoomSelectionClick() {

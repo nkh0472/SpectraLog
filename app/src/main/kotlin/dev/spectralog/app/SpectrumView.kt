@@ -9,10 +9,13 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Bundle
 import android.util.AttributeSet
 import android.view.GestureDetector
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.PeakDetector
 import dev.spectralog.core.dsp.SpectrumFrame
@@ -58,6 +61,8 @@ class SpectrumView @JvmOverloads constructor(
     var onRangeSelectionChanged: ((Boolean) -> Unit)? = null
     /** Called from [onDraw] with the sequence of the spectrum being drawn; null except during a live check. */
     var onFrameDrawn: ((Long) -> Unit)? = null
+    /** Spoken baseline state for the current frame; null when no baseline is set. */
+    var baselineStatus: String? = null
 
     /** Currently inspected frequency, clamped to the visible map. */
     val inspectedFrequency: Float get() = inspectFrequency
@@ -183,6 +188,7 @@ class SpectrumView @JvmOverloads constructor(
 
     init {
         isFocusable = true
+        isClickable = true
         contentDescription = context.getString(R.string.spectrum_label)
     }
 
@@ -226,6 +232,7 @@ class SpectrumView @JvmOverloads constructor(
         onRangeSelectionChanged?.invoke(false)
         onViewReset?.invoke()
         invalidate()
+        announceAction(context.getString(R.string.a11y_view_reset, formatHz(map.minHz), formatHz(map.maxHz)))
     }
 
     fun updateMap(newMap: DisplayMap) {
@@ -251,18 +258,31 @@ class SpectrumView @JvmOverloads constructor(
 
     val isRangeSelectMode: Boolean get() = rangeSelectMode
 
+    /** Selected frequency range in Hz, or null when nothing is selected. */
+    val selectedRangeHz: ClosedFloatingPointRange<Float>?
+        get() = if (hasSelection) selectionMinHz()..selectionMaxHz() else null
+
     fun setRangeSelectMode(enabled: Boolean) {
+        val changed = rangeSelectMode != enabled
         rangeSelectMode = enabled
         if (!enabled) clearSelectionState()
         onRangeSelectionChanged?.invoke(hasSelection)
         invalidate()
+        if (changed) {
+            announceAction(
+                context.getString(if (enabled) R.string.a11y_range_mode_on else R.string.a11y_range_mode_off),
+            )
+        }
     }
 
     fun zoomToSelection(): Boolean {
         if (!hasSelection) return false
         val minHz = selectionMinHz().coerceAtLeast(10f)
         val maxHz = selectionMaxHz().coerceAtMost(maxHzLimit)
-        if (maxHz <= minHz || maxHz - minHz < 1f) return false
+        if (maxHz <= minHz || maxHz - minHz < 1f) {
+            announceAction(context.getString(R.string.a11y_zoom_too_narrow))
+            return false
+        }
         holdMap = null
         lastHoldFrameMs = 0L
         map = map.copy(minHz = minHz, maxHz = maxHz)
@@ -274,7 +294,27 @@ class SpectrumView @JvmOverloads constructor(
         onRangeSelectionChanged?.invoke(false)
         onInspect?.invoke(inspectFrequency, inspectDb)
         invalidate()
+        announceAction(
+            context.getString(R.string.a11y_view_range, formatHz(map.minHz), formatHz(map.maxHz)),
+        )
         return true
+    }
+
+    /** Accessible alternative to dragging a selection: selects around the inspected cursor. */
+    fun selectRangeAtInspected() {
+        val (low, high) = AccessibilitySteps.defaultSelection(inspectFrequency, map)
+        rangeSelectMode = true
+        selectionStartHz = low
+        selectionEndHz = high
+        selectionStartX = if (width > 0) map.frequencyToX(low) * width else Float.NaN
+        selectionEndX = if (width > 0) map.frequencyToX(high) * width else Float.NaN
+        onRangeSelectionChanged?.invoke(hasSelection)
+        invalidate()
+        if (hasSelection) {
+            announceAction(
+                context.getString(R.string.a11y_range_selected, formatHz(low), formatHz(high)),
+            )
+        }
     }
 
     private fun selectionMinHz(): Float = minOf(selectionStartHz, selectionEndHz)
@@ -543,6 +583,149 @@ class SpectrumView @JvmOverloads constructor(
 
     private fun formatDb(db: Float): String = String.format(java.util.Locale.US, "%.0f dB", db)
 
+    private fun inspectingText(): String {
+        val level = if (inspectDb.isFinite()) formatDb(inspectDb) else context.getString(R.string.a11y_no_reading)
+        return context.getString(R.string.a11y_inspecting, formatHz(inspectFrequency), level)
+    }
+
+    private fun accessibilityStateDescription(): String {
+        val parts = ArrayList<String>(5)
+        parts.add(inspectingText())
+        parts.add(context.getString(R.string.a11y_view_range, formatHz(map.minHz), formatHz(map.maxHz)))
+        parts.add(context.getString(R.string.a11y_db_range, formatDb(map.topDb), formatDb(map.bottomDb)))
+        when {
+            rangeSelectMode && hasSelection -> parts.add(
+                context.getString(
+                    R.string.a11y_range_selected,
+                    formatHz(selectionMinHz()),
+                    formatHz(selectionMaxHz()),
+                ),
+            )
+            rangeSelectMode -> parts.add(context.getString(R.string.a11y_range_selecting))
+        }
+        baselineStatus?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+        return parts.joinToString(" · ")
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        applyNodeState(info, context.getString(R.string.spectrum_label), accessibilityStateDescription())
+        info.addAction(accessibilityAction(R.id.a11y_action_frequency_decrease, R.string.a11y_action_frequency_decrease))
+        info.addAction(accessibilityAction(R.id.a11y_action_frequency_increase, R.string.a11y_action_frequency_increase))
+        info.addAction(accessibilityAction(R.id.a11y_action_zoom_in, R.string.a11y_action_zoom_in))
+        info.addAction(accessibilityAction(R.id.a11y_action_zoom_out, R.string.a11y_action_zoom_out))
+        info.addAction(accessibilityAction(R.id.a11y_action_reset_view, R.string.a11y_action_reset_view))
+        if (onLongPress != null) {
+            info.addAction(accessibilityAction(R.id.a11y_action_baseline, R.string.action_baseline))
+        }
+        when (AccessibilitySteps.rangeSelectionAction(rangeSelectMode, hasSelection)) {
+            RangeSelectionAction.SELECT -> {
+                info.addAction(accessibilityAction(R.id.a11y_action_select_range, R.string.a11y_action_select_range))
+            }
+            RangeSelectionAction.ZOOM -> {
+                info.addAction(accessibilityAction(R.id.a11y_action_select_range, R.string.a11y_action_select_range))
+                info.addAction(accessibilityAction(R.id.a11y_action_zoom_selection, R.string.action_zoom_selection))
+                info.addAction(accessibilityAction(R.id.a11y_action_cancel_selection, R.string.action_cancel_range_selection))
+            }
+            RangeSelectionAction.CANCEL -> {
+                info.addAction(accessibilityAction(R.id.a11y_action_select_range, R.string.a11y_action_select_range))
+                info.addAction(accessibilityAction(R.id.a11y_action_cancel_selection, R.string.action_cancel_range_selection))
+            }
+        }
+    }
+
+    override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
+        when (action) {
+            R.id.a11y_action_frequency_decrease -> {
+                stepInspected(-1)
+                return true
+            }
+            R.id.a11y_action_frequency_increase -> {
+                stepInspected(1)
+                return true
+            }
+            R.id.a11y_action_zoom_in -> {
+                zoomBy(zoomIn = true)
+                return true
+            }
+            R.id.a11y_action_zoom_out -> {
+                zoomBy(zoomIn = false)
+                return true
+            }
+            R.id.a11y_action_reset_view -> {
+                resetView()
+                return true
+            }
+            R.id.a11y_action_baseline -> {
+                val callback = onLongPress
+                if (callback == null) return false
+                callback()
+                return true
+            }
+            R.id.a11y_action_select_range -> {
+                selectRangeAtInspected()
+                return true
+            }
+            R.id.a11y_action_zoom_selection -> return zoomToSelection()
+            R.id.a11y_action_cancel_selection -> {
+                if (!rangeSelectMode) return false
+                setRangeSelectMode(false)
+                return true
+            }
+        }
+        return super.performAccessibilityAction(action, args)
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        resetView()
+        return true
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
+        KeyEvent.KEYCODE_DPAD_LEFT -> {
+            stepInspected(-1)
+            true
+        }
+        KeyEvent.KEYCODE_DPAD_RIGHT -> {
+            stepInspected(1)
+            true
+        }
+        KeyEvent.KEYCODE_PAGE_UP -> {
+            zoomBy(zoomIn = true)
+            true
+        }
+        KeyEvent.KEYCODE_PAGE_DOWN -> {
+            zoomBy(zoomIn = false)
+            true
+        }
+        else -> super.onKeyDown(keyCode, event)
+    }
+
+    private fun stepInspected(direction: Int) {
+        val next = AccessibilitySteps.stepFrequency(inspectFrequency, map, direction)
+        selectFrequency(next)
+        announceAction(inspectingText())
+    }
+
+    private fun zoomBy(zoomIn: Boolean) {
+        val next = AccessibilitySteps.zoomFrequency(map, maxHzLimit, inspectFrequency, zoomIn)
+        if (next == map) {
+            announceAction(context.getString(R.string.a11y_view_range, formatHz(map.minHz), formatHz(map.maxHz)))
+            return
+        }
+        if (rangeSelectMode) setRangeSelectMode(false)
+        holdMap = null
+        lastHoldFrameMs = 0L
+        map = next
+        inspectFrequency = inspectFrequency.coerceIn(map.minHz, map.maxHz)
+        inspectDb = frame?.dbAtFrequency(inspectFrequency) ?: Float.NaN
+        onMapChanged?.invoke(map)
+        onInspect?.invoke(inspectFrequency, inspectDb)
+        invalidate()
+        announceAction(context.getString(R.string.a11y_view_range, formatHz(map.minHz), formatHz(map.maxHz)))
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (rangeSelectMode) {
             when (event.actionMasked) {
@@ -663,6 +846,15 @@ class SpectrumView @JvmOverloads constructor(
         }
         onRangeSelectionChanged?.invoke(hasSelection)
         invalidate()
+        if (hasSelection) {
+            announceAction(
+                context.getString(
+                    R.string.a11y_range_selected,
+                    formatHz(selectionMinHz()),
+                    formatHz(selectionMaxHz()),
+                ),
+            )
+        }
     }
 
     /**

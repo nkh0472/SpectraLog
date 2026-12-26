@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="a11y_action_frequency_decrease" type="id" />
+    <item name="a11y_action_frequency_increase" type="id" />
+    <item name="a11y_action_zoom_in" type="id" />
+    <item name="a11y_action_zoom_out" type="id" />
+    <item name="a11y_action_reset_view" type="id" />
+    <item name="a11y_action_baseline" type="id" />
+    <item name="a11y_action_select_range" type="id" />
+    <item name="a11y_action_zoom_selection" type="id" />
+    <item name="a11y_action_cancel_selection" type="id" />
+    <item name="a11y_action_longer_history" type="id" />
+    <item name="a11y_action_shorter_history" type="id" />
+    <item name="a11y_action_taller_waterfall" type="id" />
+    <item name="a11y_action_shorter_waterfall" type="id" />
+    <item name="a11y_action_cursor_a_left" type="id" />
+    <item name="a11y_action_cursor_a_right" type="id" />
+    <item name="a11y_action_cursor_b_left" type="id" />
+    <item name="a11y_action_cursor_b_right" type="id" />
+    <item name="a11y_action_reset_scope" type="id" />
+</resources>
