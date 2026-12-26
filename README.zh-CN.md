@@ -14,6 +14,22 @@ Android 8.0+　 / 　离线运行　 / 　10 种界面语言　 / 　v1.4.4 通�
 
 ---
 
+### 界面截图
+
+<p align="center">
+  <img src="docs/images/readme/monitor.png" width="320" alt="内置 1 kHz 测试信号的实时频谱与瀑布图">
+</p>
+
+<p align="center"><sub><b>实时分析</b> — 内置 1 kHz 测试信号的频谱、瀑布图与电平读数</sub></p>
+
+| 示波器条 | 触发预览 | 调音器模式 |
+| :---: | :---: | :---: |
+| <img src="docs/images/readme/oscilloscope.png" width="190" alt="频谱、示波器条与瀑布图同屏显示"><br><sub><b>时域波形</b> — 显示 Vpp、RMS 与频率</sub> | <img src="docs/images/readme/trigger-preview.png" width="190" alt="触发阈值预览结果对话框"><br><sub><b>触发预览</b> — 跳数、越阈比例与假想片段，不保存文件</sub> | <img src="docs/images/readme/tuner.png" width="190" alt="调音器模式：B5，1000.0 Hz"><br><sub><b>调音器模式</b> — 音名、频率与音分</sub> |
+
+| 文件 | 设置 |
+| :---: | :---: |
+| <img src="docs/images/readme/files.png" width="190" alt="文件列表中的 SPLG 采集与同名 CSV"><br><sub><b>文件</b> — 回放、比较分析、导出与完整性检查</sub> | <img src="docs/images/readme/settings.png" width="190" alt="设置：输入、测试信号与变换"><br><sub><b>设置</b> — 输入、测试信号、FFT 与窗函数</sub> |
+
 ### 应用示例 · 区分转速相关噪声与固定频率干扰
 
 固定手机位置与显示量程，记录风扇从稳定运转到完全停止的过程。在频谱上读取主峰频率，在瀑布图上检查频率随时间的变化。随减速而下降的谱线可能与转速相关。对频率稳定的谱线，可逐一关闭其他声源并重复测量。

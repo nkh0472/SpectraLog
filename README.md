@@ -14,6 +14,22 @@ Android 8.0+　 / 　Offline　 / 　10 languages　 / 　~941 KiB universal APK
 
 ---
 
+### Screenshots
+
+<p align="center">
+  <img src="docs/images/readme/monitor.png" width="320" alt="Live spectrum and waterfall of the built-in 1 kHz test signal">
+</p>
+
+<p align="center"><sub><b>Live analyzer</b> — spectrum, waterfall and level readouts of the built-in 1 kHz test signal</sub></p>
+
+| Oscilloscope strip | Trigger preview | Tuner mode |
+| :---: | :---: | :---: |
+| <img src="docs/images/readme/oscilloscope.png" width="190" alt="Spectrum, oscilloscope strip and waterfall together"><br><sub><b>Time domain</b> — waveform with Vpp, RMS and frequency</sub> | <img src="docs/images/readme/trigger-preview.png" width="190" alt="Trigger threshold preview result dialog"><br><sub><b>Trigger preview</b> — hops, crossings and hypothetical segments; nothing is saved</sub> | <img src="docs/images/readme/tuner.png" width="190" alt="Tuner mode showing B5 at 1000.0 Hz"><br><sub><b>Tuner mode</b> — note, frequency and cents</sub> |
+
+| Files | Settings |
+| :---: | :---: |
+| <img src="docs/images/readme/files.png" width="190" alt="Files list with a recorded SPLG capture and its CSV"><br><sub><b>Files</b> — replay, compare, export and integrity check</sub> | <img src="docs/images/readme/settings.png" width="190" alt="Settings: input, test signal and transform options"><br><sub><b>Settings</b> — input, test signal, FFT and window</sub> |
+
 ### Example · Separating speed-dependent noise from fixed-frequency interference
 
 Keep the phone position and display scale fixed. Record a fan at steady speed and through shutdown. Read peak frequencies on the spectrum and inspect their trajectories on the waterfall. A decrease during deceleration suggests a possible relationship to shaft speed. For stationary lines, switch off other sources individually and repeat the measurement.
