@@ -63,6 +63,7 @@ class CaptureService : Service() {
         AnalysisSession.removeTriggerObserver(triggerObserver)
         foregroundActive = false
         AnalysisSession.stopCapture()
+        AnalysisSession.stopPausedReplay()
         runCatching { wakeLock?.release() }
         wakeLock = null
         super.onDestroy()

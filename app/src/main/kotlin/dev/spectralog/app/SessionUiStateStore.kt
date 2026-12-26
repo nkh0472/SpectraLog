@@ -5,21 +5,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Session snapshot rendered by the main screen. [sessionState], [isRecording]
- * and [statusMessage], plus [triggerPhase] transitions from the trigger gate,
- * are the only session-derived inputs the UI reads; the configuration still
- * lives in [AnalysisConfig] / AppPrefs and is owned by the Activity, so
- * configuration gestures never publish a new UI state.
+ * Session snapshot rendered by the main screen. [sessionState], [isRecording],
+ * [replayPaused] and [statusMessage], plus [triggerPhase] transitions from
+ * the trigger gate, are the only session-derived inputs the UI reads; the
+ * configuration still lives in [AnalysisConfig] / AppPrefs and is owned by
+ * the Activity, so configuration gestures never publish a new UI state.
  */
 data class MainUiState(
     val sessionState: AnalysisSession.State = AnalysisSession.State.IDLE,
     val isRecording: Boolean = false,
     val statusMessage: String? = null,
     val triggerPhase: TriggerPhase = TriggerPhase.OFF,
+    val replayPaused: Boolean = false,
 ) {
     val isCapturing: Boolean get() = sessionState == AnalysisSession.State.CAPTURING
     val isReplaying: Boolean get() = sessionState == AnalysisSession.State.REPLAYING
     val isActive: Boolean get() = isCapturing || isReplaying
+    val isReplayPaused: Boolean get() = isReplaying && replayPaused
 }
 
 /**
@@ -38,12 +40,14 @@ class SessionUiStateStore {
         recording: Boolean,
         statusMessage: String?,
         triggerPhase: TriggerPhase = TriggerPhase.OFF,
+        replayPaused: Boolean = false,
     ) {
         _uiState.value = MainUiState(
             sessionState = state,
             isRecording = deriveIsRecording(state, recording),
             statusMessage = statusMessage,
             triggerPhase = triggerPhase,
+            replayPaused = deriveIsReplayPaused(state, replayPaused),
         )
     }
 
@@ -55,5 +59,13 @@ class SessionUiStateStore {
          */
         fun deriveIsRecording(state: AnalysisSession.State, recording: Boolean): Boolean =
             state == AnalysisSession.State.CAPTURING && recording
+
+        /**
+         * Paused replay is only meaningful for a file replay: a stale flag
+         * left over from a finished/stopped replay must not mark live capture
+         * or idle as paused.
+         */
+        fun deriveIsReplayPaused(state: AnalysisSession.State, replayPaused: Boolean): Boolean =
+            state == AnalysisSession.State.REPLAYING && replayPaused
     }
 }

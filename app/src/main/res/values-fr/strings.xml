@@ -242,6 +242,8 @@
     <string name="pref_benchmark">Benchmark de performances</string>
     <string name="help_benchmark" formatted="false">Teste d’abord la configuration sélectionnée, puis des cas représentatifs à forte charge d’analyse FFT et par bandes sur de l’audio synthétique. Indique le temps d’analyse mesuré par pas par rapport à son budget de temps. Au-delà de 100 %, l’analyse dure plus longtemps qu’un pas ; cela ne signifie pas que la capture ou l’enregistrement est instable. L’avertissement de l’analyseur suggère le mode enregistrement seul et une analyse hors ligne, ou de modifier les réglages. Arrêtez d’abord l’enregistrement pour que la mesure soit pertinente.</string>
     <string name="action_stop_playback">Arrêter la lecture</string>
+    <string name="action_pause_replay">Mettre l’analyse en pause</string>
+    <string name="action_resume_replay">Reprendre l’analyse</string>
     <string name="status_listening">Écoute · %1$s</string>
     <string name="recording_outputs_disabled">Activez au moins une option de sauvegarde dans les Paramètres avant d’enregistrer.</string>
     <string name="pref_smooth_curve">Lisser la courbe d’affichage (visuel uniquement)</string>
@@ -588,6 +590,8 @@
     <string name="a11y_scope_no_waveform">Aucune forme d’onde</string>
     <string name="a11y_scope_held">En pause</string>
     <string name="a11y_scope_running">En cours</string>
+    <string name="a11y_replay_paused">En pause</string>
+    <string name="a11y_replay_playing">Lecture en cours</string>
     <string name="a11y_scope_cursors">Curseurs : A %1$s, B %2$s, intervalle %3$s, fréquence équivalente %4$s</string>
     <string name="a11y_scope_cursor_moved">Curseur %1$s déplacé à %2$s</string>
     <string name="a11y_scope_reset_done">Réglages de l’oscilloscope réinitialisés</string>

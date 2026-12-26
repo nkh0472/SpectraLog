@@ -35,6 +35,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             recording = AnalysisSession.recording,
             statusMessage = AnalysisSession.statusMessage,
             triggerPhase = AnalysisSession.triggerPhase,
+            replayPaused = AnalysisSession.replayPaused,
         )
     }
 

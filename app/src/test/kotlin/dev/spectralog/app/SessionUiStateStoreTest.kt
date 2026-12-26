@@ -130,4 +130,88 @@ class SessionUiStateStoreTest {
         )
         assertEquals(TriggerPhase.WRITING_EVENT, store.uiState.value.triggerPhase)
     }
+
+    @Test
+    fun replayPausedDefaultsFalseAndDerivesOnlyDuringReplay() {
+        val fresh = SessionUiStateStore().uiState.value
+        assertFalse(fresh.replayPaused)
+        assertFalse(fresh.isReplayPaused)
+
+        val store = SessionUiStateStore()
+        store.update(
+            AnalysisSession.State.REPLAYING,
+            recording = false,
+            statusMessage = "replaying",
+            replayPaused = true,
+        )
+        assertTrue(store.uiState.value.isReplaying)
+        assertTrue(store.uiState.value.replayPaused)
+        assertTrue(store.uiState.value.isReplayPaused)
+
+        store.update(
+            AnalysisSession.State.REPLAYING,
+            recording = false,
+            statusMessage = "replaying",
+            replayPaused = false,
+        )
+        assertFalse(store.uiState.value.replayPaused)
+        assertFalse(store.uiState.value.isReplayPaused)
+    }
+
+    @Test
+    fun replayPausedFlagIsIgnoredOutsideReplay() {
+        val store = SessionUiStateStore()
+        for (sessionState in AnalysisSession.State.entries) {
+            if (sessionState == AnalysisSession.State.REPLAYING) continue
+            store.update(
+                sessionState,
+                recording = true,
+                statusMessage = "message",
+                replayPaused = true,
+            )
+            val state = store.uiState.value
+            assertFalse("$sessionState must not report paused replay", state.replayPaused)
+            assertFalse("$sessionState must not report paused replay", state.isReplayPaused)
+            assertEquals(sessionState == AnalysisSession.State.CAPTURING, state.isRecording)
+        }
+    }
+
+    @Test
+    fun replayPauseToggleEmitsDistinctSnapshots() {
+        val store = SessionUiStateStore()
+        val seen = ArrayList<MainUiState>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val job = scope.launch { store.uiState.collect { seen += it } }
+        try {
+            store.update(
+                AnalysisSession.State.REPLAYING,
+                recording = false,
+                statusMessage = "replaying",
+                replayPaused = false,
+            )
+            store.update(
+                AnalysisSession.State.REPLAYING,
+                recording = false,
+                statusMessage = "replaying",
+                replayPaused = true,
+            )
+            store.update(
+                AnalysisSession.State.REPLAYING,
+                recording = false,
+                statusMessage = "replaying",
+                replayPaused = true,
+            )
+            store.update(
+                AnalysisSession.State.REPLAYING,
+                recording = false,
+                statusMessage = "replaying",
+                replayPaused = false,
+            )
+        } finally {
+            job.cancel()
+            scope.cancel()
+        }
+        assertEquals(4, seen.size)
+        assertEquals(listOf(false, false, true, false), seen.map { it.isReplayPaused })
+    }
 }

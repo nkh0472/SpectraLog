@@ -242,6 +242,8 @@
     <string name="pref_benchmark">效能基準測試</string>
     <string name="help_benchmark" formatted="false">先在合成音訊上測試目前設定，再測試典型高負載 FFT 與頻帶分析組態，並回報每跳實測分析耗時占其時間預算的比例。超過 100% 表示分析耗時超過一個跳的時間，並不表示擷取或錄音不穩定；分析器中的警告會建議使用僅錄音模式與離線分析，或變更設定。請先停止錄製，測量才有意義。</string>
     <string name="action_stop_playback">停止播放</string>
+    <string name="action_pause_replay">暫停分析</string>
+    <string name="action_resume_replay">繼續分析</string>
     <string name="status_listening">監聽中 · %1$s</string>
     <string name="recording_outputs_disabled">錄製前請在設定中至少啟用一個儲存選項。</string>
     <string name="pref_smooth_curve">平滑顯示曲線（僅視覺）</string>
@@ -588,6 +590,8 @@
     <string name="a11y_scope_no_waveform">無波形</string>
     <string name="a11y_scope_held">已保持</string>
     <string name="a11y_scope_running">執行中</string>
+    <string name="a11y_replay_paused">已暫停</string>
+    <string name="a11y_replay_playing">正在播放</string>
     <string name="a11y_scope_cursors">游標：A %1$s，B %2$s，間隔 %3$s，等效頻率 %4$s</string>
     <string name="a11y_scope_cursor_moved">游標 %1$s 移至 %2$s</string>
     <string name="a11y_scope_reset_done">示波器設定已重設</string>

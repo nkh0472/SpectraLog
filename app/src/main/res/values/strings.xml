@@ -4,6 +4,8 @@
     <string name="action_start">Start recording</string>
     <string name="action_stop">Stop recording</string>
     <string name="action_stop_playback">Stop playback</string>
+    <string name="action_pause_replay">Pause analysis</string>
+    <string name="action_resume_replay">Resume analysis</string>
     <string name="action_settings">Settings</string>
     <string name="action_files">Files</string>
     <string name="action_done">Done</string>
@@ -588,6 +590,8 @@
     <string name="a11y_scope_no_waveform">No waveform</string>
     <string name="a11y_scope_held">On hold</string>
     <string name="a11y_scope_running">Running</string>
+    <string name="a11y_replay_paused">Paused</string>
+    <string name="a11y_replay_playing">Playing</string>
     <string name="a11y_scope_cursors">Cursors: A %1$s, B %2$s, interval %3$s, equivalent frequency %4$s</string>
     <string name="a11y_scope_cursor_moved">Cursor %1$s moved to %2$s</string>
     <string name="a11y_scope_reset_done">Scope settings reset</string>

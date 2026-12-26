@@ -242,6 +242,8 @@
     <string name="pref_benchmark">Benchmark de rendimiento</string>
     <string name="help_benchmark" formatted="false">Prueba primero la configuración seleccionada y después casos representativos de alta carga de análisis FFT y por bandas sobre audio sintético. Muestra el tiempo de análisis medido por salto frente a su presupuesto de tiempo. Superar el 100 % significa que el análisis tarda más que un salto, no que la captura o la grabación sea inestable; el aviso del analizador sugiere el modo solo grabación y análisis sin conexión, o cambiar los ajustes. Detén la grabación primero para que la medición sea significativa.</string>
     <string name="action_stop_playback">Detener reproducción</string>
+    <string name="action_pause_replay">Pausar análisis</string>
+    <string name="action_resume_replay">Reanudar análisis</string>
     <string name="status_listening">Escuchando · %1$s</string>
     <string name="recording_outputs_disabled">Activa al menos una opción de guardado en Ajustes antes de grabar.</string>
     <string name="pref_smooth_curve">Suavizar curva de visualización (solo visual)</string>
@@ -588,6 +590,8 @@
     <string name="a11y_scope_no_waveform">Sin forma de onda</string>
     <string name="a11y_scope_held">Retenido</string>
     <string name="a11y_scope_running">En ejecución</string>
+    <string name="a11y_replay_paused">En pausa</string>
+    <string name="a11y_replay_playing">Reproduciendo</string>
     <string name="a11y_scope_cursors">Cursores: A %1$s, B %2$s, intervalo %3$s, frecuencia equivalente %4$s</string>
     <string name="a11y_scope_cursor_moved">Cursor %1$s movido a %2$s</string>
     <string name="a11y_scope_reset_done">Ajustes del osciloscopio restablecidos</string>

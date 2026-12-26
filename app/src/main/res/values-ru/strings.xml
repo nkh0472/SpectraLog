@@ -242,6 +242,8 @@
     <string name="pref_benchmark">Бенчмарк производительности</string>
     <string name="help_benchmark" formatted="false">Сначала проверяет выбранную конфигурацию, затем репрезентативные тяжёлые конфигурации FFT- и полосового анализа на синтетическом аудио и показывает измеренное время анализа на шаг относительно его бюджета. Значение выше 100 % означает лишь, что анализ занимает больше одного шага, а не что захват или запись нестабильны; предупреждение анализатора предложит режим только записи с офлайн-анализом или изменение настроек. Сначала остановите запись, чтобы измерение было осмысленным.</string>
     <string name="action_stop_playback">Остановить воспроизведение</string>
+    <string name="action_pause_replay">Приостановить анализ</string>
+    <string name="action_resume_replay">Возобновить анализ</string>
     <string name="status_listening">Прослушивание · %1$s</string>
     <string name="recording_outputs_disabled">Включите хотя бы один параметр сохранения в настройках перед записью.</string>
     <string name="pref_smooth_curve">Сглаживать отображаемую кривую (только визуально)</string>
@@ -588,6 +590,8 @@
     <string name="a11y_scope_no_waveform">Нет сигнала</string>
     <string name="a11y_scope_held">Удержание</string>
     <string name="a11y_scope_running">Запуск</string>
+    <string name="a11y_replay_paused">Приостановлено</string>
+    <string name="a11y_replay_playing">Воспроизведение</string>
     <string name="a11y_scope_cursors">Курсоры: A %1$s, B %2$s, интервал %3$s, эквивалентная частота %4$s</string>
     <string name="a11y_scope_cursor_moved">Курсор %1$s перемещён в %2$s</string>
     <string name="a11y_scope_reset_done">Настройки осциллографа сброшены</string>

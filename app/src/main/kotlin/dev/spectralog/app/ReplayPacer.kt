@@ -23,10 +23,14 @@ package dev.spectralog.app
  *
  * The clock, wait, and interrupt sources are injectable so tests can drive
  * processing delays, cancellation, rounding and file tails with a fake clock.
+ *
+ * A pause (TODO A4) shifts [originNanos] forward by the paused duration via
+ * [shiftOriginBy], so the sample-clock deadlines after resuming stay aligned
+ * with the next hop and no catch-up burst is scheduled.
  */
 internal class ReplayPacer(
     private val sampleRate: Int,
-    private val originNanos: Long = System.nanoTime(),
+    originNanos: Long = System.nanoTime(),
     private val nowNanos: () -> Long = { System.nanoTime() },
     private val waitNanos: (Long) -> Unit = { ns ->
         Thread.sleep(ns / 1_000_000L, (ns % 1_000_000L).toInt())
@@ -37,10 +41,12 @@ internal class ReplayPacer(
         require(sampleRate > 0) { "sampleRate must be positive" }
     }
 
+    private var originNanos = originNanos
     private var cumulativeSamples = 0L
     private var hops = 0L
     private var waits = 0L
-    private var lastActualNanos: Long? = null
+    private var lastAcceptedElapsedNanos = 0L
+    private var totalPausedNanos = 0L
     private var lastPacingErrorNanos = 0L
     private var maxPacingErrorNanos = 0L
     private var schedulingJitterMaxNanos = 0L
@@ -81,13 +87,25 @@ internal class ReplayPacer(
         val pacingError = now - deadline
         lastPacingErrorNanos = pacingError
         if (pacingError > maxPacingErrorNanos) maxPacingErrorNanos = pacingError
-        lastActualNanos = now
+        lastAcceptedElapsedNanos = now - originNanos
         return true
+    }
+
+    /**
+     * Shifts the pacing origin forward by a paused duration (TODO A4) so the
+     * deadlines after resuming are based on active replay time only. Already
+     * accepted hops and their report measurements are unaffected.
+     */
+    fun shiftOriginBy(pausedNanos: Long) {
+        require(pausedNanos >= 0L) { "pausedNanos must not be negative" }
+        if (pausedNanos == 0L) return
+        originNanos += pausedNanos
+        totalPausedNanos += pausedNanos
     }
 
     /** Snapshot of the pacing measurements for the hops accepted so far. */
     fun report(): ReplayPacingReport {
-        val elapsed = lastActualNanos?.let { it - originNanos } ?: 0L
+        val elapsed = if (hops == 0L) 0L else lastAcceptedElapsedNanos
         return ReplayPacingReport(
             sampleRate = sampleRate,
             hops = hops,
@@ -99,6 +117,7 @@ internal class ReplayPacer(
             maxPacingErrorNanos = maxPacingErrorNanos,
             schedulingJitterMaxNanos = schedulingJitterMaxNanos,
             schedulingJitterTotalNanos = schedulingJitterTotalNanos,
+            pausedNanos = totalPausedNanos,
         )
     }
 
@@ -139,6 +158,8 @@ internal data class ReplayPacingReport(
     /** Largest wake-up overshoot among waits that actually slept. */
     val schedulingJitterMaxNanos: Long,
     val schedulingJitterTotalNanos: Long,
+    /** Total paused time shifted out of the pacing origin. */
+    val pausedNanos: Long = 0L,
 ) {
     /** Timestamp `runReplay` assigns to the last analyzed hop's frame. */
     val finalFrameTimestampMs: Long get() = analyzedSamples * 1000L / sampleRate
@@ -146,6 +167,7 @@ internal data class ReplayPacingReport(
         get() = if (waits == 0L) 0L else schedulingJitterTotalNanos / waits
     val elapsedMs: Double get() = elapsedNanos / 1_000_000.0
     val audioMs: Double get() = audioNanos / 1_000_000.0
+    val pausedMs: Double get() = pausedNanos / 1_000_000.0
     val pacingErrorMs: Double get() = pacingErrorNanos / 1_000_000.0
     val schedulingJitterMaxMs: Double get() = schedulingJitterMaxNanos / 1_000_000.0
 }

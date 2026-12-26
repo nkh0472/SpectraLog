@@ -242,6 +242,8 @@
     <string name="pref_benchmark">パフォーマンスベンチマーク</string>
     <string name="help_benchmark" formatted="false">選択した設定を最初に、続いて代表的な高負荷の FFT とバンド解析構成を合成音声でテストし、1 ホップあたりの実測解析時間とその時間予算に対する比率を表示します。100% を超える場合は 1 ホップより解析に時間がかかっているだけで、キャプチャや録音が不安定とは限りません。アナライザーの警告では録音専用モードとオフライン解析、または設定の変更が提案されます。測定を意味のあるものにするため、先に録音を停止してください。</string>
     <string name="action_stop_playback">再生停止</string>
+    <string name="action_pause_replay">解析を一時停止</string>
+    <string name="action_resume_replay">解析を再開</string>
     <string name="status_listening">モニター中 · %1$s</string>
     <string name="recording_outputs_disabled">録音する前に、設定で保存オプションを少なくとも 1 つ有効にしてください。</string>
     <string name="pref_smooth_curve">表示曲線を平滑化（表示のみ）</string>
@@ -588,6 +590,8 @@
     <string name="a11y_scope_no_waveform">波形なし</string>
     <string name="a11y_scope_held">ホールド中</string>
     <string name="a11y_scope_running">実行中</string>
+    <string name="a11y_replay_paused">一時停止中</string>
+    <string name="a11y_replay_playing">再生中</string>
     <string name="a11y_scope_cursors">カーソル: A %1$s、B %2$s、間隔 %3$s、換算周波数 %4$s</string>
     <string name="a11y_scope_cursor_moved">カーソル %1$s を %2$s に移動</string>
     <string name="a11y_scope_reset_done">オシロスコープ設定をリセットしました</string>

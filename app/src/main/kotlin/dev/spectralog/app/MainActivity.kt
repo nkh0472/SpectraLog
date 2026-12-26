@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
     private lateinit var copyReadingRow: LinearLayout
     private lateinit var copyReadingButton: Button
     private var copyReadingAvailable: Boolean? = null
+    private lateinit var replayPauseButton: Button
     private lateinit var blackoutOverlay: View
     private lateinit var rootContainer: FrameLayout
     private lateinit var rootView: LinearLayout
@@ -236,6 +237,37 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         toolbar.addView(tunerEntryButton)
         toolbar.addView(startButton)
         root.addView(toolbar)
+
+        replayPauseButton = Button(this).apply {
+            text = getString(R.string.action_pause_replay)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            isAllCaps = false
+            minWidth = dp(48)
+            minimumWidth = dp(48)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            visibility = View.GONE
+            setOnClickListener { toggleReplayPause() }
+        }
+        root.addView(
+            replayPauseButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                marginStart = dp(10)
+                marginEnd = dp(10)
+                bottomMargin = dp(8)
+            },
+        )
 
         val limit = minOf(24000f, config.sampleRate / 2f)
         spectrum = SpectrumView(this).apply {
@@ -1354,6 +1386,17 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         }
     }
 
+    private fun toggleReplayPause() {
+        if (AnalysisSession.replayPaused) {
+            AnalysisSession.resumeReplay()
+        } else {
+            AnalysisSession.pauseReplay()
+        }
+        viewModel.syncSession()
+        updateRunState()
+        updateFooter()
+    }
+
     private fun startRecordingWithPermission() {
         val validation = SessionStatusUi.validationMessage(this, config)
         if (validation != null) {
@@ -1768,6 +1811,14 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         // owned by the foreground service and keeps running in the background.
         if (AnalysisSession.state == AnalysisSession.State.CAPTURING && !AnalysisSession.recording) {
             stopEverything()
+        } else if (AnalysisSession.state == AnalysisSession.State.REPLAYING &&
+            AnalysisSession.replayPaused
+        ) {
+            // A paused replay has no reason to keep its worker alive after the
+            // screen is left; an unpaused replay keeps its existing behavior.
+            AnalysisSession.stop()
+            viewModel.syncSession()
+            updateRunState()
         }
         super.onStop()
     }
@@ -1796,6 +1847,18 @@ class MainActivity : ComponentActivity(), AnalysisSession.Listener {
         val tunerMode = config.tunerMode
         blackoutButton.visibility = if (recording && !tunerMode) View.VISIBLE else View.GONE
         if ((!recording || tunerMode) && blackoutActive) exitBlackout()
+        val showReplayPause = state.isReplaying && !tunerMode
+        replayPauseButton.visibility = if (showReplayPause) View.VISIBLE else View.GONE
+        if (showReplayPause) {
+            val paused = state.isReplayPaused
+            replayPauseButton.text = getString(
+                if (paused) R.string.action_resume_replay else R.string.action_pause_replay,
+            )
+            replayPauseButton.setAccessibleLabelAndState(
+                replayPauseButton.text,
+                getString(if (paused) R.string.a11y_replay_paused else R.string.a11y_replay_playing),
+            )
+        }
         startButton.text = when (state.sessionState) {
             AnalysisSession.State.REPLAYING -> getString(R.string.action_stop_playback)
             AnalysisSession.State.CAPTURING -> if (recording) {

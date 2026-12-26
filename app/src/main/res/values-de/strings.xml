@@ -242,6 +242,8 @@
     <string name="pref_benchmark">Leistungs-Benchmark</string>
     <string name="help_benchmark" formatted="false">Testet zuerst die gewählte Konfiguration und danach repräsentative Hochlastfälle der FFT- und Bandanalyse auf synthetischem Audio. Zeigt die gemessene Analysezeit pro Hop im Verhältnis zu ihrem Zeitbudget. Über 100 % bedeutet, dass die Analyse länger als ein Hop dauert – nicht, dass die Aufnahme instabil ist; die Warnung im Analysator empfiehlt den Nur-Aufnahme-Modus mit Offline-Analyse oder andere Einstellungen. Stoppen Sie zuerst die Aufnahme, damit die Messung aussagekräftig ist.</string>
     <string name="action_stop_playback">Wiedergabe stoppen</string>
+    <string name="action_pause_replay">Analyse pausieren</string>
+    <string name="action_resume_replay">Analyse fortsetzen</string>
     <string name="status_listening">Überwachung · %1$s</string>
     <string name="recording_outputs_disabled">Aktivieren Sie vor der Aufnahme mindestens eine Speicheroption in den Einstellungen.</string>
     <string name="pref_smooth_curve">Anzeigekurve glätten (nur visuell)</string>
@@ -588,6 +590,8 @@
     <string name="a11y_scope_no_waveform">Keine Wellenform</string>
     <string name="a11y_scope_held">Angehalten</string>
     <string name="a11y_scope_running">Läuft</string>
+    <string name="a11y_replay_paused">Pausiert</string>
+    <string name="a11y_replay_playing">Wiedergabe läuft</string>
     <string name="a11y_scope_cursors">Cursor: A %1$s, B %2$s, Intervall %3$s, entsprechende Frequenz %4$s</string>
     <string name="a11y_scope_cursor_moved">Cursor %1$s auf %2$s verschoben</string>
     <string name="a11y_scope_reset_done">Oszilloskopeinstellungen zurückgesetzt</string>

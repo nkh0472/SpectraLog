@@ -242,6 +242,8 @@
     <string name="pref_benchmark">성능 벤치마크</string>
     <string name="help_benchmark" formatted="false">합성 오디오로 선택한 설정을 먼저 시험한 뒤 대표적인 고부하 FFT 및 밴드 분석 구성을 시험하고, 홉당 측정된 분석 시간을 시간 예산과 비교해 표시합니다. 100%를 넘으면 분석이 한 홉보다 오래 걸린다는 뜻일 뿐 캡처나 녹음이 불안정하다는 뜻은 아닙니다. 분석기의 경고는 녹음 전용 모드와 오프라인 분석 또는 설정 변경을 제안합니다. 측정이 의미 있으려면 먼저 녹음을 중지하세요.</string>
     <string name="action_stop_playback">재생 중지</string>
+    <string name="action_pause_replay">분석 일시정지</string>
+    <string name="action_resume_replay">분석 재개</string>
     <string name="status_listening">모니터링 중 · %1$s</string>
     <string name="recording_outputs_disabled">녹음하기 전에 설정에서 저장 옵션을 하나 이상 사용 설정하세요.</string>
     <string name="pref_smooth_curve">표시 곡선 평활화(화면 표시만)</string>
@@ -588,6 +590,8 @@
     <string name="a11y_scope_no_waveform">파형 없음</string>
     <string name="a11y_scope_held">홀드 중</string>
     <string name="a11y_scope_running">실행 중</string>
+    <string name="a11y_replay_paused">일시정지됨</string>
+    <string name="a11y_replay_playing">재생 중</string>
     <string name="a11y_scope_cursors">커서: A %1$s, B %2$s, 간격 %3$s, 환산 주파수 %4$s</string>
     <string name="a11y_scope_cursor_moved">커서 %1$s 이동: %2$s</string>
     <string name="a11y_scope_reset_done">오실로스코프 설정 초기화됨</string>

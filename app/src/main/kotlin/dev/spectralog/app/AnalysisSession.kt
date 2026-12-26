@@ -169,6 +169,9 @@ object AnalysisSession {
     @Volatile
     private var cancelFlag: AtomicBoolean? = null
 
+    /** Pause gate of the current file-analysis replay worker (TODO A4). */
+    private val replayPause = ReplayPauseOwner()
+
     private data class PendingFrame(
         val frame: SpectrumFrame,
         val level: LevelSnapshot,
@@ -398,12 +401,13 @@ object AnalysisSession {
         val cancel = AtomicBoolean(false)
         cancelFlag = cancel
         val app = context.applicationContext
+        val pauseControl = replayPause.begin()
         setState(State.REPLAYING, app.getString(R.string.status_replaying))
         retiring.removeAll { !it.isAlive }
         val previous = retiring.toList()
         val thread = Thread({
             awaitRetiringWorkers(previous, cancel)
-            if (!cancel.get()) runReplay(app, file, cfg, cancel, generation)
+            if (!cancel.get()) runReplay(app, file, cfg, cancel, generation, pauseControl)
         }, "spectralog-replay")
         worker = thread
         thread.start()
@@ -418,6 +422,39 @@ object AnalysisSession {
         }
     }
 
+    /** True while file-analysis replay is paused at a hop boundary. */
+    val replayPaused: Boolean
+        get() = replayPause.isPaused
+
+    /**
+     * Pauses file-analysis replay at its next hop boundary; live capture and
+     * recording are never affected. Returns false when no replay is active.
+     */
+    @Synchronized
+    fun pauseReplay(): Boolean {
+        if (state != State.REPLAYING) return false
+        return replayPause.pause()
+    }
+
+    /** Resumes a paused file-analysis replay; returns false when not paused. */
+    @Synchronized
+    fun resumeReplay(): Boolean {
+        if (state != State.REPLAYING) return false
+        return replayPause.resume()
+    }
+
+    /**
+     * Stops a paused replay worker, e.g. when the foreground service is torn
+     * down. An unpaused replay and live capture/recording are left untouched.
+     */
+    @Synchronized
+    fun stopPausedReplay(): Boolean {
+        if (state != State.REPLAYING || !replayPause.isPaused) return false
+        stopWorker()
+        setState(State.IDLE, null)
+        return true
+    }
+
     @Synchronized
     fun stop() {
         stopWorker()
@@ -427,6 +464,7 @@ object AnalysisSession {
     private fun stopWorker() {
         cancelFlag?.set(true)
         cancelFlag = null
+        replayPause.release()
         publishTriggerPhase(TriggerPhase.OFF)
         recording = false
         sessionGeneration.incrementAndGet()
@@ -1213,6 +1251,7 @@ object AnalysisSession {
         cfg: AnalysisConfig,
         cancel: AtomicBoolean,
         generation: Long,
+        pauseControl: ReplayPauseControl,
     ) {
         var cached: File? = null
         var reader: SplgReader? = null
@@ -1314,6 +1353,14 @@ object AnalysisSession {
                     pendingIndex += n
                     off += n
                     if (pendingIndex == hop) {
+                        // Pause at the hop boundary before this hop is
+                        // analyzed or published. While paused no sample time,
+                        // spectrum, cursor or waterfall history advances.
+                        val pause = pauseControl.awaitPauseBoundary {
+                            cancel.get() || Thread.currentThread().isInterrupted
+                        }
+                        if (!pause.shouldContinue) break@replay
+                        if (pause.pausedNanos > 0L) pacer.shiftOriginBy(pause.pausedNanos)
                         pendingIndex = 0
                         // Feed the tuner from the raw block before the filter
                         // changes floatBuf in place.
@@ -1397,6 +1444,7 @@ object AnalysisSession {
             runCatching { analyzer?.close() }
             runCatching { bandAnalyzer?.close() }
             runCatching { tuner?.close() }
+            replayPause.finish(pauseControl)
             if (!cancel.get() && state == State.REPLAYING) setState(State.IDLE, null)
         }
     }
