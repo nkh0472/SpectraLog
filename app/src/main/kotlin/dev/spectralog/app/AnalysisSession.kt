@@ -626,18 +626,20 @@ object AnalysisSession {
             sessionToken = generation,
             micCorrectionSha256 = micCorrection?.sha256,
         )
-        val ring = FloatArray(fftSize)
-        val waveformRing = FloatArray(ScopeMath.WAVEFORM_SAMPLES)
+        val recordOnly = cfg.recordOnly && recording
+        val plan = CaptureOutputPlan.of(cfg, recording)
+        val saveCapture = plan.saveSplg
+        val triggeredMode = plan.triggered
+        val saveStats = plan.saveCsv
+        val recordOnlyStats = plan.sparseFftSampling
+        val ring = if (recordOnly) null else FloatArray(fftSize)
+        val waveformRing = if (recordOnly) null else FloatArray(ScopeMath.WAVEFORM_SAMPLES)
         var ringSamples = 0L
         val shortBuf = ShortArray(hop)
         val floatBuf = FloatArray(hop)
-        val level = LevelStats()
+        val level = if (recordOnly) null else LevelStats()
         // Record-only only applies while a recording is actually being saved;
         // the automatic live monitor keeps rendering the spectrum.
-        val recordOnly = cfg.recordOnly && recording
-        val saveCapture = recording && cfg.saveCapture
-        val triggeredMode = recording && cfg.triggeredRecording
-        val saveStats = recording && cfg.saveStats && !triggeredMode
         val segmentLimits = if (
             saveCapture && !triggeredMode &&
             (cfg.segmentDurationSeconds > 0 || cfg.segmentMaxMegabytes > 0)
@@ -651,11 +653,15 @@ object AnalysisSession {
             null
         }
         val loudness = if (recordOnly) null else LoudnessMeter(rate)
-        val spectrumAverager = SpectrumAverager(
-            mode = cfg.spectrumAveraging,
-            frames = cfg.spectrumAverageFrames,
-            timeConstantMs = cfg.spectrumAverageTauMs.toFloat(),
-        )
+        val spectrumAverager = if (recordOnly) {
+            null
+        } else {
+            SpectrumAverager(
+                mode = cfg.spectrumAveraging,
+                frames = cfg.spectrumAverageFrames,
+                timeConstantMs = cfg.spectrumAverageTauMs.toFloat(),
+            )
+        }
         var record: AudioRecord? = null
         var writer: SplgWriter? = null
         var segments: SegmentWriter? = null
@@ -665,6 +671,7 @@ object AnalysisSession {
         var weightingKind: AcousticWeighting? = null
         var analyzer: SpectrumAnalyzer? = null
         var bandAnalyzer: BandSpectrumAnalyzer? = null
+        var recordOnlyAnalysis: RecordOnlyAnalysis? = null
         val periodNs = hop.toLong() * 1_000_000_000L / rate
         var nextSignalNs = SystemClock.elapsedRealtimeNanos()
         // Session-local live sequence for frames published by this worker.
@@ -690,8 +697,22 @@ object AnalysisSession {
             if (recording && !saveCapture && !saveStats) {
                 throw IllegalStateException(app.getString(R.string.recording_outputs_disabled))
             }
-            val filter = cfg.filter.create(rate)
-            val spectrumAnalyzer = if (cfg.analysisMode == AnalysisMode.FFT || recordOnly) {
+            // In record-only mode CSV statistics are the only analysis
+            // consumer; SPLG-only (and triggered) recording keeps only the
+            // capture hop and creates no filter, ring FFT or level state.
+            val filter = if (recordOnly) null else cfg.filter.create(rate)
+            val recordOnlyWork = if (recordOnly) {
+                RecordOnlyAnalysis(
+                    cfg = cfg,
+                    rate = rate,
+                    saveStats = recordOnlyStats,
+                    createAnalyzer = { createAnalyzer(cfg) },
+                    micCorrection = { micCorrection },
+                ).also { recordOnlyAnalysis = it }
+            } else {
+                null
+            }
+            val spectrumAnalyzer = if (!recordOnly && cfg.analysisMode == AnalysisMode.FFT) {
                 createAnalyzer(cfg)
             } else {
                 null
@@ -833,8 +854,12 @@ object AnalysisSession {
                 // analysis path (spectrum, waterfall, levels and CSV stats);
                 // loudness and true peak always see the unfiltered input.
                 loudness?.add(floatBuf)
-                filter.process(floatBuf)
-                if (waveformEnabled) appendWaveform(waveformRing, floatBuf, hop)
+                if (recordOnlyWork != null) {
+                    recordOnlyWork.processHop(floatBuf, hop)
+                } else {
+                    filter!!.process(floatBuf)
+                }
+                if (!recordOnly && waveformEnabled) appendWaveform(waveformRing!!, floatBuf, hop)
                 val writeStartNs = if (check != null && recording) {
                     SystemClock.elapsedRealtimeNanos()
                 } else {
@@ -876,9 +901,11 @@ object AnalysisSession {
                 if (check != null && recording) {
                     writeNs += SystemClock.elapsedRealtimeNanos() - writeStartNs
                 }
-                level.addNormalized(floatBuf)
-                ringSamples += hop
-                ring.shiftAppend(floatBuf, hop)
+                if (!recordOnly) {
+                    level!!.addNormalized(floatBuf)
+                    ringSamples += hop
+                    ring!!.shiftAppend(floatBuf, hop)
+                }
                 if (recordOnly) {
                     // One spectrum per second keeps the CSV statistics honest while
                     // skipping the per-hop FFT, waterfall, scope and UI redraws.
@@ -888,15 +915,15 @@ object AnalysisSession {
                         0L
                     }
                     segments?.let { segmentWriter ->
-                        val now = SystemClock.elapsedRealtime()
-                        segmentWriter.afterHop(floatBuf, now) {
-                            if (ringSamples >= fftSize) {
-                                spectrumAverager.process(
-                                    spectrumAnalyzer!!.analyze(ring, now),
-                                ).let { micCorrection?.apply(it) ?: it }
-                            } else {
-                                null
+                        if (recordOnlyWork?.hasStatistics == true) {
+                            val now = SystemClock.elapsedRealtime()
+                            segmentWriter.afterHop(floatBuf, now) {
+                                recordOnlyWork.analyze(now)
                             }
+                        } else {
+                            // SPLG-only record-only has no CSV row, but the
+                            // segment writer still applies its rotation limit.
+                            segmentWriter.afterHop(floatBuf, 0L) { null }
                         }
                     }
                     if (check != null && recording) {
@@ -914,7 +941,7 @@ object AnalysisSession {
                 }
                 val now = SystemClock.elapsedRealtime()
                 val rawFrame: SpectrumFrame? = if (cfg.analysisMode == AnalysisMode.FFT) {
-                    if (ringSamples >= fftSize) spectrumAnalyzer!!.analyze(ring, now) else null
+                    if (ringSamples >= fftSize) spectrumAnalyzer!!.analyze(ring!!, now) else null
                 } else {
                     bandAnalyzerLocal!!.analyze(floatBuf, 0, hop, now)
                 }
@@ -924,10 +951,10 @@ object AnalysisSession {
                     raw.copy(provenance = provenance)
                 }
                 if (frame != null) {
-                    val averaged = spectrumAverager.process(frame)
+                    val averaged = spectrumAverager!!.process(frame)
                         .let { curve?.apply(it) ?: it }
-                    val levelSnap = level.takeSnapshot()
-                    val waveform = if (waveformEnabled) waveformRing.copyOf() else null
+                    val levelSnap = level!!.takeSnapshot()
+                    val waveform = if (waveformEnabled) waveformRing!!.copyOf() else null
                     val loudnessSnap = loudness?.snapshot()?.let { snap ->
                         snap.copy(weighting = weighting?.snapshot())
                     }
@@ -1012,6 +1039,7 @@ object AnalysisSession {
             runCatching { record?.release() }
             runCatching { analyzer?.close() }
             runCatching { bandAnalyzer?.close() }
+            runCatching { recordOnlyAnalysis?.close() }
             runCatching { tuner?.close() }
             runCatching { writer?.close() }
             runCatching { segments?.close() }
@@ -1448,7 +1476,7 @@ object AnalysisSession {
 }
 
 /** Shifts [ring] left by [count] and appends the new samples. */
-private fun FloatArray.shiftAppend(newSamples: FloatArray, count: Int) {
+internal fun FloatArray.shiftAppend(newSamples: FloatArray, count: Int) {
     System.arraycopy(this, count, this, 0, size - count)
     System.arraycopy(newSamples, 0, this, size - count, count)
 }

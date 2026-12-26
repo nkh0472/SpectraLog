@@ -75,7 +75,9 @@ internal class SegmentWriter(
         nowElapsedMs: Long,
         frame: () -> SpectrumFrame?,
     ) {
-        secondStats.addNormalized(normalized)
+        // RMS/peak accumulation is consumed only by CSV rows. SPLG-only
+        // recording still calls afterHop for its segment rotation boundary.
+        if (saveStats) secondStats.addNormalized(normalized)
         writeCsvIfDue(nowElapsedMs, frame)
         rotateIfDue(nowElapsedMs)
     }
