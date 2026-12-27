@@ -3319,6 +3319,16 @@ class SettingsActivity : LocalizedActivity() {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/nkh0472/SpectraLog")))
             }
         })
+        content.addView(aboutButton(getString(R.string.about_feedback)) {
+            runCatching {
+                startActivity(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/nkh0472/SpectraLog/issues/new"),
+                    ),
+                )
+            }
+        })
         content.addView(aboutButton(getString(R.string.about_license)) {
             showTextAsset("LICENSE", R.string.about_license)
         })

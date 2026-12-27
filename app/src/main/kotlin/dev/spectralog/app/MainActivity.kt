@@ -88,7 +88,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var quickParamsAction: View
     private lateinit var settingsAction: View
     private lateinit var filesAction: View
-    private lateinit var tunerAction: View
+    private lateinit var toolsAction: View
     private lateinit var recordControlAction: View
     private lateinit var pausedOverlay: TextView
     private lateinit var scope: ScopeView
@@ -116,7 +116,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private data class HudRow(val label: String?, val value: String)
     private lateinit var tunerReadout: TextView
     private lateinit var tunerFormatter: TunerReadoutFormatter
-    private lateinit var tunerEntryButton: Button
+    private lateinit var toolsEntryButton: Button
     private lateinit var tunerPanel: LinearLayout
     private lateinit var tunerNote: TextView
     private lateinit var tunerFrequency: TextView
@@ -318,7 +318,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             quickParamsRequiredWidth() +
             actionButtonRequiredWidth(R.string.action_settings) +
             actionButtonRequiredWidth(R.string.action_files) +
-            actionButtonRequiredWidth(R.string.action_tuner_mode)
+            actionButtonRequiredWidth(R.string.action_tools)
 
     private fun recordControlRequiredWidth(): Int {
         val mono = Typeface.MONOSPACE
@@ -366,7 +366,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             @Suppress("DEPRECATION")
             startActivityForResult(Intent(this@MainActivity, FilesActivity::class.java), REQ_FILES)
         }
-        tunerEntryButton = toolButton(R.string.action_tuner_mode) { setTunerMode(true) }
+        toolsEntryButton = toolButton(R.string.action_tools) { showToolsDialog() }
         quickParamsButton = toolButtonText("≡") { openQuickParamsDialog() }.apply {
             contentDescription = getString(R.string.action_quick_params)
         }
@@ -382,7 +382,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         quickParamsAction = compactTouchTarget(quickParamsButton)
         settingsAction = compactTouchTarget(settingsButton)
         filesAction = compactTouchTarget(filesButton)
-        tunerAction = compactTouchTarget(tunerEntryButton)
+        toolsAction = compactTouchTarget(toolsEntryButton)
         recordControlAction = compactTouchTarget(recordControl)
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -393,7 +393,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         actions.addView(quickParamsAction)
         actions.addView(settingsAction)
         actions.addView(filesAction)
-        actions.addView(tunerAction)
+        actions.addView(toolsAction)
         // Keep the single-row toolbar only when its measured contents fit at the
         // current font scale and locale; longer translations fall back to the
         // two-row header with the title on its own row and a scrollable action
@@ -704,6 +704,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 ),
             )
         }
+        tunerTargetScroll.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) {
+                tunerTargetScroll.post { centerSelectedTunerTarget() }
+            }
+        }
+        tunerTargetRow.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft || left != oldLeft) {
+                tunerTargetScroll.post { centerSelectedTunerTarget() }
+            }
+        }
         tunerNeedle = TunerNeedleView(this)
         tunerGaugeState = TextView(this).apply {
             gravity = Gravity.CENTER
@@ -793,6 +803,19 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         tunerPanel.addView(tunerLevel)
         tunerPanel.addView(tunerPanelStatus)
         tunerPanel.addView(tunerButtons)
+        tunerPanel.addView(
+            TextView(this).apply {
+                text = getString(R.string.tuner_tone_hint)
+                textSize = 12f
+                setTextColor(color(R.color.text_secondary))
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(8), dp(8), 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+            },
+        )
         tunerPanelScroll = ScrollView(this).apply {
             visibility = View.GONE
             isFillViewport = true
@@ -2318,6 +2341,45 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
     }
 
+    private fun showToolsDialog() {
+        val items = arrayOf(
+            getString(R.string.action_tuner_mode),
+            getString(R.string.tools_item_signal_generator),
+            getString(R.string.tools_item_loudness_meter),
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.action_tools)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> setTunerMode(true)
+                    1 -> startActivity(Intent(this, SignalGeneratorActivity::class.java))
+                    2 -> openLoudnessMeter()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /**
+     * The loudness meter opens its own AudioRecord, so the main monitor's capture
+     * (or replay) is stopped first to keep a single microphone client. Leaving the
+     * meter lets onResume restart live monitoring when the monitor is not paused.
+     */
+    private fun openLoudnessMeter() {
+        val wasRecording =
+            AnalysisSession.state == AnalysisSession.State.CAPTURING && AnalysisSession.recording
+        if (AnalysisSession.isActive()) {
+            AnalysisSession.stop()
+            stopEverything()
+        } else if (tunerTonePlayer.isPlaying) {
+            stopReferenceTone()
+        }
+        if (wasRecording) {
+            Toast.makeText(this, R.string.tools_recording_stopped, Toast.LENGTH_LONG).show()
+        }
+        startActivity(Intent(this, LoudnessMeterActivity::class.java))
+    }
+
     private fun tunerPresetLabelRes(preset: TunerPreset): Int = when (preset) {
         TunerPreset.CHROMATIC -> R.string.tuner_preset_chromatic
         TunerPreset.GUITAR -> R.string.tuner_preset_guitar
@@ -2409,7 +2471,37 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 styleTunerChoiceButton(button, label, target == tunerTarget)
             }
         }
+        tunerTargetScroll.post { centerSelectedTunerTarget() }
         updateTunerToneButton()
+    }
+
+    /**
+     * Keeps the selected target button centered in the horizontal scroll view.
+     * The row receives half a viewport of start/end padding so even edge
+     * buttons can scroll to the center; see [TunerTargetCentering].
+     */
+    private fun centerSelectedTunerTarget() {
+        if (!::tunerTargetScroll.isInitialized || !::tunerTargetRow.isInitialized) return
+        val viewport = tunerTargetScroll.width
+        if (viewport <= 0 || tunerTargetRow.childCount == 0) return
+        val pad = TunerTargetCentering.sidePadding(viewport)
+        if (tunerTargetRow.paddingLeft != pad || tunerTargetRow.paddingRight != pad) {
+            tunerTargetRow.setPadding(pad, tunerTargetRow.paddingTop, pad, tunerTargetRow.paddingBottom)
+            tunerTargetRow.post { centerSelectedTunerTarget() }
+            return
+        }
+        val button = tunerTargetButtons.firstOrNull { it.second.isSelected }?.second
+            ?: tunerTargetRow.getChildAt(0)
+            ?: return
+        val targetX = TunerTargetCentering.scrollXFor(
+            itemLeft = button.left,
+            itemRight = button.right,
+            viewportWidth = viewport,
+            contentWidth = tunerTargetRow.width,
+        )
+        if (tunerTargetScroll.scrollX != targetX) {
+            tunerTargetScroll.scrollTo(targetX, 0)
+        }
     }
 
     private fun referenceToneTarget(): TunerTarget? = TunerTargets.referenceTarget(
@@ -2976,7 +3068,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         settingsAction.visibility = normalVisibility
         filesAction.visibility = normalVisibility
         recordControlAction.visibility = normalVisibility
-        tunerAction.visibility = normalVisibility
+        toolsAction.visibility = normalVisibility
         statsWindow.visibility = if (MonitorOverlay.statsWindowVisible(visibility.footer)) {
             View.VISIBLE
         } else {
