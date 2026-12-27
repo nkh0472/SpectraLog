@@ -182,6 +182,7 @@ class MicCorrectionCurve private constructor(
             binFrequenciesHz = frame.binFrequenciesHz?.copyOf(),
             analysisMode = frame.analysisMode,
             provenance = frame.provenance,
+            computedRange = frame.computedRange,
         )
     }
 

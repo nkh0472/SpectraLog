@@ -169,6 +169,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
     }
     private var viewMap = DisplayMap()
+
+    /** True while the baseline dialog is open, so live spectra stay full (#24). */
+    private var baselineDialogOpen = false
+
+    /** Set when the user saves a baseline and the newest frame is still partial. */
+    private var pendingBaselineSave = false
     private val waterfallHistoryNoticeGate = WaterfallHistoryNoticeGate()
     private var inspectFrequency = 1000f
     private var inspectDb = Float.NaN
@@ -1274,6 +1280,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             if (dbChanged) spectrumAutoRangeSuspended = true
             if (xChanged) autoDbRange.resetStats()
             applyWaterfallMap(newMap)
+            if (xChanged) syncLiveSpectrumCompute()
         }
         spectrum.onViewReset = {
             autoDbRange.reset(SystemClock.elapsedRealtime())
@@ -1318,6 +1325,19 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         updateWaterfallGuides()
         updateZoomSelectionButton()
         updateBandPowerAvailability()
+        syncLiveSpectrumCompute()
+    }
+
+    /**
+     * Publishes the displayed frequency span and whether a full-spectrum
+     * consumer is active to the capture worker (#24). Called on the main
+     * thread whenever the displayed range or baseline state changes.
+     */
+    private fun syncLiveSpectrumCompute() {
+        AnalysisSession.setLiveDisplayRange(viewMap.minHz, viewMap.maxHz)
+        AnalysisSession.setFullSpectrumRequired(
+            baseline != null || baselineDialogOpen || pendingBaselineSave,
+        )
     }
 
     /**
@@ -1336,7 +1356,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     private fun baselineCheck(frame: SpectrumFrame? = lastFrame): BaselineCheck? {
         val baseline = baseline ?: return null
-        if (frame == null) {
+        if (frame == null || !frame.isFullSpectrum) {
             return BaselineCheck(listOf(BaselineMismatch.MISSING_CONTEXT))
         }
         return BaselineCompatibility.check(baseline, frame, AnalysisSession.sessionId)
@@ -1382,6 +1402,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             spectrum.setDifferenceFrame(null)
             return
         }
+        if (!frame.isFullSpectrum) {
+            // A partially computed frame has no real values outside the
+            // displayed span; wait for the next full frame.
+            spectrum.setDifferenceFrame(null)
+            return
+        }
         val check = BaselineCompatibility.check(baseline, frame, AnalysisSession.sessionId)
         if (check.compatible) baselineWarnSignature = null
         spectrum.setDifferenceFrame(
@@ -1411,6 +1437,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun showBaselineDialog() {
+        baselineDialogOpen = true
+        syncLiveSpectrumCompute()
         val items = arrayOf(
             getString(R.string.baseline_save),
             getString(R.string.baseline_clear),
@@ -1424,6 +1452,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                     1 -> clearBaseline()
                 }
             }
+            .setOnDismissListener {
+                baselineDialogOpen = false
+                syncLiveSpectrumCompute()
+            }
             .show()
     }
 
@@ -1431,28 +1463,40 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val frame = lastFrame
         // Only a frame produced by the active session carries usable provenance;
         // a stale frame left over from a stopped worker is rejected.
-        val snapshot = if (frame != null &&
+        val usable = frame != null &&
             frame.provenance?.sessionToken == AnalysisSession.sessionId
-        ) {
+        if (usable && frame != null && !frame.isFullSpectrum) {
+            // The worker still has to compute a full frame; finish the save
+            // from drainDisplayFrame() as soon as it arrives.
+            pendingBaselineSave = true
+            syncLiveSpectrumCompute()
+            return
+        }
+        val snapshot = if (usable && frame != null) {
             BaselineSnapshot.from(frame)
         } else {
             null
         }
         if (snapshot == null) {
+            pendingBaselineSave = false
             Toast.makeText(this, R.string.baseline_no_spectrum, Toast.LENGTH_SHORT).show()
             return
         }
+        pendingBaselineSave = false
         baseline = snapshot
         baselineWarnSignature = null
         refreshBaseline(showWarning = false)
+        syncLiveSpectrumCompute()
         updateFooter()
         Toast.makeText(this, R.string.baseline_saved, Toast.LENGTH_SHORT).show()
     }
 
     private fun clearBaseline() {
+        pendingBaselineSave = false
         baseline = null
         baselineWarnSignature = null
         spectrum.setDifferenceFrame(null)
+        syncLiveSpectrumCompute()
         updateFooter()
         Toast.makeText(this, R.string.baseline_cleared, Toast.LENGTH_SHORT).show()
     }
@@ -2236,6 +2280,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         lastPitch = null
         lastTunerLevel = null
         lastFrame = null
+        pendingBaselineSave = false
         inspectDb = Float.NaN
         if (liveCheck != null) {
             invalidateLiveCheck(LiveCheckInvalidation.SESSION_CHANGED, notify = false)
@@ -2322,6 +2367,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         resetAdvancedStats()
         clearPendingDisplayFrames()
         lastFrame = null
+        pendingBaselineSave = false
         inspectDb = Float.NaN
         resetRangeOnNextFrame = true
         waterfall.clear()
@@ -2587,6 +2633,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         resetAdvancedStats()
         clearPendingDisplayFrames()
         lastFrame = null
+        pendingBaselineSave = false
         spectrum.setDifferenceFrame(null)
         inspectDb = Float.NaN
         val historyKey = CaptureWaterfallPolicy.key(config)
@@ -2674,6 +2721,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             resetAdvancedStats()
             clearPendingDisplayFrames()
             lastFrame = null
+            pendingBaselineSave = false
             inspectDb = Float.NaN
         }
         if (oldConfig != null && oldConfig.sampleRate != newConfig.sampleRate) {
@@ -3174,6 +3222,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         updatePerformanceWarning(state)
         updateTunerReadout(state)
         updateTunerPanel(state)
+        syncLiveSpectrumCompute()
     }
 
     private fun rootKeepScreenOn(enabled: Boolean) {
@@ -3345,6 +3394,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             lastPitch = null
             clearPendingDisplayFrames()
             lastFrame = null
+            pendingBaselineSave = false
             spectrum.setDifferenceFrame(null)
             waterfall.clear()
             captureHistoryKey = null
@@ -3538,10 +3588,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             viewMap = viewMap.copy(maxHz = limit)
             spectrum.updateMap(viewMap)
             applyWaterfallMap(viewMap)
+            syncLiveSpectrumCompute()
         } else if (viewMap.maxHz > limit) {
             viewMap = viewMap.copy(maxHz = limit)
             spectrum.updateMap(viewMap)
             applyWaterfallMap(viewMap)
+            syncLiveSpectrumCompute()
         }
         if (config.autoRange && !spectrumAutoRangeSuspended) {
             // Observation stays per delivery so the running extrema are exact;
@@ -3583,6 +3635,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val sequence = display.sequence
         lastLevel = display.level
         lastFrame = frame
+        if (pendingBaselineSave && frame.isFullSpectrum) {
+            pendingBaselineSave = false
+            saveBaseline()
+        }
         updateBaselineDifference(frame)
         spectrum.setFrame(frame, sequence)
         inspectFrequency = spectrum.inspectedFrequency

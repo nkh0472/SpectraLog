@@ -1,11 +1,26 @@
 package dev.spectralog.core.dsp
 
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
 
 /** How a [SpectrumFrame]'s bins were produced. */
 enum class AnalysisMode { FFT, THIRD_OCTAVE, CQT }
+
+/**
+ * Frequency span whose bins an analyzer must keep up to date. Bins outside
+ * the span (plus a small interpolation margin owned by each analyzer) are
+ * filled with the analyzer floor instead of being computed.
+ */
+data class SpectrumComputeWindow(val minHz: Float, val maxHz: Float) {
+    init {
+        require(minHz.isFinite() && maxHz.isFinite() && minHz > 0f && maxHz > minHz) {
+            "Invalid spectrum compute window [$minHz, $maxHz] Hz"
+        }
+    }
+}
 
 data class SpectrumFrame(
     val sampleRate: Int,
@@ -30,6 +45,13 @@ data class SpectrumFrame(
      * example synthetic test frames).
      */
     val provenance: FrameProvenance? = null,
+    /**
+     * Inclusive bin range that was actually computed for this frame, or null
+     * when every bin was computed. Bins outside the range hold the analyzer
+     * floor value (never a real measurement) and should only be used as a
+     * transient fallback until a frame covering the requested span arrives.
+     */
+    val computedRange: IntRange? = null,
 ) {
     init {
         require(binsDb.isNotEmpty()) { "binsDb must not be empty" }
@@ -50,6 +72,11 @@ data class SpectrumFrame(
     val binCount: Int get() = binsDb.size
     val isUniformFft: Boolean get() = binFrequenciesHz == null
     val binWidthHz: Float get() = if (binFrequenciesHz == null) sampleRate.toFloat() / fftSize else 0f
+    val isFullSpectrum: Boolean
+        get() {
+            val range = computedRange ?: return true
+            return range.first <= 0 && range.last >= binCount - 1
+        }
 
     /** Centre frequency of [bin] in hertz. */
     fun frequencyOfBin(bin: Int): Float {
@@ -141,8 +168,15 @@ class SpectrumAnalyzer(
 
     /**
      * @param input normalized PCM samples in [-1, 1], length == fftSize
+     * @param computeWindow optional frequency span to convert to dB; the FFT
+     *   transform itself is always computed in full. Bins outside the span
+     *   (plus one bin of margin on each side) keep [floorDb].
      */
-    fun analyze(input: FloatArray, timestampMs: Long = System.currentTimeMillis()): SpectrumFrame {
+    fun analyze(
+        input: FloatArray,
+        timestampMs: Long = System.currentTimeMillis(),
+        computeWindow: SpectrumComputeWindow? = null,
+    ): SpectrumFrame {
         require(input.size == fftSize) { "Expected $fftSize samples, got ${input.size}" }
         for (i in 0 until fftSize) {
             work[i] = input[i] * windowValues[i]
@@ -157,7 +191,14 @@ class SpectrumAnalyzer(
             for (i in 0 until fftSize) work[i] -= mean
         }
         engine.forwardInto(work, packed)
-        val db = FloatArray(binCount)
+        val range: IntRange? = if (computeWindow == null) {
+            null
+        } else {
+            val low = floor(computeWindow.minHz.toDouble() * fftSize / sampleRate).toInt() - 1
+            val high = ceil(computeWindow.maxHz.toDouble() * fftSize / sampleRate).toInt() + 1
+            low.coerceIn(0, binCount - 1)..high.coerceIn(0, binCount - 1)
+        }
+        val db = if (range == null) FloatArray(binCount) else FloatArray(binCount).also { it.fill(floorDb) }
         val floor = 10.0.pow(floorDb / 20.0)
         val invSum = 1.0 / windowSum
 
@@ -166,15 +207,18 @@ class SpectrumAnalyzer(
             return (20.0 * log10(a)).toFloat()
         }
 
-        db[0] = ampToDb(abs(packed[0].toDouble()) * invSum)
-        db[fftSize / 2] = ampToDb(abs(packed[1].toDouble()) * invSum)
-        for (k in 1 until fftSize / 2) {
+        val nyquist = fftSize / 2
+        val from = range?.first ?: 0
+        val to = range?.last ?: nyquist
+        if (from == 0) db[0] = ampToDb(abs(packed[0].toDouble()) * invSum)
+        if (to >= nyquist) db[nyquist] = ampToDb(abs(packed[1].toDouble()) * invSum)
+        for (k in maxOf(1, from)..minOf(nyquist - 1, to)) {
             val re = packed[2 * k].toDouble()
             val im = packed[2 * k + 1].toDouble()
             val amplitude = 2.0 * kotlin.math.hypot(re, im) * invSum
             db[k] = ampToDb(amplitude)
         }
-        return SpectrumFrame(sampleRate, fftSize, db, timestampMs)
+        return SpectrumFrame(sampleRate, fftSize, db, timestampMs, computedRange = range)
     }
 
     /** Releases the underlying engine, including its native PFFFT setup. */

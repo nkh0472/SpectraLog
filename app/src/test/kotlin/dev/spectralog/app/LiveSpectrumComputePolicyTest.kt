@@ -1,0 +1,181 @@
+package dev.spectralog.app
+
+import dev.spectralog.core.dsp.AnalysisMode
+import dev.spectralog.core.dsp.ConstantQ
+import dev.spectralog.core.dsp.SpectrumAveraging
+import dev.spectralog.core.dsp.ThirdOctave
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import kotlin.math.ceil
+import kotlin.math.floor
+
+class LiveSpectrumComputePolicyTest {
+    private val defaultConfig = AnalysisConfig()
+
+    @Test
+    fun narrowLiveDisplaySpanGetsAWindow() {
+        val window = LiveSpectrumComputePolicy.windowFor(
+            defaultConfig,
+            visibleMinHz = 200f,
+            visibleMaxHz = 400f,
+            recording = false,
+            fullSpectrumRequired = false,
+        )
+        assertNotNull(window)
+        assertEquals(200f, window!!.minHz, 0f)
+        assertEquals(400f, window.maxHz, 0f)
+    }
+
+    @Test
+    fun recordingAlwaysUsesFullSpectrum() {
+        assertNull(
+            LiveSpectrumComputePolicy.windowFor(
+                defaultConfig, 200f, 400f, recording = true, fullSpectrumRequired = false,
+            ),
+        )
+        assertNull(
+            LiveSpectrumComputePolicy.windowFor(
+                defaultConfig, 200f, 400f, recording = true, fullSpectrumRequired = true,
+            ),
+        )
+    }
+
+    @Test
+    fun fullSpectrumRequirementDisablesPartialComputation() {
+        assertNull(
+            LiveSpectrumComputePolicy.windowFor(
+                defaultConfig, 200f, 400f, recording = false, fullSpectrumRequired = true,
+            ),
+        )
+    }
+
+    @Test
+    fun spectrumAveragingDisablesPartialComputation() {
+        for (mode in SpectrumAveraging.entries) {
+            val config = defaultConfig.copy(spectrumAveraging = mode)
+            val window = LiveSpectrumComputePolicy.windowFor(
+                config, 200f, 400f, recording = false, fullSpectrumRequired = false,
+            )
+            if (mode == SpectrumAveraging.NONE) assertNotNull(window) else assertNull("$mode", window)
+        }
+    }
+
+    @Test
+    fun invalidRangesAndConfigsAreRejected() {
+        val cases = listOf(
+            200f to 200f,
+            400f to 200f,
+            0f to 400f,
+            -50f to 400f,
+            Float.NaN to 400f,
+            20f to Float.POSITIVE_INFINITY,
+            20f to 24000f,
+            20f to 20000f,
+        )
+        for ((min, max) in cases) {
+            assertNull(
+                "range $min..$max",
+                LiveSpectrumComputePolicy.windowFor(
+                    defaultConfig, min, max, recording = false, fullSpectrumRequired = false,
+                ),
+            )
+        }
+        for (bad in listOf(defaultConfig.copy(sampleRate = 0), defaultConfig.copy(fftSize = 0))) {
+            assertNull(
+                LiveSpectrumComputePolicy.windowFor(
+                    bad, 200f, 400f, recording = false, fullSpectrumRequired = false,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun fftCoverageCountsInterpolationMarginBins() {
+        val config = defaultConfig
+        val fft = config.fftSize
+        val rate = config.sampleRate
+        val binCount = fft / 2 + 1
+        val low = floor(200.0 * fft / rate).toInt() - 1
+        val high = ceil(400.0 * fft / rate).toInt() + 1
+        val expected = (high - low + 1).toFloat() / binCount
+        assertEquals(expected, LiveSpectrumComputePolicy.coverageFraction(config, 200f, 400f)!!, 1e-6f)
+        assertEquals(21f / 2049f, expected, 1e-6f)
+    }
+
+    @Test
+    fun fftVisibleFractionBoundaryIsSeventyFivePercent() {
+        // With a 4096-point FFT at 48 kHz the range starts at DC (bin 0) and
+        // covers bins 0..1536 or 0..1529 depending on the upper edge.
+        val below = LiveSpectrumComputePolicy.coverageFraction(defaultConfig, 20f, 17900f)!!
+        val above = LiveSpectrumComputePolicy.coverageFraction(defaultConfig, 20f, 17988f)!!
+        assertEquals(1530f / 2049f, below, 1e-6f)
+        assertEquals(1537f / 2049f, above, 1e-6f)
+        assertNotNull(
+            LiveSpectrumComputePolicy.windowFor(
+                defaultConfig, 20f, 17900f, recording = false, fullSpectrumRequired = false,
+            ),
+        )
+        assertNull(
+            LiveSpectrumComputePolicy.windowFor(
+                defaultConfig, 20f, 17988f, recording = false, fullSpectrumRequired = false,
+            ),
+        )
+    }
+
+    @Test
+    fun thirdOctaveCoverageCountsNeighbourBandsForInterpolation() {
+        val config = defaultConfig.copy(analysisMode = AnalysisMode.THIRD_OCTAVE)
+        val centers = ThirdOctave.centerFrequencies(config.sampleRate)
+        val first = centers.indexOfFirst { it == 500f }
+        val last = centers.indexOfLast { it == 2000f }
+        assertEquals(9, last - first + 3)
+        val expected = 9f / centers.size
+        assertEquals(expected, LiveSpectrumComputePolicy.coverageFraction(config, 500f, 2000f)!!, 1e-6f)
+        val window = LiveSpectrumComputePolicy.windowFor(
+            config, 500f, 2000f, recording = false, fullSpectrumRequired = false,
+        )
+        assertNotNull(window)
+        assertNull(
+            LiveSpectrumComputePolicy.windowFor(
+                config, 20f, 20000f, recording = false, fullSpectrumRequired = false,
+            ),
+        )
+    }
+
+    @Test
+    fun cqtNarrowSpanGetsAWindowWhileFullSpanDoesNot() {
+        val config = defaultConfig.copy(analysisMode = AnalysisMode.CQT)
+        val centers = ConstantQ.centerFrequencies(config.sampleRate)
+        val first = centers.indexOfFirst { it >= 100f }
+        val last = centers.indexOfLast { it <= 2000f }
+        val expected = (last - first + 3).toFloat() / centers.size
+        assertEquals(expected, LiveSpectrumComputePolicy.coverageFraction(config, 100f, 2000f)!!, 1e-6f)
+        val window = LiveSpectrumComputePolicy.windowFor(
+            config, 100f, 2000f, recording = false, fullSpectrumRequired = false,
+        )
+        assertNotNull(window)
+        assertNull(
+            LiveSpectrumComputePolicy.windowFor(
+                config, 20f, 20000f, recording = false, fullSpectrumRequired = false,
+            ),
+        )
+    }
+
+    @Test
+    fun emptyBandSelectionIsRejected() {
+        val config = defaultConfig.copy(analysisMode = AnalysisMode.THIRD_OCTAVE)
+        val centers = ThirdOctave.centerFrequencies(config.sampleRate)
+        assertNotNull(LiveSpectrumComputePolicy.coverageFraction(config, 500f, 2000f))
+        assertEquals(centers.size, ThirdOctave.centerFrequencies(config.sampleRate).size)
+        // Range far above the highest band centre (limited to 0.45 * sampleRate).
+        assertNull(LiveSpectrumComputePolicy.coverageFraction(config, 25000f, 30000f))
+        // Invalid sample rate for band modes.
+        assertNull(
+            LiveSpectrumComputePolicy.coverageFraction(
+                config.copy(sampleRate = 0), 500f, 2000f,
+            ),
+        )
+    }
+}

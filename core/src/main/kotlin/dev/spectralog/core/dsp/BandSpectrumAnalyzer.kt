@@ -55,13 +55,35 @@ class BandSpectrumAnalyzer(
         offset: Int = 0,
         length: Int = samples.size,
         timestampMs: Long = System.currentTimeMillis(),
+        computeWindow: SpectrumComputeWindow? = null,
     ): SpectrumFrame {
         require(length > 0) { "length must be positive" }
         require(offset >= 0 && offset + length <= samples.size) { "range is outside samples" }
         val hopSeconds = length.toDouble() / sampleRate
         val end = offset + length
-        val db = FloatArray(centers.size)
+        val range: IntRange? = if (computeWindow == null) {
+            null
+        } else {
+            var first = 0
+            while (first < centers.size && centers[first] < computeWindow.minHz) first++
+            var last = centers.size - 1
+            while (last >= 0 && centers[last] > computeWindow.maxHz) last--
+            // One band on each side is kept because the display interpolates
+            // between neighbouring band centres.
+            (first - 1).coerceIn(0, centers.size - 1)..
+                maxOf(last + 1, first).coerceIn(0, centers.size - 1)
+        }
+        val db = if (range == null) FloatArray(centers.size) else FloatArray(centers.size).also { it.fill(floorDb) }
         for (b in centers.indices) {
+            if (range != null && b !in range) {
+                // Skip hidden bands entirely, but make their state match a
+                // freshly started analyser so a band that later re-enters the
+                // visible span never contributes stale energy.
+                filters[b].reset()
+                powers[b] = 0.0
+                primed[b] = false
+                continue
+            }
             val filter = filters[b]
             var sum = 0.0
             for (i in offset until end) {
@@ -83,6 +105,7 @@ class BandSpectrumAnalyzer(
             timestampMs = timestampMs,
             binFrequenciesHz = centers,
             analysisMode = analysisMode,
+            computedRange = range,
         )
     }
 

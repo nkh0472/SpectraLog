@@ -73,6 +73,7 @@ class SpectrumAverager(
             binFrequenciesHz = frame.binFrequenciesHz,
             analysisMode = frame.analysisMode,
             provenance = frame.provenance,
+            computedRange = frame.computedRange,
         )
     }
 

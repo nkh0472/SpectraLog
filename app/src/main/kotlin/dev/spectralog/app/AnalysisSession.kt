@@ -26,6 +26,7 @@ import dev.spectralog.core.dsp.MicCorrectionCurve
 import dev.spectralog.core.dsp.PitchDetector
 import dev.spectralog.core.dsp.PitchResult
 import dev.spectralog.core.dsp.ScopeMath
+import dev.spectralog.core.dsp.SpectrumComputeWindow
 import dev.spectralog.core.dsp.SpectrumAnalyzer
 import dev.spectralog.core.dsp.SpectrumAverager
 import dev.spectralog.core.dsp.SpectrumFrame
@@ -261,6 +262,41 @@ object AnalysisSession {
 
     @Volatile
     private var triggerPreview: TriggerPreview? = null
+
+    /** Displayed frequency span published by the UI for partial live spectra (#24). */
+    private data class LiveDisplayRange(val minHz: Float, val maxHz: Float)
+
+    @Volatile
+    private var liveDisplayRange: LiveDisplayRange? = null
+
+    /**
+     * Set by the UI when a feature that needs every bin (baseline comparison)
+     * is active. Live capture then keeps producing full-spectrum frames.
+     */
+    @Volatile
+    private var fullSpectrumRequired = false
+
+    /** Publishes the currently displayed frequency span. Safe from any thread. */
+    fun setLiveDisplayRange(minHz: Float, maxHz: Float) {
+        liveDisplayRange = LiveDisplayRange(minHz, maxHz)
+    }
+
+    /** Marks whether a live feature needs all bins; see [LiveSpectrumComputePolicy]. */
+    fun setFullSpectrumRequired(required: Boolean) {
+        fullSpectrumRequired = required
+    }
+
+    private fun liveComputeWindow(cfg: AnalysisConfig, recording: Boolean): SpectrumComputeWindow? {
+        if (recording || fullSpectrumRequired) return null
+        val range = liveDisplayRange ?: return null
+        return LiveSpectrumComputePolicy.windowFor(
+            config = cfg,
+            visibleMinHz = range.minHz,
+            visibleMaxHz = range.maxHz,
+            recording = false,
+            fullSpectrumRequired = false,
+        )
+    }
 
     /**
      * Optional trigger-threshold preview. The capture worker feeds it raw hops
@@ -1031,10 +1067,15 @@ object AnalysisSession {
                     continue
                 }
                 val now = SystemClock.elapsedRealtime()
+                val computeWindow = liveComputeWindow(cfg, recording)
                 val rawFrame: SpectrumFrame? = if (cfg.analysisMode == AnalysisMode.FFT) {
-                    if (ringSamples >= fftSize) spectrumAnalyzer!!.analyze(ring!!, now) else null
+                    if (ringSamples >= fftSize) {
+                        spectrumAnalyzer!!.analyze(ring!!, now, computeWindow)
+                    } else {
+                        null
+                    }
                 } else {
-                    bandAnalyzerLocal!!.analyze(floatBuf, 0, hop, now)
+                    bandAnalyzerLocal!!.analyze(floatBuf, 0, hop, now, computeWindow)
                 }
                 val curve = micCorrection
                 val frame = rawFrame?.let { raw ->
