@@ -832,7 +832,7 @@
     <string name="onboarding_device_illustration">Illustration: a phone with a checklist of device checks.</string>
     <string name="onboarding_device_action">Run device check</string>
     <string name="onboarding_calibration_title">Calibrate your microphone</string>
-    <string name="onboarding_calibration_body">Frequency-response calibration measures several bands relative to one another (the shape of the response); SPL offset calibration then sets one absolute level with a known sound source. Do frequency-response calibration first, then SPL offset. Open the guided frequency-response calibration to measure your phone with an external reference microphone. Saved calibration data and CSV import/export are under Settings → Levels & calibration → Edit frequency response curve. Measurement starts when you press Start measurement.</string>
+    <string name="onboarding_calibration_body">Frequency-response calibration measures several bands relative to one another (the shape of the response); SPL offset calibration then sets one absolute level with a known sound source. Do frequency-response calibration first, then SPL offset. Open the guided frequency-response calibration to measure your phone with an external reference microphone. Saved calibration data and CSV import/export are under Settings → Levels &amp; calibration → Edit frequency response curve. Measurement starts when you press Start measurement.</string>
     <string name="onboarding_calibration_illustration">Illustration: two calibration curves, one raw and one corrected, on a spectrum grid.</string>
     <string name="onboarding_calibration_action">Open calibration</string>
     <string name="onboarding_modes_title">Simple and Professional settings</string>
