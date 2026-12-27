@@ -37,6 +37,8 @@ class SettingsModeTest {
 
     private val advancedIds = listOf(
         SettingsTierMap.SOURCE,
+        SettingsTierMap.INPUT_DEVICE,
+        SettingsTierMap.INPUT_CHANNEL,
         SettingsTierMap.SAMPLE_RATE,
         SettingsTierMap.TEST_SIGNAL,
         SettingsTierMap.SUBTRACT_DC,
@@ -75,7 +77,7 @@ class SettingsModeTest {
     @Test
     fun everyIdHasATierAndListsAreDisjoint() {
         val ids = SettingsTierMap.ids
-        assertEquals(56, ids.size)
+        assertEquals(58, ids.size)
         assertEquals(
             ids,
             (displayIds + advancedIds + basicOnlyIds).toSet(),

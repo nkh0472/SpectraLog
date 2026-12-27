@@ -32,6 +32,17 @@ class AudioSourceIdentityTest {
         override fun statusRecording(source: String): String = "Recording · $source"
         override fun statusFallback(requested: String, initialized: String): String =
             "$requested unavailable — fell back to $initialized"
+
+        override fun channelLabel(channel: InputChannel): String = when (channel) {
+            InputChannel.MONO -> "Mono"
+            InputChannel.LEFT -> "Left channel"
+            InputChannel.RIGHT -> "Right channel"
+        }
+
+        override fun systemDefaultInput(): String = "System default input"
+        override fun requestedInputRoute(label: String): String = "$label (requested)"
+        override fun inputDescriptor(source: String, channel: String, route: String): String =
+            "$source · Channel: $channel · Input: $route"
     }
 
     @Test
@@ -279,6 +290,198 @@ class AudioSourceIdentityTest {
                 usedFallback = true,
             )
             fail("fallback must require a requested preset other than DEFAULT")
+        } catch (expected: IllegalArgumentException) {
+            // expected
+        }
+    }
+
+    @Test
+    fun monoSystemDefaultKeepsLegacyDescriptorAndMetadata() {
+        val identity = CaptureSourceIdentity.Device(
+            requestedPreset = AudioSourcePreset.UNPROCESSED,
+            initializedPreset = AudioSourcePreset.UNPROCESSED,
+            usedFallback = false,
+        )
+
+        assertEquals(InputChannel.MONO, identity.requestedChannel)
+        assertEquals(InputChannel.MONO, identity.initializedChannel)
+        assertFalse(identity.channelFallback)
+        assertNull(identity.requestedInputRoute)
+        assertNull(identity.initializedInputRoute)
+        assertFalse(identity.inputRouteFallback)
+        assertEquals("Preset: Unprocessed", identity.metadataSource(text))
+        assertEquals("Listening · Preset: Unprocessed", identity.status(false, text))
+    }
+
+    @Test
+    fun stereoChannelSuccessDescribesChannelAndRouteInStatusAndMetadata() {
+        val identity = CaptureSourceIdentity.Device(
+            requestedPreset = AudioSourcePreset.UNPROCESSED,
+            initializedPreset = AudioSourcePreset.UNPROCESSED,
+            usedFallback = false,
+            requestedChannel = InputChannel.LEFT,
+            initializedChannel = InputChannel.LEFT,
+        )
+
+        val expected = "Preset: Unprocessed · Channel: Left channel · Input: System default input"
+        assertEquals(expected, identity.metadataSource(text))
+        assertEquals("Listening · $expected", identity.status(false, text))
+        assertEquals("Recording · $expected", identity.status(true, text))
+        // Legacy "Preset: <label>" is not used once a channel is involved.
+        assertFalse(identity.status(true, text) == "Recording · Preset: Unprocessed")
+    }
+
+    @Test
+    fun stereoChannelFallbackToMonoIsReportedAsFallback() {
+        val identity = CaptureSourceIdentity.Device(
+            requestedPreset = AudioSourcePreset.DEFAULT,
+            initializedPreset = AudioSourcePreset.DEFAULT,
+            usedFallback = false,
+            requestedChannel = InputChannel.RIGHT,
+            initializedChannel = InputChannel.MONO,
+        )
+        val requested =
+            "Preset: Default · Channel: Right channel · Input: System default input"
+        val initialized =
+            "Preset: Default · Channel: Mono · Input: System default input"
+
+        assertTrue(identity.channelFallback)
+        assertEquals(initialized, identity.metadataSource(text))
+        assertEquals(
+            "$requested unavailable — fell back to $initialized",
+            identity.status(true, text),
+        )
+    }
+
+    @Test
+    fun confirmedRouteUsesDeviceLabelButUnconfirmedShowsRequestedMarker() {
+        val route = InputRoute(deviceId = 7, label = "USB audio")
+        val confirmed = CaptureSourceIdentity.Device(
+            requestedPreset = AudioSourcePreset.MIC,
+            initializedPreset = AudioSourcePreset.MIC,
+            usedFallback = false,
+            requestedInputRoute = route,
+            initializedInputRoute = route,
+            inputRouteFallback = false,
+            inputRouteConfirmed = true,
+        )
+        val unconfirmed = confirmed.copy(inputRouteConfirmed = false)
+
+        assertEquals(
+            "Preset: Microphone · Channel: Mono · Input: USB audio",
+            confirmed.metadataSource(text),
+        )
+        assertEquals(
+            "Preset: Microphone · Channel: Mono · Input: USB audio (requested)",
+            unconfirmed.metadataSource(text),
+        )
+        // An accepted but unobserved preference is never presented as confirmed.
+        assertEquals(
+            "Listening · Preset: Microphone · Channel: Mono · Input: USB audio (requested)",
+            unconfirmed.status(false, text),
+        )
+        assertEquals(
+            "Listening · Preset: Microphone · Channel: Mono · Input: USB audio",
+            confirmed.status(false, text),
+        )
+    }
+
+    @Test
+    fun routeFallbackToSystemDefaultIsReportedHonestly() {
+        val requestedRoute = InputRoute(deviceId = 9, label = "Wired headset")
+        val identity = CaptureSourceIdentity.Device(
+            requestedPreset = AudioSourcePreset.UNPROCESSED,
+            initializedPreset = AudioSourcePreset.UNPROCESSED,
+            usedFallback = false,
+            requestedChannel = InputChannel.LEFT,
+            initializedChannel = InputChannel.LEFT,
+            requestedInputRoute = requestedRoute,
+            initializedInputRoute = null,
+            inputRouteFallback = true,
+        )
+        val requested =
+            "Preset: Unprocessed · Channel: Left channel · Input: Wired headset"
+        val initialized =
+            "Preset: Unprocessed · Channel: Left channel · Input: System default input"
+
+        assertEquals(initialized, identity.metadataSource(text))
+        assertEquals(
+            "$requested unavailable — fell back to $initialized",
+            identity.status(true, text),
+        )
+    }
+
+    @Test
+    fun observedDifferentRouteIsReportedAsInitializedAndFallback() {
+        val identity = CaptureSourceIdentity.Device(
+            requestedPreset = AudioSourcePreset.DEFAULT,
+            initializedPreset = AudioSourcePreset.DEFAULT,
+            usedFallback = false,
+            requestedInputRoute = InputRoute(deviceId = 7, label = "USB audio"),
+            initializedInputRoute = InputRoute(deviceId = 3, label = "Built-in microphone"),
+            inputRouteFallback = true,
+            inputRouteConfirmed = true,
+        )
+        val requested =
+            "Preset: Default · Channel: Mono · Input: USB audio"
+        val initialized =
+            "Preset: Default · Channel: Mono · Input: Built-in microphone"
+
+        assertEquals(initialized, identity.metadataSource(text))
+        assertEquals(
+            "$requested unavailable — fell back to $initialized",
+            identity.status(false, text),
+        )
+    }
+
+    @Test
+    fun deviceIdentityRejectsInconsistentChannelAndRouteClaims() {
+        try {
+            CaptureSourceIdentity.Device(
+                requestedPreset = AudioSourcePreset.DEFAULT,
+                initializedPreset = AudioSourcePreset.DEFAULT,
+                usedFallback = false,
+                requestedChannel = InputChannel.LEFT,
+                initializedChannel = InputChannel.RIGHT,
+                channelFallback = false,
+            )
+            fail("a changed channel must be marked as channel fallback")
+        } catch (expected: IllegalArgumentException) {
+            // expected
+        }
+        try {
+            CaptureSourceIdentity.Device(
+                requestedPreset = AudioSourcePreset.DEFAULT,
+                initializedPreset = AudioSourcePreset.DEFAULT,
+                usedFallback = false,
+                requestedChannel = InputChannel.LEFT,
+                initializedChannel = InputChannel.RIGHT,
+                channelFallback = true,
+            )
+            fail("channel fallback must initialize MONO")
+        } catch (expected: IllegalArgumentException) {
+            // expected
+        }
+        try {
+            CaptureSourceIdentity.Device(
+                requestedPreset = AudioSourcePreset.DEFAULT,
+                initializedPreset = AudioSourcePreset.DEFAULT,
+                usedFallback = false,
+                inputRouteConfirmed = true,
+            )
+            fail("a confirmed route must have an initialized route")
+        } catch (expected: IllegalArgumentException) {
+            // expected
+        }
+        try {
+            CaptureSourceIdentity.Device(
+                requestedPreset = AudioSourcePreset.DEFAULT,
+                initializedPreset = AudioSourcePreset.DEFAULT,
+                usedFallback = false,
+                requestedInputRoute = InputRoute(8, "USB audio"),
+                inputRouteFallback = false,
+            )
+            fail("route fallback flag must match a missing/different initialized route")
         } catch (expected: IllegalArgumentException) {
             // expected
         }

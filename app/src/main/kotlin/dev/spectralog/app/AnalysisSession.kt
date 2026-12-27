@@ -731,6 +731,7 @@ object AnalysisSession {
             )
         }
         var record: AudioRecord? = null
+        var sampleSource: SampleSource? = null
         var writer: SplgWriter? = null
         var segments: SegmentWriter? = null
         var triggerGate: TriggeredCaptureGate? = null
@@ -754,7 +755,8 @@ object AnalysisSession {
         val pcmReader = PcmHopReader(
             hop = hop,
             read = { buffer, offset, length ->
-                record!!.read(buffer, offset, length, AudioRecord.READ_BLOCKING)
+                checkNotNull(sampleSource) { "Audio source is not open" }
+                    .read(buffer, offset, length)
             },
             isCancelled = { cancel.get() },
         )
@@ -796,6 +798,7 @@ object AnalysisSession {
             val sourceIdentity = if (generator == null) {
                 val opened = openAudioRecord(app, cfg)
                 record = opened.record
+                sampleSource = opened.sampleSource
                 opened.identity
             } else {
                 CaptureSourceIdentity.TestSignal
@@ -1146,16 +1149,26 @@ object AnalysisSession {
         val floatBuf = FloatArray(hop)
         val level = LevelStats()
         var record: AudioRecord? = null
+        var sampleSource: SampleSource? = null
         var analyzer: TunerPitchAnalyzer? = null
         val periodNs = hop.toLong() * 1_000_000_000L / rate
         var nextSignalNs = SystemClock.elapsedRealtimeNanos()
         var lastLevelMs = 0L
+        val pcmReader = PcmHopReader(
+            hop = hop,
+            read = { buffer, offset, length ->
+                checkNotNull(sampleSource) { "Audio source is not open" }
+                    .read(buffer, offset, length)
+            },
+            isCancelled = { cancel.get() },
+        )
         try {
             analyzer = TunerPitchAnalyzer(rate)
             val generator = if (cfg.useTestSignal) TestSignalGenerator(rate) else null
             val sourceIdentity = if (generator == null) {
                 val opened = openAudioRecord(app, cfg)
                 record = opened.record
+                sampleSource = opened.sampleSource
                 opened.identity
             } else {
                 CaptureSourceIdentity.TestSignal
@@ -1180,9 +1193,7 @@ object AnalysisSession {
                     val nowNs = SystemClock.elapsedRealtimeNanos()
                     if (nowNs - nextSignalNs > 500_000_000L) nextSignalNs = nowNs + periodNs
                 } else {
-                    val read = record!!.read(shortBuf, 0, hop, AudioRecord.READ_BLOCKING)
-                    if (read < 0) throw IllegalStateException("AudioRecord read error $read")
-                    if (read < hop) continue
+                    if (!pcmReader.readHop(shortBuf)) break
                     for (i in 0 until hop) floatBuf[i] = shortBuf[i] / 32768f
                 }
                 analyzer.process(floatBuf, hop)?.let { publishPitch(generation, it) }
@@ -1210,6 +1221,7 @@ object AnalysisSession {
     private data class OpenedAudioRecord(
         val record: AudioRecord,
         val identity: CaptureSourceIdentity.Device,
+        val sampleSource: SampleSource,
     )
 
     private fun captureSourceStrings(app: Context): CaptureSourceStrings =
@@ -1230,6 +1242,18 @@ object AnalysisSession {
 
             override fun statusFallback(requested: String, initialized: String): String =
                 app.getString(R.string.status_source_fallback, requested, initialized)
+
+            override fun channelLabel(channel: InputChannel): String =
+                InputDeviceLabels.channel(app, channel)
+
+            override fun systemDefaultInput(): String =
+                app.getString(R.string.input_system_default)
+
+            override fun requestedInputRoute(label: String): String =
+                app.getString(R.string.input_route_requested, label)
+
+            override fun inputDescriptor(source: String, channel: String, route: String): String =
+                app.getString(R.string.input_descriptor, source, channel, route)
         }
 
     private fun openAudioRecord(app: Context, cfg: AnalysisConfig): OpenedAudioRecord {
@@ -1238,51 +1262,111 @@ object AnalysisSession {
         ) {
             throw SecurityException("RECORD_AUDIO permission is not granted")
         }
-        val minBuf = AudioRecord.getMinBufferSize(
-            cfg.sampleRate,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-        )
-        val bufferBytes = max(minBuf.coerceAtLeast(0), cfg.fftSize * 4) * 2
         val requested = AppPrefs.sourcePreset(cfg.source)
+        val requestedRoute = AppPrefs.inputRoute(
+            cfg = cfg,
+            fallbackLabel = app.getString(R.string.input_unknown_device),
+        )
+        val audioDevices = InputDevices.audioDevices(app)
+        val availableRouteIds = InputDevices.discover(app).map { it.id }.toSet()
         fun androidSourceFor(preset: AudioSourcePreset): Int =
             if (preset == AudioSourcePreset.DEFAULT) {
                 MediaRecorder.AudioSource.DEFAULT
             } else {
                 cfg.source
             }
-        val resolution = AudioSourceResolver.open(
-            requested = requested,
-            open = { preset ->
-                AudioRecord(
-                    androidSourceFor(preset),
+        val resolution = CaptureInputResolver.open(
+            requestedPreset = requested,
+            requestedChannel = cfg.inputChannel,
+            requestedRoute = requestedRoute,
+            availableRouteIds = availableRouteIds,
+            open = { attempt ->
+                val channels = inputChannelCount(attempt.channel)
+                val minBuf = AudioRecord.getMinBufferSize(
                     cfg.sampleRate,
-                    AudioFormat.CHANNEL_IN_MONO,
+                    attempt.channel.requestedMask,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                )
+                val bufferBytes = max(minBuf.coerceAtLeast(0), cfg.fftSize * 4) * 2 * channels
+                val rec = AudioRecord(
+                    androidSourceFor(attempt.preset),
+                    cfg.sampleRate,
+                    attempt.channel.requestedMask,
                     AudioFormat.ENCODING_PCM_16BIT,
                     bufferBytes,
                 )
+                if (attempt.routeId != InputSelection.SYSTEM_DEFAULT_ID) {
+                    val device = audioDevices.firstOrNull { it.id == attempt.routeId }
+                    if (device == null) {
+                        runCatching { rec.release() }
+                        throw IllegalStateException(
+                            "Preferred input device ${attempt.routeId} is unavailable",
+                        )
+                    }
+                    // AudioRecord.setPreferredDevice is only a request: the
+                    // platform may reject it or route elsewhere. Acceptance is
+                    // confirmed later through getRoutedDevice().
+                    val accepted = runCatching { rec.setPreferredDevice(device) }
+                        .getOrDefault(false)
+                    if (!accepted) {
+                        runCatching { rec.release() }
+                        throw IllegalStateException(
+                            "Preferred input device ${attempt.routeId} was rejected",
+                        )
+                    }
+                }
+                rec
             },
-            isInitialized = { rec -> rec.state == AudioRecord.STATE_INITIALIZED },
+            inspect = { rec, attempt ->
+                rec.state == AudioRecord.STATE_INITIALIZED &&
+                    rec.channelCount == inputChannelCount(attempt.channel)
+            },
             start = { rec ->
                 rec.startRecording()
                 if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                     throw IllegalStateException(app.getString(R.string.error_audio_start))
                 }
             },
+            observeRoute = { rec ->
+                rec.routedDevice
+                    ?.takeIf { it.id != InputSelection.SYSTEM_DEFAULT_ID }
+                    ?.let { info ->
+                        InputRoute(info.id, InputDevices.describe(app, info))
+                    }
+            },
             release = { rec ->
                 runCatching { rec.stop() }
                 runCatching { rec.release() }
             },
-            initFailure = { preset ->
-                IllegalStateException("AudioRecord init failed for source ${androidSourceFor(preset)}")
+            initFailure = { attempt ->
+                IllegalStateException(
+                    "AudioRecord init failed for source ${androidSourceFor(attempt.preset)} " +
+                        "channel ${attempt.channel.name} route ${attempt.routeId}",
+                )
             },
         )
         return when (resolution) {
-            is AudioSourceResolution.Success ->
-                OpenedAudioRecord(resolution.handle, resolution.identity)
+            is AudioSourceResolution.Success -> {
+                val rec = resolution.handle
+                val identity = resolution.identity
+                val rawSource = SampleSource { buffer, offset, length ->
+                    rec.read(buffer, offset, length, AudioRecord.READ_BLOCKING)
+                }
+                val source = if (identity.initializedChannel.isStereoSelection) {
+                    // Stereo capture is requested only to route one logical
+                    // channel into the unchanged mono analysis/DSP pipeline.
+                    StereoChannelReader(rawSource, identity.initializedChannel)
+                } else {
+                    rawSource
+                }
+                OpenedAudioRecord(rec, identity, source)
+            }
             is AudioSourceResolution.Failure -> throw resolution.error
         }
     }
+
+    private fun inputChannelCount(channel: InputChannel): Int =
+        if (channel.isStereoSelection) 2 else 1
 
     private fun runReplay(
         app: Context,

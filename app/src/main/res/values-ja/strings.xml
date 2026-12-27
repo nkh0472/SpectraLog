@@ -49,6 +49,8 @@
     <string name="section_display">表示</string>
     <string name="section_recording">録音</string>
     <string name="pref_source">入力ソース</string>
+    <string name="pref_input_device">入力デバイス</string>
+    <string name="pref_input_channel">入力チャンネル</string>
     <string name="pref_sample_rate">サンプルレート</string>
     <string name="pref_test_signal">内蔵テスト信号（1 kHz + 高調波）</string>
 <string name="pref_analysis_mode">解析モード</string>
@@ -119,6 +121,24 @@
     <string name="source_unprocessed">未処理（元の音声）</string>
     <string name="source_camcorder">カムコーダー</string>
     <string name="source_test_signal">テスト信号</string>
+    <string name="input_system_default">システム既定の入力</string>
+    <string name="input_unknown_device">不明な入力デバイス</string>
+    <string name="input_device_unavailable">このデバイスは選択可能な入力デバイスを公開していません — システム既定の入力を使用します。</string>
+    <string name="input_device_missing">利用不可: %1$s</string>
+    <string name="input_channel_unavailable">この入力はモノラルのみを報告します — チャンネル選択は利用できません。</string>
+    <string name="input_channel_fallback_note">この入力では %1$s が公開されていません — キャプチャはモノラルにフォールバックします。</string>
+    <string name="input_channel_mono">モノラル</string>
+    <string name="input_channel_left">左チャンネル</string>
+    <string name="input_channel_right">右チャンネル</string>
+    <string name="input_route_requested">%1$s (要求)</string>
+    <string name="input_descriptor">プリセット: %1$s · チャンネル: %2$s · 入力: %3$s</string>
+    <string name="input_type_builtin_mic">内蔵マイク</string>
+    <string name="input_type_wired_headset">有線ヘッドセット</string>
+    <string name="input_type_usb">USB オーディオ</string>
+    <string name="input_type_bluetooth">Bluetooth ヘッドセット</string>
+    <string name="input_type_telephony">通話</string>
+    <string name="input_type_line">ライン入力</string>
+    <string name="input_type_other">オーディオ入力</string>
 
     <string name="window_von_hann">von Hann</string>
     <string name="window_hamming">Hamming</string>
@@ -215,6 +235,8 @@
     <string name="window_metrics">コヒーレントゲイン %1$.3f · ENBW %2$.2f bin</string>
     <string name="settings_help_note">設定の横にある ? をタップすると短いヒントが表示されます。必要に応じて図も表示します。</string>
     <string name="help_source">マイクソースのプリセットです。DEFAULT はシステムに従い、UNPROCESSED は測定用に生音声を要求し、VOICE_RECOGNITION は実用的な代替です。プリセットは要求であり、初期化に失敗すると DEFAULT になります。</string>
+    <string name="help_input_device">優先する Android 入力ルート（内蔵マイク、ヘッドセット、USB、Bluetooth など）。Android が別のルートを選ぶ場合があり、状態とキャプチャメタデータには実際のルートが記録されます。個々の内蔵マイクは個別に選択できません。</string>
+    <string name="help_input_channel">AudioRecord の論理チャンネルです。モノラルは常に利用可能で、左と右はステレオキャプチャを要求し、その論理チャンネルをモノラルアナライザーへ送ります。特定の物理マイクではなくチャンネルを選ぶもので、利用できない場合はモノラルにフォールバックします。</string>
     <string name="help_sample_rate">1 秒あたりのサンプル数です。48 kHz で 24 kHz までのスペクトルを扱え、マイクが 24 kHz 以上を捉える場合は 96 kHz、音声やハムの調査には 8–16 kHz が適します。</string>
     <string name="help_test_signal">マイクの代わりに 1 kHz の正弦波と高調波、低レベルのノイズを生成します。周波数キャリブレーション、表示スケール、ファイル書き出しの確認に便利です。</string>
 <string name="help_analysis_mode">FFT は窓付きの線形スペクトルを表示し、FFT サイズ、窓、DC 除去を使用します。1/3 オクターブは標準帯域を合計し、Constant-Q は低域の安定した分解能のために 1 オクターブ 24 帯域を使用します。</string>

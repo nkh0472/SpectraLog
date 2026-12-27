@@ -21,6 +21,8 @@ object SettingsTierMap {
     const val SLOTS = "slots"
 
     const val SOURCE = "source"
+    const val INPUT_DEVICE = "input_device"
+    const val INPUT_CHANNEL = "input_channel"
     const val SAMPLE_RATE = "sample_rate"
     const val TEST_SIGNAL = "test_signal"
 
@@ -83,6 +85,8 @@ object SettingsTierMap {
         LANGUAGE to SettingsTier.BASIC,
         SLOTS to SettingsTier.BASIC,
         SOURCE to SettingsTier.ADVANCED,
+        INPUT_DEVICE to SettingsTier.ADVANCED,
+        INPUT_CHANNEL to SettingsTier.ADVANCED,
         SAMPLE_RATE to SettingsTier.ADVANCED,
         TEST_SIGNAL to SettingsTier.ADVANCED,
         ANALYSIS_MODE to SettingsTier.BASIC,

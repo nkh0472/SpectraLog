@@ -49,6 +49,8 @@
     <string name="section_display">Affichage</string>
     <string name="section_recording">Enregistrement</string>
     <string name="pref_source">Source</string>
+    <string name="pref_input_device">Périphérique d’entrée</string>
+    <string name="pref_input_channel">Canal d’entrée</string>
     <string name="pref_sample_rate">Fréquence d’échantillonnage</string>
     <string name="pref_test_signal">Signal de test intégré (1 kHz + harmoniques)</string>
 <string name="pref_analysis_mode">Mode d’analyse</string>
@@ -119,6 +121,24 @@
     <string name="source_unprocessed">Non traité (audio brut)</string>
     <string name="source_camcorder">Caméscope</string>
     <string name="source_test_signal">Signal de test</string>
+    <string name="input_system_default">Entrée par défaut du système</string>
+    <string name="input_unknown_device">Périphérique d’entrée inconnu</string>
+    <string name="input_device_unavailable">Cet appareil n’expose aucun périphérique d’entrée sélectionnable — utilisation de l’entrée par défaut du système.</string>
+    <string name="input_device_missing">Indisponible : %1$s</string>
+    <string name="input_channel_unavailable">Cette entrée indique mono uniquement — la sélection de canal n’est pas disponible.</string>
+    <string name="input_channel_fallback_note">%1$s n’est pas disponible sur cette entrée — la capture revient en mono.</string>
+    <string name="input_channel_mono">Mono</string>
+    <string name="input_channel_left">Canal gauche</string>
+    <string name="input_channel_right">Canal droit</string>
+    <string name="input_route_requested">%1$s (demandé)</string>
+    <string name="input_descriptor">Préréglage : %1$s · Canal : %2$s · Entrée : %3$s</string>
+    <string name="input_type_builtin_mic">Micro intégré</string>
+    <string name="input_type_wired_headset">Casque filaire</string>
+    <string name="input_type_usb">Audio USB</string>
+    <string name="input_type_bluetooth">Casque Bluetooth</string>
+    <string name="input_type_telephony">Téléphonie</string>
+    <string name="input_type_line">Entrée ligne</string>
+    <string name="input_type_other">Entrée audio</string>
 
     <string name="window_von_hann">von Hann</string>
     <string name="window_hamming">Hamming</string>
@@ -215,6 +235,8 @@
     <string name="window_metrics">Gain cohérent %1$.3f · ENBW %2$.2f bins</string>
     <string name="settings_help_note">Touchez ? à côté d’un réglage pour un court indice, avec un schéma si utile.</string>
     <string name="help_source">Préréglage de source micro ; DEFAULT suit le système, UNPROCESSED demande l’audio brut pour les mesures et VOICE_RECOGNITION est un repli pratique. Les préréglages sont des demandes et reviennent à DEFAULT en cas d’échec d’initialisation.</string>
+    <string name="help_input_device">Route d’entrée Android préférée (micro intégré, casque, USB ou Bluetooth). Android peut en choisir une autre ; l’état et les métadonnées de capture indiquent la route réelle. Les micros intégrés individuels ne sont pas sélectionnables séparément.</string>
+    <string name="help_input_channel">Canal logique AudioRecord. Mono est toujours disponible ; Gauche et Droite demandent une capture stéréo et dirigent ce canal vers l’analyseur mono. Ils choisissent des canaux, pas un micro physique précis, et reviennent en mono si la route ne les fournit pas.</string>
     <string name="help_sample_rate">Échantillons par seconde. 48 kHz couvre 24 kHz de spectre ; utilisez 96 kHz si le micro capture au-delà de 24 kHz, et 8–16 kHz pour la voix et les ronflements.</string>
     <string name="help_test_signal">Remplace le micro par une tonalité synthétique de 1 kHz avec harmoniques et bruit bas niveau. Utile pour vérifier la calibration en fréquence, l’échelle d’affichage et l’export de fichiers.</string>
 <string name="help_analysis_mode">FFT affiche un spectre linéaire fenêtré et utilise la taille FFT, la fenêtre et la soustraction DC. Le tiers d’octave somme des bandes standard ; Constant-Q utilise 24 bandes par octave pour une résolution stable dans les graves.</string>

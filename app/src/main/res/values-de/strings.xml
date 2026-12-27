@@ -49,6 +49,8 @@
     <string name="section_display">Anzeige</string>
     <string name="section_recording">Aufzeichnung</string>
     <string name="pref_source">Quelle</string>
+    <string name="pref_input_device">Eingabegerät</string>
+    <string name="pref_input_channel">Eingabekanal</string>
     <string name="pref_sample_rate">Abtastrate</string>
     <string name="pref_test_signal">Integriertes Testsignal (1 kHz + Oberwellen)</string>
 <string name="pref_analysis_mode">Analysemodus</string>
@@ -119,6 +121,24 @@
     <string name="source_unprocessed">Unverarbeitet (Rohaudio)</string>
     <string name="source_camcorder">Camcorder</string>
     <string name="source_test_signal">Testsignal</string>
+    <string name="input_system_default">Systemstandard-Eingang</string>
+    <string name="input_unknown_device">Unbekanntes Eingabegerät</string>
+    <string name="input_device_unavailable">Dieses Gerät stellt keine auswählbaren Eingabegeräte bereit — es wird der Systemstandard-Eingang verwendet.</string>
+    <string name="input_device_missing">Nicht verfügbar: %1$s</string>
+    <string name="input_channel_unavailable">Dieser Eingang meldet nur Mono — die Kanalauswahl ist nicht verfügbar.</string>
+    <string name="input_channel_fallback_note">%1$s wird von diesem Eingang nicht bereitgestellt — die Aufnahme fällt auf Mono zurück.</string>
+    <string name="input_channel_mono">Mono</string>
+    <string name="input_channel_left">Linker Kanal</string>
+    <string name="input_channel_right">Rechter Kanal</string>
+    <string name="input_route_requested">%1$s (angefordert)</string>
+    <string name="input_descriptor">Voreinstellung: %1$s · Kanal: %2$s · Eingang: %3$s</string>
+    <string name="input_type_builtin_mic">Integriertes Mikrofon</string>
+    <string name="input_type_wired_headset">Kabel-Headset</string>
+    <string name="input_type_usb">USB-Audio</string>
+    <string name="input_type_bluetooth">Bluetooth-Headset</string>
+    <string name="input_type_telephony">Telefonie</string>
+    <string name="input_type_line">Line-Eingang</string>
+    <string name="input_type_other">Audioeingang</string>
 
     <string name="window_von_hann">von Hann</string>
     <string name="window_hamming">Hamming</string>
@@ -215,6 +235,8 @@
     <string name="window_metrics">Kohärenter Gewinn %1$.3f · ENBW %2$.2f Bins</string>
     <string name="settings_help_note">Tippen Sie neben einer Einstellung auf ?, um einen kurzen Hinweis mit Skizze zu sehen.</string>
     <string name="help_source">Mikrofonquellen-Voreinstellung; DEFAULT folgt dem System, UNPROCESSED fordert Rohaudio für Messungen an, VOICE_RECOGNITION ist ein praktischer Rückfall. Voreinstellungen sind Anfragen und fallen bei Initialisierungsfehlern auf DEFAULT zurück.</string>
+    <string name="help_input_device">Bevorzugte Android-Eingangsroute (integriertes Mikrofon, Headset, USB oder Bluetooth). Android kann eine andere Route wählen; Status und Aufnahmemetadaten melden die tatsächliche Route. Einzelne integrierte Mikrofone sind nicht separat wählbar.</string>
+    <string name="help_input_channel">Logischer AudioRecord-Kanal. Mono ist immer verfügbar; Links und Rechts fordern eine Stereoaufnahme an und leiten diesen Kanal in den Mono-Analysator. Sie wählen Kanäle, kein bestimmtes physikalisches Mikrofon, und fallen bei fehlender Unterstützung auf Mono zurück.</string>
     <string name="help_sample_rate">Abtastwerte pro Sekunde. 48 kHz deckt 24 kHz Spektrum ab; 96 kHz bei Mikrofonen über 24 kHz, 8–16 kHz für Sprache und Brummuntersuchungen.</string>
     <string name="help_test_signal">Ersetzt das Mikrofon durch einen synthetischen 1-kHz-Ton mit Harmonischen und schwachem Rauschen. Nützlich für Frequenzkalibrierung, Anzeigeskalierung und Dateiexport.</string>
 <string name="help_analysis_mode">FFT zeigt ein gefenstertes lineares Spektrum und nutzt FFT-Größe, Fenster und DC-Abzug. 1/3-Oktave summiert Standardbänder; Constant-Q nutzt 24 Bänder pro Oktave für stabile Tieftonauflösung.</string>

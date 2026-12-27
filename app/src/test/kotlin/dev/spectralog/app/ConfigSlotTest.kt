@@ -26,6 +26,9 @@ class ConfigSlotTest {
         analysisMode = AnalysisMode.THIRD_OCTAVE,
         intervalMs = 40,
         source = 7,
+        inputChannel = InputChannel.RIGHT,
+        inputDeviceId = 42,
+        inputDeviceName = "USB audio · Studio",
         subtractDc = false,
         filter = FilterPreset.SPEECH_BAND,
         useTestSignal = true,
@@ -491,5 +494,43 @@ class ConfigSlotTest {
         assertEquals(SpectrumAveraging.NONE, restored.spectrumAveraging)
         // Tuner mode state stays in the persisted config model.
         assertFalse(restored.tunerMode)
+    }
+
+    @Test
+    fun legacySlotsDefaultToMonoAndSystemDefaultInput() {
+        val decoded = ConfigSlotCodec.decodeConfig("source=5\nfftSize=4096\n")
+        assertEquals(InputChannel.MONO, decoded.inputChannel)
+        assertEquals(InputSelection.SYSTEM_DEFAULT_ID, decoded.inputDeviceId)
+        assertEquals("", decoded.inputDeviceName)
+        // Explicit mono/system default round-trips and is never inferred as stereo.
+        val mono = AnalysisConfig()
+        assertEquals(mono, ConfigSlotCodec.decodeConfig(ConfigSlotCodec.encodeConfig(mono)))
+    }
+
+    @Test
+    fun slotInputSelectionNormalizesInvalidValues() {
+        val unknownChannel = ConfigSlotCodec.decodeConfig(
+            "inputChannel=SURROUND\ninputDeviceId=12\ninputDeviceName=" + b64("USB mic"),
+        )
+        assertEquals(InputChannel.MONO, unknownChannel.inputChannel)
+        assertEquals(12, unknownChannel.inputDeviceId)
+        assertEquals("USB mic", unknownChannel.inputDeviceName)
+
+        val negativeId = ConfigSlotCodec.decodeConfig(
+            "inputChannel=LEFT\ninputDeviceId=-9\ninputDeviceName=" + b64("Stale"),
+        )
+        assertEquals(InputSelection.SYSTEM_DEFAULT_ID, negativeId.inputDeviceId)
+        assertEquals("", negativeId.inputDeviceName)
+        assertEquals(InputChannel.LEFT, negativeId.inputChannel)
+
+        val defaultIdKeepsNoName = ConfigSlotCodec.decodeConfig(
+            "inputChannel=RIGHT\ninputDeviceId=0\ninputDeviceName=" + b64("Stale"),
+        )
+        assertEquals("", defaultIdKeepsNoName.inputDeviceName)
+        assertEquals(InputChannel.RIGHT, defaultIdKeepsNoName.inputChannel)
+
+        val blankName = ConfigSlotCodec.decodeConfig("inputDeviceId=77\ninputDeviceName=\n")
+        assertEquals(77, blankName.inputDeviceId)
+        assertEquals("", blankName.inputDeviceName)
     }
 }

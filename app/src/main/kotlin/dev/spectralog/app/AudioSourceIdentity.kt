@@ -26,6 +26,18 @@ interface CaptureSourceStrings {
     fun statusListening(source: String): String
     fun statusRecording(source: String): String
     fun statusFallback(requested: String, initialized: String): String
+
+    /** Localized label for a logical Android input channel selection. */
+    fun channelLabel(channel: InputChannel): String
+
+    /** Localized label for the system-chosen input route. */
+    fun systemDefaultInput(): String
+
+    /** Marks a preferred route that was accepted but not confirmed by routing. */
+    fun requestedInputRoute(label: String): String
+
+    /** Formats the source preset, channel and route into one capture descriptor. */
+    fun inputDescriptor(source: String, channel: String, route: String): String
 }
 
 /** Identity of the input that actually initialized for this capture session. */
@@ -38,6 +50,30 @@ sealed interface CaptureSourceIdentity {
 
     /** True only when initialization fell back from the requested preset to DEFAULT. */
     val usedFallback: Boolean
+
+    /** Channel the user asked to capture; MONO unless stereo was selected. */
+    val requestedChannel: InputChannel? get() = null
+
+    /** Channel that actually initialized; MONO unless stereo succeeded. */
+    val initializedChannel: InputChannel? get() = null
+
+    /** True only when initialization fell back from a stereo selection to MONO. */
+    val channelFallback: Boolean get() = false
+
+    /** Preferred route requested by the user, or null for the system default. */
+    val requestedInputRoute: InputRoute? get() = null
+
+    /** Route that actually initialized, or null when only the system default is known. */
+    val initializedInputRoute: InputRoute? get() = null
+
+    /** True only when the preferred route failed initialization and the system default was used. */
+    val inputRouteFallback: Boolean get() = false
+
+    /**
+     * True when [initializedInputRoute] was observed through the platform's
+     * routing API rather than inferred from an accepted preference.
+     */
+    val inputRouteConfirmed: Boolean get() = false
 
     /**
      * Physical microphone identity is not established by a source preset and
@@ -61,6 +97,14 @@ sealed interface CaptureSourceIdentity {
         override val requestedPreset: AudioSourcePreset,
         override val initializedPreset: AudioSourcePreset,
         override val usedFallback: Boolean,
+        override val requestedChannel: InputChannel = InputChannel.MONO,
+        override val initializedChannel: InputChannel = requestedChannel,
+        override val channelFallback: Boolean =
+            requestedChannel != initializedChannel,
+        override val requestedInputRoute: InputRoute? = null,
+        override val initializedInputRoute: InputRoute? = null,
+        override val inputRouteFallback: Boolean = false,
+        override val inputRouteConfirmed: Boolean = false,
     ) : CaptureSourceIdentity {
         init {
             require(
@@ -76,16 +120,81 @@ sealed interface CaptureSourceIdentity {
                     "Preferred success must preserve the requested preset"
                 }
             }
+            require(channelFallback == (requestedChannel != initializedChannel)) {
+                "Channel fallback must match a changed channel"
+            }
+            require(!channelFallback || initializedChannel == InputChannel.MONO) {
+                "Channel fallback must initialize MONO"
+            }
+            require(
+                inputRouteFallback == (
+                    requestedInputRoute != null &&
+                        initializedInputRoute?.deviceId != requestedInputRoute.deviceId
+                    ),
+            ) {
+                "Route fallback must match a changed preferred route"
+            }
+            require(!inputRouteConfirmed || initializedInputRoute != null) {
+                "A confirmed route must have an initialized route"
+            }
         }
 
-        private fun presetText(text: CaptureSourceStrings): String =
-            text.presetLabel(text.sourceLabel(initializedPreset))
+        private fun inputInvolved(): Boolean =
+            requestedChannel != InputChannel.MONO ||
+                initializedChannel != InputChannel.MONO ||
+                requestedInputRoute != null ||
+                inputRouteFallback
+
+        private fun routeText(
+            text: CaptureSourceStrings,
+            route: InputRoute?,
+            confirmed: Boolean,
+        ): String = when {
+            route == null -> text.systemDefaultInput()
+            confirmed -> route.label
+            else -> text.requestedInputRoute(route.label)
+        }
+
+        private fun descriptor(
+            text: CaptureSourceStrings,
+            preset: AudioSourcePreset,
+            channel: InputChannel,
+            route: String,
+        ): String {
+            val source = text.presetLabel(text.sourceLabel(preset))
+            return text.inputDescriptor(source, text.channelLabel(channel), route)
+        }
+
+        private fun legacyText(text: CaptureSourceStrings, preset: AudioSourcePreset): String =
+            text.presetLabel(text.sourceLabel(preset))
+
+        private fun requestedText(text: CaptureSourceStrings): String {
+            // Legacy fallback wording names the requested source without the
+            // "Preset: " prefix, matching the pre-channel behavior.
+            if (!inputInvolved()) return text.sourceLabel(requestedPreset)
+            return descriptor(
+                text = text,
+                preset = requestedPreset,
+                channel = requestedChannel,
+                route = requestedInputRoute?.label ?: text.systemDefaultInput(),
+            )
+        }
+
+        private fun initializedText(text: CaptureSourceStrings): String {
+            if (!inputInvolved()) return legacyText(text, initializedPreset)
+            return descriptor(
+                text = text,
+                preset = initializedPreset,
+                channel = initializedChannel,
+                route = routeText(text, initializedInputRoute, inputRouteConfirmed),
+            )
+        }
 
         override fun status(recording: Boolean, text: CaptureSourceStrings): String {
-            val initialized = presetText(text)
-            return if (usedFallback) {
+            val initialized = initializedText(text)
+            return if (usedFallback || channelFallback || inputRouteFallback) {
                 text.statusFallback(
-                    requested = text.sourceLabel(requestedPreset),
+                    requested = requestedText(text),
                     initialized = initialized,
                 )
             } else if (recording) {
@@ -95,7 +204,7 @@ sealed interface CaptureSourceIdentity {
             }
         }
 
-        override fun metadataSource(text: CaptureSourceStrings): String = presetText(text)
+        override fun metadataSource(text: CaptureSourceStrings): String = initializedText(text)
     }
 
     data object TestSignal : CaptureSourceIdentity {
@@ -129,12 +238,6 @@ sealed interface AudioSourceResolution<out T> {
  * keeping fallback and resource-release rules in one Android-free place.
  */
 object AudioSourceResolver {
-    private sealed interface Attempt<out T> {
-        data class Started<T>(val handle: T) : Attempt<T>
-        data class InitializationFailed(val error: Throwable) : Attempt<Nothing>
-        data class StartFailed(val error: Throwable) : Attempt<Nothing>
-    }
-
     /**
      * Tries [requested], then DEFAULT only if initialization fails.
      *
@@ -150,84 +253,17 @@ object AudioSourceResolver {
         start: (T) -> Unit,
         release: (T) -> Unit,
         initFailure: (AudioSourcePreset) -> Throwable,
-    ): AudioSourceResolution<T> {
-        return when (val preferred = attempt(
-            preset = requested,
-            open = open,
-            isInitialized = isInitialized,
+    ): AudioSourceResolution<T> =
+        CaptureInputResolver.open(
+            requestedPreset = requested,
+            requestedChannel = InputChannel.MONO,
+            requestedRoute = null,
+            availableRouteIds = emptySet(),
+            open = { attempt -> open(attempt.preset) },
+            inspect = { handle, _ -> isInitialized(handle) },
             start = start,
+            observeRoute = { null },
             release = release,
-            initFailure = initFailure,
-        )) {
-            is Attempt.Started -> AudioSourceResolution.Success(
-                preferred.handle,
-                CaptureSourceIdentity.Device(
-                    requestedPreset = requested,
-                    initializedPreset = requested,
-                    usedFallback = false,
-                ),
-            )
-            is Attempt.StartFailed -> AudioSourceResolution.Failure(preferred.error)
-            is Attempt.InitializationFailed -> {
-                if (requested == AudioSourcePreset.DEFAULT) {
-                    return AudioSourceResolution.Failure(preferred.error)
-                }
-                when (val fallback = attempt(
-                    preset = AudioSourcePreset.DEFAULT,
-                    open = open,
-                    isInitialized = isInitialized,
-                    start = start,
-                    release = release,
-                    initFailure = initFailure,
-                )) {
-                    is Attempt.Started -> AudioSourceResolution.Success(
-                        fallback.handle,
-                        CaptureSourceIdentity.Device(
-                            requestedPreset = requested,
-                            initializedPreset = AudioSourcePreset.DEFAULT,
-                            usedFallback = true,
-                        ),
-                    )
-                    is Attempt.StartFailed -> AudioSourceResolution.Failure(fallback.error)
-                    is Attempt.InitializationFailed -> AudioSourceResolution.Failure(fallback.error)
-                }
-            }
-        }
-    }
-
-    private fun <T> attempt(
-        preset: AudioSourcePreset,
-        open: (AudioSourcePreset) -> T,
-        isInitialized: (T) -> Boolean,
-        start: (T) -> Unit,
-        release: (T) -> Unit,
-        initFailure: (AudioSourcePreset) -> Throwable,
-    ): Attempt<T> {
-        val handle = try {
-            open(preset)
-        } catch (t: Throwable) {
-            return Attempt.InitializationFailed(t)
-        }
-        val initialized = try {
-            isInitialized(handle)
-        } catch (t: Throwable) {
-            releaseHandle(handle, release)
-            return Attempt.InitializationFailed(t)
-        }
-        if (!initialized) {
-            releaseHandle(handle, release)
-            return Attempt.InitializationFailed(initFailure(preset))
-        }
-        return try {
-            start(handle)
-            Attempt.Started(handle)
-        } catch (t: Throwable) {
-            releaseHandle(handle, release)
-            Attempt.StartFailed(t)
-        }
-    }
-
-    private fun <T> releaseHandle(handle: T, release: (T) -> Unit) {
-        runCatching { release(handle) }
-    }
+            initFailure = { attempt -> initFailure(attempt.preset) },
+        )
 }

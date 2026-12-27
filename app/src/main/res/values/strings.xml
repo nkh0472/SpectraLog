@@ -88,6 +88,8 @@
     <string name="section_recording">Recording</string>
     <string name="section_performance">Performance</string>
     <string name="pref_source">Source</string>
+    <string name="pref_input_device">Input device</string>
+    <string name="pref_input_channel">Input channel</string>
     <string name="pref_sample_rate">Sample rate</string>
     <string name="pref_test_signal">Built-in test signal (1 kHz + harmonics)</string>
     <string name="pref_analysis_mode">Analysis mode</string>
@@ -171,6 +173,8 @@
     <string name="diagram_long">Long</string>
 
     <string name="help_source">Microphone source preset; DEFAULT follows the system, UNPROCESSED requests raw audio for measurements, and VOICE_RECOGNITION is a practical fallback. Presets are requests and fall back to DEFAULT if initialization fails.</string>
+    <string name="help_input_device">Preferred Android input route (for example built-in microphone, headset, USB or Bluetooth). Android may choose another route; status and capture metadata report the actual route. Individual built-in microphones are not separately selectable.</string>
+    <string name="help_input_channel">Logical channel of the AudioRecord input stream. Mono is always available; Left and Right request stereo capture and feed that channel to the mono analyzer. They select a channel, not a specific physical microphone, and fall back to mono when unavailable.</string>
     <string name="help_sample_rate">Samples per second. 48 kHz covers 24 kHz of spectrum; use 96 kHz when the microphone captures above 24 kHz, and 8–16 kHz for voice and hum work.</string>
     <string name="help_test_signal">Replaces the microphone with a synthetic 1 kHz tone, harmonics and low-level noise. Useful for checking frequency calibration, display scaling and file export.</string>
     <string name="help_analysis_mode">FFT shows a windowed linear spectrum and uses the FFT size, window and DC subtraction settings. 1/3-octave sums standard bands; Constant-Q uses 24 bands per octave for stable low-frequency resolution.</string>
@@ -212,6 +216,24 @@
     <string name="source_unprocessed">Unprocessed (raw audio)</string>
     <string name="source_camcorder">Camcorder</string>
     <string name="source_test_signal">Test signal</string>
+    <string name="input_system_default">System default input</string>
+    <string name="input_unknown_device">Unknown input device</string>
+    <string name="input_device_unavailable">This device does not expose selectable input devices — using the system default input.</string>
+    <string name="input_device_missing">Unavailable: %1$s</string>
+    <string name="input_channel_unavailable">This input reports mono only — channel selection is unavailable.</string>
+    <string name="input_channel_fallback_note">%1$s is not exposed on this input — capture falls back to mono.</string>
+    <string name="input_channel_mono">Mono</string>
+    <string name="input_channel_left">Left channel</string>
+    <string name="input_channel_right">Right channel</string>
+    <string name="input_route_requested">%1$s (requested)</string>
+    <string name="input_descriptor">Preset: %1$s · Channel: %2$s · Input: %3$s</string>
+    <string name="input_type_builtin_mic">Built-in microphone</string>
+    <string name="input_type_wired_headset">Wired headset</string>
+    <string name="input_type_usb">USB audio</string>
+    <string name="input_type_bluetooth">Bluetooth headset</string>
+    <string name="input_type_telephony">Telephony</string>
+    <string name="input_type_line">Line input</string>
+    <string name="input_type_other">Audio input</string>
 
     <string name="window_von_hann">von Hann</string>
     <string name="window_hamming">Hamming</string>

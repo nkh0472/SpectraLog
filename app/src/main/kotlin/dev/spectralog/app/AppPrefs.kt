@@ -76,6 +76,12 @@ data class AnalysisConfig(
     val spectrumAveraging: SpectrumAveraging = SpectrumAveraging.NONE,
     val spectrumAverageFrames: Int = 8,
     val spectrumAverageTauMs: Int = 500,
+    /** Logical input channel; stereo selections request left/right deinterleaving into mono. */
+    val inputChannel: InputChannel = InputChannel.MONO,
+    /** Preferred `AudioDeviceInfo` id for capture, or 0 for the system default route. */
+    val inputDeviceId: Int = InputSelection.SYSTEM_DEFAULT_ID,
+    /** Last known label for [inputDeviceId]; empty when no explicit route was chosen. */
+    val inputDeviceName: String = "",
 ) {
     /**
      * Audio/FFT/recording settings require a new worker. Display-only settings
@@ -89,6 +95,8 @@ data class AnalysisConfig(
             analysisMode != other.analysisMode ||
             intervalMs != other.intervalMs ||
             source != other.source ||
+            inputChannel != other.inputChannel ||
+            inputDeviceId != other.inputDeviceId ||
             subtractDc != other.subtractDc ||
             filter != other.filter ||
             useTestSignal != other.useTestSignal ||
@@ -190,6 +198,16 @@ object AppPrefs {
         AudioSourcePreset.UNKNOWN -> context.getString(R.string.source_unknown)
     }
 
+    /**
+     * Preferred input route from config, or null for the system default.
+     * [fallbackLabel] is used when the persisted label is blank (for example a
+     * slot created before the device was named).
+     */
+    fun inputRoute(cfg: AnalysisConfig, fallbackLabel: String): InputRoute? =
+        cfg.inputDeviceId.takeIf { it > InputSelection.SYSTEM_DEFAULT_ID }?.let { id ->
+            InputRoute(id, cfg.inputDeviceName.ifBlank { fallbackLabel })
+        }
+
     /** Number of decoded replay files kept in the system-managed app cache. */
     val cacheFileOptions: List<Int> = listOf(1, 2, 4, 8)
 
@@ -228,6 +246,11 @@ object AppPrefs {
         val scopeRange = runCatching {
             ScopeRange.valueOf(p.getString("scopeRange", defaults.scopeRange.name)!!)
         }.getOrDefault(defaults.scopeRange)
+        val input = InputSelection.fromPersisted(
+            channelName = p.getString("inputChannel", defaults.inputChannel.name),
+            deviceId = p.getInt("inputDeviceId", defaults.inputDeviceId),
+            deviceName = p.getString("inputDeviceName", defaults.inputDeviceName),
+        )
         val defaultColormap = defaultColormap(context)
         return AnalysisConfig(
             sampleRate = p.getInt("sampleRate", defaults.sampleRate),
@@ -236,6 +259,9 @@ object AppPrefs {
             analysisMode = analysisMode,
             intervalMs = p.getInt("intervalMs", defaults.intervalMs),
             source = p.getInt("source", defaults.source),
+            inputChannel = input.channel,
+            inputDeviceId = input.deviceId,
+            inputDeviceName = input.deviceName,
             subtractDc = p.getBoolean("subtractDc", defaults.subtractDc),
             filter = filter,
             useTestSignal = p.getBoolean("useTestSignal", defaults.useTestSignal),
@@ -352,6 +378,9 @@ object AppPrefs {
             .putString("analysisMode", cfg.analysisMode.name)
             .putInt("intervalMs", cfg.intervalMs)
             .putInt("source", cfg.source)
+            .putString("inputChannel", cfg.inputChannel.name)
+            .putInt("inputDeviceId", cfg.inputDeviceId)
+            .putString("inputDeviceName", cfg.inputDeviceName)
             .putBoolean("subtractDc", cfg.subtractDc)
             .putString("filter", cfg.filter.name)
             .putBoolean("useTestSignal", cfg.useTestSignal)

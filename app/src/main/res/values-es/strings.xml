@@ -49,6 +49,8 @@
     <string name="section_display">Visualización</string>
     <string name="section_recording">Grabación</string>
     <string name="pref_source">Fuente</string>
+    <string name="pref_input_device">Dispositivo de entrada</string>
+    <string name="pref_input_channel">Canal de entrada</string>
     <string name="pref_sample_rate">Frecuencia de muestreo</string>
     <string name="pref_test_signal">Señal de prueba integrada (1 kHz + armónicos)</string>
 <string name="pref_analysis_mode">Modo de análisis</string>
@@ -119,6 +121,24 @@
     <string name="source_unprocessed">Sin procesar (audio original)</string>
     <string name="source_camcorder">Videocámara</string>
     <string name="source_test_signal">Señal de prueba</string>
+    <string name="input_system_default">Entrada predeterminada del sistema</string>
+    <string name="input_unknown_device">Dispositivo de entrada desconocido</string>
+    <string name="input_device_unavailable">Este dispositivo no expone dispositivos de entrada seleccionables — se usa la entrada predeterminada del sistema.</string>
+    <string name="input_device_missing">No disponible: %1$s</string>
+    <string name="input_channel_unavailable">Esta entrada solo informa mono — la selección de canal no está disponible.</string>
+    <string name="input_channel_fallback_note">%1$s no está disponible en esta entrada — la captura vuelve a mono.</string>
+    <string name="input_channel_mono">Mono</string>
+    <string name="input_channel_left">Canal izquierdo</string>
+    <string name="input_channel_right">Canal derecho</string>
+    <string name="input_route_requested">%1$s (solicitado)</string>
+    <string name="input_descriptor">Preajuste: %1$s · Canal: %2$s · Entrada: %3$s</string>
+    <string name="input_type_builtin_mic">Micrófono integrado</string>
+    <string name="input_type_wired_headset">Auriculares con cable</string>
+    <string name="input_type_usb">Audio USB</string>
+    <string name="input_type_bluetooth">Auriculares Bluetooth</string>
+    <string name="input_type_telephony">Telefonía</string>
+    <string name="input_type_line">Entrada de línea</string>
+    <string name="input_type_other">Entrada de audio</string>
 
     <string name="window_von_hann">von Hann</string>
     <string name="window_hamming">Hamming</string>
@@ -215,6 +235,8 @@
     <string name="window_metrics">Ganancia coherente %1$.3f · ENBW %2$.2f bins</string>
     <string name="settings_help_note">Toca ? junto a un ajuste para ver una pista breve, con un esquema cuando ayuda.</string>
     <string name="help_source">Preajuste de fuente de micrófono; DEFAULT sigue al sistema, UNPROCESSED solicita audio sin procesar para mediciones y VOICE_RECOGNITION es una alternativa práctica. Los preajustes son solicitudes y vuelven a DEFAULT si falla la inicialización.</string>
+    <string name="help_input_device">Ruta de entrada de Android preferida (micrófono integrado, auriculares, USB o Bluetooth). Android puede elegir otra ruta; el estado y los metadatos de captura indican la ruta real. Los micrófonos integrados individuales no se pueden seleccionar por separado.</string>
+    <string name="help_input_channel">Canal lógico de AudioRecord. Mono siempre está disponible; Izquierda y Derecha solicitan captura estéreo y dirigen ese canal al analizador mono. Eligen canales, no un micrófono físico concreto, y vuelven a mono si no se admite.</string>
     <string name="help_sample_rate">Muestras por segundo. 48 kHz cubre 24 kHz de espectro; usa 96 kHz cuando el micrófono captura por encima de 24 kHz y 8–16 kHz para voz y zumbidos.</string>
     <string name="help_test_signal">Sustituye el micrófono por un tono sintético de 1 kHz con armónicos y ruido de bajo nivel. Útil para comprobar la calibración de frecuencia, la escala de visualización y la exportación de archivos.</string>
 <string name="help_analysis_mode">FFT muestra un espectro lineal con ventana y usa el tamaño de FFT, la ventana y la resta de CC. 1/3 de octava suma bandas estándar; Constant-Q usa 24 bandas por octava para una resolución estable en graves.</string>

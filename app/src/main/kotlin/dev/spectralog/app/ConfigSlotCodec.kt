@@ -45,6 +45,11 @@ object ConfigSlotCodec {
         put("analysisMode", config.analysisMode.name)
         put("intervalMs", config.intervalMs)
         put("source", config.source)
+        put("inputChannel", config.inputChannel.name)
+        put("inputDeviceId", config.inputDeviceId)
+        if (config.inputDeviceName.isNotEmpty()) {
+            put("inputDeviceName", encodeString(config.inputDeviceName))
+        }
         put("subtractDc", config.subtractDc)
         put("filter", config.filter.name)
         put("useTestSignal", config.useTestSignal)
@@ -163,6 +168,13 @@ object ConfigSlotCodec {
         val values = parseFields(text)
         if (values.isEmpty()) return AnalysisConfig()
         val defaults = AnalysisConfig()
+        val inputDeviceId = values.intOr("inputDeviceId", defaults.inputDeviceId)
+            .coerceAtLeast(InputSelection.SYSTEM_DEFAULT_ID)
+        val inputDeviceName = if (inputDeviceId == InputSelection.SYSTEM_DEFAULT_ID) {
+            ""
+        } else {
+            values["inputDeviceName"]?.let { decodeStringOrNull(it) } ?: ""
+        }
         return AnalysisConfig(
             sampleRate = values.intOr("sampleRate", defaults.sampleRate),
             fftSize = values.intOr("fftSize", defaults.fftSize),
@@ -170,6 +182,9 @@ object ConfigSlotCodec {
             analysisMode = values.enumOr("analysisMode", defaults.analysisMode),
             intervalMs = values.intOr("intervalMs", defaults.intervalMs),
             source = values.intOr("source", defaults.source),
+            inputChannel = values.enumOr("inputChannel", defaults.inputChannel),
+            inputDeviceId = inputDeviceId,
+            inputDeviceName = inputDeviceName,
             subtractDc = values.boolOr("subtractDc", defaults.subtractDc),
             filter = values.enumOr("filter", defaults.filter),
             useTestSignal = values.boolOr("useTestSignal", defaults.useTestSignal),

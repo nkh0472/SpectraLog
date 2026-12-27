@@ -103,6 +103,10 @@ class SettingsActivity : LocalizedActivity() {
     private var activeSectionParent: LinearLayout? = null
     private var activeSectionStart = 0
     private var settingsMode = SettingsMode.SIMPLE
+    private var inputDevices: List<InputDeviceInfo> = emptyList()
+    private var inputDeviceSpinner: TextView? = null
+    private var inputChannelSpinner: TextView? = null
+    private var inputChannelNote: TextView? = null
     private val tieredViews = mutableListOf<TieredView>()
     private val sections = mutableListOf<SettingsSection>()
     private data class TieredView(val key: String, val view: View)
@@ -116,6 +120,8 @@ class SettingsActivity : LocalizedActivity() {
     private val tierKeys: Map<Int, String> = mapOf(
         R.string.pref_language to SettingsTierMap.LANGUAGE,
         R.string.pref_source to SettingsTierMap.SOURCE,
+        R.string.pref_input_device to SettingsTierMap.INPUT_DEVICE,
+        R.string.pref_input_channel to SettingsTierMap.INPUT_CHANNEL,
         R.string.pref_sample_rate to SettingsTierMap.SAMPLE_RATE,
         R.string.pref_test_signal to SettingsTierMap.TEST_SIGNAL,
         R.string.pref_analysis_mode to SettingsTierMap.ANALYSIS_MODE,
@@ -169,6 +175,8 @@ class SettingsActivity : LocalizedActivity() {
     )
     private val helpMap: Map<Int, Int> = mapOf(
         R.string.pref_source to R.string.help_source,
+        R.string.pref_input_device to R.string.help_input_device,
+        R.string.pref_input_channel to R.string.help_input_channel,
         R.string.pref_sample_rate to R.string.help_sample_rate,
         R.string.pref_test_signal to R.string.help_test_signal,
         R.string.pref_analysis_mode to R.string.help_analysis_mode,
@@ -340,6 +348,64 @@ class SettingsActivity : LocalizedActivity() {
             sources.map { AppPrefs.sourceLabel(this, it) },
             sources.indexOf(cfg.source).coerceAtLeast(0),
         ) { index -> update { it.copy(source = sources[index]) } }
+        inputDevices = InputDevices.discover(this)
+        if (InputSelection.hasRoutes(inputDevices)) {
+            inputDeviceSpinner = dynamicSpinner(
+                parent = list,
+                labelRes = R.string.pref_input_device,
+                initialText = inputDeviceLabelText(),
+            ) { _ ->
+                // Re-discover when opening the chooser so routes connected
+                // after this screen was created appear without a restart.
+                inputDevices = InputDevices.discover(this)
+                val options = buildList {
+                    add(getString(R.string.input_system_default))
+                    addAll(inputDevices.map { it.label })
+                }
+                showChoiceDialog(
+                    labelRes = R.string.pref_input_device,
+                    options = options,
+                    selectedIndex = inputDeviceSelectedIndex(),
+                ) { index ->
+                    val device = inputDevices.getOrNull(index - 1)
+                    update { current -> applyInputDevice(current, device) }
+                    refreshInputSelectors()
+                }
+            }
+        } else {
+            inputNote(list, SettingsTierMap.INPUT_DEVICE).apply {
+                text = getString(R.string.input_device_unavailable)
+            }
+        }
+        if (InputSelection.supportsStereo(inputDevices) || cfg.inputChannel != InputChannel.MONO) {
+            inputChannelSpinner = dynamicSpinner(
+                parent = list,
+                labelRes = R.string.pref_input_channel,
+                initialText = InputDeviceLabels.channel(this, cfg.inputChannel),
+            ) { _ ->
+                val options = InputSelection.channelOptions(
+                    devices = inputDevices,
+                    current = cfg.inputChannel,
+                    deviceId = cfg.inputDeviceId,
+                )
+                showChoiceDialog(
+                    labelRes = R.string.pref_input_channel,
+                    options = options.map { InputDeviceLabels.channel(this, it) },
+                    selectedIndex = options.indexOf(cfg.inputChannel).coerceAtLeast(0),
+                ) { index ->
+                    val fresh = InputSelection.channelOptions(
+                        devices = inputDevices,
+                        current = cfg.inputChannel,
+                        deviceId = cfg.inputDeviceId,
+                    )
+                    val channel = fresh.getOrNull(index) ?: InputChannel.MONO
+                    update { it.copy(inputChannel = channel) }
+                    refreshInputSelectors()
+                }
+            }
+        }
+        inputChannelNote = inputNote(list, SettingsTierMap.INPUT_CHANNEL)
+        refreshInputSelectors()
         val rates = CapabilityCheckEvaluator.SAMPLE_RATES
         spinner(
             list,
@@ -2462,6 +2528,117 @@ class SettingsActivity : LocalizedActivity() {
         parent.addView(view, lp)
         registerTier(tierKeyFor(labelRes), row, view)
         return view
+    }
+
+    /**
+     * Spinner whose options are computed when it is opened. Used for input
+     * routes/channels because available routes can change with a device change
+     * and channel choices depend on the selected route's stereo capability.
+     */
+    private fun dynamicSpinner(
+        parent: LinearLayout,
+        labelRes: Int,
+        initialText: String,
+        onClick: (TextView) -> Unit,
+    ): TextView {
+        val row = rowLabel(parent, labelRes)
+        val view = TextView(this).apply {
+            text = "$initialText ▾"
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isClickable = true
+            isFocusable = true
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            setOnClickListener { onClick(this) }
+        }
+        val lp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dp(4) }
+        parent.addView(view, lp)
+        registerTier(tierKeyFor(labelRes), row, view)
+        return view
+    }
+
+    private fun showChoiceDialog(
+        labelRes: Int,
+        options: List<String>,
+        selectedIndex: Int,
+        onSelected: (Int) -> Unit,
+    ) {
+        if (options.isEmpty()) return
+        AlertDialog.Builder(this)
+            .setTitle(labelRes)
+            .setSingleChoiceItems(
+                options.toTypedArray(),
+                selectedIndex.coerceIn(0, options.size - 1),
+            ) { dialog, which ->
+                if (!loading) onSelected(which)
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun inputNote(parent: LinearLayout, tier: String): TextView {
+        val view = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(2), 0, dp(2))
+        }
+        parent.addView(view, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+        registerTier(tier, view)
+        return view
+    }
+
+    private fun inputDeviceLabelText(): String {
+        if (cfg.inputDeviceId == InputSelection.SYSTEM_DEFAULT_ID) {
+            return getString(R.string.input_system_default)
+        }
+        val device = inputDevices.firstOrNull { it.id == cfg.inputDeviceId }
+        if (device != null) return device.label
+        val requested = cfg.inputDeviceName.ifBlank { "#${cfg.inputDeviceId}" }
+        return getString(R.string.input_device_missing, requested)
+    }
+
+    private fun inputDeviceSelectedIndex(): Int {
+        val index = inputDevices.indexOfFirst { it.id == cfg.inputDeviceId }
+        return if (index >= 0) index + 1 else 0
+    }
+
+    private fun applyInputDevice(current: AnalysisConfig, device: InputDeviceInfo?): AnalysisConfig {
+        val id = device?.id ?: InputSelection.SYSTEM_DEFAULT_ID
+        return current.copy(
+            inputDeviceId = id,
+            inputDeviceName = device?.label.orEmpty(),
+            inputChannel = InputSelection.reconcileChannel(
+                devices = inputDevices,
+                deviceId = id,
+                requested = current.inputChannel,
+            ),
+        )
+    }
+
+    private fun refreshInputSelectors() {
+        inputDeviceSpinner?.text = "${inputDeviceLabelText()} ▾"
+        inputChannelSpinner?.text =
+            "${InputDeviceLabels.channel(this, cfg.inputChannel)} ▾"
+        inputChannelNote?.text = when {
+            InputSelection.supportsStereo(inputDevices, cfg.inputDeviceId) -> ""
+            cfg.inputChannel != InputChannel.MONO -> getString(
+                R.string.input_channel_fallback_note,
+                InputDeviceLabels.channel(this, cfg.inputChannel),
+            )
+            else -> getString(R.string.input_channel_unavailable)
+        }
     }
 
     private fun toggle(

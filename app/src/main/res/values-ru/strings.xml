@@ -49,6 +49,8 @@
     <string name="section_display">Отображение</string>
     <string name="section_recording">Запись</string>
     <string name="pref_source">Источник</string>
+    <string name="pref_input_device">Устройство ввода</string>
+    <string name="pref_input_channel">Канал ввода</string>
     <string name="pref_sample_rate">Частота дискретизации</string>
     <string name="pref_test_signal">Встроенный тестовый сигнал (1 кГц + гармоники)</string>
 <string name="pref_analysis_mode">Режим анализа</string>
@@ -119,6 +121,24 @@
     <string name="source_unprocessed">Не обработано (исходный звук)</string>
     <string name="source_camcorder">Видеокамера</string>
     <string name="source_test_signal">Тестовый сигнал</string>
+    <string name="input_system_default">Вход по умолчанию</string>
+    <string name="input_unknown_device">Неизвестное устройство ввода</string>
+    <string name="input_device_unavailable">Это устройство не предоставляет выбираемых устройств ввода — используется системный вход по умолчанию.</string>
+    <string name="input_device_missing">Недоступно: %1$s</string>
+    <string name="input_channel_unavailable">Этот вход сообщает только моно — выбор канала недоступен.</string>
+    <string name="input_channel_fallback_note">%1$s не доступен на этом входе — захват возвращается к моно.</string>
+    <string name="input_channel_mono">Моно</string>
+    <string name="input_channel_left">Левый канал</string>
+    <string name="input_channel_right">Правый канал</string>
+    <string name="input_route_requested">%1$s (запрошено)</string>
+    <string name="input_descriptor">Предустановка: %1$s · Канал: %2$s · Вход: %3$s</string>
+    <string name="input_type_builtin_mic">Встроенный микрофон</string>
+    <string name="input_type_wired_headset">Проводная гарнитура</string>
+    <string name="input_type_usb">USB-аудио</string>
+    <string name="input_type_bluetooth">Bluetooth-гарнитура</string>
+    <string name="input_type_telephony">Телефония</string>
+    <string name="input_type_line">Линейный вход</string>
+    <string name="input_type_other">Аудиовход</string>
 
     <string name="window_von_hann">von Hann</string>
     <string name="window_hamming">Hamming</string>
@@ -215,6 +235,8 @@
     <string name="window_metrics">Когерентное усиление %1$.3f · ENBW %2$.2f бина</string>
     <string name="settings_help_note">Нажмите ? рядом с настройкой, чтобы увидеть краткую подсказку и схему, если она полезна.</string>
     <string name="help_source">Предустановка источника микрофона; DEFAULT следует системе, UNPROCESSED запрашивает необработанный звук для измерений, VOICE_RECOGNITION — практичный вариант. Предустановки являются запросами и при ошибке инициализации возвращаются к DEFAULT.</string>
+    <string name="help_input_device">Предпочитаемый маршрут ввода Android (встроенный микрофон, гарнитура, USB или Bluetooth). Android может выбрать другой маршрут; состояние и метаданные захвата сообщают фактический маршрут. Отдельные встроенные микрофоны выбрать нельзя.</string>
+    <string name="help_input_channel">Логический канал AudioRecord. Моно доступен всегда; «Левый» и «Правый» запрашивают стереозахват и направляют этот канал в моно-анализатор. Они выбирают каналы, а не конкретный физический микрофон, и возвращаются к моно, если канал недоступен.</string>
     <string name="help_sample_rate">Отсчётов в секунду. 48 кГц покрывает 24 кГц спектра; используйте 96 кГц, если микрофон захватывает выше 24 кГц, и 8–16 кГц для голоса и гула.</string>
     <string name="help_test_signal">Заменяет микрофон синтетическим тоном 1 кГц с гармониками и слабым шумом. Удобно для проверки калибровки частоты, масштаба отображения и экспорта файлов.</string>
 <string name="help_analysis_mode">FFT показывает линейный спектр с окном и использует размер FFT, окно и вычитание DC. 1/3 октавы суммирует стандартные полосы; Constant-Q использует 24 полосы на октаву для устойчивого разрешения на низах.</string>
