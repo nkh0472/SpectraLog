@@ -110,6 +110,8 @@ SPL 偏移）立即生效。“保存用于回放的 SPLG 采集”和“保存 
 
 **设置模式。** 设置默认以**简单**模式打开，保留显示与常用分析控件；**专业**模式增加音源、输入设备与声道、采样率、测试信号、去直流、滤波器、频谱平均、基线、触发式与分段录音、仅录制、采集编码、回放缓存、基准测试以及设备/实时显示检查等全部控件。在设置页顶部切换模式并记住选择。分区可折叠以缩短页面；每个控件有简短的“?”说明，语言分区在下方直接显示提示。
 
+**学习中心。** 设置 → 关于 → 学习中心打开离线项目文档库：README、USAGE、ALGORITHMS、ARCHITECTURE、FORMAT、VALIDATION、DEVELOPMENT 与 TODO。文档库以本地化标题和说明列出每份文档；阅读页渲染标题、段落、项目符号与编号列表、表格、围栏代码块、引用块、分隔线、图片与链接。**目录**按钮列出当前文档的标题并跳转到所选锚点；返回键回到上一份文档，每份文档保留各自的滚动位置。文档链接、锚点、图片以及 `LICENSE`/`NOTICE` 文件在应用内打开；`http`/`https` 链接交给系统浏览器；无法解析的链接显示简短提示。应用语言为简体中文或繁體中文时显示中文文档，其余显示英文文档，本地化文件缺失时回退到英文；指向具体文件的链接会打开该文件对应的语言版本。三列以内的表格按列显示；列数更多的表格在窄屏和大字号下改为标签/数值行。**?** 简短帮助对话框保留简要提示并增加**查看章节**，打开该控件对应的章节；没有特定章节映射的控件回退到本使用指南开头。学习中心完全离线；阅读过程不需要网络权限。
+
 ### 3.1 分析与显示
 
 | 场景 | 分析模式、FFT 长度、窗函数 | 采样率、间隔、平均 | dB 范围与显示 | 理由 |
@@ -440,9 +442,15 @@ dB 范围：自动 dB 范围会在 1 秒预热后按可见噪声带与最强峰�
 - [README.zh-CN.md](../../README.zh-CN.md) — 功能、安装与快速开始。
 - [ALGORITHMS.md](ALGORITHMS.md) — 信号路径、窗函数、响度、计权、峰值、触发与校正细节。
 - [FORMAT.md](FORMAT.md) — SPLG v1、CSV、WAV/RF64 与会话 ZIP 格式。
+- [ARCHITECTURE.md](ARCHITECTURE.md) — 模块划分、采集管线与渲染。
+- [VALIDATION.md](VALIDATION.md) — 可复现的测量复核与参考方法。
+- [DEVELOPMENT.md](DEVELOPMENT.md) — 工具链、构建、测试与文档约定。
+- [TODO.md](TODO.md) — 工作计划、验收条件与后续路线图。
 
 英文文档：[README.md](../../README.md)、[docs/ALGORITHMS.md](../ALGORITHMS.md)、
-[docs/FORMAT.md](../FORMAT.md)。
+[docs/FORMAT.md](../FORMAT.md)、[docs/ARCHITECTURE.md](../ARCHITECTURE.md)、
+[docs/VALIDATION.md](../VALIDATION.md)、[docs/DEVELOPMENT.md](../DEVELOPMENT.md)、
+[docs/TODO.md](../TODO.md)。
 
 响度表遵循 ITU-R BS.1770-4 风格的 K 计权与门限；A/C 计权使用 IEC 61672 原型曲线。这里
 引用这些标准只为说明读数含义——SpectraLog 不是合规测量仪器。

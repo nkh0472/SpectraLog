@@ -122,6 +122,8 @@ apply immediately. "Save SPLG capture" and "Save CSV statistics" apply to the ne
 
 **Settings modes.** Settings opens in **Simple** mode (the default) with display and common analysis controls; **Professional** adds input source, input device and channel, sample rate, test signal, DC removal, filters, spectrum averaging, baselines, triggered/segmented recording, record-only, capture encoding, replay cache, benchmark and device/live checks. Switch modes at the top of Settings; the choice is remembered. Sections fold to keep the page short, and each short **?** hint describes its control; the Language section shows its hint inline.
 
+**Learning centre.** Settings → About → Learning centre opens an offline library of the project documents: README, USAGE, ALGORITHMS, ARCHITECTURE, FORMAT, VALIDATION, DEVELOPMENT and TODO. The library lists each document with a localized title and description; the reader renders headings, paragraphs, bullet and numbered lists, tables, fenced code blocks, blockquotes, horizontal rules, images and links. The **Contents** button lists the current document's headings and jumps to the chosen anchor; Back returns to the previous document, and each document keeps its scroll position. Document links, anchors, images and the `LICENSE`/`NOTICE` files open inside the app; `http`/`https` links open in the system browser; unresolved links show a short notice. The library shows the Chinese documents when the app language is 简体中文 or 繁體中文 and the English documents otherwise, falling back to English when a localized file is missing; a link to a named file opens that file's language copy. Tables of up to three columns display as columns; wider tables become label/value rows on narrow screens and at large font scales. The **?** short help dialogs keep their brief hint and add **Learn more**, which opens the matching chapter for that control, falling back to the top of this Usage guide when no specific chapter is mapped. The learning centre works offline; reading uses no network permission.
+
 ### 3.1 Analysis and display
 
 | Scenario | Analysis mode, FFT size, window | Sample rate, interval, averaging | dB range and display | Why |
@@ -550,8 +552,12 @@ The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown key
 - [ALGORITHMS.md](ALGORITHMS.md) — signal path, windows, loudness, weighting, peaks, trigger and
   correction details.
 - [FORMAT.md](FORMAT.md) — SPLG v1, CSV, WAV/RF64 and session ZIP formats.
+- [ARCHITECTURE.md](ARCHITECTURE.md) — module layout, capture pipeline and rendering.
+- [VALIDATION.md](VALIDATION.md) — reproducible measurement checks and reference methods.
+- [DEVELOPMENT.md](DEVELOPMENT.md) — toolchain, build, tests and documentation conventions.
+- [TODO.md](TODO.md) — work plan, acceptance criteria and forward-looking roadmap.
 
-Simplified Chinese docs: [README.zh-CN.md](../README.zh-CN.md), [docs/zh-CN/ALGORITHMS.md](zh-CN/ALGORITHMS.md), [docs/zh-CN/FORMAT.md](zh-CN/FORMAT.md).
+Simplified Chinese docs: [README.zh-CN.md](../README.zh-CN.md), [docs/zh-CN/ALGORITHMS.md](zh-CN/ALGORITHMS.md), [docs/zh-CN/FORMAT.md](zh-CN/FORMAT.md), [docs/zh-CN/ARCHITECTURE.md](zh-CN/ARCHITECTURE.md), [docs/zh-CN/VALIDATION.md](zh-CN/VALIDATION.md), [docs/zh-CN/DEVELOPMENT.md](zh-CN/DEVELOPMENT.md), [docs/zh-CN/TODO.md](zh-CN/TODO.md).
 
 The loudness meter follows the ITU-R BS.1770-4 style of K-weighting and gating; the A/C
 weighting uses the IEC 61672 prototype curves. These standards are referenced only for the
