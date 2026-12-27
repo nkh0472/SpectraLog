@@ -17,23 +17,23 @@ Android 8.0+　 / 　离线运行　 / 　10 种界面语言
 ### 界面截图
 
 <p align="center">
-  <img src="docs/images/readme/monitor.png" width="320" alt="内置 1 kHz 测试信号的实时频谱与瀑布图">
+  <img src="docs/images/readme/monitor.webp" width="320" alt="内置 1 kHz 测试信号的实时频谱与瀑布图">
 </p>
 
 <p align="center"><sub><b>实时分析</b> — 内置 1 kHz 测试信号的频谱、瀑布图与电平读数</sub></p>
 
 | 示波器条 | 触发预览 | 调音器模式 |
 | :---: | :---: | :---: |
-| <img src="docs/images/readme/oscilloscope.png" width="190" alt="频谱、示波器条与瀑布图同屏显示"><br><sub><b>时域波形</b> — 显示 Vpp、RMS 与频率</sub> | <img src="docs/images/readme/trigger-preview.png" width="190" alt="触发阈值预览结果对话框"><br><sub><b>触发预览</b> — 跳数、越阈比例与假想片段，不保存文件</sub> | <img src="docs/images/readme/tuner.png" width="190" alt="调音器模式（Chromatic 预设）：指针仪表、B5 与 +21 音分，带播放参考音按钮"><br><sub><b>调音器模式</b> — 指针仪表、音名、频率与音分，含乐器预设与参考音播放/停止</sub> |
+| <img src="docs/images/readme/oscilloscope.webp" width="190" alt="频谱、示波器条与瀑布图同屏显示"><br><sub><b>时域波形</b> — 显示 Vpp、RMS 与频率</sub> | <img src="docs/images/readme/trigger-preview.webp" width="190" alt="触发阈值预览结果对话框"><br><sub><b>触发预览</b> — 跳数、越阈比例与假想片段，不保存文件</sub> | <img src="docs/images/readme/tuner.webp" width="190" alt="调音器模式（Chromatic 预设）：指针仪表、B5 与 +21 音分，带播放参考音按钮"><br><sub><b>调音器模式</b> — 指针仪表、音名、频率与音分，含乐器预设与参考音播放/停止</sub> |
 
 **三种分析模式，同一个测试信号。** 内置 1 kHz 测试信号及谐波，分别用窄带 FFT、31 个 1/3 倍频程频带和 240 个 Constant-Q 频带呈现。
 
 | 线性 FFT | 1/3 倍频程 | Constant-Q |
 | :---: | :---: | :---: |
-| <img src="docs/images/readme/analysis-fft.png" width="190" alt="内置 1 kHz 测试信号的线性 FFT：1、2、3 kHz 处为尖锐谱峰，瀑布图呈细窄谱线"><br><sub><b>线性 FFT</b> — 等间隔频点，分辨相近音调，谐波呈尖锐谱峰</sub> | <img src="docs/images/readme/analysis-third-octave.png" width="190" alt="内置 1 kHz 测试信号的 1/3 倍频程频谱：31 个频带构成平滑曲线"><br><sub><b>1/3 倍频程</b> — 31 个标准频带，便于比较宽频噪声与整体电平</sub> | <img src="docs/images/readme/analysis-constantq.png" width="190" alt="内置 1 kHz 测试信号的 Constant-Q 频谱：240 个频带在 1、2、3 kHz 附近出现谱峰"><br><sub><b>Constant-Q</b> — 240 个对数间隔频带，全频段保留细节</sub> |
+| <img src="docs/images/readme/analysis-fft.webp" width="190" alt="内置 1 kHz 测试信号的线性 FFT：1、2、3 kHz 处为尖锐谱峰，瀑布图呈细窄谱线"><br><sub><b>线性 FFT</b> — 等间隔频点，分辨相近音调，谐波呈尖锐谱峰</sub> | <img src="docs/images/readme/analysis-third-octave.webp" width="190" alt="内置 1 kHz 测试信号的 1/3 倍频程频谱：31 个频带构成平滑曲线"><br><sub><b>1/3 倍频程</b> — 31 个标准频带，便于比较宽频噪声与整体电平</sub> | <img src="docs/images/readme/analysis-constantq.webp" width="190" alt="内置 1 kHz 测试信号的 Constant-Q 频谱：240 个频带在 1、2、3 kHz 附近出现谱峰"><br><sub><b>Constant-Q</b> — 240 个对数间隔频带，全频段保留细节</sub> |
 
 <p align="center">
-  <img src="docs/images/readme/files.png" width="220" alt="文件列表中的 SPLG 采集与同名 CSV">
+  <img src="docs/images/readme/files.webp" width="220" alt="文件列表中的 SPLG 采集与同名 CSV">
 </p>
 
 <p align="center"><sub><b>文件</b> — 回放、比较分析、导出与完整性检查</sub></p>
@@ -62,7 +62,7 @@ Android 8.0+　 / 　离线运行　 / 　10 种界面语言
 | --- | --- |
 | 两个很近的音能分开吗？ | 用 FFT 加长分析帧，留意瞬态会被摊宽。[窗函数与分辨率](docs/zh-CN/ALGORITHMS.md) |
 | 换挡后哪段噪声变强了？ | 固定位置和量程，用 1/3 倍频程比较宽频带。要看更细的对数频带可用 Constant-Q。[现场操作](docs/zh-CN/USAGE.md) |
-| 为何峰值、RMS 和响度不同？ | 用示波器检查波形，用响度表观察时间累积。[对照实验与标准](docs/zh-CN/VALIDATION.md) |
+| 为何峰值、RMS 和响度不同？ | 用示波器检查波形，用响度表观察时间累积。[对照实验与标准](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/VALIDATION.md) |
 | 短促异响为什么没出现在 CSV？ | 频谱列只是抽样。保留 SPLG，再回放检查。[文件与时间戳](docs/zh-CN/FORMAT.md) |
 | 想给乐器调音？ | 开启可选的调音器读数，或打开调音器模式，使用简化的纯音高界面查看指针仪表、音名、频率、音分、Chromatic 模式，以及吉他、贝斯、尤克里里、小提琴、中提琴与大提琴预设、参考音与置信度控制。[使用手册](docs/zh-CN/USAGE.md) |
 
@@ -132,6 +132,6 @@ Android 8.0+　 / 　离线运行　 / 　10 种界面语言
 
 应用没有 `INTERNET` 权限，无账号、广告或遥测。前台服务和唤醒锁支持熄屏采集。导入与导出由系统文件选择器处理，选择云盘时由对应服务传输。应用目录里的录音可能随卸载删除，重要文件请另存并核对副本。
 
-[开发与构建](docs/zh-CN/DEVELOPMENT.md)　·　[架构与数据流](docs/zh-CN/ARCHITECTURE.md)　·　[工作计划](docs/zh-CN/TODO.md)　·　[反馈问题](https://github.com/nkh0472/SpectraLog/issues)
+[开发与构建](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/DEVELOPMENT.md)　·　[架构与数据流](docs/zh-CN/ARCHITECTURE.md)　·　[工作计划](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/TODO.md)　·　[反馈问题](https://github.com/nkh0472/SpectraLog/issues)
 
 © 2026 nkh0472 · [MIT + NO CLAUDE（MITNC-1.0）](LICENSE) · [第三方许可与致谢](NOTICE)

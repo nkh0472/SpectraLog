@@ -17,23 +17,23 @@ Android 8.0+　 / 　Offline　 / 　10 languages
 ### Screenshots
 
 <p align="center">
-  <img src="docs/images/readme/monitor.png" width="320" alt="Live spectrum and waterfall of the built-in 1 kHz test signal">
+  <img src="docs/images/readme/monitor.webp" width="320" alt="Live spectrum and waterfall of the built-in 1 kHz test signal">
 </p>
 
 <p align="center"><sub><b>Live analyzer</b> — spectrum, waterfall and level readouts of the built-in 1 kHz test signal</sub></p>
 
 | Oscilloscope strip | Trigger preview | Tuner mode |
 | :---: | :---: | :---: |
-| <img src="docs/images/readme/oscilloscope.png" width="190" alt="Spectrum, oscilloscope strip and waterfall together"><br><sub><b>Time domain</b> — waveform with Vpp, RMS and frequency</sub> | <img src="docs/images/readme/trigger-preview.png" width="190" alt="Trigger threshold preview result dialog"><br><sub><b>Trigger preview</b> — hops, crossings and hypothetical segments; nothing is saved</sub> | <img src="docs/images/readme/tuner.png" width="190" alt="Tuner mode in the Chromatic preset showing a needle gauge, B5 at 1000.0 Hz and +21 cents, with a Play tone button"><br><sub><b>Tuner mode</b> — needle gauge, note, frequency and cents, with instrument presets and reference-tone Play/Stop</sub> |
+| <img src="docs/images/readme/oscilloscope.webp" width="190" alt="Spectrum, oscilloscope strip and waterfall together"><br><sub><b>Time domain</b> — waveform with Vpp, RMS and frequency</sub> | <img src="docs/images/readme/trigger-preview.webp" width="190" alt="Trigger threshold preview result dialog"><br><sub><b>Trigger preview</b> — hops, crossings and hypothetical segments; nothing is saved</sub> | <img src="docs/images/readme/tuner.webp" width="190" alt="Tuner mode in the Chromatic preset showing a needle gauge, B5 at 1000.0 Hz and +21 cents, with a Play tone button"><br><sub><b>Tuner mode</b> — needle gauge, note, frequency and cents, with instrument presets and reference-tone Play/Stop</sub> |
 
 **Three analysis modes, one test signal.** The same built-in 1 kHz tone plus harmonics, viewed as a narrow FFT, 31 one-third-octave bands and 240 Constant-Q bands.
 
 | Linear FFT | 1/3-octave | Constant-Q |
 | :---: | :---: | :---: |
-| <img src="docs/images/readme/analysis-fft.png" width="190" alt="Linear FFT of the built-in 1 kHz test signal: sharp peaks at 1, 2 and 3 kHz with narrow waterfall lines"><br><sub><b>Linear FFT</b> — uniformly spaced bins resolve close tones and show harmonics as sharp peaks</sub> | <img src="docs/images/readme/analysis-third-octave.png" width="190" alt="1/3-octave spectrum of the built-in 1 kHz test signal: a smooth curve across 31 bands"><br><sub><b>1/3-octave</b> — 31 standard bands make broadband noise and overall level easy to compare</sub> | <img src="docs/images/readme/analysis-constantq.png" width="190" alt="Constant-Q spectrum of the built-in 1 kHz test signal: 240 bands showing peaks near 1, 2 and 3 kHz"><br><sub><b>Constant-Q</b> — 240 logarithmically spaced bands keep detail across the whole frequency range</sub> |
+| <img src="docs/images/readme/analysis-fft.webp" width="190" alt="Linear FFT of the built-in 1 kHz test signal: sharp peaks at 1, 2 and 3 kHz with narrow waterfall lines"><br><sub><b>Linear FFT</b> — uniformly spaced bins resolve close tones and show harmonics as sharp peaks</sub> | <img src="docs/images/readme/analysis-third-octave.webp" width="190" alt="1/3-octave spectrum of the built-in 1 kHz test signal: a smooth curve across 31 bands"><br><sub><b>1/3-octave</b> — 31 standard bands make broadband noise and overall level easy to compare</sub> | <img src="docs/images/readme/analysis-constantq.webp" width="190" alt="Constant-Q spectrum of the built-in 1 kHz test signal: 240 bands showing peaks near 1, 2 and 3 kHz"><br><sub><b>Constant-Q</b> — 240 logarithmically spaced bands keep detail across the whole frequency range</sub> |
 
 <p align="center">
-  <img src="docs/images/readme/files.png" width="220" alt="Files list with a recorded SPLG capture and its CSV">
+  <img src="docs/images/readme/files.webp" width="220" alt="Files list with a recorded SPLG capture and its CSV">
 </p>
 
 <p align="center"><sub><b>Files</b> — replay, compare, export and integrity check</sub></p>
@@ -62,7 +62,7 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 | --- | --- |
 | Can I separate two close tones? | Lengthen the FFT frame and watch for transient smearing. [Windows and resolution](docs/ALGORITHMS.md) |
 | Which frequencies got louder after a speed change? | Keep position and scale fixed. Compare broad regions in 1/3 octave or use Constant-Q for finer logarithmic spacing. [Field techniques](docs/USAGE.md) |
-| Why do peak, RMS and loudness disagree? | Inspect the waveform on the scope and watch loudness accumulate. [Experiments and standards](docs/VALIDATION.md) |
+| Why do peak, RMS and loudness disagree? | Inspect the waveform on the scope and watch loudness accumulate. [Experiments and standards](https://github.com/nkh0472/SpectraLog/blob/main/docs/VALIDATION.md) |
 | Why did the CSV miss a short chirp? | Its spectral columns sample individual frames. Keep SPLG for replay. [Files and timestamps](docs/FORMAT.md) |
 | Can I tune a single instrument? | Enable the optional tuner readout, or open tuner mode for a simplified pitch-only screen with a needle gauge, note, frequency, cents, Chromatic mode and guitar, bass, ukulele, violin, viola and cello presets, a reference tone, and confidence controls. [Field guide](docs/USAGE.md) |
 
@@ -132,6 +132,6 @@ Keep the phone position and display scale fixed. Record a fan at steady speed an
 
 The app requests no `INTERNET` permission and has no accounts, ads or telemetry. A foreground service and wake lock support screen-off capture. Android’s file picker handles imports and exports. A cloud provider you choose may transfer data. Uninstalling can remove app-specific files, so export important recordings and verify the exported copies first.
 
-[Build and test](docs/DEVELOPMENT.md)　·　[Architecture](docs/ARCHITECTURE.md)　·　[Roadmap](docs/TODO.md)　·　[Report an issue](https://github.com/nkh0472/SpectraLog/issues)
+[Build and test](https://github.com/nkh0472/SpectraLog/blob/main/docs/DEVELOPMENT.md)　·　[Architecture](docs/ARCHITECTURE.md)　·　[Roadmap](https://github.com/nkh0472/SpectraLog/blob/main/docs/TODO.md)　·　[Report an issue](https://github.com/nkh0472/SpectraLog/issues)
 
 © 2026 nkh0472 · [MIT + NO CLAUDE (MITNC-1.0)](LICENSE) · [Third-party notices](NOTICE)
