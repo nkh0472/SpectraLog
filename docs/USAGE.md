@@ -25,7 +25,7 @@ At 48 kHz, mono PCM16 requires 96,000 bytes/s or 345.6 MB/h before headers. Eigh
 | Observation | Check in order |
 | --- | --- |
 | Mic trace becomes flat | Check permission, system microphone switch, selected input and competing capture apps. [Android may deliver silence](https://developer.android.com/guide/topics/media/sharing-audio-input). Try the built-in signal, then switch back. A successful digital test isolates only the downstream path. |
-| Spectrum changes after zoom | Double-tap to reset and resume automatic range after manual dB adjustment. For comparisons fix the scale, disable background subtraction and wait for fresh waterfall rows after a frequency-axis change. Read values from the current spectrum. |
+| Spectrum changes after zoom | Double-tap to reset and resume automatic range after manual dB adjustment. For comparisons fix the scale and wait for fresh waterfall rows after a frequency-axis change. Read values from the current spectrum. |
 | Display lags | Save a short baseline clip. Disable scope and difference overlays one at a time. Increase the transform interval within the frame duration. Export WAV and check audio continuity in a player. Record-only changes CSV sampling. |
 | Export cannot be opened | Keep the original. Try a local destination, check available space and reopen the copy. Confirm RF64 support for large exports. Compare duration and check both ends in a WAV player before deleting the source. |
 
@@ -38,7 +38,7 @@ The settings test runs eight fixed synthetic workloads at the selected sample ra
 | Observation | Interpretation and next step |
 | --- | --- |
 | 25 ms interval, about 40 updates/s | With no hop cap this is the full analysis rate, even on a 120 Hz display. Keep the interval unless you need closer time sampling. |
-| Low synthetic cost but irregular animation | Compare the same test signal with the scope off, then test background subtraction separately. Keep the FFT unchanged. The current FPS value counts main-thread callbacks. Several can lead to a single redraw. |
+| Low synthetic cost but irregular animation | Compare the same test signal with the scope off and on. Keep the FFT unchanged. The current FPS value counts main-thread callbacks. Several can lead to a single redraw. |
 | High live load only during recording | Compare a short saved trial with monitoring under identical conditions. Live timing includes synchronous writes. Check storage and rotation before reducing resolution. |
 | High FFT cost even without recording | Try 25 → 30 ms if this increases the effective hop. At 48 kHz and 4096 samples, bin spacing stays 11.72 Hz while nominal update rate drops from 40 to 33.3/s. A shorter FFT changes resolution. |
 
@@ -91,7 +91,6 @@ exists only in the DSP core.
 | Transient / impact / event finding | FFT 1024–2048, von Hann (Rectangular for sharp timing), 10–15 ms, averaging Off, Max hold on, waterfall 5–15 s | Triggered recording (RMS threshold) or a normal capture followed by replay |
 | Long-term recordings | FFT 4096, von Hann, 100 ms, 48 kHz (16 kHz for hum/rumble); Max hold off; fixed range | Record-only mode, SPLG + CSV, Deflate, segmentation by duration or size with retention |
 | Before/after changes (baseline) | FFT 4096–8192, von Hann; Power average 8 or Exponential 500 ms; fixed dB range; Max hold off | Save SPLG captures of both states; the baseline itself is an in-memory overlay |
-| Intermittent tonal activity against a varying background | FFT 4096–8192, von Hann; waterfall 30–300 s; **Subtract waterfall background** on; Max hold off | Save SPLG capture (subtraction is display-only; CSV numbers stay raw) |
 | Modulation / periodic envelope analysis | **† Not available in the app UI.** The core has an envelope-spectrum analyser, but the app draws no envelope trace and writes none to CSV. The oscilloscope shows the envelope in the time domain; the waterfall shows periodic bands | Record SPLG capture; export WAV and use other software for a quantitative modulation spectrum |
 | Check device/microphone response with a test signal | FFT 4096 (8192 for detail), von Hann for frequency or Flat top for accurate level. The **Built-in test signal** (fixed 1 kHz + harmonics + low noise) verifies the analysis chain, not the microphone. For the microphone, use an external known source; **Guided frequency-response calibration…** measures relative response per 1/3-octave band against per-band reference readings or a reference CSV with a calibrated external microphone beside the phone. It is not a sweep or transfer-function mode | Save SPLG captures of each test; apply a known curve with Microphone correction for display and statistics |
 | Speech/music loudness and true peak | Enable **Loudness meter**, choose LUFS or RMS. True peak is shown with the loudness meter. Both use the unfiltered input, so FFT display settings do not change them | Save SPLG capture (unfiltered audio); CSV does not contain loudness or true peak |
@@ -132,7 +131,6 @@ apply immediately. "Save SPLG capture" and "Save CSV statistics" apply to the ne
 | Transients / impacts | FFT, 1024–2048, von Hann (Rectangular for sharp timing) | 48 kHz, 10–15 ms, Off | Max hold on; waterfall 5–15 s; Auto range | Short frames localise events in time; keep the event inside a frame, away from frame edges |
 | Long-term unattended | FFT, 4096, von Hann | 48 kHz (16 kHz for hum), 100 ms, Off | Fixed range; Max hold off; Record-only mode on | Slower updates save battery and CPU; record-only still writes SPLG and one CSV row per second |
 | Before/after (baseline) | FFT, 4096–8192, von Hann | 48 kHz, 25–50 ms, Power average 8 or Exponential 500 ms | Same fixed dB range; Max hold off | The baseline requires the same analysis settings; a fixed range keeps both traces visually comparable |
-| Intermittent tones / drifting background | FFT, 4096–8192, von Hann | 48 kHz, 25–50 ms, Power average 8 | Waterfall 30–300 s; Subtract waterfall background on; Max hold off | The per-column median background suppresses steady lines; subtraction is display-only |
 | Microphone response check | FFT, 4096–8192, von Hann (Flat top for tone level) | 48 kHz (96 kHz only if the microphone really responds above 24 kHz), 25–50 ms, Off | Log; fixed range; filter None | Known test tones need fine bins and a clean path; test-signal mode checks the chain, not the microphone |
 | Speech/music loudness and true peak | Any FFT setting (metering is independent of it) | 48 kHz, 25 ms | Loudness meter on, LUFS or RMS; weighting and SPL offset separate | Integrated loudness needs a program; filter, mic correction, weighting and SPL offset do not change loudness or true peak |
 | Oscilloscope | Any FFT setting | 48 kHz; scope defaults 2 ms/div, Auto range, trigger 0, rising slope | Signal filter None for the raw shape | 8×4 grid with edge trigger; with no trigger crossing the latest captured window is shown |
@@ -302,22 +300,7 @@ them only to see something else, and compare against None before drawing conclus
    SPLG or CSV. For comparisons across sessions, record both states as SPLG and compare the CSV
    or extended statistics.
 
-### 4.4 (d) Waterfall background subtraction
-
-1. Settings → Display: turn **Subtract waterfall background** on. Give the waterfall a useful
-   history (for example 30–300 s) and height.
-2. Let it run. Each frequency column keeps the lower median of its last 64 raw dB values as the
-   background, refreshed every 16 new frames. During warm-up, or for a column without a valid
-   background, the waterfall shows the raw level.
-3. After warm-up, steady lines (hum, a constant whine) recede and lines that appear only briefly
-   stand out. Blank cells mean no data, not a level of zero.
-4. Subtraction affects only the waterfall display. Stored history, per-row maxima, CSV, SPLG and
-   the audio stay raw. Changing the frequency mapping resets the estimate; changing only the
-   display dB range does not alter the data.
-5. Use the spectrum's inspected readout or the CSV for a numeric level. A waterfall cell is a
-   per-time/frequency maximum (512 frequency columns), so its brightness is not an average.
-
-### 4.5 (e) Triggered recording with pre-roll and post-roll
+### 4.4 (d) Triggered recording with pre-roll and post-roll
 
 **Preview the threshold before recording.** While monitoring (not recording or replaying) and with trigger saving enabled, press the compact **Preview trigger** floating button at the lower-left of the spectrum. The app collects 10 seconds of raw hops and compares each hop's unfiltered RMS dBFS with the current threshold using the same comparison as the recorder. Results report the hops observed, how many reached the threshold and their percentage, the background (below-threshold) dBFS range, whether any hop crossed, the effective hop duration and the hypothetical pre-roll/post-roll segments and audio the current settings would have included. These are hop and preview statistics, never saved events or files. Preview creates no files, changes no settings, stops automatically and is cancelled by leaving monitoring, starting recording, replaying, tuning, changing settings or activating the black screen. If background and intended event levels overlap, the result notes that a single level threshold cannot reliably separate them.
 
@@ -339,7 +322,7 @@ them only to see something else, and compare against None before drawing conclus
 6. The app does not use spectral-flux or crest-based event detection for this; that detector is
    core-only and not exposed in the UI.
 
-### 4.6 (f) Rolling segments and retention
+### 4.5 (e) Rolling segments and retention
 
 1. Settings → Recording: set **Segment duration (seconds)** (0 = off; up to 86400) and/or
    **Segment size (MB)** (0 = off; up to 65535), plus **Segments to keep** (0 = keep all; up to
@@ -358,7 +341,7 @@ them only to see something else, and compare against None before drawing conclus
 6. Retention applies only to segments in the app's captures folder; files you exported elsewhere
    are not touched.
 
-### 4.7 (g) Import a microphone correction CSV and export corrected statistics
+### 4.6 (f) Import a microphone correction CSV and export corrected statistics
 
 1. Prepare a UTF-8 CSV with `frequency_hz, gain_db` (header optional), comma or semicolon
    separated. Blank lines and lines beginning with `#` are skipped; a UTF-8 BOM is allowed.
@@ -388,7 +371,7 @@ them only to see something else, and compare against None before drawing conclus
 7. Alternatively, **Frequency response wizard** in the same Settings section walks through the import: it explains why an external reference is required, shows the expected CSV format and an example, validates the file, previews the parsed points and resulting curve, and applies only after confirmation; cancel keeps the previous curve.
 8. **Guided frequency-response calibration…** in the same Settings → Display → Microphone correction section measures relative response with an external calibrated microphone placed next to the phone. Confirm the equipment and placement, then enter reference dB readings for each displayed band or load a reference CSV that covers every band centre (values are not extrapolated). The wizard plays built-in per-band tones and records a short noise window; it checks level, clipping, headroom, SNR, stability and frame count, then shows the measured response, generated correction and CSV SHA-256. Applying enables correction with that curve after one confirmation; cancelling or leaving keeps the previous curve. The phone records one mono input, so the external microphone is the reference rather than a second app channel; the result describes relative response across the supported 1/3-octave centres (250–8000 Hz for 8, 16, 44.1 or 48 kHz; 4 kHz is rejected), not absolute sensitivity or a calibration certificate. Use the SPL offset for absolute level. The wizard asks for microphone permission and is refused while recording, playback, a test signal or tuner mode is active. Manual fields, CSV import and the CSV-only frequency response wizard remain available.
 
-### 4.8 (h) Use the approximate dB SPL offset safely
+### 4.7 (g) Use the approximate dB SPL offset safely
 
 1. Settings → Display: turn **Approx. dB SPL (uncalibrated)** on and set **Calibration offset
    (dB)** (−200 to 200, default 0). The status table then shows an approximate SPL line with the
@@ -408,7 +391,7 @@ them only to see something else, and compare against None before drawing conclus
    decisions. Use a calibrated sound level meter for those.
 6. Alternatively, **SPL offset wizard** in the same section measures a calibrator (94 or 114 dB SPL) or external-meter reference for about 3 s, checks weighting, duration, headroom, clipping, noise and stability, shows the measured level and computed offset, and saves only after confirmation; cancel keeps the previous offset. All three wizards are refused while recording, playback, test signal or tuner mode is active.
 
-### 4.9 (i) Oscilloscope, trigger and tuner
+### 4.8 (h) Oscilloscope, trigger and tuner
 
 1. Settings → Display: turn **Oscilloscope strip (time domain)** on. The strip appears between
    the spectrum and waterfall with **Scope settings**, **Hold**/**Run** and **Cursors** buttons.
@@ -450,7 +433,7 @@ them only to see something else, and compare against None before drawing conclus
    may show a one-time full-screen confirmation, and a tap wakes the display while capture
    continues.
 
-### 4.10 (j) Replay and import WAV/RF64 or compressed audio
+### 4.9 (i) Replay and import WAV/RF64 or compressed audio
 
 1. Open **Files** and press **Import**. Choose SPLG, WAV/RF64, or a compressed file in a format
    offered by the system picker (for example MP3, M4A, AAC, FLAC, Ogg, Opus, WebM). WAV/RF64
@@ -477,7 +460,7 @@ them only to see something else, and compare against None before drawing conclus
    a separate decoded cache entry (1, 2, 4 or 8 files). Android may evict cache entries.
    Clearing this cache does not remove the imported SPLG.
 
-### 4.11 (k) Keyboard and accessibility alternatives
+### 4.10 (j) Keyboard and accessibility alternatives
 
 The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown keys) and exposes custom accessibility actions to step the inspected frequency, zoom frequency, reset the view, copy the current reading, save or clear the baseline, and select, zoom or cancel a range selection. The waterfall overlay exposes inspected-frequency steps, longer or shorter history and a center-click cursor action; the scope exposes cursor A and B steps and reset; the waterfall divider exposes height steps. Primary gesture and selection targets are 48 dp; compact secondary toolbar, spectrum-overlay and Files buttons are intentionally denser; state is conveyed by text or a check mark as well as colour. Accessibility announcements occur only for user actions and state transitions.
 
@@ -513,8 +496,7 @@ The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown key
 - **Waterfall display range vs data.** The waterfall shows per-column maxima, aggregates
   frequency into 512 columns and quantizes time into the history-row bucket; a bright cell is
   "at least this high at some moment". Colours are relative and depend on the palette, screen
-  brightness and the display range. Background subtraction is a drawing choice; it does not
-  change the stored history, CSV or SPLG. Read numeric levels from the spectrum or CSV.
+  brightness and the display range. Read numeric levels from the spectrum or CSV.
 - **A/C/Z weighting and dBFS.** The weighting meter shows weighted RMS in **dBFS**, not SPL.
   Leq and crest use the whole stream; L10/L50/L90 are percentiles of non-overlapping 1-second
   windows; `lraLike` is L10 − L90, not an EBU R128 loudness range. Weighting is calculated on

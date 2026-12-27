@@ -53,4 +53,4 @@ For a band check near 1 kHz, the base-2 third-octave design gives illustrative e
 
 ## 3. Preserve evidence
 
-Save the SPLG, sidecar, settings and exact interval examined. State whether a result came from a live frame, a CSV row or an offline summary. For time alignment use decoded sample counts. Document gaps and discarded intervals. A screenshot with automatic scaling or background subtraction alone cannot reconstruct a measurement. Share recordings only with permission.
+Save the SPLG, sidecar, settings and exact interval examined. State whether a result came from a live frame, a CSV row or an offline summary. For time alignment use decoded sample counts. Document gaps and discarded intervals. A screenshot with automatic scaling alone cannot reconstruct a measurement. Share recordings only with permission.
