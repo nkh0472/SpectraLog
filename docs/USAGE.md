@@ -47,8 +47,9 @@ The status table normally refreshes at most about five times per second during c
 ## 1. Scope, safety and accuracy
 
 - SpectraLog uses the **Android microphone input only** (or a local file during replay). It has
-  no connection for voltage probes, RF antennas or calibrated measurement microphones, and it
-  is not a sound level meter.
+  no connection for voltage probes, RF antennas or a direct calibrated measurement-microphone
+  input; a calibrated external microphone can be placed beside the phone as the acoustic
+  reference in the guided frequency-response wizard, and the app is not a sound level meter.
 - **dBFS, not dB SPL.** Levels are referenced to digital full scale. Microphone sensitivity,
   phone gain and audio-source processing are unknown and vary by device and run, so a reading in
   dBFS is not an absolute sound pressure level.
@@ -92,7 +93,7 @@ exists only in the DSP core.
 | Before/after changes (baseline) | FFT 4096–8192, von Hann; Power average 8 or Exponential 500 ms; fixed dB range; Max hold off | Save SPLG captures of both states; the baseline itself is an in-memory overlay |
 | Intermittent tonal activity against a varying background | FFT 4096–8192, von Hann; waterfall 30–300 s; **Subtract waterfall background** on; Max hold off | Save SPLG capture (subtraction is display-only; CSV numbers stay raw) |
 | Modulation / periodic envelope analysis | **† Not available in the app UI.** The core has an envelope-spectrum analyser, but the app draws no envelope trace and writes none to CSV. The oscilloscope shows the envelope in the time domain; the waterfall shows periodic bands | Record SPLG capture; export WAV and use other software for a quantitative modulation spectrum |
-| Check device/microphone response with a test signal | FFT 4096 (8192 for detail), von Hann for frequency or Flat top for accurate level. The **Built-in test signal** (fixed 1 kHz + harmonics + low noise) verifies the analysis chain, not the microphone. For the microphone use an external known source; there is no sweep or transfer-function mode | Save SPLG captures of each test; apply a known curve with Microphone correction for display and statistics |
+| Check device/microphone response with a test signal | FFT 4096 (8192 for detail), von Hann for frequency or Flat top for accurate level. The **Built-in test signal** (fixed 1 kHz + harmonics + low noise) verifies the analysis chain, not the microphone. For the microphone, use an external known source; **Guided frequency-response calibration…** measures relative response per 1/3-octave band against per-band reference readings or a reference CSV with a calibrated external microphone beside the phone. It is not a sweep or transfer-function mode | Save SPLG captures of each test; apply a known curve with Microphone correction for display and statistics |
 | Speech/music loudness and true peak | Enable **Loudness meter**, choose LUFS or RMS. True peak is shown with the loudness meter. Both use the unfiltered input, so FFT display settings do not change them | Save SPLG capture (unfiltered audio); CSV does not contain loudness or true peak |
 | Waveform / oscilloscope inspection | Enable **Oscilloscope strip**; Scope settings set time/div, vertical range, trigger level and rising/falling slope; Run/Hold and Cursors | Recording is unaffected; the scope uses the filtered analysis input |
 
@@ -385,6 +386,7 @@ them only to see something else, and compare against None before drawing conclus
 6. Keep the CSV file and note its hash if the provenance matters: the hash identifies the CSV
    text, not who produced it or whether it is correct.
 7. Alternatively, **Frequency response wizard** in the same Settings section walks through the import: it explains why an external reference is required, shows the expected CSV format and an example, validates the file, previews the parsed points and resulting curve, and applies only after confirmation; cancel keeps the previous curve.
+8. **Guided frequency-response calibration…** in the same Settings → Display → Microphone correction section measures relative response with an external calibrated microphone placed next to the phone. Confirm the equipment and placement, then enter reference dB readings for each displayed band or load a reference CSV that covers every band centre (values are not extrapolated). The wizard plays built-in per-band tones and records a short noise window; it checks level, clipping, headroom, SNR, stability and frame count, then shows the measured response, generated correction and CSV SHA-256. Applying enables correction with that curve after one confirmation; cancelling or leaving keeps the previous curve. The phone records one mono input, so the external microphone is the reference rather than a second app channel; the result describes relative response across the supported 1/3-octave centres (250–8000 Hz for 8, 16, 44.1 or 48 kHz; 4 kHz is rejected), not absolute sensitivity or a calibration certificate. Use the SPL offset for absolute level. The wizard asks for microphone permission and is refused while recording, playback, a test signal or tuner mode is active. Manual fields, CSV import and the CSV-only frequency response wizard remain available.
 
 ### 4.8 (h) Use the approximate dB SPL offset safely
 
@@ -404,7 +406,7 @@ them only to see something else, and compare against None before drawing conclus
    Microphone correction for that) and is not valid across those changes.
 5. Do not use the approximate readout for compliance, occupational-health or hearing-safety
    decisions. Use a calibrated sound level meter for those.
-6. Alternatively, **SPL offset wizard** in the same section measures a calibrator (94 or 114 dB SPL) or external-meter reference for about 3 s, checks weighting, duration, headroom, clipping, noise and stability, shows the measured level and computed offset, and saves only after confirmation; cancel keeps the previous offset. Both wizards are refused while recording, playback, test signal or tuner mode is active.
+6. Alternatively, **SPL offset wizard** in the same section measures a calibrator (94 or 114 dB SPL) or external-meter reference for about 3 s, checks weighting, duration, headroom, clipping, noise and stability, shows the measured level and computed offset, and saves only after confirmation; cancel keeps the previous offset. All three wizards are refused while recording, playback, test signal or tuner mode is active.
 
 ### 4.9 (i) Oscilloscope, trigger and tuner
 
