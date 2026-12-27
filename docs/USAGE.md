@@ -100,7 +100,7 @@ exists only in the DSP core.
 
 App defaults: 48 kHz, FFT mode, 4096, von Hann, 25 ms, Subtract DC on, `Source` = system default,
 Signal filter None, Spectrum averaging Off, Logarithmic frequency axis on, Auto dB range on,
-Max hold trace on, Peak markers on, 6 peaks, Harmonic markers off, Loudness meter on (LUFS),
+Max hold trace on, Peak markers on, 6 peaks, Harmonic markers off, Loudness meter off (LUFS when enabled),
 Weighting off, SPL offset off, Microphone correction off, Display smoothing on,
 Beta snap-to-peak on, waterfall 45 % high over 30 s, codec
 Deflate, Save SPLG + Save CSV on, Triggered recording off, segmentation off, Extended statistics
@@ -112,11 +112,13 @@ restarts, which also restarts an active capture. Set them **before** you press S
 Display-only settings (dB range, axis, palettes, markers, max hold, scope, weighting, SPL offset)
 apply immediately. "Save SPLG capture" and "Save CSV statistics" apply to the next recording.
 
-**Configuration slots.** Settings can save the current setup as a named local slot and later apply, rename or delete slots (with confirmation). A slot stores the full analysis, display, recording, triggering and calibration configuration (including the microphone-correction curve), but not baselines, the active session, file list, replay position or capture files. The active slot name and an unsaved-changes marker appear in Settings and the footer. Applying while monitoring restarts capture if any worker setting changed; applying is blocked while recording or file replay is active. The section always shows the **Save as new slot…** action, and applying a calibration wizard immediately refreshes its visible controls.
+**Configuration slots.** Settings can save the current setup as a named local slot and later apply, rename or delete slots (with confirmation). A slot stores the full analysis, display, recording, triggering and calibration configuration (including the microphone-correction curve), but not baselines, the active session, file list, replay position or capture files. The active slot name and an unsaved-changes marker appear in Settings and the footer. Applying while monitoring restarts capture if any worker setting changed; applying is blocked while recording or file replay is active. The section always shows the **Save as new slot…** action, and applying a calibration wizard immediately refreshes its visible controls. **Restore defaults** asks for confirmation, is blocked while recording or file replay is active, and otherwise resets the configuration to the app defaults and clears the active slot.
 
 **Device check.** A skippable prompt on first launch, and the Device check entry in Settings, runs the capability check on demand. It tests microphone permission, each offered audio-source preset and sample rate (8, 16, 44.1, 48 and 96 kHz) with real `AudioRecord` initialization, native PFFFT availability, the storage destination and free space, notification permission, screen wake and display refresh information. Each row shows status, evidence and a next action, clearly separating unsupported, denied, unverified and emulator-only results; it links to validation guidance, can be re-run or retried, and never changes settings, starts recording or creates capture files.
 
 **App language.** Settings → Language selects **System default** or one of ten explicit languages (English, Deutsch, Español, Français, 日本語, 한국어, Português (Brasil), Русский, 简体中文, 繁體中文). The change applies immediately to the whole UI and dialogs; on Android 13+ it stays in sync with the system per-app language picker, and on Android 8–12 the choice is stored in the app. **System default** follows the device language.
+
+**Settings modes.** Settings opens in **Simple** mode (the default) with display and common analysis controls; **Professional** adds input source, sample rate, test signal, DC removal, filters, spectrum averaging, baselines, triggered/segmented recording, record-only, capture encoding, replay cache, benchmark and device/live checks. Switch modes at the top of Settings; the choice is remembered. Sections fold to keep the page short, and each short **?** hint describes its control; the Language section shows its hint inline.
 
 ### 3.1 Analysis and display
 
@@ -422,7 +424,7 @@ them only to see something else, and compare against None before drawing conclus
    note, frequency and cents on the unfiltered input at about 10 updates per second. Silence,
    noise and chords show low confidence or "not applicable"; use it on a single steady tone.
 7. **Tuner mode** (independent of the tuner readout and of the normal analysis UI):
-   toggle **Tuner mode** in Settings → Display, or press **Tuner mode** in the toolbar. The
+   press **Tuner mode** in the toolbar; **Tuner readout** remains in Settings → Display. The
    normal spectrum, waterfall, scope, readout, status footer and recording controls are hidden;
    the scrollable tuner panel shows a needle gauge (−50 to +50 cents, with a ±5-cent in-tune
    zone and flat/sharp labels), note, target, frequency, true cents, clarity, input level and
