@@ -1166,7 +1166,11 @@ class SettingsActivity : LocalizedActivity() {
         val config = cfg
         preview.setFilter(config.filter, config.customFilterSpec(), config.sampleRate)
         filterEditButton?.visibility =
-            if (config.filter == FilterPreset.CUSTOM) View.VISIBLE else View.GONE
+            if (SettingsTierMap.canEditCustomFilter(config.filter, settingsMode)) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
         val minHz = BiquadSpec.MIN_FREQUENCY_HZ
         val maxHz = filterMaxFrequency(config.sampleRate)
         val peakText = if (preview.peakGainDb.isFinite()) {
@@ -3977,7 +3981,13 @@ class SettingsActivity : LocalizedActivity() {
                 val allowed = hasVisibleTier && section.expanded &&
                     (key == null || SettingsTierMap.isVisible(key, settingsMode))
                 val selfHidden = key == null && child === recordingValidation && child.text.isEmpty()
-                child.visibility = if (allowed && !selfHidden) View.VISIBLE else View.GONE
+                val customFilterEditAllowed = child !== filterEditButton ||
+                    SettingsTierMap.canEditCustomFilter(cfg.filter, settingsMode)
+                child.visibility = if (allowed && !selfHidden && customFilterEditAllowed) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
             }
         }
     }

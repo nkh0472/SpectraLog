@@ -1,5 +1,6 @@
 package dev.spectralog.app
 
+import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.SpectrumAveraging
 
 /** How much of the Settings screen is shown. Persisted outside [AnalysisConfig]. */
@@ -149,6 +150,13 @@ object SettingsTierMap {
     /** True when [id] is available in [mode]. Professional mode shows every tier. */
     fun isVisible(id: String, mode: SettingsMode): Boolean =
         mode == SettingsMode.PROFESSIONAL || tierOf(id) == SettingsTier.BASIC
+
+    /**
+     * The custom filter editor only applies to the [FilterPreset.CUSTOM] design.
+     * System presets stay read-only, and Simple mode keeps the filter hidden.
+     */
+    fun canEditCustomFilter(filter: FilterPreset, mode: SettingsMode): Boolean =
+        filter == FilterPreset.CUSTOM && isVisible(FILTER, mode)
 
     /** Ids available in [mode], in catalog order. */
     fun visibleIds(mode: SettingsMode): Set<String> =

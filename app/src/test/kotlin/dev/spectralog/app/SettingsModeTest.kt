@@ -1,5 +1,6 @@
 package dev.spectralog.app
 
+import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.SpectrumAveraging
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,6 +88,34 @@ class SettingsModeTest {
         for (id in ids) {
             assertTrue(SettingsTierMap.tierOf(id) == SettingsTier.BASIC || SettingsTierMap.tierOf(id) == SettingsTier.ADVANCED)
         }
+    }
+
+    @Test
+    fun customFilterEditRequiresCustomPresetAndProfessionalMode() {
+        assertTrue(
+            SettingsTierMap.canEditCustomFilter(
+                FilterPreset.CUSTOM,
+                SettingsMode.PROFESSIONAL,
+            ),
+        )
+        assertFalse(
+            SettingsTierMap.canEditCustomFilter(
+                FilterPreset.NONE,
+                SettingsMode.PROFESSIONAL,
+            ),
+        )
+        assertFalse(
+            SettingsTierMap.canEditCustomFilter(
+                FilterPreset.NOTCH_50,
+                SettingsMode.PROFESSIONAL,
+            ),
+        )
+        assertFalse(
+            SettingsTierMap.canEditCustomFilter(
+                FilterPreset.CUSTOM,
+                SettingsMode.SIMPLE,
+            ),
+        )
     }
 
     @Test
