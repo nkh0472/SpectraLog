@@ -903,6 +903,8 @@
     <string name="action_resume_monitoring">모니터링 재개</string>
     <string name="action_collapse_stats">통계 접기</string>
     <string name="action_expand_stats">통계 펼치기</string>
+    <string name="hud_stats_state_expanded">펼쳐짐</string>
+    <string name="hud_stats_state_collapsed">접힘</string>
     <string name="status_paused">일시정지됨</string>
     <string name="a11y_waterfall_height_peak">%1$s · 피크 %2$s</string>
     <string name="divider_peak_frequency">피크 %1$s</string>

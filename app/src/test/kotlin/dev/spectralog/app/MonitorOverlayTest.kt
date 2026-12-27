@@ -15,6 +15,14 @@ class MonitorOverlayTest {
     }
 
     @Test
+    fun headerTapTogglesCollapseInBothDirections() {
+        assertTrue(MonitorOverlay.toggledCollapsed(collapsed = false))
+        assertFalse(MonitorOverlay.toggledCollapsed(collapsed = true))
+        // Toggling twice returns to the original state.
+        assertFalse(MonitorOverlay.toggledCollapsed(MonitorOverlay.toggledCollapsed(false)))
+    }
+
+    @Test
     fun collapsingHidesOnlyTheRowsNotTheHeaderControls() {
         assertTrue(MonitorOverlay.rowsVisible(collapsed = false))
         assertFalse(MonitorOverlay.rowsVisible(collapsed = true))
@@ -158,5 +166,95 @@ class MonitorOverlayTest {
         assertEquals(360, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 800, density = density, landscape = false))
         // Degenerate host never yields a negative cap.
         assertEquals(0, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 0, density = density, landscape = false))
+    }
+
+    @Test
+    fun statsWindowWidthKeepsTheBaselineAtDefaultFontScale() {
+        // Same results as the previous min(320 dp, host - 16 dp) with a 160 dp floor.
+        assertEquals(608, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 640, density = 2f, fontScale = 1f))
+        assertEquals(640, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 720, density = 2f, fontScale = 1f))
+        assertEquals(640, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 1600, density = 2f, fontScale = 1f))
+        assertEquals(160, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 100, density = 1f, fontScale = 1f))
+        // Font scales below 100% never shrink the baseline footprint.
+        assertEquals(640, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 720, density = 2f, fontScale = 0.85f))
+    }
+
+    @Test
+    fun statsWindowWidthGrowsOnWideScreensAtLargeFontScale() {
+        // 200% font on an 800 dp wide landscape/tablet host: 320 + 120 = 440 dp cap.
+        assertEquals(880, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 1600, density = 2f, fontScale = 2f))
+        // 150% font: 320 + 60 = 380 dp cap.
+        assertEquals(760, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 1000, density = 2f, fontScale = 1.5f))
+        // A 320 dp portrait panel still clamps to the host width.
+        assertEquals(608, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 640, density = 2f, fontScale = 2f))
+        // Never wider than the host minus the 16 dp side margin (800 - 32 = 768 px).
+        assertEquals(768, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 800, density = 2f, fontScale = 2f))
+    }
+
+    @Test
+    fun rowWidthRemovesTheStatusTableHorizontalPadding() {
+        assertEquals(608, MonitorOverlay.rowAvailableWidthPx(windowWidthPx = 640, density = 2f))
+        assertEquals(0, MonitorOverlay.rowAvailableWidthPx(windowWidthPx = 20, density = 2f))
+    }
+
+    @Test
+    fun baselineRowSpecIsUnchangedOnNormalWidthAtDefaultFontScale() {
+        // 320 dp phone: 304 dp window minus 16 dp table padding = 288 dp row.
+        val baseline = MonitorOverlay.rowSpec(availableRowWidthPx = 576, density = 2f, fontScale = 1f)
+        assertEquals(0.36f, baseline.labelWeight)
+        assertEquals(0.64f, baseline.valueWeight)
+        assertEquals(2, baseline.labelMaxLines)
+        assertEquals(3, baseline.valueMaxLines)
+        assertEquals(2, baseline.verticalPaddingDp)
+        assertEquals(1f, baseline.lineSpacingMultiplier)
+        // Exactly at the narrow threshold the default look is still kept.
+        assertEquals(
+            baseline,
+            MonitorOverlay.rowSpec(availableRowWidthPx = 560, density = 2f, fontScale = 1f),
+        )
+        assertEquals(1f, baseline.labelWeight + baseline.valueWeight)
+    }
+
+    @Test
+    fun narrowRowSpecWrapsLabelsAndValuesInsteadOfClipping() {
+        // 200 dp row at default font: below the baseline width.
+        val narrow = MonitorOverlay.rowSpec(availableRowWidthPx = 400, density = 2f, fontScale = 1f)
+        assertEquals(0.40f, narrow.labelWeight)
+        assertEquals(0.60f, narrow.valueWeight)
+        assertEquals(3, narrow.labelMaxLines)
+        assertEquals(5, narrow.valueMaxLines)
+        assertEquals(2, narrow.verticalPaddingDp)
+        assertEquals(1f, narrow.lineSpacingMultiplier)
+        assertEquals(1f, narrow.labelWeight + narrow.valueWeight)
+    }
+
+    @Test
+    fun mediumFontScaleAddsLinesWithoutMovingTheDefaultWeightsMuch() {
+        val medium = MonitorOverlay.rowSpec(availableRowWidthPx = 576, density = 2f, fontScale = 1.2f)
+        assertEquals(0.40f, medium.labelWeight)
+        assertEquals(0.60f, medium.valueWeight)
+        assertEquals(3, medium.labelMaxLines)
+        assertEquals(5, medium.valueMaxLines)
+        assertEquals(2, medium.verticalPaddingDp)
+        assertEquals(1.08f, medium.lineSpacingMultiplier)
+    }
+
+    @Test
+    fun largeFontScaleAllowsWrappingAndSpacingAt320dp() {
+        // 320 dp wide host at 200% font: 304 dp window, 288 dp row.
+        val window = MonitorOverlay.statsWindowWidthPx(hostWidthPx = 640, density = 2f, fontScale = 2f)
+        val rowWidth = MonitorOverlay.rowAvailableWidthPx(window, density = 2f)
+        val large = MonitorOverlay.rowSpec(availableRowWidthPx = rowWidth, density = 2f, fontScale = 2f)
+        assertEquals(0.40f, large.labelWeight)
+        assertEquals(0.60f, large.valueWeight)
+        assertEquals(5, large.labelMaxLines)
+        assertEquals(10, large.valueMaxLines)
+        assertEquals(3, large.verticalPaddingDp)
+        assertEquals(1.15f, large.lineSpacingMultiplier)
+        assertTrue(large.labelMaxLines > 2)
+        assertTrue(large.valueMaxLines > 3)
+        assertEquals(1f, large.labelWeight + large.valueWeight)
+        // Large font always wins over the narrow/default split.
+        assertEquals(large, MonitorOverlay.rowSpec(availableRowWidthPx = 400, density = 2f, fontScale = 2f))
     }
 }

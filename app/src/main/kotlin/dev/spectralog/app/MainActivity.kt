@@ -27,6 +27,7 @@ import android.util.TypedValue
 import android.view.Choreographer
 import android.view.Display
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.TouchDelegate
@@ -104,6 +105,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var statsCollapseButton: HudWindowIconView
     private var statsCollapsed = false
     private val hudRowViews = ArrayList<HudRowViews>()
+    /** Geometry currently applied to the statistics rows; null until the first render. */
+    private var hudRowSpec: MonitorOverlay.HudRowSpec? = null
     private class HudRowViews(val row: LinearLayout, val label: TextView, val value: TextView)
     private data class HudRow(val label: String?, val value: String)
     private lateinit var tunerReadout: TextView
@@ -1000,9 +1003,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 ),
             )
         }
-        val statsWidth = minOf(
-            dp(320),
-            (resources.displayMetrics.widthPixels - dp(16)).coerceAtLeast(dp(160)),
+        val statsWidth = MonitorOverlay.statsWindowWidthPx(
+            hostWidthPx = resources.displayMetrics.widthPixels,
+            density = resources.displayMetrics.density,
+            fontScale = resources.configuration.fontScale,
         )
         statsWindow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1020,11 +1024,19 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val statsHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(48)
+            minimumHeight = dp(MonitorOverlay.HEADER_HEIGHT_DP.toInt())
+            // The whole header bar (including the empty area) toggles the
+            // panel; the icon buttons remain their own focusable targets and
+            // consume their taps before this listener sees them. The header
+            // itself stays out of the accessibility tree so TalkBack does not
+            // focus a second, duplicate collapse target.
+            isClickable = true
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            setOnClickListener { toggleStatsCollapsed() }
         }
         statsCollapseButton = HudWindowIconView(this, HudWindowIconView.Kind.CHEVRON_UP).apply {
-            setOnClickListener { setStatsCollapsed(!statsCollapsed) }
-            contentDescription = getString(R.string.action_collapse_stats)
+            setOnClickListener { toggleStatsCollapsed() }
         }
         pauseMonitorButton = HudWindowIconView(this, HudWindowIconView.Kind.PAUSE).apply {
             visibility = View.GONE
@@ -1067,6 +1079,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 bottomMargin = dp(8)
             },
         )
+        // Orientation changes are handled in place (configChanges), so follow
+        // the host width instead of keeping the width measured at creation.
+        waterfallHolder.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) updateStatsWindowWidth(right - left)
+        }
         perfWarning = TextView(this).apply {
             setTextColor(color(R.color.peak))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
@@ -1426,6 +1443,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         return wrapper
     }
 
+    /** Header tap (blank area or chevron): flips the panel and confirms once. */
+    private fun toggleStatsCollapsed() {
+        val next = MonitorOverlay.toggledCollapsed(statsCollapsed)
+        if (next == statsCollapsed) return
+        if (::statsCollapseButton.isInitialized) {
+            statsCollapseButton.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        }
+        setStatsCollapsed(next)
+    }
+
     private fun setStatsCollapsed(collapsed: Boolean) {
         statsCollapsed = collapsed
         applyStatsCollapsed()
@@ -1442,8 +1469,74 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 HudWindowIconView.Kind.CHEVRON_UP
             },
         )
-        statsCollapseButton.contentDescription = getString(
-            if (statsCollapsed) R.string.action_expand_stats else R.string.action_collapse_stats,
+        // Action label plus a state description: TalkBack reads "Collapse
+        // statistics, Expanded" (or the collapsed equivalent) without an extra
+        // live announcement. Pre-API 30 merges the state into the label.
+        statsCollapseButton.setAccessibleLabelAndState(
+            getString(
+                if (statsCollapsed) R.string.action_expand_stats else R.string.action_collapse_stats,
+            ),
+            getString(
+                if (statsCollapsed) {
+                    R.string.hud_stats_state_collapsed
+                } else {
+                    R.string.hud_stats_state_expanded
+                },
+            ),
+        )
+    }
+
+    /** Re-applies the adaptive stats window width after the host resizes. */
+    private fun updateStatsWindowWidth(hostWidthPx: Int) {
+        if (hostWidthPx <= 0 || !::statsWindow.isInitialized) return
+        val params = statsWindow.layoutParams ?: return
+        val width = MonitorOverlay.statsWindowWidthPx(
+            hostWidthPx = hostWidthPx,
+            density = resources.displayMetrics.density,
+            fontScale = resources.configuration.fontScale,
+        )
+        if (params.width != width) {
+            params.width = width
+            statsWindow.layoutParams = params
+            val spec = currentHudRowSpec()
+            if (spec != hudRowSpec) {
+                hudRowSpec = spec
+                applyHudRowSpec(spec)
+            }
+        }
+    }
+
+    /** Applies [spec] to every existing statistics row. */
+    private fun applyHudRowSpec(spec: MonitorOverlay.HudRowSpec) {
+        for (views in hudRowViews) {
+            views.row.setPadding(dp(2), dp(spec.verticalPaddingDp), dp(2), dp(spec.verticalPaddingDp))
+            views.label.maxLines = spec.labelMaxLines
+            views.label.setLineSpacing(0f, spec.lineSpacingMultiplier)
+            views.value.maxLines = spec.valueMaxLines
+            views.value.setLineSpacing(0f, spec.lineSpacingMultiplier)
+            // A label-less NOTE row lets the value span the full width.
+            (views.label.layoutParams as LinearLayout.LayoutParams).weight = spec.labelWeight
+            (views.value.layoutParams as LinearLayout.LayoutParams).weight =
+                if (views.label.visibility == View.GONE) 1f else spec.valueWeight
+        }
+    }
+
+    /** Row geometry for the current window width and system font scale. */
+    private fun currentHudRowSpec(): MonitorOverlay.HudRowSpec {
+        val density = resources.displayMetrics.density
+        val windowWidth = if (::statsWindow.isInitialized) {
+            statsWindow.layoutParams?.width?.takeIf { it > 0 }
+        } else {
+            null
+        } ?: MonitorOverlay.statsWindowWidthPx(
+            hostWidthPx = resources.displayMetrics.widthPixels,
+            density = density,
+            fontScale = resources.configuration.fontScale,
+        )
+        return MonitorOverlay.rowSpec(
+            availableRowWidthPx = MonitorOverlay.rowAvailableWidthPx(windowWidth, density),
+            density = density,
+            fontScale = resources.configuration.fontScale,
         )
     }
 
@@ -1967,6 +2060,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             viewModel.syncSession()
             updateRunState()
             updateFooter()
+            if (::pauseMonitorButton.isInitialized) {
+                pauseMonitorButton.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            }
             return
         }
         val canPause = MonitorPause.canPause(
@@ -1976,7 +2072,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             replaying = state.isReplaying,
             blackout = blackoutActive,
         )
-        if (canPause) pauseMonitoring()
+        if (canPause) {
+            pauseMonitoring()
+            if (::pauseMonitorButton.isInitialized) {
+                pauseMonitorButton.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            }
+        }
     }
 
     /**
@@ -3883,18 +3984,22 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     private fun renderHud(rows: List<HudRow>) {
         if (!::statusTable.isInitialized) return
+        val spec = currentHudRowSpec()
+        val specChanged = spec != hudRowSpec
+        hudRowSpec = spec
         while (hudRowViews.size < rows.size) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(2), dp(2), dp(2), dp(2))
+                setPadding(dp(2), dp(spec.verticalPaddingDp), dp(2), dp(spec.verticalPaddingDp))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             }
             val label = TextView(this).apply {
                 setTextColor(color(R.color.text_secondary))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                 includeFontPadding = false
-                maxLines = 2
+                maxLines = spec.labelMaxLines
+                setLineSpacing(0f, spec.lineSpacingMultiplier)
                 setPadding(0, 0, dp(6), 0)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
@@ -3903,11 +4008,18 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 typeface = Typeface.MONOSPACE
                 includeFontPadding = false
-                maxLines = 3
+                maxLines = spec.valueMaxLines
+                setLineSpacing(0f, spec.lineSpacingMultiplier)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.36f))
-            row.addView(value, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.64f))
+            row.addView(
+                label,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, spec.labelWeight),
+            )
+            row.addView(
+                value,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, spec.valueWeight),
+            )
             statusTable.addView(
                 row,
                 LinearLayout.LayoutParams(
@@ -3916,6 +4028,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 ),
             )
             hudRowViews.add(HudRowViews(row, label, value))
+        }
+        if (specChanged) {
+            // Rows may already exist from a previous width/font configuration
+            // (orientation changes are handled without recreating the screen).
+            applyHudRowSpec(spec)
         }
         for (index in hudRowViews.indices) {
             val views = hudRowViews[index]
@@ -3931,8 +4048,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             } else {
                 views.label.visibility = View.VISIBLE
                 views.label.text = data.label
-                (views.label.layoutParams as LinearLayout.LayoutParams).weight = 0.36f
-                (views.value.layoutParams as LinearLayout.LayoutParams).weight = 0.64f
+                (views.label.layoutParams as LinearLayout.LayoutParams).weight = spec.labelWeight
+                (views.value.layoutParams as LinearLayout.LayoutParams).weight = spec.valueWeight
             }
             views.value.text = data.value
             views.row.contentDescription = if (data.label != null) {

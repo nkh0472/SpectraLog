@@ -903,6 +903,8 @@
     <string name="action_resume_monitoring">繼續監聽</string>
     <string name="action_collapse_stats">收合統計</string>
     <string name="action_expand_stats">展開統計</string>
+    <string name="hud_stats_state_expanded">已展開</string>
+    <string name="hud_stats_state_collapsed">已收合</string>
     <string name="status_paused">已暫停</string>
     <string name="a11y_waterfall_height_peak">%1$s · 峰值 %2$s</string>
     <string name="divider_peak_frequency">峰值 %1$s</string>

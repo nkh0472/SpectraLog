@@ -903,6 +903,8 @@
     <string name="action_resume_monitoring">監視を再開</string>
     <string name="action_collapse_stats">統計を折りたたむ</string>
     <string name="action_expand_stats">統計を展開</string>
+    <string name="hud_stats_state_expanded">展開済み</string>
+    <string name="hud_stats_state_collapsed">折りたたみ済み</string>
     <string name="status_paused">一時停止中</string>
     <string name="a11y_waterfall_height_peak">%1$s · ピーク %2$s</string>
     <string name="divider_peak_frequency">ピーク %1$s</string>

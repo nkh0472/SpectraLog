@@ -903,6 +903,8 @@
     <string name="action_resume_monitoring">Retomar monitoramento</string>
     <string name="action_collapse_stats">Recolher estatísticas</string>
     <string name="action_expand_stats">Expandir estatísticas</string>
+    <string name="hud_stats_state_expanded">Expandidas</string>
+    <string name="hud_stats_state_collapsed">Recolhidas</string>
     <string name="status_paused">Pausado</string>
     <string name="a11y_waterfall_height_peak">%1$s · pico %2$s</string>
     <string name="divider_peak_frequency">Pico %1$s</string>
