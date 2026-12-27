@@ -1130,4 +1130,11 @@
     <string name="tools_loudness_integrated_rms">RMS (integrado)</string>
     <string name="tools_loudness_not_certified">Não é um medidor de nível sonoro certificado. Os valores são relativos à escala completa, não a SPL calibrado.</string>
     <string name="about_feedback">Enviar feedback</string>
+    <string name="replay_seek_back">−5 s</string>
+    <string name="replay_seek_forward">+5 s</string>
+    <string name="replay_seek_back_a11y">Voltar 5 s</string>
+    <string name="replay_seek_forward_a11y">Avançar 5 s</string>
+    <string name="replay_speed_a11y">Velocidade de reprodução %1$s</string>
+    <string name="replay_progress_label">Progresso da reprodução</string>
+    <string name="replay_progress_a11y">Posição da reprodução %1$s de %2$s</string>
 </resources>

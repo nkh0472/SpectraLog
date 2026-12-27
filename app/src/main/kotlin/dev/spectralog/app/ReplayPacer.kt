@@ -27,6 +27,16 @@ package dev.spectralog.app
  * A pause (TODO A4) shifts [originNanos] forward by the paused duration via
  * [shiftOriginBy], so the sample-clock deadlines after resuming stay aligned
  * with the next hop and no catch-up burst is scheduled.
+ *
+ * Playback speed ([setSpeed], #25) scales the sample-clock duration of each
+ * hop without touching the analyzed samples: the caller still analyzes every
+ * hop, only the deadline spacing changes. A speed change rebases the current
+ * segment on the last scheduled deadline, so changing speed mid-file does not
+ * schedule a catch-up burst or leave a gap. At 1x with no speed change the
+ * deadlines are identical to the original cumulative formula.
+ *
+ * A seek ([rebaseAfterSeek]) restarts the pacing clock at the seek position
+ * without treating the skipped audio as analyzed time.
  */
 internal class ReplayPacer(
     private val sampleRate: Int,
@@ -42,6 +52,10 @@ internal class ReplayPacer(
     }
 
     private var originNanos = originNanos
+    private var segmentOriginNanos = originNanos
+    private var segmentStartSamples = 0L
+    private var lastDeadlineNanos = originNanos
+    private var speed = ReplaySpeeds.DEFAULT
     private var cumulativeSamples = 0L
     private var hops = 0L
     private var waits = 0L
@@ -84,6 +98,7 @@ internal class ReplayPacer(
         }
         cumulativeSamples = targetSamples
         hops++
+        lastDeadlineNanos = deadline
         val pacingError = now - deadline
         lastPacingErrorNanos = pacingError
         if (pacingError > maxPacingErrorNanos) maxPacingErrorNanos = pacingError
@@ -100,8 +115,47 @@ internal class ReplayPacer(
         require(pausedNanos >= 0L) { "pausedNanos must not be negative" }
         if (pausedNanos == 0L) return
         originNanos += pausedNanos
+        segmentOriginNanos += pausedNanos
+        lastDeadlineNanos += pausedNanos
         totalPausedNanos += pausedNanos
     }
+
+    /**
+     * Changes the playback speed for hops scheduled after this call (#25).
+     * The next hop's deadline follows the last scheduled deadline by the hop's
+     * audio duration divided by [newSpeed], so mid-file speed changes do not
+     * accumulate rounding drift and 1x keeps the exact cumulative formula.
+     */
+    fun setSpeed(newSpeed: Float) {
+        val normalized = ReplaySpeeds.normalize(newSpeed)
+        if (normalized == speed) return
+        if (hops > 0L) {
+            segmentStartSamples = cumulativeSamples
+            segmentOriginNanos = lastDeadlineNanos
+        }
+        speed = normalized
+    }
+
+    /**
+     * Restarts the pacing clock at [nowNanos] after the input position jumped
+     * (seek). The next hop is paced relative to the new time; skipped audio is
+     * not counted as elapsed audio time.
+     */
+    fun rebaseAfterSeek(nowNanos: Long) {
+        originNanos = nowNanos
+        segmentOriginNanos = nowNanos
+        segmentStartSamples = cumulativeSamples
+        lastDeadlineNanos = nowNanos
+    }
+
+    /** Same as [rebaseAfterSeek] using the pacer's own clock. */
+    fun rebaseAfterSeek() {
+        rebaseAfterSeek(nowNanos())
+    }
+
+    /** Speed currently applied to hop deadlines. */
+    val currentSpeed: Float
+        get() = speed
 
     /** Snapshot of the pacing measurements for the hops accepted so far. */
     fun report(): ReplayPacingReport {
@@ -127,7 +181,13 @@ internal class ReplayPacer(
      * and the floor matches the integer-millisecond frame timestamps.
      */
     private fun deadlineNanos(totalSamples: Long): Long {
-        return originNanos + nanosForSamples(totalSamples)
+        val deltaSamples = totalSamples - segmentStartSamples
+        return segmentOriginNanos + scaleBySpeed(nanosForSamples(deltaSamples))
+    }
+
+    private fun scaleBySpeed(audioNanos: Long): Long {
+        if (speed == 1f) return audioNanos
+        return (audioNanos.toDouble() / speed.toDouble()).toLong()
     }
 
     private fun nanosForSamples(totalSamples: Long): Long {

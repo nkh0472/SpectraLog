@@ -1130,4 +1130,11 @@
     <string name="tools_loudness_integrated_rms">RMS (интегральный)</string>
     <string name="tools_loudness_not_certified">Это не сертифицированный шумомер. Значения указаны относительно полной шкалы, а не калиброванного SPL.</string>
     <string name="about_feedback">Отправить отзыв</string>
+    <string name="replay_seek_back">−5 s</string>
+    <string name="replay_seek_forward">+5 s</string>
+    <string name="replay_seek_back_a11y">Назад на 5 с</string>
+    <string name="replay_seek_forward_a11y">Вперёд на 5 с</string>
+    <string name="replay_speed_a11y">Скорость воспроизведения %1$s</string>
+    <string name="replay_progress_label">Ход воспроизведения</string>
+    <string name="replay_progress_a11y">Позиция воспроизведения %1$s из %2$s</string>
 </resources>

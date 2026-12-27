@@ -146,6 +146,24 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var blackoutButton: Button
     private lateinit var bandPowerButton: Button
     private lateinit var replayPauseButton: Button
+    private lateinit var replayControls: LinearLayout
+    private lateinit var replaySeekRow: LinearLayout
+    private lateinit var replayProgressBar: SeekBar
+    private lateinit var replayTimeText: TextView
+    private lateinit var replayBackButton: Button
+    private lateinit var replayForwardButton: Button
+    private lateinit var replaySpeedButton: Button
+    private val replayTickHandler = Handler(Looper.getMainLooper())
+    private var replaySeekDragging = false
+    private val replayTick = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            val state = viewModel.uiState.value
+            if (!state.isReplaying || config.tunerMode) return
+            syncReplayControls()
+            replayTickHandler.postDelayed(this, REPLAY_TICK_MS)
+        }
+    }
     private lateinit var pauseMonitorButton: HudWindowIconView
     private lateinit var blackoutOverlay: View
     private lateinit var rootContainer: FrameLayout
@@ -462,27 +480,113 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             )
         }
 
-        replayPauseButton = Button(this).apply {
-            text = getString(R.string.action_pause_replay)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            isAllCaps = false
-            minWidth = dp(48)
-            minimumWidth = dp(48)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
+        // Replay transport (#25): pause, seek step, speed and a progress bar.
+        // The whole panel is hidden unless a replay is active and tuner mode
+        // is off; its labels and progress are refreshed on a 200 ms tick that
+        // shares the footer cadence instead of touching the publish hot path.
+        replayControls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setOnClickListener { toggleReplayPause() }
         }
+        val replayButtonRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        replayPauseButton = replayButton(getString(R.string.action_pause_replay)) { toggleReplayPause() }
+        replayBackButton = replayButton(getString(R.string.replay_seek_back)) {
+            seekReplayBy(-ReplayTime.SEEK_STEP_MS)
+        }.apply {
+            setAccessibleLabelAndState(getString(R.string.replay_seek_back_a11y), null)
+        }
+        replayForwardButton = replayButton(getString(R.string.replay_seek_forward)) {
+            seekReplayBy(ReplayTime.SEEK_STEP_MS)
+        }.apply {
+            setAccessibleLabelAndState(getString(R.string.replay_seek_forward_a11y), null)
+        }
+        replaySpeedButton = replayButton(ReplaySpeeds.label(AnalysisSession.replaySpeed)) {
+            cycleReplaySpeed()
+        }
+        listOf(replayPauseButton, replayBackButton, replayForwardButton, replaySpeedButton).forEach {
+            replayButtonRow.addView(
+                it,
+                LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    if (it === replayPauseButton) 1.3f else 0.9f,
+                ).apply { marginStart = dp(2); marginEnd = dp(2) },
+            )
+        }
+        replayControls.addView(
+            replayButtonRow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        replaySeekRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        replayProgressBar = SeekBar(this).apply {
+            max = ReplayTime.PROGRESS_MAX
+            progress = 0
+            minimumHeight = dp(48)
+            setPadding(dp(4), dp(10), dp(4), dp(10))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (!fromUser || !replaySeekDragging) return
+                    val progress = AnalysisSession.replayProgress
+                    if (!progress.hasDuration) return
+                    replayTimeText.text = ReplayTime.formatPosition(
+                        ReplayTime.permilleToMs(value, progress.totalMs),
+                        progress.totalMs,
+                    )
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                    replaySeekDragging = true
+                }
+
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                    replaySeekDragging = false
+                    val progress = AnalysisSession.replayProgress
+                    val value = seekBar?.progress ?: 0
+                    if (progress.hasDuration) {
+                        AnalysisSession.seekReplayToMs(
+                            ReplayTime.permilleToMs(value, progress.totalMs),
+                        )
+                    }
+                    syncReplayControls()
+                }
+            })
+        }
+        replayTimeText = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            typeface = Typeface.MONOSPACE
+            text = "—"
+            setPadding(dp(8), 0, 0, 0)
+        }
+        replaySeekRow.addView(
+            replayProgressBar,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        replaySeekRow.addView(
+            replayTimeText,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        replayControls.addView(
+            replaySeekRow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
         root.addView(
-            replayPauseButton,
+            replayControls,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -2213,6 +2317,81 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         updateFooter()
     }
 
+    /** Builds one button of the replay transport row (#25), 48dp touch target. */
+    private fun replayButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
+        text = label
+        setTextColor(color(R.color.accent))
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        isAllCaps = false
+        minWidth = dp(48)
+        minimumWidth = dp(48)
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        setPadding(dp(6), dp(6), dp(6), dp(6))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(6).toFloat()
+            setColor(color(R.color.button_bg))
+            setStroke(dp(1), color(R.color.button_stroke))
+        }
+        stateListAnimator = null
+        setOnClickListener { onClick() }
+    }
+
+    /** Advances the speed preset (0.5x -> 1x -> 1.5x -> 2x -> 0.5x). */
+    private fun cycleReplaySpeed() {
+        AnalysisSession.setReplaySpeed(ReplaySpeeds.next(AnalysisSession.replaySpeed))
+        syncReplayControls()
+    }
+
+    /** Jumps the replay by [deltaMs] relative to the current position. */
+    private fun seekReplayBy(deltaMs: Long) {
+        AnalysisSession.seekReplayByMs(deltaMs)
+        syncReplayControls()
+    }
+
+    /**
+     * Mirrors the replay progress/speed snapshot into the transport controls.
+     * Called from the 200 ms replay tick (and immediately after user actions),
+     * never from the analysis publish path; snapshots are consistent
+     * immutable objects read from [AnalysisSession].
+     */
+    private fun syncReplayControls() {
+        if (!::replayControls.isInitialized) return
+        val progress = AnalysisSession.replayProgress
+        val speedLabel = ReplaySpeeds.label(AnalysisSession.replaySpeed)
+        if (replaySpeedButton.text.toString() != speedLabel) replaySpeedButton.text = speedLabel
+        replaySpeedButton.setAccessibleLabelAndState(
+            getString(R.string.replay_speed_a11y, speedLabel),
+            null,
+        )
+        if (!progress.hasDuration) {
+            replaySeekRow.visibility = View.GONE
+            replayProgressBar.setAccessibleLabelAndState(
+                getString(R.string.replay_progress_label),
+                null,
+            )
+            return
+        }
+        replaySeekRow.visibility = View.VISIBLE
+        if (!replaySeekDragging) {
+            val permille = ReplayTime.fractionToPermille(progress.fraction)
+            if (replayProgressBar.progress != permille) replayProgressBar.progress = permille
+            val text = ReplayTime.formatPosition(progress.positionMs, progress.totalMs)
+            if (replayTimeText.text.toString() != text) replayTimeText.text = text
+        }
+        replayProgressBar.setAccessibleLabelAndState(
+            getString(
+                R.string.replay_progress_a11y,
+                ReplayTime.format(progress.positionMs),
+                ReplayTime.format(progress.totalMs),
+            ),
+            getString(
+                if (AnalysisSession.replayPaused) R.string.a11y_replay_paused
+                else R.string.a11y_replay_playing,
+            ),
+        )
+    }
+
     private fun toggleMonitorPause() {
         val state = viewModel.uiState.value
         if (monitorPaused) {
@@ -3346,6 +3525,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     override fun onPause() {
         recordTickHandler.removeCallbacks(recordTick)
+        replayTickHandler.removeCallbacks(replayTick)
         stopReferenceTone()
         invalidateLiveCheck(LiveCheckInvalidation.BACKGROUNDED, notify = false)
         invalidateTriggerPreview(TriggerPreviewInvalidation.BACKGROUNDED, notify = false)
@@ -3421,8 +3601,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         updateTriggerPreviewUi()
         if ((!recording || tunerMode) && blackoutActive) exitBlackout()
         val showReplayPause = state.isReplaying && !tunerMode
-        replayPauseButton.visibility = if (showReplayPause) View.VISIBLE else View.GONE
-        if (showReplayPause) {
+        if (::replayControls.isInitialized) {
+            replayControls.visibility = if (showReplayPause) View.VISIBLE else View.GONE
+        }
+        replayTickHandler.removeCallbacks(replayTick)
+        if (showReplayPause && ::replayPauseButton.isInitialized) {
             val paused = state.isReplayPaused
             replayPauseButton.text = getString(
                 if (paused) R.string.action_resume_replay else R.string.action_pause_replay,
@@ -3431,6 +3614,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 replayPauseButton.text,
                 getString(if (paused) R.string.a11y_replay_paused else R.string.a11y_replay_playing),
             )
+            syncReplayControls()
+            replayTickHandler.postDelayed(replayTick, REPLAY_TICK_MS)
         }
         val liveCapturing = state.sessionState == AnalysisSession.State.CAPTURING && !recording
         val effectivePaused = monitorPauseEffective(state)
@@ -3483,6 +3668,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         onboardingDialog = null
         onboardingTour.interrupt()
         recordTickHandler.removeCallbacks(recordTick)
+        replayTickHandler.removeCallbacks(replayTick)
         tunerTonePlayer.close()
         if (blackoutActive) exitBlackout()
         liveCheckHandler.removeCallbacks(liveCheckTick)
@@ -5940,6 +6126,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         private const val REQ_FILES = 101
         private const val REQ_SETTINGS = 102
         private const val RECORD_TICK_MS = 250L
+        private const val REPLAY_TICK_MS = 200L
         private const val TITLE_MIN_SP = 12
         private const val TITLE_MAX_SP = 18
         private const val KEY_STATS_COLLAPSED = "stats_window_collapsed"

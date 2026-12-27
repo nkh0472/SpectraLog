@@ -1131,4 +1131,11 @@
     <string name="tools_loudness_integrated_rms">RMS (integrated)</string>
     <string name="tools_loudness_not_certified">Not a certified sound level meter. Values are relative to full scale, not calibrated SPL.</string>
     <string name="about_feedback">Send feedback</string>
+    <string name="replay_seek_back">−5 s</string>
+    <string name="replay_seek_forward">+5 s</string>
+    <string name="replay_seek_back_a11y">Back 5 seconds</string>
+    <string name="replay_seek_forward_a11y">Forward 5 seconds</string>
+    <string name="replay_speed_a11y">Playback speed %1$s</string>
+    <string name="replay_progress_label">Replay progress</string>
+    <string name="replay_progress_a11y">Replay position %1$s of %2$s</string>
 </resources>

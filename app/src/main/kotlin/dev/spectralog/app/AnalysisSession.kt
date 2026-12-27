@@ -184,6 +184,14 @@ object AnalysisSession {
     /** Pause gate of the current file-analysis replay worker (TODO A4). */
     private val replayPause = ReplayPauseOwner()
 
+    /** Latest replay position snapshot published by the replay worker (#25). */
+    @Volatile
+    private var replayProgressState: ReplayProgress = ReplayProgress.NONE
+
+    /** Requested replay speed preset, mirrored for the UI (#25). */
+    @Volatile
+    private var replaySpeedState: Float = ReplaySpeeds.DEFAULT
+
     private data class PendingFrame(
         val frame: SpectrumFrame,
         val level: LevelSnapshot,
@@ -502,6 +510,64 @@ object AnalysisSession {
     val replayPaused: Boolean
         get() = replayPause.isPaused
 
+    /** Current replay position/total snapshot; [ReplayProgress.NONE] when idle. */
+    internal val replayProgress: ReplayProgress
+        get() = replayProgressState
+
+    /** Current replay speed preset (0.5x..2x, default 1x). */
+    internal val replaySpeed: Float
+        get() = replaySpeedState
+
+    /**
+     * Changes the replay speed preset. The speed scales pacing only: every hop
+     * is still analyzed, so pitch stays unchanged. Returns false when no live
+     * replay gate accepted the request.
+     */
+    @Synchronized
+    fun setReplaySpeed(speed: Float): Boolean {
+        if (state != State.REPLAYING) return false
+        val normalized = ReplaySpeeds.normalize(speed)
+        if (!replayPause.setSpeed(normalized)) return false
+        replaySpeedState = normalized
+        return true
+    }
+
+    /**
+     * Seeks the current replay to [positionMs] (clamped to the known duration).
+     * Works while playing or paused; the worker applies the seek at the next
+     * hop boundary. Returns false when the duration is unknown or no replay is
+     * active.
+     */
+    @Synchronized
+    fun seekReplayToMs(positionMs: Long): Boolean {
+        val progress = replayProgressState
+        if (!progress.hasDuration) return false
+        val targetMs = positionMs.coerceIn(0L, progress.totalMs)
+        val targetFrames = ReplayTime.msToFrames(targetMs, progress.sampleRate)
+        return seekReplayToFramesLocked(progress, targetFrames)
+    }
+
+    /** Seeks the replay by [deltaMs] (negative seeks backward). */
+    @Synchronized
+    fun seekReplayByMs(deltaMs: Long): Boolean {
+        val progress = replayProgressState
+        if (!progress.hasDuration) return false
+        val deltaFrames = (deltaMs * progress.sampleRate) / 1000L
+        val targetFrames = (progress.positionFrames + deltaFrames)
+            .coerceIn(0L, progress.totalFrames)
+        return seekReplayToFramesLocked(progress, targetFrames)
+    }
+
+    private fun seekReplayToFramesLocked(progress: ReplayProgress, targetFrames: Long): Boolean {
+        if (state != State.REPLAYING) return false
+        if (!replayPause.seekTo(targetFrames)) return false
+        // Publish the requested position immediately so a seek while paused
+        // (when the worker publishes no hops) moves the seek bar at once; the
+        // worker overwrites it with the applied position at the hop boundary.
+        replayProgressState = progress.copy(positionFrames = targetFrames)
+        return true
+    }
+
     /**
      * Pauses file-analysis replay at its next hop boundary; live capture and
      * recording are never affected. Returns false when no replay is active.
@@ -541,6 +607,8 @@ object AnalysisSession {
         cancelFlag?.set(true)
         cancelFlag = null
         replayPause.release()
+        replayProgressState = ReplayProgress.NONE
+        replaySpeedState = ReplaySpeeds.DEFAULT
         publishTriggerPhase(TriggerPhase.OFF)
         recording = false
         recordingStartedElapsedRealtime = 0L
@@ -1473,7 +1541,7 @@ object AnalysisSession {
         pauseControl: ReplayPauseControl,
     ) {
         var cached: File? = null
-        var reader: SplgReader? = null
+        var cursor: ReplayCursor? = null
         var analyzer: SpectrumAnalyzer? = null
         var bandAnalyzer: BandSpectrumAnalyzer? = null
         var tuner: TunerFeed? = null
@@ -1520,9 +1588,17 @@ object AnalysisSession {
                 cached = decoded
                 file = decoded
             }
-            reader = SplgReader(file)
-            val rate = reader.header.sampleRate
-        val filter = cfg.createFilter(rate)
+            val replayCursor = ReplayCursor(file)
+            replayCursor.open()
+            cursor = replayCursor
+            val rate = replayCursor.rate
+            val totalFrames = runCatching { SplgReader.countFrames(file) }.getOrDefault(0L)
+            replayProgressState = ReplayProgress(
+                positionFrames = 0L,
+                totalFrames = totalFrames,
+                sampleRate = rate,
+            )
+            val filter = cfg.createFilter(rate)
             val replayAnalyzer = if (cfg.analysisMode == AnalysisMode.FFT) {
                 createAnalyzer(cfg.copy(sampleRate = rate))
             } else {
@@ -1544,6 +1620,7 @@ object AnalysisSession {
             )
             val ring = FloatArray(fftSize)
             val waveformRing = FloatArray(ScopeMath.WAVEFORM_SAMPLES)
+            val shortBuf = ShortArray(hop)
             val floatBuf = FloatArray(hop)
             var ringSamples = 0L
             val level = LevelStats()
@@ -1553,7 +1630,6 @@ object AnalysisSession {
                 frames = cfg.spectrumAverageFrames,
                 timeConstantMs = cfg.spectrumAverageTauMs.toFloat(),
             )
-            var pendingIndex = 0
             var total = 0
             setState(State.REPLAYING, app.getString(R.string.status_replaying))
             // Absolute deadlines are measured from this monotonic origin in
@@ -1561,88 +1637,123 @@ object AnalysisSession {
             // sample rate instead of sleeping the requested interval per hop.
             val pacer = ReplayPacer(rate)
             replay@ while (!cancel.get() && !Thread.currentThread().isInterrupted) {
-                val block = reader.readNext() ?: break
-                var off = 0
-                val samples = block.pcm16
-                while (off < samples.size && !cancel.get()) {
-                    val n = minOf(hop - pendingIndex, samples.size - off)
-                    for (i in 0 until n) {
-                        floatBuf[pendingIndex + i] = samples[off + i] / 32768f
+                // Read one full hop through the frame cursor. A shorter read
+                // means EOF (a partial tail hop is dropped, as before).
+                if (replayCursor.readFrames(shortBuf, 0, hop) < hop) break
+                var seekApplied = false
+                hopBoundary@ while (true) {
+                    // Pause, seek and speed changes are evaluated at the hop
+                    // boundary before this hop is analyzed or published. While
+                    // paused no sample time, spectrum, cursor or waterfall
+                    // history advances.
+                    val pause = pauseControl.awaitPauseBoundary {
+                        cancel.get() || Thread.currentThread().isInterrupted
                     }
-                    pendingIndex += n
-                    off += n
-                    if (pendingIndex == hop) {
-                        // Pause at the hop boundary before this hop is
-                        // analyzed or published. While paused no sample time,
-                        // spectrum, cursor or waterfall history advances.
-                        val pause = pauseControl.awaitPauseBoundary {
-                            cancel.get() || Thread.currentThread().isInterrupted
-                        }
-                        if (!pause.shouldContinue) break@replay
-                        if (pause.pausedNanos > 0L) pacer.shiftOriginBy(pause.pausedNanos)
-                        pendingIndex = 0
-                        // Feed the tuner from the raw block before the filter
-                        // changes floatBuf in place.
-                        if (tunerEnabled) {
-                            val feed = tuner ?: TunerFeed(rate).also { tuner = it }
-                            feed.process(floatBuf, hop, tunerConfidence)?.let { publishPitch(generation, it) }
-                        } else if (tuner != null) {
-                            tuner.close()
-                            tuner = null
-                        }
-                        val desiredWeighting = if (weightingEnabled) weightingMode else null
-                        if (desiredWeighting != weightingKind) {
-                            weighting = desiredWeighting?.let { WeightingMeter(rate, it) }
-                            weightingKind = desiredWeighting
-                        }
-                        weighting?.add(floatBuf, hop)
-                        loudness.add(floatBuf)
-                        filter.process(floatBuf)
-                        if (waveformEnabled) appendWaveform(waveformRing, floatBuf, hop)
-                        ring.shiftAppend(floatBuf, hop)
-                        ringSamples += hop
-                        level.addNormalized(floatBuf)
-                        val rawFrame: SpectrumFrame? = if (cfg.analysisMode == AnalysisMode.FFT) {
-                            if (ringSamples >= fftSize) {
-                                replayAnalyzer!!.analyze(ring, ringSamples * 1000L / rate)
-                            } else {
-                                null
+                    if (!pause.shouldContinue) break@replay
+                    if (pause.pausedNanos > 0L) pacer.shiftOriginBy(pause.pausedNanos)
+                    val seekTarget = pause.seekTargetFrames
+                    if (seekTarget != null) {
+                        if (!replayCursor.seekTo(seekTarget) {
+                                cancel.get() || Thread.currentThread().isInterrupted
                             }
-                        } else {
-                            bandAnalyzer!!.analyze(floatBuf, 0, hop, ringSamples * 1000L / rate)
+                        ) {
+                            break@replay
                         }
-                        val curve = micCorrection
-                        val frame = rawFrame?.let { raw ->
-                            provenance = AnalysisContext.withMicCorrection(provenance, curve?.sha256)
-                            raw.copy(provenance = provenance)
-                        }?.let {
-                            spectrumAverager.process(it).let { averaged ->
-                                curve?.apply(averaged) ?: averaged
-                            }
-                        }
-                        // Wait only for positive slack against the absolute
-                        // sample-clock deadline. If analysis is already late,
-                        // the hop is still published: no input is skipped to
-                        // catch up. A stop during this wait abandons the
-                        // unpublished hop and ends replay.
-                        if (!pacer.awaitSlot(hop) { cancel.get() }) break@replay
-                        if (frame != null) {
-                            val loudnessSnap = loudness.snapshot().copy(
-                                weighting = weighting?.snapshot(),
-                            )
-                            publish(
-                                frame,
-                                level.takeSnapshot(),
-                                if (waveformEnabled) waveformRing.copyOf() else null,
-                                loudnessSnap,
-                            )
-                        }
-                        total++
+                        // A seek invalidates every window that would mix
+                        // pre-seek audio: clear rings, filters and accumulators
+                        // so analysis at the new position starts clean.
+                        ring.fill(0f)
+                        waveformRing.fill(0f)
+                        ringSamples = replayCursor.positionFrames
+                        filter.reset()
+                        bandAnalyzer?.reset()
+                        spectrumAverager.reset()
+                        loudness.reset()
+                        level.takeSnapshot()
+                        tuner?.close()
+                        tuner = null
+                        weighting = null
+                        weightingKind = null
+                        pacer.rebaseAfterSeek()
+                        replayProgressState = ReplayProgress(
+                            positionFrames = ringSamples,
+                            totalFrames = totalFrames,
+                            sampleRate = rate,
+                        )
+                        seekApplied = true
+                        continue@hopBoundary
+                    }
+                    val requestedSpeed = pauseControl.currentSpeed
+                    if (requestedSpeed != pacer.currentSpeed) pacer.setSpeed(requestedSpeed)
+                    break@hopBoundary
+                }
+                if (seekApplied) continue@replay
+                for (i in 0 until hop) floatBuf[i] = shortBuf[i] / 32768f
+                // Feed the tuner from the raw block before the filter
+                // changes floatBuf in place.
+                if (tunerEnabled) {
+                    val feed = tuner ?: TunerFeed(rate).also { tuner = it }
+                    feed.process(floatBuf, hop, tunerConfidence)?.let { publishPitch(generation, it) }
+                } else if (tuner != null) {
+                    tuner.close()
+                    tuner = null
+                }
+                val desiredWeighting = if (weightingEnabled) weightingMode else null
+                if (desiredWeighting != weightingKind) {
+                    weighting = desiredWeighting?.let { WeightingMeter(rate, it) }
+                    weightingKind = desiredWeighting
+                }
+                weighting?.add(floatBuf, hop)
+                loudness.add(floatBuf)
+                filter.process(floatBuf)
+                if (waveformEnabled) appendWaveform(waveformRing, floatBuf, hop)
+                ring.shiftAppend(floatBuf, hop)
+                ringSamples += hop
+                level.addNormalized(floatBuf)
+                val rawFrame: SpectrumFrame? = if (cfg.analysisMode == AnalysisMode.FFT) {
+                    if (ringSamples >= fftSize) {
+                        replayAnalyzer!!.analyze(ring, ringSamples * 1000L / rate)
+                    } else {
+                        null
+                    }
+                } else {
+                    bandAnalyzer!!.analyze(floatBuf, 0, hop, ringSamples * 1000L / rate)
+                }
+                val curve = micCorrection
+                val frame = rawFrame?.let { raw ->
+                    provenance = AnalysisContext.withMicCorrection(provenance, curve?.sha256)
+                    raw.copy(provenance = provenance)
+                }?.let {
+                    spectrumAverager.process(it).let { averaged ->
+                        curve?.apply(averaged) ?: averaged
                     }
                 }
+                // Wait only for positive slack against the absolute
+                // sample-clock deadline. If analysis is already late,
+                // the hop is still published: no input is skipped to
+                // catch up. A stop during this wait abandons the
+                // unpublished hop and ends replay.
+                if (!pacer.awaitSlot(hop) { cancel.get() }) break@replay
+                if (frame != null) {
+                    val loudnessSnap = loudness.snapshot().copy(
+                        weighting = weighting?.snapshot(),
+                    )
+                    publish(
+                        frame,
+                        level.takeSnapshot(),
+                        if (waveformEnabled) waveformRing.copyOf() else null,
+                        loudnessSnap,
+                    )
+                }
+                total++
+                replayProgressState = ReplayProgress(
+                    positionFrames = ringSamples,
+                    totalFrames = totalFrames,
+                    sampleRate = rate,
+                )
             }
             if (!cancel.get()) {
-                val truncated = if (replayingActiveOutput) null else reader.error
+                val truncated = if (replayingActiveOutput) null else replayCursor.error
                 if (truncated != null) {
                     throw FileOperationException(FileFailureKind.DAMAGED_SOURCE, truncated)
                 }
@@ -1658,12 +1769,16 @@ object AnalysisSession {
                 setState(State.ERROR, message)
             }
         } finally {
-            runCatching { reader?.close() }
+            runCatching { cursor?.close() }
             cached?.let { ReplayCache.clearActive(it) }
             runCatching { analyzer?.close() }
             runCatching { bandAnalyzer?.close() }
             runCatching { tuner?.close() }
-            replayPause.finish(pauseControl)
+            val wasCurrentReplay = replayPause.finish(pauseControl)
+            if (wasCurrentReplay) {
+                replayProgressState = ReplayProgress.NONE
+                replaySpeedState = ReplaySpeeds.DEFAULT
+            }
             if (!cancel.get() && state == State.REPLAYING) setState(State.IDLE, null)
         }
     }

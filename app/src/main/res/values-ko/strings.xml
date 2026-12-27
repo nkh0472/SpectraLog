@@ -1130,4 +1130,11 @@
     <string name="tools_loudness_integrated_rms">RMS (통합)</string>
     <string name="tools_loudness_not_certified">인증된 소음계가 아닙니다. 값은 풀 스케일 기준 상대값이며 보정된 SPL이 아닙니다.</string>
     <string name="about_feedback">피드백 보내기</string>
+    <string name="replay_seek_back">−5 s</string>
+    <string name="replay_seek_forward">+5 s</string>
+    <string name="replay_seek_back_a11y">5초 뒤로</string>
+    <string name="replay_seek_forward_a11y">5초 앞으로</string>
+    <string name="replay_speed_a11y">재생 속도 %1$s</string>
+    <string name="replay_progress_label">재생 진행률</string>
+    <string name="replay_progress_a11y">재생 위치 %1$s / %2$s</string>
 </resources>

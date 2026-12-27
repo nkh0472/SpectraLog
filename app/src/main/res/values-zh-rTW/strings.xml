@@ -1130,4 +1130,11 @@
     <string name="tools_loudness_integrated_rms">RMS（綜合）</string>
     <string name="tools_loudness_not_certified">非認證聲級計。數值相對於滿刻度，並非校正後的 SPL。</string>
     <string name="about_feedback">傳送意見回饋</string>
+    <string name="replay_seek_back">−5 s</string>
+    <string name="replay_seek_forward">+5 s</string>
+    <string name="replay_seek_back_a11y">後退 5 秒</string>
+    <string name="replay_seek_forward_a11y">前進 5 秒</string>
+    <string name="replay_speed_a11y">播放速度 %1$s</string>
+    <string name="replay_progress_label">回放進度</string>
+    <string name="replay_progress_a11y">回放位置 %1$s / %2$s</string>
 </resources>
