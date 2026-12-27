@@ -65,8 +65,8 @@ object SettingsHelpLinks {
         "show_spl_offset" to usage("47-g-use-the-approximate-db-spl-offset-safely", "47-g-安全地使用近似-db-spl-偏移"),
         "spl_offset_db" to usage("47-g-use-the-approximate-db-spl-offset-safely", "47-g-安全地使用近似-db-spl-偏移"),
         "mic_correction" to usage(
-            "46-f-import-a-microphone-correction-csv-and-export-corrected-statistics",
-            "46-f-导入麦克风校正-csv-并导出校正后的统计",
+            "46-f-edit-the-microphone-correction-and-export-corrected-statistics",
+            "46-f-编辑麦克风校正并导出校正后的统计",
         ),
         "show_scope" to usage("48-h-oscilloscope-trigger-and-tuner", "48-h-示波器触发与调音器"),
         "show_tuner" to usage("48-h-oscilloscope-trigger-and-tuner", "48-h-示波器触发与调音器"),
