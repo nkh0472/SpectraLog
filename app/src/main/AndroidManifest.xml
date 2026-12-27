@@ -49,6 +49,11 @@
             android:exported="false"
             android:label="@string/files_title" />
 
+        <activity
+            android:name="dev.spectralog.app.LearningCenterActivity"
+            android:exported="false"
+            android:label="@string/learning_center_title" />
+
         <service
             android:name="dev.spectralog.app.CaptureService"
             android:exported="false"

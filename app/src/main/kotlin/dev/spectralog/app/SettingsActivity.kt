@@ -968,6 +968,11 @@ class SettingsActivity : LocalizedActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
         })
+        list.addView(
+            aboutButton(getString(R.string.learning_center_title)) {
+                openLearningCenter(null)
+            },
+        )
 
         finishSection()
         setContentView(root)
@@ -3783,8 +3788,19 @@ class SettingsActivity : LocalizedActivity() {
                 }
                 builder.setView(scroll)
             }
+            builder.setNeutralButton(R.string.learning_learn_more) { _, _ ->
+                val settingId = resources.getResourceEntryName(titleRes).removePrefix("pref_")
+                openLearningCenter(settingId)
+            }
             builder.setPositiveButton(android.R.string.ok, null).show()
         }
+    }
+
+    /** Opens the offline Learning center, optionally at the chapter for [settingId]. */
+    private fun openLearningCenter(settingId: String?) {
+        val intent = Intent(this, LearningCenterActivity::class.java)
+        if (settingId != null) intent.putExtra(LearningCenterActivity.EXTRA_SETTING_ID, settingId)
+        startActivity(intent)
     }
 
     private fun timeSpanSlider(parent: LinearLayout, seconds: Int) {

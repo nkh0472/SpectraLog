@@ -4,12 +4,15 @@ import java.util.Properties
 import org.gradle.api.GradleException
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -192,6 +195,44 @@ abstract class SignReleaseV31V32Task : DefaultTask() {
             Files.move(temp.toPath(), output.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } catch (e: Exception) {
             throw GradleException("Could not move the hybrid APK into place: ${output.absolutePath}", e)
+        }
+    }
+}
+
+/**
+ * Mirrors the selected repository documents into the generated app assets
+ * used by the offline Learning center. Nothing is copied by hand: every build
+ * re-runs this task when the Markdown files change, so future doc edits show
+ * up in the app automatically. The output layout mirrors the repository root
+ * under the `learning/` asset directory (for example `learning/docs/USAGE.md`).
+ */
+abstract class SyncLearningDocsTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val inputFiles: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val repositoryRoot: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun sync() {
+        val root = repositoryRoot.get().asFile
+        val out = outputDirectory.get().asFile
+        if (out.exists() && !out.deleteRecursively()) {
+            throw GradleException("Unable to clear generated learning assets: $out")
+        }
+        if (!out.mkdirs() && !out.isDirectory) {
+            throw GradleException("Unable to create generated learning assets: $out")
+        }
+        for (file in inputFiles.files) {
+            if (!file.isFile) continue
+            val relative = file.relativeTo(root).invariantSeparatorsPath
+            val target = File(out, "learning/$relative")
+            target.parentFile?.mkdirs()
+            file.copyTo(target, overwrite = true)
         }
     }
 }
@@ -481,4 +522,28 @@ tasks.register<SignReleaseV31V32Task>("signReleaseV31V32") {
     // Plain boolean, not onlyIf { ... }: closures in build scripts are not
     // configuration-cache serializable.
     enabled = hasReleaseSigning
+}
+
+// Offline Learning center documents: bundle the project's Markdown docs,
+// READMEs, license texts and doc images as generated assets on every build.
+val learningDocsSourceTree = rootProject.fileTree(rootProject.layout.projectDirectory.asFile) {
+    include("README.md", "README.zh-CN.md", "LICENSE", "NOTICE", "docs/**/*.md", "docs/images/**")
+}
+val syncLearningDocs = tasks.register<SyncLearningDocsTask>("syncLearningDocs") {
+    group = "build"
+    description =
+        "Copies the project's Markdown documentation into generated app assets " +
+            "for the offline Learning center."
+    repositoryRoot.set(rootProject.layout.projectDirectory)
+    inputFiles.from(learningDocsSourceTree)
+    outputDirectory.set(layout.buildDirectory.dir("generated/learningAssets"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            syncLearningDocs,
+            SyncLearningDocsTask::outputDirectory,
+        )
+    }
 }
