@@ -831,7 +831,7 @@
     <string name="onboarding_device_illustration">插图：显示设备检查清单的手机。</string>
     <string name="onboarding_device_action">运行设备检查</string>
     <string name="onboarding_calibration_title">校准麦克风</string>
-    <string name="onboarding_calibration_body">频响校准测量多个频段之间的相对关系（响应形状），SPL 偏移校准随后用已知声源设定一个绝对声级。请先做频响校准，再做 SPL 偏移。打开引导式频响校准，用外部参考麦克风测量手机。已保存的校准数据与 CSV 导入/导出位于“设置”→“显示”→“编辑频响曲线”。按“开始测量”后才会开始测量。</string>
+    <string name="onboarding_calibration_body">频响校准测量多个频段之间的相对关系（响应形状），SPL 偏移校准随后用已知声源设定一个绝对声级。请先做频响校准，再做 SPL 偏移。打开引导式频响校准，用外部参考麦克风测量手机。已保存的校准数据与 CSV 导入/导出位于“设置”→“电平与校准”→“编辑频响曲线”。按“开始测量”后才会开始测量。</string>
     <string name="onboarding_calibration_illustration">插图：频谱网格上的两条校准曲线，一条原始、一条校正后。</string>
     <string name="onboarding_calibration_action">打开校准</string>
     <string name="onboarding_modes_title">简洁模式与专业模式</string>

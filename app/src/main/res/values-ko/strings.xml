@@ -831,7 +831,7 @@
     <string name="onboarding_device_illustration">그림: 기기 확인 목록이 표시된 스마트폰.</string>
     <string name="onboarding_device_action">기기 확인 실행</string>
     <string name="onboarding_calibration_title">마이크 보정</string>
-    <string name="onboarding_calibration_body">주파수 응답 보정은 여러 대역의 상대 관계(응답의 모양)를 측정하고, SPL 오프셋 보정은 알려진 음원으로 절대 레벨을 설정합니다. 먼저 주파수 응답 보정을 하고 그다음 SPL 오프셋 보정을 하세요. 안내식 주파수 응답 보정을 열어 외부 기준 마이크로 스마트폰을 측정합니다. 저장된 보정 데이터와 CSV 가져오기/내보내기는 설정 → 화면 → 주파수 응답 곡선 편집에 있습니다. 측정은 ‘측정 시작’을 누르면 시작됩니다.</string>
+    <string name="onboarding_calibration_body">주파수 응답 보정은 여러 대역의 상대 관계(응답의 모양)를 측정하고, SPL 오프셋 보정은 알려진 음원으로 절대 레벨을 설정합니다. 먼저 주파수 응답 보정을 하고 그다음 SPL 오프셋 보정을 하세요. 안내식 주파수 응답 보정을 열어 외부 기준 마이크로 스마트폰을 측정합니다. 저장된 보정 데이터와 CSV 가져오기/내보내기는 설정 → 레벨 및 보정 → 주파수 응답 곡선 편집에 있습니다. 측정은 ‘측정 시작’을 누르면 시작됩니다.</string>
     <string name="onboarding_calibration_illustration">그림: 스펙트럼 격자 위에 보정 전후의 두 곡선.</string>
     <string name="onboarding_calibration_action">보정 열기</string>
     <string name="onboarding_modes_title">간단 모드와 전문가 설정</string>

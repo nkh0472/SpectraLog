@@ -831,7 +831,7 @@
     <string name="onboarding_device_illustration">図：デバイスチェックのリストを表示したスマートフォン。</string>
     <string name="onboarding_device_action">デバイスチェックを実行</string>
     <string name="onboarding_calibration_title">マイクを校正する</string>
-    <string name="onboarding_calibration_body">周波数応答校正は複数の帯域の相対関係（応答の形）を測定し、SPL オフセット校正は既知の音源で絶対レベルを設定します。先に周波数応答校正を行い、その後に SPL オフセット校正を行ってください。ガイド付きの周波数応答校正を開き、外部のリファレンスマイクでスマートフォンを測定します。保存された校正データと CSV のインポート/エクスポートは設定の「表示」→「周波数応答カーブを編集」にあります。測定は「測定を開始」を押すと始まります。</string>
+    <string name="onboarding_calibration_body">周波数応答校正は複数の帯域の相対関係（応答の形）を測定し、SPL オフセット校正は既知の音源で絶対レベルを設定します。先に周波数応答校正を行い、その後に SPL オフセット校正を行ってください。ガイド付きの周波数応答校正を開き、外部のリファレンスマイクでスマートフォンを測定します。保存された校正データと CSV のインポート/エクスポートは設定の「レベルとキャリブレーション」→「周波数応答カーブを編集」にあります。測定は「測定を開始」を押すと始まります。</string>
     <string name="onboarding_calibration_illustration">図：スペクトルのグリッド上に、未補正と補正済みの 2 本の校正曲線。</string>
     <string name="onboarding_calibration_action">校正を開く</string>
     <string name="onboarding_modes_title">シンプルモードとプロモード</string>

@@ -831,7 +831,7 @@
     <string name="onboarding_device_illustration">插圖：顯示裝置檢查清單的手機。</string>
     <string name="onboarding_device_action">執行裝置檢查</string>
     <string name="onboarding_calibration_title">校準麥克風</string>
-    <string name="onboarding_calibration_body">頻響校正量測多個頻段之間的相對關係（響應形狀），SPL 偏移校正隨後用已知聲源設定一個絕對音量。請先做頻響校正，再做 SPL 偏移。開啟引導式頻響校正，使用外部參考麥克風量測手機。已儲存的校正資料與 CSV 匯入/匯出位於「設定」→「顯示」→「編輯頻響曲線」。按下「開始量測」後才會開始量測。</string>
+    <string name="onboarding_calibration_body">頻響校正量測多個頻段之間的相對關係（響應形狀），SPL 偏移校正隨後用已知聲源設定一個絕對音量。請先做頻響校正，再做 SPL 偏移。開啟引導式頻響校正，使用外部參考麥克風量測手機。已儲存的校正資料與 CSV 匯入/匯出位於「設定」→「電平與校準」→「編輯頻響曲線」。按下「開始量測」後才會開始量測。</string>
     <string name="onboarding_calibration_illustration">插圖：頻譜格線上的兩條校準曲線，一條原始、一條校正後。</string>
     <string name="onboarding_calibration_action">開啟校準</string>
     <string name="onboarding_modes_title">簡潔模式與專業模式</string>
