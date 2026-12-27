@@ -183,6 +183,7 @@ class SettingsActivity : LocalizedActivity() {
         R.string.pref_snap_to_peak to SettingsTierMap.SNAP_TO_PEAK,
         R.string.pref_show_scope to SettingsTierMap.SHOW_SCOPE,
         R.string.pref_show_tuner to SettingsTierMap.SHOW_TUNER,
+        R.string.pref_tuner_readout_confidence to SettingsTierMap.TUNER_READOUT_CONFIDENCE,
         R.string.pref_waterfall_size to SettingsTierMap.WATERFALL_SIZE,
         R.string.pref_waterfall_time to SettingsTierMap.WATERFALL_TIME,
         R.string.pref_waterfall_subtract_background to SettingsTierMap.WATERFALL_SUBTRACT_BACKGROUND,
@@ -238,6 +239,7 @@ class SettingsActivity : LocalizedActivity() {
         R.string.pref_mic_correction to R.string.help_mic_correction,
         R.string.pref_show_scope to R.string.help_show_scope,
         R.string.pref_show_tuner to R.string.help_show_tuner,
+        R.string.pref_tuner_readout_confidence to R.string.help_tuner_readout_confidence,
         R.string.pref_peak_count to R.string.help_peak_count,
         R.string.pref_waterfall_size to R.string.help_waterfall_size,
         R.string.pref_waterfall_time to R.string.help_waterfall_time,
@@ -621,6 +623,9 @@ class SettingsActivity : LocalizedActivity() {
         }
         toggle(list, R.string.pref_show_scope, cfg.showScope) { v -> update { it.copy(showScope = v) } }
         toggle(list, R.string.pref_show_tuner, cfg.showTuner) { v -> update { it.copy(showTuner = v) } }
+        toggle(list, R.string.pref_tuner_readout_confidence, cfg.tunerReadoutConfidence) { v ->
+            update { it.copy(tunerReadoutConfidence = v) }
+        }
         toggle(list, R.string.pref_keep_screen_on, cfg.keepScreenOn) { v ->
             update { it.copy(keepScreenOn = v) }
         }

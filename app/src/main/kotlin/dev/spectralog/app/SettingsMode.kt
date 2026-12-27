@@ -56,6 +56,7 @@ object SettingsTierMap {
     const val SNAP_TO_PEAK = "snap_to_peak"
     const val SHOW_SCOPE = "show_scope"
     const val SHOW_TUNER = "show_tuner"
+    const val TUNER_READOUT_CONFIDENCE = "tuner_readout_confidence"
     const val WATERFALL_SIZE = "waterfall_size"
     const val WATERFALL_TIME = "waterfall_time"
     const val WATERFALL_SUBTRACT_BACKGROUND = "waterfall_subtract_background"
@@ -118,6 +119,7 @@ object SettingsTierMap {
         SNAP_TO_PEAK to SettingsTier.BASIC,
         SHOW_SCOPE to SettingsTier.BASIC,
         SHOW_TUNER to SettingsTier.BASIC,
+        TUNER_READOUT_CONFIDENCE to SettingsTier.BASIC,
         WATERFALL_SIZE to SettingsTier.BASIC,
         WATERFALL_TIME to SettingsTier.BASIC,
         WATERFALL_SUBTRACT_BACKGROUND to SettingsTier.BASIC,

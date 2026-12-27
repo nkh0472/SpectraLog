@@ -317,6 +317,31 @@ class PitchDetectorTest {
     }
 
     @Test
+    fun skippingConfidenceStillReturnsFrequencyEstimate() {
+        val samples = sine(440.0)
+        val withConfidence = PitchDetector(sampleRate).use { it.detect(samples) }
+        val skipped = PitchDetector(sampleRate).use {
+            it.detect(samples, computeConfidence = false)
+        }
+        assertEquals(PitchStatus.ESTIMATE, skipped.status)
+        assertEquals(0f, skipped.confidence, 0f)
+        assertEquals(withConfidence.frequencyHz!!, skipped.frequencyHz!!, 0.01f)
+        assertEquals("A4", skipped.noteName)
+        assertTrue(skipped.hasPitch)
+        // No pitch still means NOT_APPLICABLE, independent of the flag.
+        val silent = PitchDetector(sampleRate).use {
+            it.detect(FloatArray(4096), computeConfidence = false)
+        }
+        assertEquals(PitchStatus.NOT_APPLICABLE, silent.status)
+        assertNull(silent.frequencyHz)
+        // Explicitly requesting confidence keeps the existing behaviour.
+        val requested = PitchDetector(sampleRate).use {
+            it.detect(samples, computeConfidence = true)
+        }
+        assertEquals(withConfidence, requested)
+    }
+
+    @Test
     fun noteAndCentsHelpersFollowEqualTemperament() {
         assertEquals(69, PitchDetector.midiNoteNumber(440f))
         assertEquals(60, PitchDetector.midiNoteNumber(261.6256f))

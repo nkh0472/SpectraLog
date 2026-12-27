@@ -50,6 +50,13 @@ data class AnalysisConfig(
     val showTuner: Boolean = false,
     /** Dedicated tuner-only mode: simplified UI and lightweight pitch analysis. Independent of [showTuner]. */
     val tunerMode: Boolean = false,
+    /**
+     * When true, the spectrum tuner readout ([showTuner]) computes and shows
+     * pitch confidence. Off by default to avoid the spectral confidence work
+     * outside tuner mode; tuner mode always computes confidence for its needle
+     * and clarity readout.
+     */
+    val tunerReadoutConfidence: Boolean = false,
     val scopeTimePerDivMs: Float = 2f,
     val scopeRange: ScopeRange = ScopeRange.AUTO,
     val scopeTriggerLevel: Float = 0f,
@@ -149,6 +156,8 @@ object AppPrefs {
     private const val KEY_CAPABILITY_CHECK_SEEN = "capabilityCheckSeen"
     private const val KEY_TUNER_INSTRUMENT = "tunerInstrument"
     private const val KEY_TUNER_VIOLIN_STRING = "tunerViolinString"
+    private const val KEY_TUNER_PRESET = "tunerPreset"
+    private const val KEY_TUNER_TARGET = "tunerTarget"
     private const val KEY_APP_LANGUAGE = "appLanguage"
     private const val KEY_SETTINGS_MODE = "settingsMode"
 
@@ -297,6 +306,10 @@ object AppPrefs {
             showScope = p.getBoolean("showScope", defaults.showScope),
             showTuner = p.getBoolean("showTuner", defaults.showTuner),
             tunerMode = p.getBoolean("tunerMode", defaults.tunerMode),
+            tunerReadoutConfidence = p.getBoolean(
+                "tunerReadoutConfidence",
+                defaults.tunerReadoutConfidence,
+            ),
             scopeTimePerDivMs = p.getFloat("scopeTimePerDivMs", defaults.scopeTimePerDivMs),
             scopeRange = scopeRange,
             scopeTriggerLevel = p.getFloat("scopeTriggerLevel", defaults.scopeTriggerLevel),
@@ -407,6 +420,7 @@ object AppPrefs {
             .putBoolean("showScope", cfg.showScope)
             .putBoolean("showTuner", cfg.showTuner)
             .putBoolean("tunerMode", cfg.tunerMode)
+            .putBoolean("tunerReadoutConfidence", cfg.tunerReadoutConfidence)
             .putFloat("scopeTimePerDivMs", cfg.scopeTimePerDivMs)
             .putString("scopeRange", cfg.scopeRange.name)
             .putFloat("scopeTriggerLevel", cfg.scopeTriggerLevel)
@@ -468,29 +482,43 @@ object AppPrefs {
             .apply()
     }
 
-    /** Tuner reference mode (chromatic or violin), kept outside AnalysisConfig. */
-    fun tunerInstrument(context: Context): TunerInstrument =
-        TunerInstrument.fromPref(
-            context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-                .getString(KEY_TUNER_INSTRUMENT, null),
-        )
-
-    fun saveTunerInstrument(context: Context, instrument: TunerInstrument) {
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putString(KEY_TUNER_INSTRUMENT, instrument.prefValue)
-            .apply()
+    /**
+     * Tuner preset (chromatic or a string-instrument tuning), kept outside
+     * [AnalysisConfig]. Migrates the old violin-specific instrument/string
+     * keys so an existing violin selection survives the upgrade.
+     */
+    fun tunerPreset(context: Context): TunerPreset {
+        val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        p.getString(KEY_TUNER_PRESET, null)?.let { return TunerPreset.fromPref(it) }
+        return if (p.getString(KEY_TUNER_INSTRUMENT, null) == "violin") {
+            TunerPreset.VIOLIN
+        } else {
+            TunerPreset.CHROMATIC
+        }
     }
 
-    /** Violin string target selection (auto or a specific open string). */
-    fun tunerViolinString(context: Context): ViolinStringChoice =
-        ViolinStringChoice.fromPref(
-            context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-                .getString(KEY_TUNER_VIOLIN_STRING, null),
-        )
+    /** Persisted target note name, or null for automatic nearest-target mode. */
+    fun tunerTargetNote(context: Context): String? {
+        val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        if (p.contains(KEY_TUNER_TARGET)) {
+            return p.getString(KEY_TUNER_TARGET, null)?.takeIf { it.isNotEmpty() }
+        }
+        if (p.getString(KEY_TUNER_INSTRUMENT, null) != "violin") return null
+        return when (p.getString(KEY_TUNER_VIOLIN_STRING, null)) {
+            "g" -> "G3"
+            "d" -> "D4"
+            "a" -> "A4"
+            "e" -> "E5"
+            else -> null
+        }
+    }
 
-    fun saveTunerViolinString(context: Context, choice: ViolinStringChoice) {
+    fun saveTunerSelection(context: Context, preset: TunerPreset, targetNote: String?) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putString(KEY_TUNER_VIOLIN_STRING, choice.prefValue)
+            .putString(KEY_TUNER_PRESET, preset.prefValue)
+            .putString(KEY_TUNER_TARGET, targetNote.orEmpty())
+            .remove(KEY_TUNER_INSTRUMENT)
+            .remove(KEY_TUNER_VIOLIN_STRING)
             .apply()
     }
 

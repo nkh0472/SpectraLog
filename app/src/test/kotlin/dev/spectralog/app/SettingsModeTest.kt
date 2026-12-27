@@ -27,6 +27,7 @@ class SettingsModeTest {
         SettingsTierMap.MIC_CORRECTION,
         SettingsTierMap.SHOW_SCOPE,
         SettingsTierMap.SHOW_TUNER,
+        SettingsTierMap.TUNER_READOUT_CONFIDENCE,
         SettingsTierMap.WATERFALL_SIZE,
         SettingsTierMap.WATERFALL_TIME,
         SettingsTierMap.WATERFALL_SUBTRACT_BACKGROUND,
@@ -77,7 +78,7 @@ class SettingsModeTest {
     @Test
     fun everyIdHasATierAndListsAreDisjoint() {
         val ids = SettingsTierMap.ids
-        assertEquals(58, ids.size)
+        assertEquals(59, ids.size)
         assertEquals(
             ids,
             (displayIds + advancedIds + basicOnlyIds).toSet(),

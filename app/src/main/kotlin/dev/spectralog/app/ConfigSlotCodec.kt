@@ -76,6 +76,7 @@ object ConfigSlotCodec {
         put("showScope", config.showScope)
         put("showTuner", config.showTuner)
         put("tunerMode", config.tunerMode)
+        put("tunerReadoutConfidence", config.tunerReadoutConfidence)
         put("scopeTimePerDivMs", config.scopeTimePerDivMs)
         put("scopeRange", config.scopeRange.name)
         put("scopeTriggerLevel", config.scopeTriggerLevel)
@@ -211,6 +212,10 @@ object ConfigSlotCodec {
             showScope = values.boolOr("showScope", defaults.showScope),
             showTuner = values.boolOr("showTuner", defaults.showTuner),
             tunerMode = values.boolOr("tunerMode", defaults.tunerMode),
+            tunerReadoutConfidence = values.boolOr(
+                "tunerReadoutConfidence",
+                defaults.tunerReadoutConfidence,
+            ),
             scopeTimePerDivMs = values.floatOr("scopeTimePerDivMs", defaults.scopeTimePerDivMs),
             scopeRange = values.enumOr("scopeRange", defaults.scopeRange),
             scopeTriggerLevel = values.floatOr("scopeTriggerLevel", defaults.scopeTriggerLevel),

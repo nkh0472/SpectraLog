@@ -21,6 +21,14 @@ enum class PitchStatus {
      */
     LOW_CONFIDENCE,
 
+    /**
+     * A pitch estimate exists but confidence was not computed because the
+     * caller opted out (e.g. the spectrum tuner readout with its confidence
+     * option off). Callers must not present or gate on `confidence` for this
+     * status.
+     */
+    ESTIMATE,
+
     /** No usable pitch estimate: silence, a frame that is too short, or out of range. */
     NOT_APPLICABLE,
 }
@@ -33,7 +41,8 @@ enum class PitchStatus {
  * twelve-tone equal temperament with A4 = 440 Hz, so they always agree with the
  * reported frequency. A `LOW_CONFIDENCE` result still carries its estimate;
  * callers must surface the status instead of presenting it as a confident
- * tuner reading.
+ * tuner reading. An `ESTIMATE` result carries a frequency estimate without a
+ * computed confidence (its [confidence] is 0).
  *
  * Sign convention for [centsOffset]: positive means the estimated frequency is
  * above the nearest equal-tempered note (sharp), negative means below (flat);
@@ -41,7 +50,7 @@ enum class PitchStatus {
  */
 data class PitchResult(
     val frequencyHz: Float?,
-    /** 0..1; 0 for [PitchStatus.NOT_APPLICABLE]. */
+    /** 0..1; 0 for [PitchStatus.NOT_APPLICABLE] and [PitchStatus.ESTIMATE]. */
     val confidence: Float,
     val status: PitchStatus,
 ) {
@@ -158,10 +167,14 @@ class PitchDetector(val sampleRate: Int) : AutoCloseable {
      * Estimates the fundamental frequency of [samples] (mono, normalized PCM in
      * [-1, 1]). The frame is not modified.
      *
+     * @param computeConfidence when false, the spectral/envelope confidence
+     * step is skipped and the result has [PitchStatus.ESTIMATE] with
+     * confidence 0. The frequency estimate is unchanged.
      * @return [PitchResult] with [PitchStatus.NOT_APPLICABLE] for unusable
-     * frames, or an estimate with [PitchStatus.OK] / [PitchStatus.LOW_CONFIDENCE].
+     * frames, or an estimate with [PitchStatus.OK] / [PitchStatus.LOW_CONFIDENCE]
+     * (or [PitchStatus.ESTIMATE] when confidence was not requested).
      */
-    fun detect(samples: FloatArray): PitchResult {
+    fun detect(samples: FloatArray, computeConfidence: Boolean = true): PitchResult {
         val maxFrequencyHz = maxFrequencyFor(sampleRate)
         if (maxFrequencyHz <= MIN_FREQUENCY_HZ) return PitchResult.NOT_APPLICABLE
         val n = samples.size
@@ -241,6 +254,10 @@ class PitchDetector(val sampleRate: Int) : AutoCloseable {
             frequencyHz > maxFrequency * (1.0 + RANGE_TOLERANCE)
         ) {
             return PitchResult.NOT_APPLICABLE
+        }
+
+        if (!computeConfidence) {
+            return PitchResult(frequencyHz.toFloat(), 0f, PitchStatus.ESTIMATE)
         }
 
         // 5) Confidence: periodicity x spectral harmonic evidence x envelope stationarity.

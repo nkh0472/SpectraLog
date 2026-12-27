@@ -234,6 +234,14 @@ object AnalysisSession {
     @Volatile
     private var tunerEnabled = false
 
+    /**
+     * Whether the spectrum tuner readout path computes pitch confidence.
+     * Tuner mode always computes it; the spectrum readout only when the user
+     * enabled the confidence option. Read by the worker on each analysis.
+     */
+    @Volatile
+    private var tunerConfidence = false
+
     @Volatile
     private var weightingEnabled = false
 
@@ -272,8 +280,9 @@ object AnalysisSession {
      * reads the flag on its next block and never runs the detector while the
      * tuner is disabled. Disabling drops any pending pitch result.
      */
-    fun setTunerEnabled(enabled: Boolean) {
+    fun setTunerEnabled(enabled: Boolean, computeConfidence: Boolean = false) {
         tunerEnabled = enabled
+        tunerConfidence = computeConfidence
         if (!enabled) {
             pendingPitch.set(null)
             pendingLevel.set(null)
@@ -376,6 +385,7 @@ object AnalysisSession {
         stopWorker()
         resetPerformance()
         tunerEnabled = cfg.showTuner || cfg.tunerMode
+        tunerConfidence = cfg.tunerMode || cfg.tunerReadoutConfidence
         weightingEnabled = cfg.showWeighting
         weightingMode = cfg.weighting
         micCorrection = AppPrefs.micCorrectionCurve(cfg)
@@ -423,6 +433,7 @@ object AnalysisSession {
         stopWorker()
         resetPerformance()
         tunerEnabled = cfg.showTuner || cfg.tunerMode
+        tunerConfidence = cfg.tunerMode || cfg.tunerReadoutConfidence
         weightingEnabled = cfg.showWeighting
         weightingMode = cfg.weighting
         micCorrection = AppPrefs.micCorrectionCurve(cfg)
@@ -913,7 +924,7 @@ object AnalysisSession {
                 // overwrites floatBuf; the audio/capture path is unchanged.
                 if (tunerEnabled) {
                     val feed = tuner ?: TunerFeed(rate).also { tuner = it }
-                    feed.process(floatBuf, hop)?.let { publishPitch(generation, it) }
+                    feed.process(floatBuf, hop, tunerConfidence)?.let { publishPitch(generation, it) }
                 } else if (tuner != null) {
                     tuner.close()
                     tuner = null
@@ -1489,7 +1500,7 @@ object AnalysisSession {
                         // changes floatBuf in place.
                         if (tunerEnabled) {
                             val feed = tuner ?: TunerFeed(rate).also { tuner = it }
-                            feed.process(floatBuf, hop)?.let { publishPitch(generation, it) }
+                            feed.process(floatBuf, hop, tunerConfidence)?.let { publishPitch(generation, it) }
                         } else if (tuner != null) {
                             tuner.close()
                             tuner = null
@@ -1590,7 +1601,7 @@ object AnalysisSession {
         private var detector: PitchDetector? = null
 
         /** Returns a result once a full window and a stride are available, else null. */
-        fun process(samples: FloatArray, count: Int): PitchResult? {
+        fun process(samples: FloatArray, count: Int, computeConfidence: Boolean): PitchResult? {
             if (count <= 0) return null
             if (count >= ring.size) {
                 System.arraycopy(samples, count - ring.size, ring, 0, ring.size)
@@ -1606,7 +1617,7 @@ object AnalysisSession {
             return try {
                 // Non-finite input, silence, short frames and out-of-range
                 // pitches are reported by the detector as NOT_APPLICABLE.
-                active.detect(ring)
+                active.detect(ring, computeConfidence)
             } catch (_: Exception) {
                 // Pitch analysis must never take down the capture/replay worker.
                 PitchResult.NOT_APPLICABLE

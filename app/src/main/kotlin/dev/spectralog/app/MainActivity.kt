@@ -34,6 +34,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -100,21 +101,18 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var tunerCents: TextView
     private lateinit var tunerLevel: TextView
     private lateinit var tunerPanelStatus: TextView
-    private lateinit var tunerStartStopButton: Button
+    private lateinit var tunerStartButton: Button
+    private lateinit var tunerToneButton: Button
     private lateinit var tunerExitButton: Button
     private lateinit var tunerPanelScroll: ScrollView
     private lateinit var tunerNeedle: TunerNeedleView
     private lateinit var tunerGaugeState: TextView
-    private lateinit var tunerTarget: TextView
+    private lateinit var tunerTargetReadout: TextView
     private lateinit var tunerClarity: TextView
-    private lateinit var tunerInstrumentChromatic: Button
-    private lateinit var tunerInstrumentViolin: Button
-    private lateinit var tunerStringRow: LinearLayout
-    private lateinit var tunerStringAuto: Button
-    private lateinit var tunerStringG: Button
-    private lateinit var tunerStringD: Button
-    private lateinit var tunerStringA: Button
-    private lateinit var tunerStringE: Button
+    private lateinit var tunerPresetButton: Button
+    private lateinit var tunerTargetScroll: HorizontalScrollView
+    private lateinit var tunerTargetRow: LinearLayout
+    private val tunerTargetButtons = ArrayList<Pair<TunerTarget?, Button>>()
     private lateinit var perfWarning: TextView
     private lateinit var perfWarningRow: LinearLayout
     private lateinit var perfWarningReview: Button
@@ -168,8 +166,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private var savedSystemUiVisibility = 0
     private var savedSystemBarsBehavior = 0
     private var savedLayoutInDisplayCutoutMode = 0
-    private var tunerInstrument = TunerInstrument.CHROMATIC
-    private var tunerViolinChoice = ViolinStringChoice.AUTO
+    private var tunerPreset = TunerPreset.CHROMATIC
+    private var tunerTarget: TunerTarget? = null
+    private val tunerTonePlayer = TunerTonePlayer()
     private var lastFooterUpdate = 0L
     private var resetRangeOnNextFrame = true
     private val autoDbRange = AutoDbRange()
@@ -217,8 +216,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         config = AppPrefs.load(this)
-        tunerInstrument = AppPrefs.tunerInstrument(this)
-        tunerViolinChoice = AppPrefs.tunerViolinString(this)
+        tunerPreset = AppPrefs.tunerPreset(this)
+        tunerTarget = tunerPreset.target(AppPrefs.tunerTargetNote(this))
         slotLibrary = ConfigSlotStore.load(this)
         tunerFormatter = TunerReadoutFormatter(
             okTemplate = getString(R.string.tuner_ok),
@@ -595,43 +594,29 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(12), dp(16), dp(16))
         }
-        val tunerInstrumentRow = LinearLayout(this).apply {
+        val tunerPresetRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        tunerInstrumentChromatic = toolButton(R.string.tuner_instrument_chromatic) {
-            setTunerInstrument(TunerInstrument.CHROMATIC)
+        tunerPresetButton = toolButton(R.string.tuner_preset_chromatic) {
+            showTunerPresetPicker()
         }
-        tunerInstrumentViolin = toolButton(R.string.tuner_instrument_violin) {
-            setTunerInstrument(TunerInstrument.VIOLIN)
-        }
-        tunerInstrumentRow.addView(tunerInstrumentChromatic)
-        tunerInstrumentRow.addView(tunerInstrumentViolin)
-        tunerStringRow = LinearLayout(this).apply {
+        tunerPresetRow.addView(tunerPresetButton)
+        tunerTargetRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+        }
+        tunerTargetScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
             visibility = View.GONE
+            addView(
+                tunerTargetRow,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
         }
-        tunerStringAuto = toolButton(R.string.tuner_string_auto) {
-            setViolinStringChoice(ViolinStringChoice.AUTO)
-        }
-        tunerStringG = toolButton(R.string.tuner_string_g) {
-            setViolinStringChoice(ViolinStringChoice.G)
-        }
-        tunerStringD = toolButton(R.string.tuner_string_d) {
-            setViolinStringChoice(ViolinStringChoice.D)
-        }
-        tunerStringA = toolButton(R.string.tuner_string_a) {
-            setViolinStringChoice(ViolinStringChoice.A)
-        }
-        tunerStringE = toolButton(R.string.tuner_string_e) {
-            setViolinStringChoice(ViolinStringChoice.E)
-        }
-        tunerStringRow.addView(tunerStringAuto)
-        tunerStringRow.addView(tunerStringG)
-        tunerStringRow.addView(tunerStringD)
-        tunerStringRow.addView(tunerStringA)
-        tunerStringRow.addView(tunerStringE)
         tunerNeedle = TunerNeedleView(this)
         tunerGaugeState = TextView(this).apply {
             gravity = Gravity.CENTER
@@ -662,7 +647,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             typeface = Typeface.MONOSPACE
             text = getString(R.string.tuner_mode_cents, "—")
         }
-        tunerTarget = TextView(this).apply {
+        tunerTargetReadout = TextView(this).apply {
             gravity = Gravity.CENTER
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
@@ -697,12 +682,14 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        tunerStartStopButton = toolButton(R.string.action_tuner_start) { toggleTunerRun() }
+        tunerStartButton = toolButton(R.string.action_tuner_start) { toggleTunerRun() }
+        tunerToneButton = toolButton(R.string.action_tuner_tone_play) { toggleReferenceTone() }
         tunerExitButton = toolButton(R.string.action_exit_tuner_mode) { setTunerMode(false) }
-        tunerButtons.addView(tunerStartStopButton)
+        tunerButtons.addView(tunerStartButton)
+        tunerButtons.addView(tunerToneButton)
         tunerButtons.addView(tunerExitButton)
-        tunerPanel.addView(tunerInstrumentRow)
-        tunerPanel.addView(tunerStringRow)
+        tunerPanel.addView(tunerPresetRow)
+        tunerPanel.addView(tunerTargetScroll)
         tunerPanel.addView(
             tunerNeedle,
             LinearLayout.LayoutParams(
@@ -712,7 +699,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         )
         tunerPanel.addView(tunerGaugeState)
         tunerPanel.addView(tunerNote)
-        tunerPanel.addView(tunerTarget)
+        tunerPanel.addView(tunerTargetReadout)
         tunerPanel.addView(tunerFrequency)
         tunerPanel.addView(tunerCents)
         tunerPanel.addView(tunerClarity)
@@ -1841,11 +1828,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun toggleTunerRun() {
-        if (AnalysisSession.isActive()) {
-            // Tuner mode never records, so stopping is unconditional.
-            stopEverything()
-            return
-        }
+        // The tuner has no Stop control: leaving tuner mode (or backgrounding
+        // the app) is the exit path, and tuner capture never records.
+        if (AnalysisSession.isActive()) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingRecording = false
             requestCapturePermissions()
@@ -1864,6 +1849,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private fun setTunerMode(enabled: Boolean) {
         if (config.tunerMode == enabled) return
         if (blackoutActive) exitBlackout()
+        stopReferenceTone()
         val updated = config.copy(tunerMode = enabled)
         config = updated
         AppPrefs.save(this, updated)
@@ -1898,18 +1884,44 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
     }
 
-    private fun setTunerInstrument(instrument: TunerInstrument) {
-        if (tunerInstrument == instrument) return
-        tunerInstrument = instrument
-        AppPrefs.saveTunerInstrument(this, instrument)
+    private fun tunerPresetLabelRes(preset: TunerPreset): Int = when (preset) {
+        TunerPreset.CHROMATIC -> R.string.tuner_preset_chromatic
+        TunerPreset.GUITAR -> R.string.tuner_preset_guitar
+        TunerPreset.BASS -> R.string.tuner_preset_bass
+        TunerPreset.UKULELE -> R.string.tuner_preset_ukulele
+        TunerPreset.VIOLIN -> R.string.tuner_preset_violin
+        TunerPreset.VIOLA -> R.string.tuner_preset_viola
+        TunerPreset.CELLO -> R.string.tuner_preset_cello
+    }
+
+    private fun showTunerPresetPicker() {
+        val presets = TunerPreset.entries
+        val labels = presets.map { getString(tunerPresetLabelRes(it)) }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.tuner_preset_picker_title)
+            .setSingleChoiceItems(labels, presets.indexOf(tunerPreset)) { dialog, which ->
+                dialog.dismiss()
+                setTunerPreset(presets[which])
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun setTunerPreset(preset: TunerPreset) {
+        if (tunerPreset == preset) return
+        stopReferenceTone()
+        tunerPreset = preset
+        tunerTarget = null
+        AppPrefs.saveTunerSelection(this, preset, null)
         updateTunerSelectorUi()
         updateTunerPanel()
     }
 
-    private fun setViolinStringChoice(choice: ViolinStringChoice) {
-        if (tunerViolinChoice == choice) return
-        tunerViolinChoice = choice
-        AppPrefs.saveTunerViolinString(this, choice)
+    private fun setTunerTarget(target: TunerTarget?) {
+        if (tunerTarget == target) return
+        stopReferenceTone()
+        tunerTarget = target
+        AppPrefs.saveTunerSelection(this, tunerPreset, target?.noteName)
         updateTunerSelectorUi()
         updateTunerPanel()
     }
@@ -1927,43 +1939,80 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         )
     }
 
-    /** Updates the instrument/string selector styling without touching the live readouts. */
+    /** Updates the preset/target selector and reference-tone control without touching live readouts. */
     private fun updateTunerSelectorUi() {
-        if (!::tunerStringAuto.isInitialized) return
-        val violin = tunerInstrument == TunerInstrument.VIOLIN
-        tunerStringRow.visibility = if (violin) View.VISIBLE else View.GONE
-        styleTunerChoiceButton(
-            tunerInstrumentChromatic,
-            getString(R.string.tuner_instrument_chromatic),
-            tunerInstrument == TunerInstrument.CHROMATIC,
+        if (!::tunerPresetButton.isInitialized) return
+        val presetLabel = getString(tunerPresetLabelRes(tunerPreset))
+        tunerPresetButton.text = presetLabel
+        tunerPresetButton.setAccessibleLabelAndState(
+            getString(R.string.tuner_preset_picker_title),
+            presetLabel,
         )
-        styleTunerChoiceButton(
-            tunerInstrumentViolin,
-            getString(R.string.tuner_instrument_violin),
-            violin,
-        )
-        styleTunerChoiceButton(
-            tunerStringAuto,
-            getString(R.string.tuner_string_auto),
-            tunerViolinChoice == ViolinStringChoice.AUTO,
-        )
-        val stringButtons = listOf(
-            tunerStringG to ViolinString.G,
-            tunerStringD to ViolinString.D,
-            tunerStringA to ViolinString.A,
-            tunerStringE to ViolinString.E,
-        )
-        for ((button, string) in stringButtons) {
-            styleTunerChoiceButton(
-                button,
-                getString(
-                    R.string.tuner_string_a11y,
-                    string.letter,
-                    String.format(Locale.US, "%.2f", string.frequencyHz),
-                ),
-                tunerViolinChoice.string == string,
-            )
+        tunerTargetRow.removeAllViews()
+        tunerTargetButtons.clear()
+        val targets = tunerPreset.targets
+        tunerTargetScroll.visibility = if (targets.isEmpty()) View.GONE else View.VISIBLE
+        if (targets.isNotEmpty()) {
+            val auto = toolButton(R.string.tuner_string_auto) { setTunerTarget(null) }
+            tunerTargetRow.addView(auto)
+            tunerTargetButtons.add(null to auto)
+            for (target in targets) {
+                val button = toolButton(R.string.tuner_string_auto) { setTunerTarget(target) }
+                button.text = target.noteName
+                tunerTargetRow.addView(button)
+                tunerTargetButtons.add(target to button)
+            }
+            for ((target, button) in tunerTargetButtons) {
+                val label = if (target == null) {
+                    getString(R.string.tuner_string_auto)
+                } else {
+                    getString(
+                        R.string.tuner_string_a11y,
+                        target.noteName,
+                        String.format(Locale.US, "%.2f", target.frequencyHz),
+                    )
+                }
+                styleTunerChoiceButton(button, label, target == tunerTarget)
+            }
         }
+        updateTunerToneButton()
+    }
+
+    private fun referenceToneTarget(): TunerTarget? = TunerTargets.referenceTarget(
+        preset = tunerPreset,
+        selected = tunerTarget,
+        pitch = lastPitch.takeIf { AnalysisSession.isActive() },
+    )
+
+    private fun updateTunerToneButton() {
+        if (!::tunerToneButton.isInitialized) return
+        val playing = tunerTonePlayer.isPlaying
+        val label = getString(
+            if (playing) R.string.action_tuner_tone_stop else R.string.action_tuner_tone_play,
+        )
+        tunerToneButton.text = label
+        tunerToneButton.isSelected = playing
+        tunerToneButton.setTextColor(color(if (playing) R.color.accent else R.color.text_primary))
+        tunerToneButton.setAccessibleLabelAndState(label, null)
+        val available = playing || referenceToneTarget() != null
+        tunerToneButton.isEnabled = available
+        tunerToneButton.alpha = if (available) 1f else 0.5f
+    }
+
+    private fun toggleReferenceTone() {
+        if (!config.tunerMode) return
+        if (tunerTonePlayer.isPlaying) {
+            stopReferenceTone()
+            return
+        }
+        val target = referenceToneTarget() ?: return
+        tunerTonePlayer.play(target.frequencyHz)
+        updateTunerToneButton()
+    }
+
+    private fun stopReferenceTone() {
+        tunerTonePlayer.stop()
+        updateTunerToneButton()
     }
 
     private fun requestCapturePermissions() {
@@ -2020,6 +2069,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun stopEverything() {
+        stopReferenceTone()
         AnalysisSession.stopCapture()
         stopService(Intent(this, CaptureService::class.java))
         lastPitch = null
@@ -2294,7 +2344,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             cursorsEnabled = config.scopeCursors,
         )
         AnalysisSession.setWaveformEnabled(scopeVisible)
-        AnalysisSession.setTunerEnabled(config.showTuner || config.tunerMode)
+        AnalysisSession.setTunerEnabled(
+            enabled = config.showTuner || config.tunerMode,
+            computeConfidence = config.tunerMode || config.tunerReadoutConfidence,
+        )
         if (!config.showTuner && !config.tunerMode) lastPitch = null
         AnalysisSession.setWeightingEnabled(config.showWeighting)
         AnalysisSession.setWeightingMode(config.weighting)
@@ -2443,6 +2496,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     override fun onPause() {
         recordTickHandler.removeCallbacks(recordTick)
+        stopReferenceTone()
         invalidateLiveCheck(LiveCheckInvalidation.BACKGROUNDED, notify = false)
         invalidateTriggerPreview(TriggerPreviewInvalidation.BACKGROUNDED, notify = false)
         if (blackoutActive) exitBlackout()
@@ -2586,6 +2640,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     override fun onDestroy() {
         recordTickHandler.removeCallbacks(recordTick)
+        tunerTonePlayer.close()
         if (blackoutActive) exitBlackout()
         liveCheckHandler.removeCallbacks(liveCheckTick)
         if (liveCheck != null || liveCheckDisplayRegistered) stopLiveCheck()
@@ -2815,12 +2870,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             tunerReadout.setTextColor(color(R.color.text_secondary))
             return
         }
-        tunerReadout.text = tunerFormatter.format(pitch)
+        tunerReadout.text = tunerFormatter.format(
+            pitch,
+            showConfidence = config.tunerReadoutConfidence,
+        )
         tunerReadout.setTextColor(
             color(
                 when (pitch.status) {
-                    PitchStatus.OK -> R.color.accent
-                    PitchStatus.LOW_CONFIDENCE -> R.color.peak
+                    PitchStatus.OK, PitchStatus.ESTIMATE -> R.color.accent
+                    PitchStatus.LOW_CONFIDENCE ->
+                        if (config.tunerReadoutConfidence) R.color.peak else R.color.accent
                     PitchStatus.NOT_APPLICABLE -> R.color.text_secondary
                 },
             ),
@@ -2831,40 +2890,43 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (!::tunerPanelScroll.isInitialized) return
         val visible = config.tunerMode
         tunerPanelScroll.visibility = if (visible) View.VISIBLE else View.GONE
-        if (!visible) return
+        if (!visible) {
+            if (tunerTonePlayer.isPlaying) stopReferenceTone()
+            return
+        }
         val active = state.isActive && AnalysisSession.isActive()
         val pitch = if (active) lastPitch else null
-        val violin = tunerInstrument == TunerInstrument.VIOLIN
-        val violinReading = if (violin) {
-            TunerTargets.reading(pitch, active, tunerViolinChoice)
+        val preset = tunerPreset
+        val stringReading = if (!preset.isChromatic) {
+            TunerTargets.reading(pitch, active, preset, tunerTarget)
         } else {
             null
         }
-        val chromaticReading = if (violin) TunerNeedleMath.NEUTRAL else TunerNeedleMath.reading(pitch, active)
-        val gaugeReading = violinReading?.needle ?: chromaticReading
-        val gaugeLabel = if (violin) {
-            violinReading?.target?.noteName ?: tunerViolinChoice.string?.noteName
+        val chromaticReading = if (!preset.isChromatic) TunerNeedleMath.NEUTRAL else TunerNeedleMath.reading(pitch, active)
+        val gaugeReading = stringReading?.needle ?: chromaticReading
+        val gaugeLabel = if (!preset.isChromatic) {
+            stringReading?.target?.noteName ?: tunerTarget?.noteName
         } else {
             pitch?.noteName
         }
         tunerNeedle.setReading(gaugeReading, gaugeLabel)
 
-        if (violin) {
-            val target = violinReading?.target ?: tunerViolinChoice.string
+        if (!preset.isChromatic) {
+            val target = stringReading?.target ?: tunerTarget
             tunerNote.text = target?.noteName ?: "—"
             tunerNote.setTextColor(
                 color(
                     when {
-                        violinReading == null -> R.color.text_secondary
-                        violinReading.inTune -> R.color.accent
-                        violinReading.lowConfidence -> R.color.peak
-                        violinReading.offTarget -> R.color.max_hold
+                        stringReading == null -> R.color.text_secondary
+                        stringReading.inTune -> R.color.accent
+                        stringReading.lowConfidence -> R.color.peak
+                        stringReading.offTarget -> R.color.max_hold
                         else -> R.color.text_primary
                     },
                 ),
             )
-            tunerTarget.visibility = View.VISIBLE
-            tunerTarget.text = getString(
+            tunerTargetReadout.visibility = View.VISIBLE
+            tunerTargetReadout.text = getString(
                 R.string.tuner_mode_target,
                 target?.noteName ?: "—",
                 target?.let { String.format(Locale.US, "%.2f", it.frequencyHz) } ?: "—",
@@ -2881,19 +2943,21 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                     },
                 ),
             )
-            tunerTarget.visibility = View.GONE
+            tunerTargetReadout.visibility = View.GONE
         }
 
         tunerFrequency.text = getString(
             R.string.tuner_mode_frequency,
             pitch?.frequencyHz?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
         )
-        val cents = if (violin) violinReading?.cents else pitch?.centsOffset
+        val cents = if (!preset.isChromatic) stringReading?.cents else pitch?.centsOffset
         tunerCents.text = getString(
             R.string.tuner_mode_cents,
             cents?.let { String.format(Locale.US, "%+d", it.roundToInt()) } ?: "—",
         )
-        val clarity = pitch?.takeIf { it.status != PitchStatus.NOT_APPLICABLE }?.confidence
+        val clarity = pitch
+            ?.takeIf { it.status == PitchStatus.OK || it.status == PitchStatus.LOW_CONFIDENCE }
+            ?.confidence
         tunerClarity.text = getString(
             R.string.tuner_mode_clarity,
             clarity?.let { (it * 100f).roundToInt().coerceIn(0, 100).toString() } ?: "—",
@@ -2925,12 +2989,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 stateColor = R.color.accent
             }
             gaugeReading.direction == TunerNeedleMath.Direction.FLAT -> {
-                val far = violin && violinReading?.offTarget == true
+                val far = !preset.isChromatic && stringReading?.offTarget == true
                 stateRes = if (far) R.string.tuner_state_far_flat else R.string.tuner_state_flat
                 stateColor = if (far) R.color.max_hold else R.color.peak
             }
             gaugeReading.direction == TunerNeedleMath.Direction.SHARP -> {
-                val far = violin && violinReading?.offTarget == true
+                val far = !preset.isChromatic && stringReading?.offTarget == true
                 stateRes = if (far) R.string.tuner_state_far_sharp else R.string.tuner_state_sharp
                 stateColor = if (far) R.color.max_hold else R.color.peak
             }
@@ -2947,11 +3011,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         } else {
             getString(R.string.tuner_mode_stopped)
         }
-        tunerStartStopButton.text = if (active) {
-            getString(R.string.action_tuner_stop)
-        } else {
-            getString(R.string.action_tuner_start)
-        }
+        // No Stop control: leaving tuner mode is the exit path. Start is only
+        // offered when tuner capture is not running yet.
+        tunerStartButton.visibility = if (active) View.GONE else View.VISIBLE
+        updateTunerToneButton()
     }
 
     /**

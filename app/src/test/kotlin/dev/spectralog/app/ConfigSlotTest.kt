@@ -55,6 +55,7 @@ class ConfigSlotTest {
         showScope = true,
         showTuner = true,
         tunerMode = true,
+        tunerReadoutConfidence = true,
         scopeTimePerDivMs = 5f,
         scopeRange = ScopeRange.QUARTER,
         scopeTriggerLevel = 0.25f,
@@ -452,6 +453,19 @@ class ConfigSlotTest {
         assertTrue(ConfigSlotCodec.decodeConfig("saveStats=true\n").saveStats)
         assertTrue(ConfigSlotCodec.decodeConfig("showLoudness=true\n").showLoudness)
         assertFalse(ConfigSlotCodec.decodeConfig("showLoudness=false\n").showLoudness)
+    }
+
+    @Test
+    fun tunerReadoutConfidenceDefaultsOffAndRoundTrips() {
+        assertFalse(AnalysisConfig().tunerReadoutConfidence)
+        assertFalse(ConfigSlotCodec.decodeConfig(null).tunerReadoutConfidence)
+        assertFalse(ConfigSlotCodec.decodeConfig("showTuner=true\ntunerMode=true\n").tunerReadoutConfidence)
+        assertFalse(ConfigSlotCodec.decodeConfig("tunerReadoutConfidence=false\n").tunerReadoutConfidence)
+        assertTrue(ConfigSlotCodec.decodeConfig("tunerReadoutConfidence=true\n").tunerReadoutConfidence)
+        // The setting is independent of tuner mode and readout visibility.
+        val enabled = AnalysisConfig(showTuner = true, tunerReadoutConfidence = true)
+        assertEquals(enabled, ConfigSlotCodec.decodeConfig(ConfigSlotCodec.encodeConfig(enabled)))
+        assertFalse(ConfigSlotCodec.decodeConfig("tunerReadoutConfidence=notabool\n").tunerReadoutConfidence)
     }
 
     @Test

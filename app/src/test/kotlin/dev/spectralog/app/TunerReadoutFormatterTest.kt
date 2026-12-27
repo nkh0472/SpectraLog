@@ -47,6 +47,25 @@ class TunerReadoutFormatterTest {
     }
 
     @Test
+    fun lowConfidenceIsHiddenWhenConfidenceDisplayIsOff() {
+        val pitch = PitchResult(443.137f, 0.3f, PitchStatus.LOW_CONFIDENCE)
+        assertEquals(
+            "Tuner: A4 · 443.1 Hz · +12 cents",
+            formatter.format(pitch, showConfidence = false),
+        )
+    }
+
+    @Test
+    fun estimateWithoutComputedConfidenceUsesNormalTemplate() {
+        val pitch = PitchResult(443.137f, 0f, PitchStatus.ESTIMATE)
+        assertEquals("Tuner: A4 · 443.1 Hz · +12 cents", formatter.format(pitch))
+        assertEquals(
+            "Tuner: A4 · 443.1 Hz · +12 cents",
+            formatter.format(pitch, showConfidence = false),
+        )
+    }
+
+    @Test
     fun notApplicableIgnoresMissingEstimate() {
         assertEquals("Tuner: not applicable", formatter.format(PitchResult.NOT_APPLICABLE))
     }
