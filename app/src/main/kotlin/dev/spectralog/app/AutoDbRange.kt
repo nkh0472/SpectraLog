@@ -27,6 +27,12 @@ internal data class DbRange(val topDb: Float, val bottomDb: Float)
  *    span is added around the data (centred when there is room), so a steady
  *    signal does not sit against one edge of the plot. [maxSpanDb] and the
  *    -120 dBFS bottom cap still bound the result.
+ *  - Once a stable fit has been reached, the upper bound is held at its
+ *    historical maximum for the current statistics window, so the top of the
+ *    display does not fall back or jitter when peaks fluctuate. The water
+ *    mark starts as null (never seeded from the 0 dBFS default), so the first
+ *    fit is free to settle below 0 dB. It is cleared together with the
+ *    history by [reset], [resetStats] and [resetStatsKeepingRange].
  *
  * Statistics start after [warmupMs] so a transient at stream start is not the
  * only thing observed; changing the frequency window clears the history via
@@ -54,6 +60,7 @@ internal class AutoDbRange(
     private var startedAtMs = 0L
     private var started = false
     private var requireFullHistory = false
+    private var topWaterMarkDb: Float? = null
     private val history = ArrayDeque<FrameLevels>()
     private var scratch = FloatArray(0)
     private val medianScratchFloor = FloatArray(historySize)
@@ -65,6 +72,7 @@ internal class AutoDbRange(
         startedAtMs = nowMs
         history.clear()
         requireFullHistory = false
+        topWaterMarkDb = null
         range = DbRange(DEFAULT_TOP_DB, DEFAULT_BOTTOM_DB)
     }
 
@@ -72,6 +80,7 @@ internal class AutoDbRange(
     fun resetStats() {
         history.clear()
         requireFullHistory = false
+        topWaterMarkDb = null
     }
 
     /**
@@ -84,6 +93,7 @@ internal class AutoDbRange(
     fun resetStatsKeepingRange() {
         history.clear()
         requireFullHistory = true
+        topWaterMarkDb = null
     }
 
     /**
@@ -105,8 +115,19 @@ internal class AutoDbRange(
         requireFullHistory = false
         val floor = median(history, { it.floorDb }, medianScratchFloor)
         val peak = median(history, { it.peakDb }, medianScratchPeak)
-        range = fitRange(floor, peak)
+        range = fitWithWaterMark(floor, peak)
         return range
+    }
+
+    private fun fitWithWaterMark(floorDb: Float, peakDb: Float): DbRange {
+        val fitted = fitRange(floorDb, peakDb)
+        val waterMark = topWaterMarkDb
+        val top = if (waterMark == null) fitted.topDb else maxOf(fitted.topDb, waterMark)
+        var bottom = fitted.bottomDb
+        if (top - bottom > maxSpanDb) bottom = top - maxSpanDb
+        if (bottom < DEFAULT_BOTTOM_DB) bottom = DEFAULT_BOTTOM_DB
+        topWaterMarkDb = top
+        return DbRange(top, bottom)
     }
 
     /** Robust per-frame noise floor and peak, or null when no finite bin is visible. */

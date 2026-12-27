@@ -454,4 +454,136 @@ class AutoDbRangeTest {
         assertEquals(-64f, ready.topDb, 0.001f)
         assertEquals(-116f, ready.bottomDb, 0.001f)
     }
+
+    @Test
+    fun topWaterMarkHoldsAfterPeakFalls() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(bandFrame(noiseDb = -90f, peakDb = -20f))
+        assertEquals(-14f, auto.range.topDb, 0.001f)
+        assertEquals(-96f, auto.range.bottomDb, 0.001f)
+
+        // A noticeably quieter peak can no longer pull the top back down.
+        auto.feed(
+            bandFrame(noiseDb = -100f, peakDb = -60f),
+            frames = 10,
+            startMs = 2000L,
+        )
+        assertEquals(-14f, auto.range.topDb, 0.001f)
+        assertEquals(-106f, auto.range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun firstFitIsNotLockedByDefaultTop() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val range = auto.update(
+            bandFrame(noiseDb = -110f, peakDb = -70f),
+            100f,
+            5000f,
+            1000L,
+        )
+        assertEquals(-64f, range.topDb, 0.001f)
+        assertEquals(-116f, range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun peakJitterNeverLowersTop() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(bandFrame(noiseDb = -90f, peakDb = -20f))
+        assertEquals(-14f, auto.range.topDb, 0.001f)
+
+        var now = 2000L
+        repeat(12) { i ->
+            val peak = if (i % 2 == 0) -45f else -30f
+            auto.feed(bandFrame(noiseDb = -90f, peakDb = peak), frames = 1, startMs = now)
+            now += 25L
+            assertTrue(
+                "top must not fall below the water mark (frame $i)",
+                auto.range.topDb >= -14f - 0.001f,
+            )
+        }
+        assertEquals(-14f, auto.range.topDb, 0.001f)
+
+        // A stronger peak still raises the water mark.
+        auto.feed(bandFrame(noiseDb = -90f, peakDb = -10f), frames = 5, startMs = now)
+        assertEquals(-4f, auto.range.topDb, 0.001f)
+    }
+
+    @Test
+    fun resetStatsClearsTopWaterMark() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(bandFrame(noiseDb = -90f, peakDb = -20f))
+        assertEquals(-14f, auto.range.topDb, 0.001f)
+
+        auto.resetStats()
+        val quiet = auto.update(
+            bandFrame(noiseDb = -110f, peakDb = -70f),
+            100f,
+            5000f,
+            2000L,
+        )
+        assertEquals(-64f, quiet.topDb, 0.001f)
+        assertEquals(-116f, quiet.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun resetStatsKeepingRangeClearsTopWaterMarkAfterFreshWindow() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(bandFrame(noiseDb = -90f, peakDb = -20f))
+        val shown = auto.range
+        assertEquals(-14f, shown.topDb, 0.001f)
+
+        auto.resetStatsKeepingRange()
+        val quiet = bandFrame(noiseDb = -110f, peakDb = -70f)
+        repeat(4) { i ->
+            val range = auto.update(quiet, 100f, 5000f, 2000L + i * 25L)
+            assertEquals(shown, range)
+        }
+        val settled = auto.update(quiet, 100f, 5000f, 2100L)
+        assertEquals(-64f, settled.topDb, 0.001f)
+        assertEquals(-116f, settled.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun resetClearsTopWaterMark() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(bandFrame(noiseDb = -90f, peakDb = -20f))
+        assertEquals(-14f, auto.range.topDb, 0.001f)
+
+        auto.reset(nowMs = 2000L)
+        assertEquals(defaultRange, auto.range)
+        val quiet = bandFrame(noiseDb = -110f, peakDb = -70f)
+        assertEquals(defaultRange, auto.update(quiet, 100f, 5000f, 2999L))
+        val ready = auto.update(quiet, 100f, 5000f, 3000L)
+        assertEquals(-64f, ready.topDb, 0.001f)
+        assertEquals(-116f, ready.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun topWaterMarkStillRespectsCapsAndMaxSpan() {
+        val narrow = AutoDbRange(minSpanDb = 10f, maxSpanDb = 40f).apply { reset(0L) }
+        narrow.feed(bandFrame(noiseDb = -90f, peakDb = -10f))
+        assertEquals(-4f, narrow.range.topDb, 0.001f)
+        assertEquals(-44f, narrow.range.bottomDb, 0.001f)
+
+        narrow.feed(
+            bandFrame(noiseDb = -100f, peakDb = -60f),
+            frames = 10,
+            startMs = 2000L,
+        )
+        assertEquals(-4f, narrow.range.topDb, 0.001f)
+        assertEquals(-44f, narrow.range.bottomDb, 0.001f)
+        assertEquals(40f, narrow.range.topDb - narrow.range.bottomDb, 0.001f)
+
+        val clipped = AutoDbRange().apply { reset(0L) }
+        val loud = clipped.update(bandFrame(noiseDb = -130f, peakDb = 10f), 100f, 5000f, 1000L)
+        assertEquals(0f, loud.topDb, 0.001f)
+        assertEquals(-120f, loud.bottomDb, 0.001f)
+        clipped.feed(
+            bandFrame(noiseDb = -110f, peakDb = -70f),
+            frames = 10,
+            startMs = 2000L,
+        )
+        assertEquals(0f, clipped.range.topDb, 0.001f)
+        assertEquals(-116f, clipped.range.bottomDb, 0.001f)
+    }
 }
