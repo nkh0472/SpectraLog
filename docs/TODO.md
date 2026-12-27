@@ -34,7 +34,7 @@ Tracked from the 2026-12-26/27 UX review and later calibration requests so nothi
 
 ## Next milestone and ongoing UX work
 
-- After the UX batch is complete: run internal testing (full JVM/local CI and focused simulator/device smoke checks for the new UX surfaces), compare against the performance baseline, then publish the 1.6.0 pre-release following the existing tag convention (for example `v1.6.0-pre.1`; confirm the exact tag at release time).
+- After the UX batch is complete: run internal testing (full JVM/local CI and focused simulator/device smoke checks for the new UX surfaces) and compare against the performance baseline. Publish 1.6.0 as a stable release if there is no significant performance regression; otherwise publish a pre-release following the existing tag convention (for example `v1.6.0-pre.1`; confirm the exact tag at release time).
 - Ongoing UI/UX optimisation: improve the user experience within these constraints — use platform capabilities and existing components first, avoid introducing external libraries, avoid severe frame-rate regressions, record before/after baseline measurements, and add tests and documentation for each change.
 
 ## Priority 0 · Integrity and reproducibility
