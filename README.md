@@ -8,7 +8,7 @@ Monitor the spectrum and waterfall, capture events, replay audio and export stat
 
 [**Download APK**](https://github.com/nkh0472/SpectraLog/releases/latest)　·　[Field guide](docs/USAGE.md)　·　[Reading the spectrum](docs/ALGORITHMS.md)　·　[简体中文](README.zh-CN.md)
 
-Android 8.0+　 / 　Offline　 / 　10 languages　 / 　~941 KiB universal APK in v1.4.4
+Android 8.0+　 / 　Offline　 / 　10 languages
 
 </div>
 

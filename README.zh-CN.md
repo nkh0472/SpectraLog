@@ -8,7 +8,7 @@
 
 [**下载 Android APK**](https://github.com/nkh0472/SpectraLog/releases/latest)　·　[使用手册](docs/zh-CN/USAGE.md)　·　[读懂频谱](docs/zh-CN/ALGORITHMS.md)　·　[English](README.md)
 
-Android 8.0+　 / 　离线运行　 / 　10 种界面语言　 / 　v1.4.4 通用包约 941 KiB
+Android 8.0+　 / 　离线运行　 / 　10 种界面语言
 
 </div>
 
