@@ -1122,7 +1122,7 @@ object AnalysisSession {
             }
         } catch (t: Throwable) {
             if (!cancel.get()) {
-                setState(State.ERROR, app.getString(R.string.error_capture, t.message ?: t.javaClass.simpleName))
+                setState(State.ERROR, captureFailureMessage(app, cfg, t))
             }
         } finally {
             publishTriggerPhase(TriggerPhase.OFF)
@@ -1218,7 +1218,7 @@ object AnalysisSession {
             }
         } catch (t: Throwable) {
             if (!cancel.get()) {
-                setState(State.ERROR, app.getString(R.string.error_capture, t.message ?: t.javaClass.simpleName))
+                setState(State.ERROR, captureFailureMessage(app, cfg, t))
             }
         } finally {
             runCatching { record?.stop() }
@@ -1310,7 +1310,8 @@ object AnalysisSession {
                     val device = audioDevices.firstOrNull { it.id == attempt.routeId }
                     if (device == null) {
                         runCatching { rec.release() }
-                        throw IllegalStateException(
+                        throw AudioInputFailure(
+                            AudioInputFailureReason.INPUT_DEVICE_UNAVAILABLE,
                             "Preferred input device ${attempt.routeId} is unavailable",
                         )
                     }
@@ -1321,7 +1322,8 @@ object AnalysisSession {
                         .getOrDefault(false)
                     if (!accepted) {
                         runCatching { rec.release() }
-                        throw IllegalStateException(
+                        throw AudioInputFailure(
+                            AudioInputFailureReason.INPUT_DEVICE_UNAVAILABLE,
                             "Preferred input device ${attempt.routeId} was rejected",
                         )
                     }
@@ -1335,7 +1337,10 @@ object AnalysisSession {
             start = { rec ->
                 rec.startRecording()
                 if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                    throw IllegalStateException(app.getString(R.string.error_audio_start))
+                    throw AudioInputFailure(
+                        AudioInputFailureReason.START_FAILED,
+                        app.getString(R.string.error_audio_start),
+                    )
                 }
             },
             observeRoute = { rec ->
@@ -1350,7 +1355,8 @@ object AnalysisSession {
                 runCatching { rec.release() }
             },
             initFailure = { attempt ->
-                IllegalStateException(
+                AudioInputFailure(
+                    AudioInputFailureReason.INIT_FAILED,
                     "AudioRecord init failed for source ${androidSourceFor(attempt.preset)} " +
                         "channel ${attempt.channel.name} route ${attempt.routeId}",
                 )
@@ -1378,6 +1384,44 @@ object AnalysisSession {
 
     private fun inputChannelCount(channel: InputChannel): Int =
         if (channel.isStereoSelection) 2 else 1
+
+    /**
+     * User-facing capture failure: explains the specific reason (permission,
+     * unavailable input, unsupported format, start failure) and lists the
+     * inputs that remain selectable after the device check, instead of the
+     * generic "capture failed" text.
+     */
+    private fun captureFailureMessage(app: Context, cfg: AnalysisConfig, error: Throwable): String {
+        val reason = AudioInputFailures.classify(error)
+        if (reason == AudioInputFailureReason.PERMISSION_DENIED) {
+            return app.getString(R.string.error_capture_permission)
+        }
+        val unavailable = AppPrefs.unavailableSources(app)
+        val available = AudioInputFailures.availableSourceLabels(
+            all = AppPrefs.sourceOptions,
+            unavailable = unavailable,
+            labelOf = { AppPrefs.sourceLabel(app, it) },
+        )
+        val availableText = if (available.isEmpty()) {
+            app.getString(R.string.error_capture_available_none)
+        } else {
+            available.joinToString(", ")
+        }
+        val source = AppPrefs.sourceLabel(app, cfg.source)
+        val detail = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
+        return when (reason) {
+            AudioInputFailureReason.INPUT_DEVICE_UNAVAILABLE ->
+                app.getString(R.string.error_capture_source_unavailable, source, availableText)
+            AudioInputFailureReason.INIT_FAILED ->
+                app.getString(R.string.error_capture_source_init, source, availableText)
+            AudioInputFailureReason.START_FAILED ->
+                app.getString(R.string.error_capture_source_start, source, availableText)
+            AudioInputFailureReason.UNKNOWN ->
+                app.getString(R.string.error_capture_unknown, detail, availableText)
+            AudioInputFailureReason.PERMISSION_DENIED ->
+                app.getString(R.string.error_capture_permission)
+        }
+    }
 
     private fun runReplay(
         app: Context,

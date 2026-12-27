@@ -949,4 +949,106 @@ class FrequencyResponseWizardTest {
         assertEquals((lowTimeline.totalSeconds * 8_000).roundToInt(), low!!.samples.size)
         assertEquals(4, low.bands.size)
     }
+
+    // --- one reference band at a time ---------------------------------------
+
+    @Test
+    fun referenceEntryStartsAtFirstBand() {
+        val wizard = FrequencyResponseWizardState(rate)
+        assertEquals(0, wizard.referenceBandIndex)
+        assertTrue(wizard.confirmSetup(true, true))
+        assertEquals(FrStep.REFERENCE, wizard.step)
+        assertEquals(0, wizard.referenceBandIndex)
+    }
+
+    @Test
+    fun nextAndPreviousBandClampAtEnds() {
+        val wizard = state()
+        val last = wizard.bands.size - 1
+        assertFalse(wizard.previousReferenceBand())
+        assertEquals(0, wizard.referenceBandIndex)
+
+        for (expected in 1..last) {
+            assertTrue(wizard.nextReferenceBand())
+            assertEquals(expected, wizard.referenceBandIndex)
+        }
+        assertFalse(wizard.nextReferenceBand())
+        assertEquals(last, wizard.referenceBandIndex)
+
+        assertTrue(wizard.previousReferenceBand())
+        assertEquals(last - 1, wizard.referenceBandIndex)
+        assertFalse(wizard.selectReferenceBand(last + 1))
+        assertFalse(wizard.selectReferenceBand(-1))
+        assertEquals(last - 1, wizard.referenceBandIndex)
+        assertTrue(wizard.selectReferenceBand(last))
+        assertEquals(last, wizard.referenceBandIndex)
+    }
+
+    @Test
+    fun bandNavigationIsOnlyAcceptedWhileEnteringReferences() {
+        val wizard = FrequencyResponseWizardState(rate)
+        assertFalse(wizard.selectReferenceBand(1))
+        assertFalse(wizard.nextReferenceBand())
+        assertEquals(0, wizard.referenceBandIndex)
+
+        assertTrue(wizard.confirmSetup(true, true))
+        assertTrue(wizard.selectReferenceBand(2))
+        assertTrue(wizard.backToSetup())
+        assertEquals(0, wizard.referenceBandIndex)
+        assertFalse(wizard.selectReferenceBand(1))
+        assertTrue(wizard.confirmSetup(true, true))
+        assertEquals(0, wizard.referenceBandIndex)
+    }
+
+    @Test
+    fun referencesAreStoredByBandIndexRegardlessOfCurrentBand() {
+        val wizard = state()
+        assertTrue(wizard.nextReferenceBand())
+        // The current band is 1, but values are addressed by band index.
+        assertTrue(wizard.setReferenceReading(0, 80f))
+        assertTrue(wizard.setReferenceReading(1, 82f))
+        assertTrue(wizard.hasReferenceReading(0))
+        assertNull(wizard.referenceReading(2))
+        assertEquals(80f, wizard.referenceReading(0))
+        assertEquals(1, wizard.referenceBandIndex)
+        assertFalse(wizard.nextReferenceBand().not())
+        assertFalse(wizard.setReferenceReading(-1, 80f))
+        assertFalse(wizard.setReferenceReading(wizard.bands.size, 80f))
+    }
+
+    @Test
+    fun filledExceptCurrentTracksOnlyTheCurrentBand() {
+        val wizard = state()
+        val last = wizard.bands.size - 1
+        assertFalse(wizard.referenceBandsFilledExceptCurrent())
+        for (index in 0 until last) {
+            assertTrue(wizard.setReferenceReading(index, 80f))
+        }
+        assertTrue(wizard.selectReferenceBand(last))
+        assertEquals(last, wizard.referenceBandIndex)
+        assertTrue(wizard.referenceBandsFilledExceptCurrent())
+        assertFalse(wizard.hasReferenceReading(last))
+        assertFalse(wizard.referenceReady())
+    }
+
+    @Test
+    fun switchingModeResetsTheBandIndex() {
+        val wizard = state()
+        assertTrue(wizard.nextReferenceBand())
+        assertEquals(1, wizard.referenceBandIndex)
+        wizard.selectReferenceMode(FrReferenceMode.CSV_CURVE)
+        assertEquals(0, wizard.referenceBandIndex)
+        wizard.selectReferenceMode(FrReferenceMode.BAND_READINGS)
+        assertEquals(0, wizard.referenceBandIndex)
+    }
+
+    @Test
+    fun enteringReferencesAfterRetryStartsAtFirstBand() {
+        val wizard = state()
+        assertTrue(wizard.nextReferenceBand())
+        assertEquals(1, wizard.referenceBandIndex)
+        assertTrue(wizard.backToSetup())
+        assertTrue(wizard.confirmSetup(true, true))
+        assertEquals(0, wizard.referenceBandIndex)
+    }
 }

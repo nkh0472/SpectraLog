@@ -70,6 +70,10 @@ class SettingsActivity : LocalizedActivity() {
     private var micWizard: MicCorrectionWizardState? = null
     private var micWizardDialog: AlertDialog? = null
     private var micWizardContent: LinearLayout? = null
+    private var micEditor: MicCorrectionEditorState? = null
+    private var micEditorDialog: AlertDialog? = null
+    private var micEditorContent: LinearLayout? = null
+    private var micEditorNotice: String? = null
     private var splWizard: SplOffsetWizardState? = null
     private var splWizardDialog: AlertDialog? = null
     private var splWizardContent: LinearLayout? = null
@@ -377,13 +381,39 @@ class SettingsActivity : LocalizedActivity() {
         )
 
         section(list, R.string.section_audio)
-        val sources = AppPrefs.sourceOptions
+        // Inputs the device check proved unusable are hidden; the remaining
+        // inputs stay selectable so the user always has a working choice.
+        val unavailableSources = AppPrefs.unavailableSources(this)
+        val selectableSources = AudioSourceAvailability.selectableSources(
+            AppPrefs.sourceOptions,
+            unavailableSources,
+        )
+        val activeSource = AudioSourceAvailability.effectiveSource(
+            configured = cfg.source,
+            all = AppPrefs.sourceOptions,
+            unavailable = unavailableSources,
+        )
+        // Normally at least one input stays selectable. If every probed input
+        // failed, keep the configured one visible so the selector never gets
+        // an empty option list.
+        val sources = selectableSources.ifEmpty { listOf(activeSource) }
         spinner(
             list,
             R.string.pref_source,
             sources.map { AppPrefs.sourceLabel(this, it) },
-            sources.indexOf(cfg.source).coerceAtLeast(0),
-        ) { index -> update { it.copy(source = sources[index]) } }
+            sources.indexOf(activeSource).coerceAtLeast(0),
+        ) { index ->
+            val picked = sources.getOrNull(index) ?: return@spinner
+            update { it.copy(source = picked) }
+        }
+        if (unavailableSources.isNotEmpty()) {
+            val disabled = AppPrefs.sourceOptions
+                .filter { AppPrefs.sourcePreset(it) in unavailableSources }
+                .map { AppPrefs.sourceLabel(this, it) }
+            inputNote(list, SettingsTierMap.SOURCE).apply {
+                text = getString(R.string.source_unavailable_note, disabled.joinToString(", "))
+            }
+        }
         inputDevices = InputDevices.discover(this)
         if (InputSelection.hasRoutes(inputDevices)) {
             inputDeviceSpinner = dynamicSpinner(
@@ -686,21 +716,21 @@ class SettingsActivity : LocalizedActivity() {
             micCorrectionStatus = this
         }
         list.addView(micStatusView)
-        val importMicButton = Button(this).apply {
-            text = getString(R.string.action_import_mic_correction)
-            isAllCaps = false
-            setTextColor(color(R.color.accent))
-            setOnClickListener { pickMicCorrectionFile() }
-        }
-        list.addView(importMicButton)
-        val micWizardButton = Button(this).apply {
-            text = getString(R.string.action_mic_calibration_wizard)
+        val editCurveButton = Button(this).apply {
+            text = getString(R.string.action_edit_frequency_response)
             isAllCaps = false
             minimumHeight = dp(48)
             setTextColor(color(R.color.accent))
-            setOnClickListener { openMicCorrectionWizard() }
+            setOnClickListener { openMicCorrectionEditor() }
         }
-        list.addView(micWizardButton)
+        list.addView(editCurveButton)
+        val micCurveNote = TextView(this).apply {
+            text = getString(R.string.calibration_edit_entry_hint)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(2), 0, 0)
+        }
+        list.addView(micCurveNote)
         val frWizardButton = Button(this).apply {
             text = getString(R.string.action_frequency_response_guided)
             isAllCaps = false
@@ -712,8 +742,8 @@ class SettingsActivity : LocalizedActivity() {
         registerTier(
             SettingsTierMap.MIC_CORRECTION,
             micStatusView,
-            importMicButton,
-            micWizardButton,
+            editCurveButton,
+            micCurveNote,
             frWizardButton,
         )
         updateMicCorrectionStatus()
@@ -1218,6 +1248,14 @@ class SettingsActivity : LocalizedActivity() {
             if (resultCode == RESULT_OK) data?.data?.let { handleFrequencyResponseReferenceFile(it) }
             return
         }
+        if (requestCode == REQ_MIC_EDIT_IMPORT) {
+            if (resultCode == RESULT_OK) data?.data?.let { handleMicEditorImport(it) }
+            return
+        }
+        if (requestCode == REQ_MIC_EDIT_EXPORT) {
+            if (resultCode == RESULT_OK) data?.data?.let { handleMicEditorExport(it) }
+            return
+        }
         if (requestCode != REQ_MIC_CORRECTION || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         if (!SafUris.isAllowed(uri)) {
@@ -1603,6 +1641,370 @@ class SettingsActivity : LocalizedActivity() {
         )
     }
 
+    /** Opens the combined view/edit curve screen; CSV import/export lives inside it. */
+    private fun openMicCorrectionEditor() {
+        if (micEditorDialog != null) return
+        val state = MicCorrectionEditorState().apply {
+            loadCurrent(cfg.micCorrectionCsv, cfg.micCorrectionName)
+        }
+        micEditor = state
+        micEditorNotice = null
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        micEditorContent = content
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.calibration_edit_title)
+            .setView(ScrollView(this).apply { addView(content) })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        dialog.setOnDismissListener { handleMicEditorDismissed() }
+        micEditorDialog = dialog
+        renderMicEditor()
+    }
+
+    private fun handleMicEditorDismissed() {
+        micEditor = null
+        micEditorDialog = null
+        micEditorContent = null
+        micEditorNotice = null
+    }
+
+    private fun renderMicEditor() {
+        val content = micEditorContent ?: return
+        val state = micEditor ?: return
+        content.removeAllViews()
+        micEditorNotice?.let { notice ->
+            calibrationText(content, notice, 13f, R.color.accent, topPadding = 4, bottomPadding = 4)
+        }
+        state.issue?.let { issue ->
+            calibrationText(content, micCorrectionIssueText(issue), 13f, R.color.accent, bottomPadding = 4)
+        }
+        if (state.isEmpty && state.issue == null) {
+            calibrationText(
+                content,
+                getString(R.string.calibration_edit_empty),
+                13f,
+                R.color.text_secondary,
+                bottomPadding = 4,
+            )
+        } else {
+            calibrationText(
+                content,
+                getString(R.string.calibration_edit_summary, state.displayName, state.points.size),
+                13f,
+                R.color.text_secondary,
+                bottomPadding = 4,
+            )
+            val curve = state.curveOrNull()
+            if (curve != null) {
+                calibrationText(
+                    content,
+                    getString(R.string.calibration_mic_preview_curve_title),
+                    14f,
+                    topPadding = 6,
+                    bottomPadding = 4,
+                )
+                content.addView(
+                    CorrectionCurvePreviewView(this).apply { setCurve(curve) },
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)),
+                )
+                calibrationText(
+                    content,
+                    getString(
+                        R.string.calibration_edit_range,
+                        calibrationHz(curve.minFrequencyHz),
+                        calibrationHz(curve.maxFrequencyHz),
+                    ),
+                    12f,
+                    R.color.text_secondary,
+                    bottomPadding = 4,
+                )
+            }
+            if (state.points.isNotEmpty()) {
+                calibrationText(
+                    content,
+                    getString(R.string.calibration_edit_list_title),
+                    14f,
+                    topPadding = 6,
+                    bottomPadding = 4,
+                )
+                val shown = minOf(state.points.size, MAX_EDITOR_ROWS)
+                for (index in 0 until shown) {
+                    val point = state.points[index]
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        minimumHeight = dp(44)
+                    }
+                    row.addView(
+                        TextView(this).apply {
+                            text = getString(
+                                R.string.calibration_edit_point_row,
+                                calibrationHz(point.frequencyHz),
+                                MicCorrectionEditorState.formatNumber(point.gainDb),
+                            )
+                            setTextColor(color(R.color.text_primary))
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                        },
+                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+                    )
+                    row.addView(editorRowButton(R.string.calibration_edit_row_edit) {
+                        micEditorNotice = null
+                        if (micEditor?.beginEdit(index) == true) renderMicEditor()
+                    })
+                    row.addView(editorRowButton(R.string.calibration_edit_row_delete) {
+                        micEditorNotice = null
+                        if (micEditor?.removePoint(index) == true) renderMicEditor()
+                    })
+                    content.addView(row)
+                }
+                if (state.points.size > shown) {
+                    calibrationText(
+                        content,
+                        getString(R.string.calibration_edit_more, state.points.size - shown),
+                        12f,
+                        R.color.text_secondary,
+                    )
+                }
+            }
+        }
+        if (state.editing) {
+            renderMicEditorForm(content, state)
+        } else {
+            calibrationButton(content, R.string.calibration_edit_add) {
+                micEditorNotice = null
+                if (micEditor?.beginAdd() == true) {
+                    renderMicEditor()
+                } else {
+                    micEditorNotice = getString(R.string.calibration_edit_too_many)
+                    renderMicEditor()
+                }
+            }
+        }
+        calibrationButton(content, R.string.calibration_edit_import) { pickMicEditorImportFile() }
+        calibrationButton(content, R.string.calibration_edit_export) { exportMicEditorCsv() }
+        calibrationButton(content, R.string.calibration_edit_apply) { applyMicEditor() }
+    }
+
+    private fun renderMicEditorForm(content: LinearLayout, state: MicCorrectionEditorState) {
+        val point = state.editingPoint
+        calibrationText(
+            content,
+            getString(
+                if (point == null) R.string.calibration_edit_add_title
+                else R.string.calibration_edit_edit_title,
+            ),
+            14f,
+            topPadding = 8,
+            bottomPadding = 4,
+        )
+        rowLabel(content, R.string.calibration_edit_frequency_label)
+        val hzField = editorField(
+            initial = point?.let { MicCorrectionEditorState.formatNumber(it.frequencyHz) } ?: "",
+            hint = getString(R.string.calibration_edit_frequency_hint),
+            signed = false,
+        )
+        content.addView(hzField)
+        rowLabel(content, R.string.calibration_edit_gain_label)
+        val gainField = editorField(
+            initial = point?.let { MicCorrectionEditorState.formatNumber(it.gainDb) } ?: "",
+            hint = getString(R.string.calibration_edit_gain_hint),
+            signed = true,
+        )
+        content.addView(gainField)
+        val error = TextView(this).apply {
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(2), 0, 0)
+            visibility = View.GONE
+        }
+        content.addView(error)
+        calibrationButton(content, R.string.calibration_edit_save) {
+            val hz = hzField.text?.toString().orEmpty()
+            val gain = gainField.text?.toString().orEmpty()
+            if (micEditor?.commit(hz, gain) == true) {
+                micEditorNotice = null
+                renderMicEditor()
+            } else {
+                error.text = getString(micEditorErrorRes(micEditor?.editError))
+                error.visibility = View.VISIBLE
+            }
+        }
+        calibrationButton(content, R.string.calibration_edit_cancel_point) {
+            micEditor?.cancelEdit()
+            renderMicEditor()
+        }
+    }
+
+    private fun editorField(initial: String, hint: String, signed: Boolean): EditText =
+        EditText(this).apply {
+            setText(initial)
+            this.hint = hint
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                (if (signed) InputType.TYPE_NUMBER_FLAG_SIGNED else 0)
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        }
+
+    private fun editorRowButton(labelRes: Int, onClick: () -> Unit): Button =
+        Button(this).apply {
+            text = getString(labelRes)
+            isAllCaps = false
+            minimumHeight = dp(44)
+            minimumWidth = dp(48)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setOnClickListener { onClick() }
+        }
+
+    private fun micEditorErrorRes(issue: MicCorrectionEditorState.Issue?): Int = when (issue) {
+        MicCorrectionEditorState.Issue.FREQUENCY_RANGE -> R.string.calibration_edit_error_frequency
+        MicCorrectionEditorState.Issue.GAIN_INVALID -> R.string.calibration_edit_error_gain
+        MicCorrectionEditorState.Issue.FREQUENCY_DUPLICATE -> R.string.calibration_edit_error_duplicate
+        MicCorrectionEditorState.Issue.TOO_MANY_POINTS -> R.string.calibration_edit_too_many
+        null -> R.string.calibration_edit_error_unknown
+    }
+
+    private fun applyMicEditor() {
+        val state = micEditor ?: return
+        val update = state.toUpdate()
+        if (update == null) {
+            micEditorNotice = getString(
+                if (state.points.isEmpty()) R.string.calibration_edit_empty
+                else R.string.calibration_edit_need_two_points,
+            )
+            renderMicEditor()
+            return
+        }
+        update {
+            it.copy(
+                micCorrectionEnabled = update.micCorrectionEnabled,
+                micCorrectionCsv = update.micCorrectionCsv,
+                micCorrectionName = update.micCorrectionName,
+            )
+        }
+        syncMicCorrectionSwitch()
+        updateMicCorrectionStatus()
+        Toast.makeText(this, R.string.calibration_edit_applied, Toast.LENGTH_SHORT).show()
+        micEditorDialog?.dismiss()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pickMicEditorImportFile() {
+        startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*")
+                .putExtra(
+                    Intent.EXTRA_MIME_TYPES,
+                    arrayOf("text/csv", "text/plain", "application/csv", "text/comma-separated-values"),
+                ),
+            REQ_MIC_EDIT_IMPORT,
+        )
+    }
+
+    private fun handleMicEditorImport(uri: Uri) {
+        val state = micEditor ?: return
+        if (!SafUris.isAllowed(uri)) {
+            micEditorNotice = getString(R.string.calibration_edit_import_failed, "unsupported document URI")
+            renderMicEditor()
+            return
+        }
+        try {
+            val bytes = readCalibrationFile(uri)
+            val name = queryName(uri) ?: uri.lastPathSegment ?: MicCorrectionCsvValidator.DEFAULT_NAME
+            val loaded = state.loadImport(bytes, name)
+            micEditorNotice = if (loaded) {
+                null
+            } else {
+                getString(
+                    R.string.calibration_edit_import_failed,
+                    state.issue?.let { micCorrectionIssueText(it) } ?: "",
+                )
+            }
+            renderMicEditor()
+        } catch (t: Throwable) {
+            micEditorNotice = getString(
+                R.string.calibration_edit_import_failed,
+                t.message ?: t.javaClass.simpleName,
+            )
+            renderMicEditor()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun exportMicEditorCsv() {
+        val state = micEditor ?: return
+        val validation = if (state.canApply) {
+            MicCorrectionCsvValidator.validate(state.csvText(), state.displayName)
+        } else {
+            null
+        }
+        if (validation !is MicCorrectionValidation.Valid) {
+            micEditorNotice = getString(
+                if (state.points.isEmpty()) R.string.calibration_edit_empty
+                else R.string.calibration_edit_need_two_points,
+            )
+            renderMicEditor()
+            return
+        }
+        val name = state.displayName.trim().ifEmpty { MicCorrectionCsvValidator.DEFAULT_NAME }
+        val title = if (name.endsWith(".csv", ignoreCase = true)) name else "$name.csv"
+        try {
+            startActivityForResult(
+                Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("text/csv")
+                    .putExtra(Intent.EXTRA_TITLE, title),
+                REQ_MIC_EDIT_EXPORT,
+            )
+        } catch (t: Throwable) {
+            micEditorNotice = getString(
+                R.string.calibration_edit_export_failed,
+                t.message ?: t.javaClass.simpleName,
+            )
+            renderMicEditor()
+        }
+    }
+
+    private fun handleMicEditorExport(uri: Uri) {
+        val state = micEditor ?: return
+        if (!SafUris.isAllowed(uri)) {
+            micEditorNotice = getString(R.string.calibration_edit_export_failed, "unsupported document URI")
+            renderMicEditor()
+            return
+        }
+        try {
+            val text = state.csvText()
+            val validation = MicCorrectionCsvValidator.validate(text, state.displayName)
+            if (validation is MicCorrectionValidation.Invalid) {
+                micEditorNotice = getString(
+                    R.string.calibration_edit_export_failed,
+                    micCorrectionIssueText(validation.issue),
+                )
+                renderMicEditor()
+                return
+            }
+            val out = SafUris.openOutput(contentResolver, uri)
+                ?: throw IllegalArgumentException("no output stream")
+            out.bufferedWriter(Charsets.UTF_8).use { writer -> writer.write(text) }
+            micEditorNotice = null
+            Toast.makeText(this, R.string.calibration_edit_exported, Toast.LENGTH_SHORT).show()
+            renderMicEditor()
+        } catch (t: Throwable) {
+            micEditorNotice = getString(
+                R.string.calibration_edit_export_failed,
+                t.message ?: t.javaClass.simpleName,
+            )
+            renderMicEditor()
+        }
+    }
+
     private fun openSplOffsetWizard() {
         if (AnalysisSession.isActive()) {
             showCalibrationAlert(R.string.calibration_spl_stop_first)
@@ -1705,11 +2107,18 @@ class SettingsActivity : LocalizedActivity() {
             R.color.text_secondary,
             topPadding = 6,
         )
+        calibrationText(
+            content,
+            getString(R.string.calibration_relation_note),
+            12f,
+            R.color.text_secondary,
+            topPadding = 6,
+        )
         splWizardNotice?.let { notice ->
             calibrationText(content, notice, 13f, R.color.accent, topPadding = 8)
         }
         val sources = SplReferenceSource.entries
-        spinner(
+        calibrationChoice(
             content,
             R.string.calibration_spl_reference,
             sources.map { splReferenceSourceLabel(it) },
@@ -1720,7 +2129,7 @@ class SettingsActivity : LocalizedActivity() {
         }
         if (state.referenceSource == SplReferenceSource.ACOUSTIC_CALIBRATOR) {
             val levels = SplOffsetWizardState.CALIBRATOR_SPL_LEVELS
-            spinner(
+            calibrationChoice(
                 content,
                 R.string.calibration_spl_calibrator_level,
                 levels.map { getString(R.string.calibration_spl_level_option, calibrationHz(it)) },
@@ -1774,7 +2183,7 @@ class SettingsActivity : LocalizedActivity() {
             splReferenceError = error
         }
         val weightings = AcousticWeighting.entries
-        spinner(
+        calibrationChoice(
             content,
             R.string.calibration_spl_weighting,
             weightings.map { UiLabels.weighting(this, it) },
@@ -2156,24 +2565,20 @@ class SettingsActivity : LocalizedActivity() {
 
     private fun renderFrSetup(content: LinearLayout, state: FrequencyResponseWizardState) {
         val config = frWizardConfig ?: cfg
-        calibrationText(content, getString(R.string.calibration_fr_intro))
         calibrationText(
             content,
             getString(
-                R.string.calibration_fr_setup_capabilities,
-                AppPrefs.sourceLabel(this, config.source),
-                calibrationHz(config.sampleRate.toFloat()),
-                calibrationHz(config.sampleRate / 2f),
+                R.string.calibration_fr_reference_config,
                 bandCentersText(state.bands),
+                calibrationHz(config.sampleRate.toFloat()),
             ),
             13f,
             R.color.text_secondary,
-            topPadding = 6,
         )
         calibrationText(
             content,
-            getString(R.string.calibration_fr_setup_limit),
-            13f,
+            getString(R.string.calibration_relation_note),
+            12f,
             R.color.text_secondary,
             topPadding = 6,
         )
@@ -2182,13 +2587,6 @@ class SettingsActivity : LocalizedActivity() {
         }
         frCheckBox(content, R.string.calibration_fr_setup_confirm_reference, state.externalReferenceConfirmed) { }
         frCheckBox(content, R.string.calibration_fr_setup_confirm_placement, state.placementConfirmed) { }
-        calibrationText(
-            content,
-            getString(R.string.calibration_fr_fallback_hint),
-            12f,
-            R.color.text_secondary,
-            topPadding = 8,
-        )
         calibrationButton(content, R.string.calibration_fr_continue) {
             val external = state.externalReferenceConfirmed
             val placement = state.placementConfirmed
@@ -2291,7 +2689,6 @@ class SettingsActivity : LocalizedActivity() {
         raw?.trim()?.replace(',', '.')?.toFloatOrNull()
 
     private fun renderFrReference(content: LinearLayout, state: FrequencyResponseWizardState) {
-        calibrationText(content, getString(R.string.calibration_fr_reference_intro))
         calibrationText(
             content,
             getString(
@@ -2337,61 +2734,83 @@ class SettingsActivity : LocalizedActivity() {
             R.color.text_secondary,
             topPadding = 6,
         )
-        for (i in state.bands.indices) {
-            val band = state.bands[i]
-            calibrationText(
-                content,
-                getString(R.string.calibration_fr_reference_band_label, calibrationHz(band.centerHz)),
-                14f,
-                topPadding = 8,
-            )
-            val field = EditText(this).apply {
-                inputType = InputType.TYPE_CLASS_NUMBER or
-                    InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                    InputType.TYPE_NUMBER_FLAG_SIGNED
-                setSingleLine(true)
-                imeOptions = EditorInfo.IME_ACTION_DONE
-                setTextColor(color(R.color.text_primary))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                hint = getString(R.string.calibration_fr_reference_band_hint)
-                state.referenceReading(i)?.let { setText(calibrationHz(it)) }
-            }
-            val error = TextView(this).apply {
-                setTextColor(color(R.color.accent))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                setPadding(0, dp(2), 0, 0)
-                visibility = View.GONE
-            }
-            field.addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable?) {
-                    val parsed = parseFrNumber(s?.toString())
-                    if (parsed != null && state.setReferenceReading(i, parsed)) {
-                        error.visibility = View.GONE
-                    } else {
-                        state.setReferenceReading(i, null)
-                        error.text = getString(R.string.calibration_fr_reference_value_invalid)
-                        error.visibility = View.VISIBLE
-                    }
-                }
-            })
-            content.addView(
-                field,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(4) },
-            )
-            content.addView(
-                error,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
-            )
-            frReferenceErrors.add(error)
+        val bandCount = state.bands.size
+        if (bandCount == 0) return
+        val index = state.referenceBandIndex.coerceIn(0, bandCount - 1)
+        val band = state.bands[index]
+        calibrationText(
+            content,
+            getString(R.string.calibration_fr_reference_progress, index + 1, bandCount),
+            12f,
+            R.color.text_secondary,
+            topPadding = 8,
+        )
+        calibrationText(
+            content,
+            getString(R.string.calibration_fr_reference_band_label, calibrationHz(band.centerHz)),
+            14f,
+            topPadding = 4,
+        )
+        val field = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or
+                InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                InputType.TYPE_NUMBER_FLAG_SIGNED
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            hint = getString(R.string.calibration_fr_reference_band_hint)
+            state.referenceReading(index)?.let { setText(calibrationHz(it)) }
         }
+        val error = TextView(this).apply {
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(2), 0, 0)
+            visibility = View.GONE
+        }
+        field.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val parsed = parseFrNumber(s?.toString())
+                if (parsed != null && state.setReferenceReading(index, parsed)) {
+                    error.visibility = View.GONE
+                } else {
+                    state.setReferenceReading(index, null)
+                    error.text = getString(R.string.calibration_fr_reference_value_invalid)
+                    error.visibility = View.VISIBLE
+                }
+            }
+        })
+        content.addView(
+            field,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4) },
+        )
+        content.addView(
+            error,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        frReferenceErrors.add(error)
+        val previous = calibrationButton(content, R.string.calibration_fr_reference_previous) {
+            if (state.previousReferenceBand()) {
+                frWizardNotice = null
+                renderFrWizard()
+            }
+        }
+        previous.isEnabled = index > 0
+        val next = calibrationButton(content, R.string.calibration_fr_reference_next) {
+            if (state.nextReferenceBand()) {
+                frWizardNotice = null
+                renderFrWizard()
+            }
+        }
+        next.isEnabled = index < bandCount - 1
     }
 
     private fun renderFrReferenceCsv(content: LinearLayout, state: FrequencyResponseWizardState) {
@@ -2751,19 +3170,6 @@ class SettingsActivity : LocalizedActivity() {
             R.color.text_secondary,
             topPadding = 6,
         )
-        calibrationText(
-            content,
-            getString(
-                R.string.calibration_fr_result_quality,
-                calibrationDb(result.peakDbfs, signed = false),
-                calibrationDb(result.headroomDb, signed = false),
-                calibrationDb(result.minSnrDb, signed = false),
-                calibrationDb(result.maxSpreadDb, signed = false),
-            ),
-            13f,
-            R.color.text_secondary,
-            topPadding = 6,
-        )
         calibrationText(content, getString(R.string.calibration_fr_result_table_title), 14f, topPadding = 12)
         for (band in bands) {
             val hz = calibrationHz(band.centerHz)
@@ -2778,20 +3184,6 @@ class SettingsActivity : LocalizedActivity() {
                 13f,
                 topPadding = 6,
             )
-            calibrationText(
-                content,
-                getString(
-                    R.string.calibration_fr_result_band_detail,
-                    calibrationDb(band.referenceDb),
-                    calibrationDb(band.measuredDbfs, signed = false),
-                    calibrationDb(band.noiseDbfs, signed = false),
-                    calibrationDb(band.snrDb, signed = false),
-                    calibrationDb(band.spreadDb, signed = false),
-                ),
-                12f,
-                R.color.text_secondary,
-                topPadding = 2,
-            )
         }
         calibrationText(content, getString(R.string.calibration_fr_result_curve_title), 14f, topPadding = 12)
         content.addView(
@@ -2800,37 +3192,6 @@ class SettingsActivity : LocalizedActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(160),
             ).apply { topMargin = dp(6) },
-        )
-        calibrationText(
-            content,
-            getString(R.string.calibration_fr_result_sha, result.sha256),
-            12f,
-            R.color.text_secondary,
-            topPadding = 6,
-        )
-        calibrationText(content, getString(R.string.calibration_fr_result_csv_title), 14f, topPadding = 12)
-        content.addView(
-            TextView(this).apply {
-                text = result.csvText
-                setTextColor(color(R.color.text_secondary))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                typeface = Typeface.MONOSPACE
-                setPadding(0, dp(6), 0, 0)
-            },
-        )
-        calibrationText(
-            content,
-            getString(
-                R.string.calibration_fr_caveat,
-                bands.size,
-                firstHz,
-                lastHz,
-                sourceLabel,
-                calibrationHz(result.sampleRate.toFloat()),
-            ),
-            12f,
-            R.color.text_secondary,
-            topPadding = 12,
         )
         calibrationButton(content, R.string.calibration_fr_apply) { confirmFrApply() }
         calibrationButton(content, R.string.calibration_fr_retry) {
@@ -4126,6 +4487,8 @@ class SettingsActivity : LocalizedActivity() {
         }
         micWizardDialog?.dismiss()
         micWizardDialog = null
+        micEditorDialog?.dismiss()
+        micEditorDialog = null
         splWizardDialog?.dismiss()
         splWizardDialog = null
         frWizardDialog?.dismiss()
@@ -4146,6 +4509,9 @@ class SettingsActivity : LocalizedActivity() {
         private const val REQ_CALIBRATION_MIC = 303
         private const val REQ_FR_MEASURE = 304
         private const val REQ_FR_REFERENCE = 305
+        private const val REQ_MIC_EDIT_IMPORT = 306
+        private const val REQ_MIC_EDIT_EXPORT = 307
+        private const val MAX_EDITOR_ROWS = 100
         private const val FR_CAPTURE_LEAD_IN_MS = 200L
         private const val FR_HANG_GRACE_SECONDS = 2f
         private const val MAX_MIC_CORRECTION_BYTES = 1_000_000

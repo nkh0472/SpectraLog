@@ -368,6 +368,10 @@ class FrequencyResponseWizardState(
     var referenceMode: FrReferenceMode = FrReferenceMode.BAND_READINGS
         private set
 
+    /** Index of the band currently shown by the one-at-a-time reference editor. */
+    var referenceBandIndex: Int = 0
+        private set
+
     var externalReferenceConfirmed: Boolean = false
         private set
 
@@ -430,6 +434,7 @@ class FrequencyResponseWizardState(
         if (step != FrStep.SETUP) return false
         setSetupConfirmations(externalReferenceReady, placementReady)
         if (!externalReferenceReady || !placementReady || !planUsable) return false
+        referenceBandIndex = 0
         step = FrStep.REFERENCE
         return true
     }
@@ -437,6 +442,7 @@ class FrequencyResponseWizardState(
     /** Returns from the reference step to the setup step, keeping entered values. */
     fun backToSetup(): Boolean {
         if (step != FrStep.REFERENCE) return false
+        referenceBandIndex = 0
         step = FrStep.SETUP
         return true
     }
@@ -444,8 +450,34 @@ class FrequencyResponseWizardState(
     // --- Reference ---------------------------------------------------------
 
     fun selectReferenceMode(mode: FrReferenceMode) {
-        if (step == FrStep.REFERENCE) referenceMode = mode
+        if (step != FrStep.REFERENCE) return
+        referenceMode = mode
+        referenceBandIndex = 0
     }
+
+    /**
+     * Selects the band shown by the one-at-a-time reference editor.
+     * Returns false outside [FrStep.REFERENCE] or for an out-of-range index.
+     */
+    fun selectReferenceBand(index: Int): Boolean {
+        if (step != FrStep.REFERENCE) return false
+        if (index !in bands.indices) return false
+        referenceBandIndex = index
+        return true
+    }
+
+    /** Moves to the next band; returns false when already on the last band. */
+    fun nextReferenceBand(): Boolean = selectReferenceBand(referenceBandIndex + 1)
+
+    /** Moves to the previous band; returns false when already on the first band. */
+    fun previousReferenceBand(): Boolean = selectReferenceBand(referenceBandIndex - 1)
+
+    /** True when the band at [index] has a stored reference reading. */
+    fun hasReferenceReading(index: Int): Boolean = readings.getOrNull(index) != null
+
+    /** True when every band except the one currently shown has a stored reading. */
+    fun referenceBandsFilledExceptCurrent(): Boolean =
+        bands.indices.all { it == referenceBandIndex || readings[it] != null }
 
     /**
      * Sets one per-band reference reading (arbitrary consistent dB unit).

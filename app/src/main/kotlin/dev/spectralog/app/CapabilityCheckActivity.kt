@@ -236,6 +236,7 @@ class CapabilityCheckActivity : LocalizedActivity() {
                 outcome.fold(
                     onSuccess = { result ->
                         AppPrefs.markCapabilityCheckSeen(this@CapabilityCheckActivity)
+                        applySourceAvailability(result)
                         showReport(
                             report = CapabilityCheckEvaluator.evaluate(result),
                             microphoneGranted = result.microphonePermissionGranted,
@@ -254,6 +255,29 @@ class CapabilityCheckActivity : LocalizedActivity() {
         }, "capability-check")
         probeThread = thread
         thread.start()
+    }
+
+    /**
+     * Records the audio sources that failed the probe so the source selector can
+     * disable them, and moves the saved source to an available one when needed.
+     * Only sources that actually failed are disabled; unverified or fallback
+     * probes stay selectable on both emulators and real devices.
+     */
+    private fun applySourceAvailability(result: CapabilityProbeResult) {
+        val stored = AudioSourceAvailability.persistedUnavailable(
+            result = result,
+            previous = AppPrefs.unavailableSources(this),
+        )
+        AppPrefs.storeUnavailableSources(this, stored)
+        val cfg = AppPrefs.load(this)
+        val effective = AudioSourceAvailability.effectiveSource(
+            configured = cfg.source,
+            all = AppPrefs.sourceOptions,
+            unavailable = stored,
+        )
+        if (effective != cfg.source) {
+            AppPrefs.save(this, cfg.copy(source = effective))
+        }
     }
 
     private fun showReport(report: CapabilityReport, microphoneGranted: Boolean) {
