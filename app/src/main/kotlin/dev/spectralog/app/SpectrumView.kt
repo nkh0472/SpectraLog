@@ -7,7 +7,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Bundle
 import android.util.AttributeSet
@@ -22,7 +21,6 @@ import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.PeakDetector
 import dev.spectralog.core.dsp.SpectrumFrame
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.pow
@@ -172,12 +170,37 @@ class SpectrumView @JvmOverloads constructor(
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         isSubpixelText = true
     }
+    private val labelMetrics = labelPaint.fontMetrics
+    private val peakMetrics = peakPaint.fontMetrics
+    private val gridCache = SpectrumGridCache().apply {
+        measureText = { text -> labelPaint.measureText(text) }
+    }
     private val path = Path()
     private val holdPath = Path()
-    private val gridFrequencies = intArrayOf(
-        20, 30, 50, 70, 100, 200, 300, 500, 700, 1000, 2000, 3000, 5000, 7000, 10000, 20000, 24000,
-    )
-    private val textRect = RectF()
+    private val traceSampler = SpectrumColumnSampler()
+    private val differenceSampler = SpectrumColumnSampler()
+    private var smoothPower = DoubleArray(0)
+    private val harmonicLabels = Array(9) { if (it >= 2) "×$it" else "" }
+    private val harmonicLabelWidths = FloatArray(9)
+    private val harmonicRowRight = FloatArray(2)
+    private var peaksDirty = false
+    private var peakCacheMap: DisplayMap? = null
+    private var peakCacheReq = -1
+    private var peakCacheFrame: SpectrumFrame? = null
+    private var peakCount = 0
+    private var peakFreqs = FloatArray(0)
+    private var peakDbs = FloatArray(0)
+    private var peakLabelsDirty = true
+    private var peakLabelSlots = 0
+    private var peakLabelChars = CharArray(0)
+    private var peakLabelLens = IntArray(0)
+    private var peakLabelWidths = FloatArray(0)
+    private var peakLabelFallbacks: Array<String?> = emptyArray()
+    private var visibleIndices = IntArray(0)
+    private var visibleXs = FloatArray(0)
+    private var visibleYs = FloatArray(0)
+    private var visibleWidths = FloatArray(0)
+    private val peakLayout = PeakLabelLayout()
 
     private val gestureDetector = GestureDetector(
         context,
@@ -204,6 +227,9 @@ class SpectrumView @JvmOverloads constructor(
         isFocusable = true
         isClickable = true
         contentDescription = context.getString(R.string.spectrum_label)
+        for (order in 2..8) {
+            harmonicLabelWidths[order] = harmonicTextPaint.measureText(harmonicLabels[order])
+        }
     }
 
     fun setFrame(newFrame: SpectrumFrame, sequence: Long = 0L) {
@@ -212,6 +238,7 @@ class SpectrumView @JvmOverloads constructor(
         frameSequence = sequence
         inspectFrequency = inspectFrequency.coerceIn(map.minHz, map.maxHz)
         inspectDb = newFrame.dbAtFrequency(inspectFrequency)
+        peaksDirty = true
         if (snapToPeak) rememberPeaks(newFrame)
         invalidate()
     }
@@ -360,19 +387,89 @@ class SpectrumView @JvmOverloads constructor(
     }
 
     private fun rememberPeaks(newFrame: SpectrumFrame) {
-        val peaks = PeakDetector.findDisplayPeaks(
-            newFrame,
-            minHz = map.minHz,
-            maxHz = map.maxHz,
-            maxPeaks = maxOf(maxPeaks, 6),
-        )
-        for (peak in peaks) {
-            val frequency = peak.frequencyHz
+        ensurePeaks(newFrame, maxOf(maxPeaks, 6))
+        for (i in 0 until peakCount) {
+            val frequency = peakFreqs[i]
             val index = recentPeaksHz.indexOfFirst { abs(it - frequency) <= it * 0.01f }
             if (index >= 0) recentPeaksHz.removeAt(index)
             recentPeaksHz.add(frequency)
         }
         while (recentPeaksHz.size > 24) recentPeaksHz.removeAt(0)
+    }
+
+    /**
+     * Peak detection runs once per frame and is shared by [rememberPeaks] and
+     * [drawPeaks]; repeated draws of the same frame reuse the cached peaks.
+     */
+    private fun ensurePeaks(f: SpectrumFrame, required: Int) {
+        if (!peaksDirty && peakCacheMap == map && peakCacheReq == required && peakCacheFrame === f) return
+        val peaks = PeakDetector.findDisplayPeaks(
+            f,
+            minHz = map.minHz,
+            maxHz = map.maxHz,
+            maxPeaks = required,
+        )
+        val count = peaks.size
+        ensurePeakCapacity(required)
+        for (i in 0 until count) {
+            val peak = peaks[i]
+            peakFreqs[i] = peak.frequencyHz
+            peakDbs[i] = peak.db
+        }
+        peakCount = count
+        peakCacheMap = map
+        peakCacheReq = required
+        peakCacheFrame = f
+        peaksDirty = false
+        peakLabelsDirty = true
+    }
+
+    private fun ensurePeakCapacity(required: Int) {
+        if (peakFreqs.size >= required) return
+        val capacity = maxOf(required, 4)
+        peakFreqs = peakFreqs.copyOf(capacity)
+        peakDbs = peakDbs.copyOf(capacity)
+        if (visibleIndices.size < capacity) {
+            visibleIndices = IntArray(capacity)
+            visibleXs = FloatArray(capacity)
+            visibleYs = FloatArray(capacity)
+            visibleWidths = FloatArray(capacity)
+        }
+    }
+
+    /** Formats peak text once per frame into reusable char slots (no per-frame strings). */
+    private fun ensurePeakLabels() {
+        if (!peakLabelsDirty) return
+        val count = peakCount
+        if (peakLabelSlots < count) {
+            val slots = maxOf(count, peakLabelSlots * 2, 4)
+            peakLabelSlots = slots
+            peakLabelChars = CharArray(slots * PEAK_LABEL_SLOT)
+            peakLabelLens = IntArray(slots)
+            peakLabelWidths = FloatArray(slots)
+            peakLabelFallbacks = arrayOfNulls(slots)
+        }
+        for (i in 0 until count) {
+            val offset = i * PEAK_LABEL_SLOT
+            val length = PeakLabel.writeTo(
+                peakFreqs[i],
+                peakDbs[i],
+                peakLabelChars,
+                offset,
+                PEAK_LABEL_SLOT,
+            )
+            if (length >= 0) {
+                peakLabelLens[i] = length
+                peakLabelFallbacks[i] = null
+                peakLabelWidths[i] = peakPaint.measureText(peakLabelChars, offset, length)
+            } else {
+                val text = PeakLabel.format(peakFreqs[i], peakDbs[i])
+                peakLabelLens[i] = 0
+                peakLabelFallbacks[i] = text
+                peakLabelWidths[i] = peakPaint.measureText(text)
+            }
+        }
+        peakLabelsDirty = false
     }
 
     private fun snapFrequency(frequencyHz: Float, xPx: Float): Float {
@@ -430,33 +527,29 @@ class SpectrumView @JvmOverloads constructor(
     }
 
     private fun drawGrid(canvas: Canvas, w: Int, h: Int) {
-        val spanDb = map.topDb - map.bottomDb
-        val dbStep = if (spanDb <= 60f) 10f else if (spanDb <= 100f) 20f else 30f
-        var db = ceil(map.bottomDb / dbStep) * dbStep
-        while (db <= map.topDb) {
-            val y = map.dbToY(db) * h
+        gridCache.update(map, w, h, density, -labelMetrics.ascent, labelMetrics.descent)
+        val horizontalYs = gridCache.horizontalYs
+        val dbLabelTexts = gridCache.dbLabelTexts
+        val dbLabelBaselines = gridCache.dbLabelBaselines
+        val dbLabelX = gridCache.dbLabelX
+        for (i in horizontalYs.indices) {
+            val y = horizontalYs[i]
             canvas.drawLine(0f, y, w.toFloat(), y, gridPaint)
-            // The frequency-axis labels occupy the top strip; don't draw dB
-            // numbers underneath them.
-            if (y >= 18f * density) {
-                canvas.drawText(formatDb(db), 4f * density, y - 2f * density, labelPaint)
+            val label = dbLabelTexts[i]
+            if (label.isNotEmpty()) {
+                canvas.drawText(label, dbLabelX, dbLabelBaselines[i], labelPaint)
             }
-            db += dbStep
         }
-        var lastLabelRight = Float.NEGATIVE_INFINITY
-        val minLabelGap = 8f * density
-        for (freq in gridFrequencies) {
-            if (freq < map.minHz || freq > map.maxHz) continue
-            val x = map.frequencyToX(freq.toFloat()).coerceIn(0f, 1f) * w
+        val verticalXs = gridCache.verticalXs
+        val axisLabelTexts = gridCache.axisLabelTexts
+        val axisLabelXs = gridCache.axisLabelXs
+        val axisBaseline = gridCache.axisBaseline
+        for (i in verticalXs.indices) {
+            val x = verticalXs[i]
             canvas.drawLine(x, 0f, x, h.toFloat(), gridPaint)
-            // Short kHz labels keep the dense top-octave ticks readable on a
-            // narrow screen; peak readouts still use the full formatHz text.
-            val label = formatAxisHz(freq.toFloat())
-            val textWidth = labelPaint.measureText(label)
-            val lx = (x + 2f * density).coerceAtMost((w - textWidth - 2f * density).coerceAtLeast(2f * density))
-            if (lx >= lastLabelRight + minLabelGap) {
-                canvas.drawText(label, lx, 12f * density, labelPaint)
-                lastLabelRight = lx + textWidth
+            val label = axisLabelTexts[i]
+            if (label.isNotEmpty()) {
+                canvas.drawText(label, axisLabelXs[i], axisBaseline, labelPaint)
             }
         }
     }
@@ -464,7 +557,8 @@ class SpectrumView @JvmOverloads constructor(
     private fun drawTrace(canvas: Canvas, w: Int, h: Int, f: SpectrumFrame) {
         val cols = (w + pixelStep - 1) / pixelStep
         path.rewind()
-        holdPath.rewind()
+        val holdEnabled = maxHoldEnabled
+        if (holdEnabled) holdPath.rewind()
         if (maxHold.size != cols) {
             maxHold = FloatArray(cols) { Float.NEGATIVE_INFINITY }
         }
@@ -472,24 +566,33 @@ class SpectrumView @JvmOverloads constructor(
             traceDb = FloatArray(cols)
             smoothDb = FloatArray(cols)
         }
+        if (smoothCurve && smoothPower.size != cols) {
+            smoothPower = DoubleArray(cols)
+        }
+        traceSampler.prepare(map, f, cols)
         for (i in 0 until cols) {
-            val db = map.dbForColumn(f, i, cols)
+            val db = traceSampler.columnDb(i)
             traceDb[i] = db
             if (maxHold[i] == Float.NEGATIVE_INFINITY || db > maxHold[i]) maxHold[i] = db
-            val holdY = map.dbToY(maxHold[i]) * h
-            val x = (i * pixelStep).toFloat()
-            if (i == 0) holdPath.moveTo(x, holdY) else holdPath.lineTo(x, holdY)
+            if (holdEnabled) {
+                val holdY = map.dbToY(maxHold[i]) * h
+                val x = (i * pixelStep).toFloat()
+                if (i == 0) holdPath.moveTo(x, holdY) else holdPath.lineTo(x, holdY)
+            }
         }
         val shown = if (smoothCurve) {
             // Smooth in power, not dB, so a single strong bin is not dragged
             // down disproportionately; edges use the available neighbours.
+            for (i in 0 until cols) {
+                smoothPower[i] = 10.0.pow(traceDb[i] / 10.0)
+            }
             for (i in 0 until cols) {
                 var sum = 0.0
                 var count = 0
                 for (k in -2..2) {
                     val j = i + k
                     if (j in 0 until cols) {
-                        sum += 10.0.pow(traceDb[j] / 10.0)
+                        sum += smoothPower[j]
                         count++
                     }
                 }
@@ -505,13 +608,14 @@ class SpectrumView @JvmOverloads constructor(
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         canvas.drawPath(path, tracePaint)
-        if (maxHoldEnabled) canvas.drawPath(holdPath, holdPaint)
+        if (holdEnabled) canvas.drawPath(holdPath, holdPaint)
         val diff = differenceFrame
         if (diff != null) {
             path.rewind()
+            differenceSampler.prepare(map, diff, cols)
             for (i in 0 until cols) {
                 val x = (i * pixelStep).toFloat()
-                val db = map.dbForColumn(diff, i, cols)
+                val db = differenceSampler.columnDb(i)
                 val y = map.dbToY(db) * h
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
@@ -532,55 +636,73 @@ class SpectrumView @JvmOverloads constructor(
     }
 
     private fun drawPeaks(canvas: Canvas, w: Int, h: Int, f: SpectrumFrame) {
-        val peaks = PeakDetector.findDisplayPeaks(
-            f,
-            minHz = map.minHz,
-            maxHz = map.maxHz,
-            maxPeaks = maxPeaks.coerceAtLeast(0),
-        )
-        val placedLabels = ArrayList<RectF>(peaks.size)
-        // Match the range-selection overlay in MainActivity so peak readouts
-        // never sit underneath its 48 dp touch target.
-        val rangeSize = RangeSelectButtonView.SIZE_DP * density
-        val rangeMargin = RangeSelectButtonView.MARGIN_DP * density
-        val rangeButton = RectF(
-            w - rangeMargin - rangeSize,
-            rangeMargin,
-            w - rangeMargin,
-            rangeMargin + rangeSize,
-        )
-        for (peak in peaks) {
-            val frequencyHz = peak.frequencyHz
+        ensurePeaks(f, maxOf(maxPeaks, 6))
+        val limit = minOf(peakCount, maxPeaks.coerceAtLeast(0))
+        if (limit <= 0) return
+        ensurePeakLabels()
+        var visible = 0
+        for (i in 0 until limit) {
+            val frequencyHz = peakFreqs[i]
             if (frequencyHz < map.minHz || frequencyHz > map.maxHz) continue
-            val x = map.frequencyToX(frequencyHz).coerceIn(0f, 1f) * w
-            val y = map.dbToY(peak.db).coerceIn(0f, 1f) * h
-            canvas.drawCircle(x, y, 2.5f * density, peakDotPaint)
-            val text = PeakLabel.format(frequencyHz, peak.db)
-            val textWidth = peakPaint.measureText(text)
-            var tx = (x + 4f * density).coerceIn(
-                2f * density,
-                (w - textWidth - 2f * density).coerceAtLeast(2f * density),
-            )
-            // Keep labels near the top below the peak so they don't sit on the
-            // frequency-axis labels, and skip labels that would overlap.
-            val above = y - 5f * density
-            val ty = (if (y < 32f * density) y + 18f * density else above)
-                .coerceIn(14f * density, h - 4f * density)
-            var bounds = RectF(tx, ty - peakPaint.textSize, tx + textWidth, ty + 2f * density)
-            if (RectF.intersects(bounds, rangeButton)) {
-                // Move the readout left of the overlay while keeping it on the
-                // same baseline; fall back to the overlay's left edge on narrow plots.
-                val maxTx = (rangeButton.left - 2f * density - textWidth)
-                    .coerceAtLeast(2f * density)
-                tx = (x - 4f * density - textWidth)
-                    .coerceIn(2f * density, maxTx)
-                bounds = RectF(tx, ty - peakPaint.textSize, tx + textWidth, ty + 2f * density)
-            }
-            if (placedLabels.none { RectF.intersects(it, bounds) }) {
-                canvas.drawText(text, tx, ty, peakPaint)
-                placedLabels.add(bounds)
+            visibleIndices[visible] = i
+            visibleXs[visible] = map.frequencyToX(frequencyHz).coerceIn(0f, 1f) * w
+            visibleYs[visible] = map.dbToY(peakDbs[i]).coerceIn(0f, 1f) * h
+            visibleWidths[visible] = peakLabelWidths[i]
+            visible++
+        }
+        if (visible == 0) return
+        peakLayout.clearObstacles()
+        peakLayout.addObstacles(
+            gridCache.obstacleLefts,
+            gridCache.obstacleTops,
+            gridCache.obstacleRights,
+            gridCache.obstacleBottoms,
+            gridCache.obstacleCount,
+        )
+        addOverlayObstacles(w, h)
+        peakLayout.place(
+            width = w.toFloat(),
+            height = h.toFloat(),
+            density = density,
+            textAscent = -peakMetrics.ascent,
+            textDescent = peakMetrics.descent,
+            topInset = gridCache.topInset,
+            peakXs = visibleXs,
+            peakYs = visibleYs,
+            peakWidths = visibleWidths,
+            peakCount = visible,
+        )
+        val dotRadius = 2.5f * density
+        for (i in 0 until visible) {
+            val x = visibleXs[i]
+            val y = visibleYs[i]
+            canvas.drawCircle(x, y, dotRadius, peakDotPaint)
+            if (!peakLayout.labelPlaced[i]) continue
+            val peakIndex = visibleIndices[i]
+            val tx = peakLayout.labelLefts[i]
+            val ty = peakLayout.labelBaselines[i]
+            val fallback = peakLabelFallbacks[peakIndex]
+            if (fallback != null) {
+                canvas.drawText(fallback, tx, ty, peakPaint)
+            } else {
+                val offset = peakIndex * PEAK_LABEL_SLOT
+                canvas.drawText(peakLabelChars, offset, peakLabelLens[peakIndex], tx, ty, peakPaint)
             }
         }
+    }
+
+    private fun addOverlayObstacles(w: Int, h: Int) {
+        val wf = w.toFloat()
+        val hf = h.toFloat()
+        val size = RangeSelectButtonView.SIZE_DP * density
+        val margin = RangeSelectButtonView.MARGIN_DP * density
+        // Range-selection / zoom button at the top-end of the plot.
+        peakLayout.addObstacle(wf - margin - size, margin, wf - margin, margin + size)
+        // Band-power control at the bottom-end; also keeps labels clear of the
+        // floating statistics window corner in the waterfall below.
+        peakLayout.addObstacle(wf - margin - size, hf - margin - size, wf - margin, hf - margin)
+        // Trigger preview control at the bottom-start of the plot.
+        peakLayout.addObstacle(margin, hf - margin - size, margin + size, hf - margin)
     }
 
     private fun drawHarmonics(canvas: Canvas, w: Int, h: Int) {
@@ -588,34 +710,37 @@ class SpectrumView @JvmOverloads constructor(
         if (f0 < map.minHz || f0 <= 0f) return
         val top = minOf(map.maxHz, maxHzLimit)
         val maxOrder = minOf(8, (top / f0).toInt())
-        val rowRight = floatArrayOf(Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY)
+        harmonicRowRight[0] = Float.NEGATIVE_INFINITY
+        harmonicRowRight[1] = Float.NEGATIVE_INFINITY
         var row = 0
         for (order in 2..maxOrder) {
             val freq = f0 * order
             if (freq > map.maxHz || freq > maxHzLimit) break
             val x = map.frequencyToX(freq).coerceIn(0f, 1f) * w
             canvas.drawLine(x, 0f, x, h.toFloat(), harmonicLinePaint)
-            val label = "×$order"
-            val tw = harmonicTextPaint.measureText(label)
+            val label = harmonicLabels[order]
+            val tw = harmonicLabelWidths[order]
             val lx = (x + 2f * density).coerceAtMost((w - tw - 2f * density).coerceAtLeast(2f * density))
-            if (lx >= rowRight[row] + 3f * density) {
+            if (lx >= harmonicRowRight[row] + 3f * density) {
                 val ly = h - (if (row == 0) 4f else 15f) * density
                 canvas.drawText(label, lx, ly, harmonicTextPaint)
-                rowRight[row] = lx + tw
+                harmonicRowRight[row] = lx + tw
             }
             row = 1 - row
         }
     }
 
-    private fun formatHz(hz: Float): String =
-        if (hz >= 1000f) String.format(java.util.Locale.US, "%.1f kHz", hz / 1000f)
-        else "${hz.toInt()} Hz"
+    private fun formatHz(hz: Float): String {
+        if (hz >= 1000f) {
+            val sb = StringBuilder(16)
+            FixedNumberText.append(sb, hz / 1000f, 1)
+            sb.append(" kHz")
+            return sb.toString()
+        }
+        return "${hz.toInt()} Hz"
+    }
 
-    private fun formatAxisHz(hz: Float): String =
-        if (hz >= 1000f) String.format(java.util.Locale.US, "%.0fk", hz / 1000f)
-        else "${hz.toInt()} Hz"
-
-    private fun formatDb(db: Float): String = String.format(java.util.Locale.US, "%.0f dB", db)
+    private fun formatDb(db: Float): String = SpectrumAxisFormat.db(db)
 
     private fun inspectingText(): String {
         val level = if (inspectDb.isFinite()) formatDb(inspectDb) else context.getString(R.string.a11y_no_reading)
@@ -929,6 +1054,8 @@ class SpectrumView @JvmOverloads constructor(
     }
 
     companion object {
+        private const val PEAK_LABEL_SLOT = 40
+
         /**
          * Applies a pinch/pan increment to [map]. Frequency is preserved at [fromX]
          * and moved to [toX]; dB is preserved at [fromY] and moved to [toY].

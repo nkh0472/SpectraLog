@@ -13,11 +13,24 @@ internal object WaterfallCursorGeometry {
      * in bounds when the selection is near either edge.
      */
     fun flankingXs(centerX: Float, width: Float, halfGapPx: Float): Pair<Float, Float> {
-        if (!width.isFinite() || width <= 0f) return 0f to 0f
+        val result = FloatArray(2)
+        flankingXs(centerX, width, halfGapPx, result)
+        return result[0] to result[1]
+    }
+
+    /**
+     * Allocation-free variant of [flankingXs] that writes the left and right
+     * x positions into [result] at indices 0 and 1.
+     */
+    fun flankingXs(centerX: Float, width: Float, halfGapPx: Float, result: FloatArray) {
+        if (!width.isFinite() || width <= 0f) {
+            result[0] = 0f
+            result[1] = 0f
+            return
+        }
         val gap = if (halfGapPx.isFinite()) halfGapPx.coerceAtLeast(0f) else 0f
         val center = if (centerX.isFinite()) centerX.coerceIn(0f, width) else width / 2f
-        val left = (center - gap).coerceIn(0f, width)
-        val right = (center + gap).coerceIn(0f, width)
-        return left to right
+        result[0] = (center - gap).coerceIn(0f, width)
+        result[1] = (center + gap).coerceIn(0f, width)
     }
 }

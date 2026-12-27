@@ -133,17 +133,78 @@ internal object RecordElapsed {
 
 /** Frequency/level text used by spectrum peak labels and the divider readout. */
 internal object PeakLabel {
-    fun formatFrequency(frequencyHz: Float): String = when {
-        !frequencyHz.isFinite() || frequencyHz <= 0f -> "—"
-        frequencyHz >= 1000f -> String.format(Locale.US, "%.2f kHz", frequencyHz / 1000f)
-        else -> String.format(Locale.US, "%.0f Hz", frequencyHz)
+    private val scratch = ThreadLocal.withInitial { StringBuilder(32) }
+
+    fun formatFrequency(frequencyHz: Float): String {
+        val sb = scratch.get()
+        sb.setLength(0)
+        appendFrequency(sb, frequencyHz)
+        return sb.toString()
     }
 
-    fun formatLevel(db: Float): String =
-        if (!db.isFinite()) "—" else String.format(Locale.US, "%.1f dB", db)
+    fun formatLevel(db: Float): String {
+        val sb = scratch.get()
+        sb.setLength(0)
+        appendLevel(sb, db)
+        return sb.toString()
+    }
 
-    fun format(frequencyHz: Float, db: Float): String =
-        "${formatFrequency(frequencyHz)} ${formatLevel(db)}"
+    fun format(frequencyHz: Float, db: Float): String {
+        val sb = scratch.get()
+        sb.setLength(0)
+        appendPeak(sb, frequencyHz, db)
+        return sb.toString()
+    }
+
+    /**
+     * Writes the same text as [format] into [out] without allocating the result
+     * string. Returns the number of characters written, or -1 when the label
+     * does not fit within [maxChars] (callers fall back to [format]).
+     */
+    fun writeTo(
+        frequencyHz: Float,
+        db: Float,
+        out: CharArray,
+        offset: Int,
+        maxChars: Int,
+    ): Int {
+        val sb = scratch.get()
+        sb.setLength(0)
+        appendPeak(sb, frequencyHz, db)
+        val length = sb.length
+        if (length > maxChars) return -1
+        sb.getChars(0, length, out, offset)
+        return length
+    }
+
+    private fun appendPeak(sb: StringBuilder, frequencyHz: Float, db: Float) {
+        appendFrequency(sb, frequencyHz)
+        sb.append(' ')
+        appendLevel(sb, db)
+    }
+
+    private fun appendFrequency(sb: StringBuilder, frequencyHz: Float) {
+        when {
+            !frequencyHz.isFinite() || frequencyHz <= 0f -> sb.append('—')
+            frequencyHz >= 1000f -> {
+                FixedNumberText.append(sb, frequencyHz / 1000f, 2)
+                sb.append(" kHz")
+            }
+            else -> {
+                FixedNumberText.append(sb, frequencyHz, 0)
+                sb.append(" Hz")
+            }
+        }
+    }
+
+    private fun appendLevel(sb: StringBuilder, db: Float) {
+        if (!db.isFinite()) {
+            sb.append('—')
+            return
+        }
+        FixedNumberText.append(sb, db, 1)
+        sb.append(" dB")
+    }
 }
 
 /** State rules for pausing live monitoring. */

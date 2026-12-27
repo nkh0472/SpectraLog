@@ -1,0 +1,232 @@
+package dev.spectralog.app
+
+import dev.spectralog.core.dsp.DisplayMap
+import kotlin.math.ceil
+
+/** Axis label text used by the spectrum grid; matches the previous Formatter output. */
+internal object SpectrumAxisFormat {
+    fun axisHz(hz: Float): String =
+        if (hz >= 1000f) {
+            val sb = StringBuilder(8)
+            FixedNumberText.append(sb, hz / 1000f, 0)
+            sb.append('k')
+            sb.toString()
+        } else {
+            "${hz.toInt()} Hz"
+        }
+
+    fun db(db: Float): String {
+        val sb = StringBuilder(8)
+        FixedNumberText.append(sb, db, 0)
+        sb.append(" dB")
+        return sb.toString()
+    }
+}
+
+/**
+ * Caches the static grid geometry and axis label text of a spectrum plot. The
+ * values only depend on the [DisplayMap], the view size, the density and the
+ * label font metrics, so live frames reuse the exact same lines and strings.
+ */
+internal class SpectrumGridCache {
+    /** Measures text width with the axis label paint; set once by the host view. */
+    var measureText: ((String) -> Float)? = null
+
+    var horizontalYs = FloatArray(0)
+        private set
+    var dbLabelTexts: Array<String> = emptyArray()
+        private set
+    var dbLabelBaselines = FloatArray(0)
+        private set
+    var dbLabelWidths = FloatArray(0)
+        private set
+    var dbLabelX = 0f
+        private set
+
+    var verticalXs = FloatArray(0)
+        private set
+    var axisLabelTexts: Array<String> = emptyArray()
+        private set
+    var axisLabelXs = FloatArray(0)
+        private set
+    var axisLabelWidths = FloatArray(0)
+        private set
+    var axisBaseline = 0f
+        private set
+
+    /** Lowest y coordinate for peak label text, below the frequency-axis labels. */
+    var topInset = 0f
+        private set
+
+    /** Obstacle rectangles (drawn grid labels) for collision-free peak labels. */
+    var obstacleLefts = FloatArray(0)
+        private set
+    var obstacleTops = FloatArray(0)
+        private set
+    var obstacleRights = FloatArray(0)
+        private set
+    var obstacleBottoms = FloatArray(0)
+        private set
+    var obstacleCount = 0
+        private set
+
+    private var keyMap: DisplayMap? = null
+    private var keyWidth = -1
+    private var keyHeight = -1
+    private var keyDensity = Float.NaN
+    private var keyAscent = Float.NaN
+    private var keyDescent = Float.NaN
+
+    /**
+     * Rebuilds the cached geometry when any of its inputs changed. [textAscent]
+     * and [textDescent] are positive pixel magnitudes.
+     */
+    fun update(
+        map: DisplayMap,
+        width: Int,
+        height: Int,
+        density: Float,
+        textAscent: Float,
+        textDescent: Float,
+    ) {
+        if (keyMap == map && keyWidth == width && keyHeight == height &&
+            keyDensity == density && keyAscent == textAscent && keyDescent == textDescent
+        ) {
+            return
+        }
+        keyMap = map
+        keyWidth = width
+        keyHeight = height
+        keyDensity = density
+        keyAscent = textAscent
+        keyDescent = textDescent
+        rebuild(map, width, height, density, textAscent, textDescent)
+    }
+
+    private fun rebuild(
+        map: DisplayMap,
+        width: Int,
+        height: Int,
+        density: Float,
+        textAscent: Float,
+        textDescent: Float,
+    ) {
+        val measure = measureText ?: { 0f }
+        val w = width.toFloat()
+        val h = height.toFloat()
+        // The frequency-axis labels sit at the top of the plot. Keep their top
+        // 2 dp below the edge so large font scales (e.g. 200%) are not clipped,
+        // while preserving the historical 12 dp baseline at normal font scales.
+        val baseline = maxOf(12f * density, 2f * density + textAscent)
+        val inset = baseline + textDescent + 2f * density
+
+        // Horizontal dB lines and labels, kept in the same interleaved draw
+        // order as the original onDraw implementation.
+        val spanDb = map.topDb - map.bottomDb
+        val dbStep = if (spanDb <= 60f) 10f else if (spanDb <= 100f) 20f else 30f
+        val ys = ArrayList<Float>()
+        val dbTexts = ArrayList<String>()
+        val dbBases = ArrayList<Float>()
+        val dbWidths = ArrayList<Float>()
+        val dbX = 4f * density
+        var db = ceil(map.bottomDb / dbStep) * dbStep
+        while (db <= map.topDb) {
+            val y = map.dbToY(db) * h
+            ys.add(y)
+            // The frequency-axis labels occupy the top strip; don't draw dB
+            // numbers underneath them (based on the real font metrics, so this
+            // also holds at large font scales).
+            val labelBaseline = y - 2f * density
+            if (labelBaseline - textAscent >= inset) {
+                val text = SpectrumAxisFormat.db(db)
+                dbTexts.add(text)
+                dbBases.add(labelBaseline)
+                dbWidths.add(measure(text))
+            } else {
+                dbTexts.add("")
+                dbBases.add(0f)
+                dbWidths.add(0f)
+            }
+            db += dbStep
+        }
+        horizontalYs = ys.toFloatArray()
+        dbLabelTexts = dbTexts.toTypedArray()
+        dbLabelBaselines = dbBases.toFloatArray()
+        dbLabelWidths = dbWidths.toFloatArray()
+        dbLabelX = dbX
+
+        // Vertical frequency lines and axis labels.
+        val xs = ArrayList<Float>()
+        val axisTexts = ArrayList<String>()
+        val axisXs = ArrayList<Float>()
+        val axisWidths = ArrayList<Float>()
+        var lastLabelRight = Float.NEGATIVE_INFINITY
+        val minLabelGap = 8f * density
+        for (freq in GRID_FREQUENCIES) {
+            if (freq < map.minHz || freq > map.maxHz) continue
+            val x = map.frequencyToX(freq.toFloat()).coerceIn(0f, 1f) * w
+            xs.add(x)
+            // Short kHz labels keep the dense top-octave ticks readable on a
+            // narrow screen; peak readouts still use the full formatHz text.
+            val label = SpectrumAxisFormat.axisHz(freq.toFloat())
+            val textWidth = measure(label)
+            val lx = (x + 2f * density).coerceAtMost((w - textWidth - 2f * density).coerceAtLeast(2f * density))
+            if (lx >= lastLabelRight + minLabelGap) {
+                axisTexts.add(label)
+                axisXs.add(lx)
+                axisWidths.add(textWidth)
+                lastLabelRight = lx + textWidth
+            } else {
+                axisTexts.add("")
+                axisXs.add(0f)
+                axisWidths.add(0f)
+            }
+        }
+        verticalXs = xs.toFloatArray()
+        axisLabelTexts = axisTexts.toTypedArray()
+        axisLabelXs = axisXs.toFloatArray()
+        axisLabelWidths = axisWidths.toFloatArray()
+
+        axisBaseline = baseline
+        topInset = inset
+
+        // Peak labels must not collide with the dB or frequency-axis text.
+        val capacity = dbLabelTexts.size + axisLabelTexts.size
+        val lefts = FloatArray(capacity)
+        val tops = FloatArray(capacity)
+        val rights = FloatArray(capacity)
+        val bottoms = FloatArray(capacity)
+        var count = 0
+        for (i in dbLabelTexts.indices) {
+            val text = dbLabelTexts[i]
+            if (text.isEmpty()) continue
+            val labelBaseline = dbLabelBaselines[i]
+            lefts[count] = dbX
+            tops[count] = labelBaseline - textAscent
+            rights[count] = dbX + dbLabelWidths[i]
+            bottoms[count] = labelBaseline + textDescent
+            count++
+        }
+        for (i in axisLabelTexts.indices) {
+            val text = axisLabelTexts[i]
+            if (text.isEmpty()) continue
+            val lx = axisLabelXs[i]
+            lefts[count] = lx
+            tops[count] = baseline - textAscent
+            rights[count] = lx + axisLabelWidths[i]
+            bottoms[count] = baseline + textDescent
+            count++
+        }
+        obstacleLefts = lefts
+        obstacleTops = tops
+        obstacleRights = rights
+        obstacleBottoms = bottoms
+        obstacleCount = count
+    }
+
+    companion object {
+        private val GRID_FREQUENCIES = intArrayOf(
+            20, 30, 50, 70, 100, 200, 300, 500, 700, 1000, 2000, 3000, 5000, 7000, 10000, 20000, 24000,
+        )
+    }
+}

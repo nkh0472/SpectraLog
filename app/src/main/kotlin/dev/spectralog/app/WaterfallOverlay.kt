@@ -77,6 +77,7 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
     private val cursorHalfGap = 4f * density
     private val cursorHandleRadius = 2.5f * density
     private val cursorHandleY = 12f * density
+    private val cursorLines = FloatArray(2)
 
     init {
         contentDescription = context.getString(R.string.waterfall_label)
@@ -211,11 +212,14 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
         val x = map.frequencyToX(frequency).coerceIn(0f, 1f) * width
         // Two thin lines flank the selected frequency so the waterfall content
         // at the selection itself is not covered by a center line.
-        val (leftX, rightX) = WaterfallCursorGeometry.flankingXs(
+        WaterfallCursorGeometry.flankingXs(
             centerX = x,
             width = width.toFloat(),
             halfGapPx = cursorHalfGap,
+            result = cursorLines,
         )
+        val leftX = cursorLines[0]
+        val rightX = cursorLines[1]
         canvas.drawLine(leftX, 0f, leftX, height.toFloat(), cursorPaint)
         canvas.drawLine(rightX, 0f, rightX, height.toFloat(), cursorPaint)
         canvas.drawCircle(x, cursorHandleY, cursorHandleRadius, cursorHandlePaint)

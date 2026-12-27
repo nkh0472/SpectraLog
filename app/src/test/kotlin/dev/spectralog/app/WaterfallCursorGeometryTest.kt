@@ -70,4 +70,22 @@ class WaterfallCursorGeometryTest {
         assertTrue(negativeGap.first.isFinite() && negativeGap.second.isFinite())
         assertTrue(negativeGap.first in 0f..300f && negativeGap.second in 0f..300f)
     }
+
+    @Test
+    fun arrayVariantMatchesPairVariantForEveryInput() {
+        val result = FloatArray(2)
+        val centers = floatArrayOf(-10f, 0f, 2f, 100f, 250f, 398f, 400f, 420f, Float.NaN)
+        val widths = floatArrayOf(0f, -1f, 10f, 400f, Float.NaN)
+        val gaps = floatArrayOf(-5f, 0f, 12f, Float.NaN)
+        for (center in centers) {
+            for (width in widths) {
+                for (gap in gaps) {
+                    val expected = WaterfallCursorGeometry.flankingXs(center, width, gap)
+                    WaterfallCursorGeometry.flankingXs(center, width, gap, result)
+                    assertEquals(expected.first, result[0], 0f)
+                    assertEquals(expected.second, result[1], 0f)
+                }
+            }
+        }
+    }
 }

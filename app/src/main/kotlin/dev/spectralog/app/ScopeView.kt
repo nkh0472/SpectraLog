@@ -107,10 +107,19 @@ class ScopeView @JvmOverloads constructor(
     }
     private val path = Path()
     private val triggerMarker = Path()
+    private val holdText = context.getString(R.string.scope_hold)
+    private var holdTextWidth = 0f
+    private var rangeLabelWidth = 0f
+    private var tracePeakAbs = 0f
+    private var pathTrace: ScopeTrace? = null
+    private var pathWidth = 0
+    private var pathHeight = 0
+    private var pathMaxAbs = 0f
 
     init {
         contentDescription = context.getString(R.string.scope_label)
         isFocusable = true
+        holdTextWidth = readoutPaint.measureText(holdText)
     }
 
     fun configure(
@@ -169,8 +178,10 @@ class ScopeView @JvmOverloads constructor(
             formatScopeTime(context, timePerDivisionMs),
         )
         rangeLabel = scopeRangeLabel(context, range)
+        rangeLabelWidth = labelPaint.measureText(rangeLabel)
         if (samples.size < 2) {
             trace = null
+            tracePeakAbs = 0f
             readout = "—"
             cursorReadout = ""
             return
@@ -183,6 +194,9 @@ class ScopeView @JvmOverloads constructor(
             slope = if (triggerRising) TriggerSlope.RISING else TriggerSlope.FALLING,
         )
         trace = result
+        var peak = 1e-4f
+        for (value in result.samples) peak = max(peak, abs(value))
+        tracePeakAbs = peak
         val measurements = result.measurements
         readout = context.getString(
             R.string.scope_readout,
@@ -343,17 +357,23 @@ class ScopeView @JvmOverloads constructor(
         val currentTrace = trace
         val data = currentTrace?.samples
         if (data != null && data.size >= 2) {
-            var peak = 1e-4f
-            for (value in data) peak = max(peak, abs(value))
-            val maxAbs = range.maxAbs ?: peak
+            val maxAbs = range.maxAbs ?: tracePeakAbs
             val mid = heightF / 2f
             val yScale = (heightF / 2f) * 0.9f / maxAbs.coerceAtLeast(1e-4f)
-            path.rewind()
-            val lastX = w.toFloat()
-            for (i in data.indices) {
-                val x = lastX * i / (data.size - 1).toFloat()
-                val y = mid - data[i] * yScale
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            // Rebuilding the path is only needed when the trace, size or
+            // vertical scale changed (e.g. hold/cursor redraws reuse it).
+            if (pathTrace !== currentTrace || pathWidth != w || pathHeight != h || pathMaxAbs != maxAbs) {
+                path.rewind()
+                val lastX = w.toFloat()
+                for (i in data.indices) {
+                    val x = lastX * i / (data.size - 1).toFloat()
+                    val y = mid - data[i] * yScale
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                pathTrace = currentTrace
+                pathWidth = w
+                pathHeight = h
+                pathMaxAbs = maxAbs
             }
             canvas.drawPath(path, tracePaint)
 
@@ -376,8 +396,7 @@ class ScopeView @JvmOverloads constructor(
         val top = readoutSize + 5f * density
         canvas.drawText(readout, left, top, readoutPaint)
         if (held) {
-            val holdText = context.getString(R.string.scope_hold)
-            val holdX = widthF - readoutPaint.measureText(holdText) - left
+            val holdX = widthF - holdTextWidth - left
             canvas.drawText(holdText, holdX, top, holdPaint)
         }
         if (cursorsEnabled) {
@@ -392,7 +411,7 @@ class ScopeView @JvmOverloads constructor(
         }
         val bottom = heightF - 5f * density
         canvas.drawText(timeLabel, left, bottom, labelPaint)
-        val rangeX = widthF - labelPaint.measureText(rangeLabel) - left
+        val rangeX = widthF - rangeLabelWidth - left
         canvas.drawText(rangeLabel, rangeX, bottom, labelPaint)
     }
 

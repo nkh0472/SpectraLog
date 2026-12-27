@@ -1,0 +1,210 @@
+package dev.spectralog.app
+
+import dev.spectralog.core.dsp.DisplayMap
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Locale
+
+class SpectrumGridCacheTest {
+    private val measure: (String) -> Float = { text -> text.length * 6f }
+
+    @Test
+    fun axisLabelTextMatchesFormatterOutput() {
+        for (hz in floatArrayOf(20f, 999f, 1000f, 3000f, 20000f, 24000f)) {
+            val expected = if (hz >= 1000f) String.format(Locale.US, "%.0fk", hz / 1000f) else "${hz.toInt()} Hz"
+            assertEquals(expected, SpectrumAxisFormat.axisHz(hz))
+        }
+        for (db in floatArrayOf(-120f, -100f, -10f, -3f, 0f, -0.04f, 0.05f)) {
+            assertEquals(String.format(Locale.US, "%.0f dB", db), SpectrumAxisFormat.db(db))
+        }
+    }
+
+    @Test
+    fun rebuildsOnlyWhenInputsChange() {
+        val cache = SpectrumGridCache()
+        var calls = 0
+        cache.measureText = { text ->
+            calls++
+            text.length * 6f
+        }
+        val map = DisplayMap()
+        cache.update(map, 640, 480, 2f, 10f, 3f)
+        val afterFirst = calls
+        assertTrue(afterFirst > 0)
+        cache.update(map, 640, 480, 2f, 10f, 3f)
+        assertEquals(afterFirst, calls)
+        cache.update(map, 641, 480, 2f, 10f, 3f)
+        assertTrue(calls > afterFirst)
+        val afterResize = calls
+        cache.update(DisplayMap(minHz = 100f), 641, 480, 2f, 10f, 3f)
+        assertTrue(calls > afterResize)
+        val afterMap = calls
+        cache.update(DisplayMap(minHz = 100f), 641, 480, 2f, 11f, 3f)
+        assertTrue(calls > afterMap)
+    }
+
+    @Test
+    fun verticalGridAndLabelsMatchTheDirectCalculation() {
+        val configs = listOf(
+            Triple(DisplayMap(), 640, 2f),
+            Triple(DisplayMap(), 200, 2f),
+            Triple(DisplayMap(minHz = 300f, maxHz = 5000f, topDb = 10f, bottomDb = -80f), 320, 1f),
+            Triple(DisplayMap(logScale = false), 480, 3f),
+        )
+        val allFrequencies = intArrayOf(
+            20, 30, 50, 70, 100, 200, 300, 500, 700, 1000, 2000, 3000, 5000, 7000, 10000, 20000, 24000,
+        )
+        for ((map, w, density) in configs) {
+            val cache = SpectrumGridCache()
+            cache.measureText = measure
+            val h = 300
+            cache.update(map, w, h, density, 10f, 3f)
+
+            val expectedXs = ArrayList<Float>()
+            val expectedTexts = ArrayList<String>()
+            val expectedLabelXs = ArrayList<Float>()
+            var lastRight = Float.NEGATIVE_INFINITY
+            val minGap = 8f * density
+            for (freq in allFrequencies) {
+                if (freq < map.minHz || freq > map.maxHz) continue
+                val x = map.frequencyToX(freq.toFloat()).coerceIn(0f, 1f) * w
+                expectedXs.add(x)
+                val label = SpectrumAxisFormat.axisHz(freq.toFloat())
+                val tw = measure(label)
+                val lx = (x + 2f * density).coerceAtMost((w - tw - 2f * density).coerceAtLeast(2f * density))
+                if (lx >= lastRight + minGap) {
+                    expectedTexts.add(label)
+                    expectedLabelXs.add(lx)
+                    lastRight = lx + tw
+                } else {
+                    expectedTexts.add("")
+                    expectedLabelXs.add(0f)
+                }
+            }
+            assertEquals("map=$map w=$w", expectedXs.size, cache.verticalXs.size)
+            for (i in expectedXs.indices) assertEquals(expectedXs[i], cache.verticalXs[i], 0f)
+            assertEquals(expectedTexts, cache.axisLabelTexts.toList())
+            for (i in expectedLabelXs.indices) assertEquals(expectedLabelXs[i], cache.axisLabelXs[i], 0f)
+
+            // dB ticks at 10/20/30 dB steps for the span, labels only below the top strip.
+            val spanDb = map.topDb - map.bottomDb
+            val step = if (spanDb <= 60f) 10f else if (spanDb <= 100f) 20f else 30f
+            val expectedBaseline = maxOf(12f * density, 2f * density + 10f)
+            val expectedTopInset = expectedBaseline + 3f + 2f * density
+            val expectedYs = ArrayList<Float>()
+            val expectedDbTexts = ArrayList<String>()
+            val expectedBaselines = ArrayList<Float>()
+            var db = kotlin.math.ceil(map.bottomDb / step) * step
+            while (db <= map.topDb) {
+                val y = map.dbToY(db) * h
+                expectedYs.add(y)
+                val labelBaseline = y - 2f * density
+                if (labelBaseline - 10f >= expectedTopInset) {
+                    expectedDbTexts.add(SpectrumAxisFormat.db(db))
+                    expectedBaselines.add(labelBaseline)
+                } else {
+                    expectedDbTexts.add("")
+                    expectedBaselines.add(0f)
+                }
+                db += step
+            }
+            assertEquals(expectedYs.size, cache.horizontalYs.size)
+            for (i in expectedYs.indices) assertEquals(expectedYs[i], cache.horizontalYs[i], 0f)
+            assertEquals(expectedDbTexts, cache.dbLabelTexts.toList())
+            for (i in expectedBaselines.indices) assertEquals(expectedBaselines[i], cache.dbLabelBaselines[i], 0f)
+            assertEquals(4f * density, cache.dbLabelX, 0f)
+
+            assertEquals(expectedBaseline, cache.axisBaseline, 0f)
+            assertEquals(expectedTopInset, cache.topInset, 0f)
+
+            val labels = cache.dbLabelTexts.count { it.isNotEmpty() } +
+                cache.axisLabelTexts.count { it.isNotEmpty() }
+            assertEquals(labels, cache.obstacleCount)
+        }
+    }
+
+    @Test
+    fun narrowPlotSuppressesCrowdedAxisLabelsAndKeepsObstaclesConsistent() {
+        val cache = SpectrumGridCache()
+        cache.measureText = measure
+        cache.update(DisplayMap(), 200, 300, 2f, 10f, 3f)
+        assertTrue(cache.axisLabelTexts.any { it.isEmpty() })
+        assertTrue(cache.axisLabelTexts.any { it.isNotEmpty() })
+        var seen = 0
+        for (i in cache.axisLabelTexts.indices) {
+            val text = cache.axisLabelTexts[i]
+            if (text.isEmpty()) continue
+            val left = cache.axisLabelXs[i]
+            val right = left + cache.axisLabelWidths[i]
+            val top = cache.axisBaseline - 10f
+            val bottom = cache.axisBaseline + 3f
+            assertTrue(cache.obstacleLefts.take(cache.obstacleCount).any { it == left })
+            if (seen == 0) {
+                assertTrue(right > left)
+                assertTrue(top < bottom)
+            }
+            seen++
+        }
+    }
+
+    @Test
+    fun twoHundredPercentFontKeepsAxisLabelsInsideAndDbLabelsBelowTopInset() {
+        val cache = SpectrumGridCache()
+        cache.measureText = { text -> text.length * 24f }
+        val density = 2f
+        val ascent = 37.1f  // ~40 px text size at 320 dp / 200% font
+        val descent = 9.8f
+        cache.update(DisplayMap(), 640, 320, density, ascent, descent)
+
+        val expectedBaseline = maxOf(12f * density, 2f * density + ascent)
+        assertEquals(2f * density + ascent, expectedBaseline, 0.001f)
+        assertEquals(expectedBaseline, cache.axisBaseline, 0f)
+        assertEquals(expectedBaseline + descent + 2f * density, cache.topInset, 0f)
+
+        // Axis labels start 2 dp below the top edge, so nothing is clipped.
+        val axisTop = cache.axisBaseline - ascent
+        val axisBottom = cache.axisBaseline + descent
+        assertTrue(axisTop >= 2f * density - 0.001f)
+        assertTrue(axisTop >= 0f)
+        val drawnAxisLabels = cache.axisLabelTexts.count { it.isNotEmpty() }
+        assertTrue("expected some frequency labels to remain visible", drawnAxisLabels > 0)
+        assertEquals(drawnAxisLabels + cache.dbLabelTexts.count { it.isNotEmpty() }, cache.obstacleCount)
+
+        // Every drawn dB label starts at or below topInset, so it never overlaps
+        // the frequency-axis strip.
+        var drawnDbLabels = 0
+        for (i in cache.dbLabelTexts.indices) {
+            if (cache.dbLabelTexts[i].isEmpty()) continue
+            drawnDbLabels++
+            val labelTop = cache.dbLabelBaselines[i] - ascent
+            val labelBottom = cache.dbLabelBaselines[i] + descent
+            assertTrue("dB label $i top $labelTop < topInset ${cache.topInset}", labelTop >= cache.topInset)
+            assertTrue(labelBottom > labelTop)
+            // The bottom-most tick sits on the plot's bottom edge; its baseline
+            // stays inside the view (the "dB" glyphs have no descenders).
+            assertTrue(cache.dbLabelBaselines[i] <= 320f)
+            assertTrue(
+                "dB label $i must not overlap the axis strip ($axisTop..$axisBottom)",
+                labelTop >= axisBottom || labelBottom <= axisTop,
+            )
+        }
+        assertTrue("expected at least one dB label on the 320 px tall plot", drawnDbLabels > 0)
+
+        // The peak-label layout receives the same topInset and places labels under it.
+        val layout = PeakLabelLayout()
+        layout.addObstacles(
+            cache.obstacleLefts, cache.obstacleTops, cache.obstacleRights, cache.obstacleBottoms,
+            cache.obstacleCount,
+        )
+        val xs = floatArrayOf(100f, 300f, 520f)
+        val ys = floatArrayOf(axisTop + 4f, 90f, 150f)
+        val widths = floatArrayOf(320f, 300f, 340f)
+        layout.place(640f, 320f, density, ascent, descent, cache.topInset, xs, ys, widths, 3)
+        assertTrue(layout.placedCount >= 1)
+        for (i in 0 until 3) {
+            if (!layout.labelPlaced[i]) continue
+            assertTrue("peak label $i top must be >= topInset", layout.labelBaselines[i] - ascent >= cache.topInset)
+        }
+    }
+}
