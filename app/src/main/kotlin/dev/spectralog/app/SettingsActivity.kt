@@ -10,6 +10,9 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.net.Uri
 import android.text.Editable
 import android.text.InputType
@@ -20,6 +23,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -29,6 +33,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import dev.spectralog.BuildConfig
+import dev.spectralog.core.dsp.BandPowerIntegrator
 import dev.spectralog.core.dsp.AcousticWeighting
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
@@ -75,6 +80,32 @@ class SettingsActivity : LocalizedActivity() {
     private var splReferenceError: TextView? = null
     private var splWizardNotice: String? = null
     private var pendingSplMeasurement = false
+    private var frWizard: FrequencyResponseWizardState? = null
+    private var frWizardDialog: AlertDialog? = null
+    private var frWizardContent: LinearLayout? = null
+    private var frWizardConfig: AnalysisConfig? = null
+    private var frWizardStatus: TextView? = null
+    private var frWizardProgress: ProgressBar? = null
+    private var frWizardNotice: String? = null
+    private var frReferenceErrors: MutableList<TextView> = mutableListOf()
+    private var frPlayer: FrequencyResponsePlayer? = null
+    private var frCaptureActive = false
+    private var pendingFrMeasurement = false
+    private val frHandler = Handler(Looper.getMainLooper())
+    private val frSessionListener = object : AnalysisSession.Listener {
+        override fun onFrame(frame: SpectrumFrame, level: LevelSnapshot, sequence: Long) {
+            onFrequencyResponseFrame(frame, level)
+        }
+
+        override fun onStatus(state: AnalysisSession.State, message: String?) {
+            if (state == AnalysisSession.State.ERROR) onFrequencyResponseError(message)
+        }
+    }
+    private val frProgressTask = object : Runnable {
+        override fun run() {
+            tickFrequencyResponseProgress()
+        }
+    }
     private val calibrationSessionListener = object : AnalysisSession.Listener {
         override fun onFrame(frame: SpectrumFrame, level: LevelSnapshot, sequence: Long) {
             onCalibrationFrame(level)
@@ -656,11 +687,20 @@ class SettingsActivity : LocalizedActivity() {
             setOnClickListener { openMicCorrectionWizard() }
         }
         list.addView(micWizardButton)
+        val frWizardButton = Button(this).apply {
+            text = getString(R.string.action_frequency_response_guided)
+            isAllCaps = false
+            minimumHeight = dp(48)
+            setTextColor(color(R.color.accent))
+            setOnClickListener { openFrequencyResponseWizard() }
+        }
+        list.addView(frWizardButton)
         registerTier(
             SettingsTierMap.MIC_CORRECTION,
             micStatusView,
             importMicButton,
             micWizardButton,
+            frWizardButton,
         )
         updateMicCorrectionStatus()
 
@@ -952,6 +992,12 @@ class SettingsActivity : LocalizedActivity() {
             abortSplMeasurement()
             splWizardDialog?.dismiss()
         }
+        // The guided frequency-response measurement also plays audio and records;
+        // stop both as soon as the screen is left, even during the capture lead-in.
+        if (frCaptureActive || frWizard?.step == FrStep.MEASURING) {
+            abortFrequencyResponseMeasurement()
+            frWizardDialog?.dismiss()
+        }
     }
 
     override fun onRequestPermissionsResult(
@@ -960,6 +1006,19 @@ class SettingsActivity : LocalizedActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_FR_MEASURE) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            val pending = pendingFrMeasurement
+            pendingFrMeasurement = false
+            if (!pending) return
+            if (granted) {
+                startFrequencyResponseMeasurement()
+            } else {
+                frWizardNotice = getString(R.string.calibration_fr_permission_needed)
+                if (frWizardDialog?.isShowing == true) renderFrWizard()
+            }
+            return
+        }
         if (requestCode != REQ_CALIBRATION_MIC) return
         val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
         val pending = pendingSplMeasurement
@@ -1148,6 +1207,10 @@ class SettingsActivity : LocalizedActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_MIC_CORRECTION_WIZARD) {
             if (resultCode == RESULT_OK) data?.data?.let { handleMicCorrectionWizardFile(it) }
+            return
+        }
+        if (requestCode == REQ_FR_REFERENCE) {
+            if (resultCode == RESULT_OK) data?.data?.let { handleFrequencyResponseReferenceFile(it) }
             return
         }
         if (requestCode != REQ_MIC_CORRECTION || resultCode != RESULT_OK) return
@@ -1973,6 +2036,883 @@ class SettingsActivity : LocalizedActivity() {
         state.abortMeasurement()
         splWizardNotice = getString(R.string.calibration_spl_measure_failed, message ?: "")
         if (splWizardDialog?.isShowing == true) renderSplWizard()
+    }
+
+    // --- Guided frequency-response measurement (TODO UX-10) ------------------
+
+    private fun openFrequencyResponseWizard() {
+        if (AnalysisSession.isActive()) {
+            showFrequencyResponseAlert(R.string.calibration_fr_stop_first)
+            return
+        }
+        if (cfg.useTestSignal) {
+            showFrequencyResponseAlert(R.string.calibration_fr_blocked_test_signal)
+            return
+        }
+        if (cfg.tunerMode) {
+            showFrequencyResponseAlert(R.string.calibration_fr_blocked_tuner)
+            return
+        }
+        if (!FrequencyResponsePlan.usable(cfg.sampleRate)) {
+            showFrequencyResponseAlert(R.string.calibration_fr_blocked_sample_rate)
+            return
+        }
+        frWizard = FrequencyResponseWizardState(cfg.sampleRate, cfg.source)
+        frWizardConfig = cfg
+        frWizardNotice = null
+        pendingFrMeasurement = false
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        frWizardContent = content
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.calibration_fr_title)
+            .setView(ScrollView(this).apply { addView(content) })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        dialog.setOnDismissListener { handleFrWizardDismissed() }
+        frWizardDialog = dialog
+        renderFrWizard()
+    }
+
+    private fun showFrequencyResponseAlert(messageRes: Int) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.calibration_fr_title)
+            .setMessage(messageRes)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun handleFrWizardDismissed() {
+        val state = frWizard
+        stopFrequencyResponseAudio()
+        if (state != null && state.step == FrStep.MEASURING) state.abortMeasurement()
+        if (state != null && state.step != FrStep.APPLIED) state.cancel()
+        frWizard = null
+        frWizardDialog = null
+        frWizardContent = null
+        frWizardConfig = null
+        frWizardStatus = null
+        frWizardProgress = null
+        frWizardNotice = null
+        frReferenceErrors = mutableListOf()
+        pendingFrMeasurement = false
+        frCaptureActive = false
+    }
+
+    /** Stops the stimulus and capture; the microphone and speaker must not run without a visible wizard. */
+    private fun stopFrequencyResponseAudio() {
+        frHandler.removeCallbacksAndMessages(null)
+        frPlayer?.stopAndRelease()
+        frPlayer = null
+        if (frCaptureActive) {
+            AnalysisSession.setListener(null)
+            AnalysisSession.stopCapture()
+            frCaptureActive = false
+        }
+    }
+
+    private fun abortFrequencyResponseMeasurement() {
+        stopFrequencyResponseAudio()
+        frWizard?.abortMeasurement()
+    }
+
+    private fun renderFrWizard() {
+        val content = frWizardContent ?: return
+        val state = frWizard ?: return
+        content.removeAllViews()
+        frWizardStatus = null
+        frWizardProgress = null
+        frReferenceErrors = mutableListOf()
+        when (state.step) {
+            FrStep.SETUP -> renderFrSetup(content, state)
+            FrStep.REFERENCE -> renderFrReference(content, state)
+            FrStep.MEASURING -> renderFrMeasuring(content, state)
+            FrStep.RESULT -> renderFrResult(content, state)
+            FrStep.INVALID -> renderFrInvalid(content, state)
+            FrStep.APPLIED, FrStep.CANCELLED -> Unit
+        }
+    }
+
+    private fun bandCentersText(bands: List<FrBand>): String =
+        bands.joinToString(", ") { calibrationHz(it.centerHz) }
+
+    private fun renderFrSetup(content: LinearLayout, state: FrequencyResponseWizardState) {
+        val config = frWizardConfig ?: cfg
+        calibrationText(content, getString(R.string.calibration_fr_intro))
+        calibrationText(
+            content,
+            getString(
+                R.string.calibration_fr_setup_capabilities,
+                AppPrefs.sourceLabel(this, config.source),
+                calibrationHz(config.sampleRate.toFloat()),
+                calibrationHz(config.sampleRate / 2f),
+                bandCentersText(state.bands),
+            ),
+            13f,
+            R.color.text_secondary,
+            topPadding = 6,
+        )
+        calibrationText(
+            content,
+            getString(R.string.calibration_fr_setup_limit),
+            13f,
+            R.color.text_secondary,
+            topPadding = 6,
+        )
+        frWizardNotice?.let { notice ->
+            calibrationText(content, notice, 13f, R.color.accent, topPadding = 8)
+        }
+        frCheckBox(content, R.string.calibration_fr_setup_confirm_reference, state.externalReferenceConfirmed) { }
+        frCheckBox(content, R.string.calibration_fr_setup_confirm_placement, state.placementConfirmed) { }
+        calibrationText(
+            content,
+            getString(R.string.calibration_fr_fallback_hint),
+            12f,
+            R.color.text_secondary,
+            topPadding = 8,
+        )
+        calibrationButton(content, R.string.calibration_fr_continue) {
+            val external = state.externalReferenceConfirmed
+            val placement = state.placementConfirmed
+            frWizardNotice = null
+            if (!state.confirmSetup(external, placement)) {
+                frWizardNotice = getString(R.string.calibration_fr_setup_incomplete)
+            }
+            renderFrWizard()
+        }
+    }
+
+    /** Checkbox whose state is mirrored into [FrequencyResponseWizardState] as it changes. */
+    private fun frCheckBox(
+        parent: LinearLayout,
+        labelRes: Int,
+        checked: Boolean,
+        onChanged: (Boolean) -> Unit,
+    ): CheckBox {
+        val box = CheckBox(this).apply {
+            text = getString(labelRes)
+            isChecked = checked
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            minimumHeight = dp(44)
+            setOnCheckedChangeListener { _, value ->
+                val state = frWizard ?: return@setOnCheckedChangeListener
+                if (state.step != FrStep.SETUP) return@setOnCheckedChangeListener
+                // One listener per box would overwrite the other box; this helper is
+                // created with the current values, so only the changed one is updated.
+                if (labelRes == R.string.calibration_fr_setup_confirm_reference) {
+                    state.setSetupConfirmations(value, state.placementConfirmed)
+                } else {
+                    state.setSetupConfirmations(state.externalReferenceConfirmed, value)
+                }
+                onChanged(value)
+            }
+        }
+        parent.addView(box)
+        return box
+    }
+
+    private fun calibrationChoice(
+        parent: LinearLayout,
+        labelRes: Int,
+        options: List<String>,
+        selectedIndex: Int,
+        onSelected: (Int) -> Unit,
+    ): TextView {
+        parent.addView(
+            TextView(this).apply {
+                text = getString(labelRes)
+                setTextColor(color(R.color.text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setPadding(0, dp(8), 0, 0)
+            },
+        )
+        var selected = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
+        val view = TextView(this).apply {
+            text = if (options.isEmpty()) "" else "${options[selected]} ▾"
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isClickable = true
+            isFocusable = true
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            setOnClickListener {
+                if (options.isEmpty()) return@setOnClickListener
+                AlertDialog.Builder(this@SettingsActivity)
+                    .setTitle(labelRes)
+                    .setSingleChoiceItems(options.toTypedArray(), selected) { dialog, which ->
+                        selected = which
+                        text = "${options[selected]} ▾"
+                        dialog.dismiss()
+                        onSelected(selected)
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        }
+        parent.addView(
+            view,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4) },
+        )
+        return view
+    }
+
+    private fun frReferenceModeLabel(mode: FrReferenceMode): String = when (mode) {
+        FrReferenceMode.BAND_READINGS -> getString(R.string.calibration_fr_reference_mode_readings)
+        FrReferenceMode.CSV_CURVE -> getString(R.string.calibration_fr_reference_mode_csv)
+    }
+
+    private fun parseFrNumber(raw: String?): Float? =
+        raw?.trim()?.replace(',', '.')?.toFloatOrNull()
+
+    private fun renderFrReference(content: LinearLayout, state: FrequencyResponseWizardState) {
+        calibrationText(content, getString(R.string.calibration_fr_reference_intro))
+        calibrationText(
+            content,
+            getString(
+                R.string.calibration_fr_reference_config,
+                bandCentersText(state.bands),
+                calibrationHz(state.sampleRate.toFloat()),
+            ),
+            13f,
+            R.color.text_secondary,
+            topPadding = 6,
+        )
+        frWizardNotice?.let { notice ->
+            calibrationText(content, notice, 13f, R.color.accent, topPadding = 8)
+        }
+        val modes = FrReferenceMode.entries
+        calibrationChoice(
+            content,
+            R.string.calibration_fr_reference_mode,
+            modes.map { frReferenceModeLabel(it) },
+            modes.indexOf(state.referenceMode).coerceAtLeast(0),
+        ) { index ->
+            state.selectReferenceMode(modes[index])
+            frWizardNotice = null
+            renderFrWizard()
+        }
+        when (state.referenceMode) {
+            FrReferenceMode.BAND_READINGS -> renderFrReferenceReadings(content, state)
+            FrReferenceMode.CSV_CURVE -> renderFrReferenceCsv(content, state)
+        }
+        calibrationButton(content, R.string.calibration_fr_start) { beginFrequencyResponseMeasurement() }
+        calibrationButton(content, R.string.calibration_fr_back) {
+            state.backToSetup()
+            frWizardNotice = null
+            renderFrWizard()
+        }
+    }
+
+    private fun renderFrReferenceReadings(content: LinearLayout, state: FrequencyResponseWizardState) {
+        calibrationText(
+            content,
+            getString(R.string.calibration_fr_reference_readings_note),
+            12f,
+            R.color.text_secondary,
+            topPadding = 6,
+        )
+        for (i in state.bands.indices) {
+            val band = state.bands[i]
+            calibrationText(
+                content,
+                getString(R.string.calibration_fr_reference_band_label, calibrationHz(band.centerHz)),
+                14f,
+                topPadding = 8,
+            )
+            val field = EditText(this).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER or
+                    InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                    InputType.TYPE_NUMBER_FLAG_SIGNED
+                setSingleLine(true)
+                imeOptions = EditorInfo.IME_ACTION_DONE
+                setTextColor(color(R.color.text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                hint = getString(R.string.calibration_fr_reference_band_hint)
+                state.referenceReading(i)?.let { setText(calibrationHz(it)) }
+            }
+            val error = TextView(this).apply {
+                setTextColor(color(R.color.accent))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(0, dp(2), 0, 0)
+                visibility = View.GONE
+            }
+            field.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    val parsed = parseFrNumber(s?.toString())
+                    if (parsed != null && state.setReferenceReading(i, parsed)) {
+                        error.visibility = View.GONE
+                    } else {
+                        state.setReferenceReading(i, null)
+                        error.text = getString(R.string.calibration_fr_reference_value_invalid)
+                        error.visibility = View.VISIBLE
+                    }
+                }
+            })
+            content.addView(
+                field,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(4) },
+            )
+            content.addView(
+                error,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            frReferenceErrors.add(error)
+        }
+    }
+
+    private fun renderFrReferenceCsv(content: LinearLayout, state: FrequencyResponseWizardState) {
+        calibrationText(
+            content,
+            getString(R.string.calibration_fr_reference_csv_note),
+            12f,
+            R.color.text_secondary,
+            topPadding = 6,
+        )
+        state.referenceCsvIssue?.let { issue ->
+            calibrationText(content, getString(R.string.calibration_fr_reference_csv_invalid), 13f)
+                .apply { setTextColor(color(R.color.accent)) }
+            calibrationText(
+                content,
+                micCorrectionIssueText(issue),
+                13f,
+                R.color.text_secondary,
+                topPadding = 4,
+            )
+        }
+        state.referenceCurve?.let { reference ->
+            calibrationText(
+                content,
+                getString(
+                    R.string.calibration_fr_reference_csv_loaded,
+                    reference.displayName,
+                    reference.curve.points.size,
+                    calibrationHz(reference.curve.minFrequencyHz),
+                    calibrationHz(reference.curve.maxFrequencyHz),
+                ),
+                13f,
+                R.color.text_secondary,
+                topPadding = 6,
+            )
+            val missing = state.referenceCoverageMissingHz
+            if (missing.isNotEmpty()) {
+                calibrationText(
+                    content,
+                    getString(
+                        R.string.calibration_fr_reference_csv_coverage,
+                        bandCentersText(state.bands),
+                        missing.joinToString(", ") { calibrationHz(it) },
+                    ),
+                    13f,
+                    R.color.accent,
+                    topPadding = 4,
+                )
+            }
+        }
+        calibrationButton(content, R.string.calibration_fr_reference_choose_csv) { pickFrequencyResponseReferenceFile() }
+    }
+
+    private fun pickFrequencyResponseReferenceFile() {
+        @Suppress("DEPRECATION")
+        startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*")
+                .putExtra(
+                    Intent.EXTRA_MIME_TYPES,
+                    arrayOf("text/csv", "text/plain", "application/csv", "text/comma-separated-values"),
+                ),
+            REQ_FR_REFERENCE,
+        )
+    }
+
+    private fun handleFrequencyResponseReferenceFile(uri: Uri) {
+        val state = frWizard ?: return
+        if (state.step != FrStep.REFERENCE) return
+        if (!SafUris.isAllowed(uri)) {
+            Toast.makeText(
+                this,
+                getString(R.string.calibration_fr_reference_file_error, "unsupported document URI"),
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
+        try {
+            val bytes = readCalibrationFile(uri)
+            val name = queryName(uri) ?: uri.lastPathSegment ?: FrReferenceCsv.DEFAULT_NAME
+            state.useReferenceCsv(bytes, name)
+            frWizardNotice = null
+            renderFrWizard()
+        } catch (t: Throwable) {
+            Toast.makeText(
+                this,
+                getString(R.string.calibration_fr_reference_file_error, t.message ?: t.javaClass.simpleName),
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    private fun beginFrequencyResponseMeasurement() {
+        val state = frWizard ?: return
+        if (state.step != FrStep.REFERENCE) return
+        if (!state.referenceReady()) {
+            frWizardNotice = getString(R.string.calibration_fr_reference_incomplete)
+            renderFrWizard()
+            return
+        }
+        val snapshot = frWizardConfig ?: cfg
+        if (AnalysisSession.isActive()) {
+            showFrequencyResponseAlert(R.string.calibration_fr_stop_first)
+            return
+        }
+        if (snapshot.useTestSignal) {
+            showFrequencyResponseAlert(R.string.calibration_fr_blocked_test_signal)
+            return
+        }
+        if (snapshot.tunerMode) {
+            showFrequencyResponseAlert(R.string.calibration_fr_blocked_tuner)
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingFrMeasurement = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_FR_MEASURE)
+            return
+        }
+        startFrequencyResponseMeasurement()
+    }
+
+    private fun startFrequencyResponseMeasurement() {
+        val state = frWizard ?: return
+        if (state.step != FrStep.REFERENCE) return
+        val snapshot = frWizardConfig ?: cfg
+        pendingFrMeasurement = false
+        frWizardNotice = null
+        val stimulus = FrequencyResponseStimulus.create(snapshot.sampleRate, state.bands)
+        if (stimulus == null) {
+            frWizardNotice = getString(R.string.calibration_fr_measure_failed, "no stimulus")
+            renderFrWizard()
+            return
+        }
+        // Measurement-only copy: the wizard forces a plain FFT with no filter,
+        // averaging, tuner or mic correction so the captured levels describe the
+        // raw input. Nothing is persisted until the user confirms the result.
+        val measurement = snapshot.copy(
+            analysisMode = AnalysisMode.FFT,
+            fftSize = FrequencyResponseWizardState.MEASUREMENT_FFT_SIZE,
+            window = FrequencyResponseWizardState.MEASUREMENT_WINDOW,
+            intervalMs = 25,
+            filter = FilterPreset.NONE,
+            useTestSignal = false,
+            tunerMode = false,
+            showTuner = false,
+            showWeighting = false,
+            micCorrectionEnabled = false,
+            spectrumAveraging = SpectrumAveraging.NONE,
+            recordOnly = false,
+            subtractDc = true,
+        )
+        stopFrequencyResponseAudio()
+        AnalysisSession.setListener(frSessionListener)
+        try {
+            // recording = false: the wizard only analyses the input and writes no files.
+            AnalysisSession.startCapture(this, measurement, recording = false)
+            frCaptureActive = true
+        } catch (t: Throwable) {
+            AnalysisSession.setListener(null)
+            frWizardNotice = getString(
+                R.string.calibration_fr_measure_failed,
+                t.message ?: t.javaClass.simpleName,
+            )
+            renderFrWizard()
+            return
+        }
+        // Let the capture worker open the microphone before playback starts; the
+        // tick anchors the timeline and starts the stimulus once capture is live.
+        frHandler.postDelayed({
+            val current = frWizard ?: return@postDelayed
+            if (!frCaptureActive || current.step != FrStep.REFERENCE) return@postDelayed
+            val anchor = SystemClock.elapsedRealtime()
+            if (!current.startMeasurement(anchor)) {
+                stopFrequencyResponseAudio()
+                renderFrWizard()
+                return@postDelayed
+            }
+            val player = FrequencyResponsePlayer()
+            val started = player.start(
+                sampleRate = snapshot.sampleRate,
+                samples = stimulus.samples,
+                onError = { message -> onFrequencyResponsePlaybackError(message) },
+            )
+            if (!started) {
+                stopFrequencyResponseAudio()
+                current.abortMeasurement()
+                frWizardNotice = getString(R.string.calibration_fr_playback_failed, "start failed")
+                if (frWizardDialog?.isShowing == true) renderFrWizard()
+                return@postDelayed
+            }
+            frPlayer = player
+            if (frWizardDialog?.isShowing == true) renderFrWizard()
+            frHandler.post(frProgressTask)
+        }, FR_CAPTURE_LEAD_IN_MS)
+    }
+
+    private fun renderFrMeasuring(content: LinearLayout, state: FrequencyResponseWizardState) {
+        calibrationText(content, getString(R.string.calibration_fr_measuring))
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            isIndeterminate = false
+            contentDescription = getString(R.string.calibration_fr_measuring)
+        }
+        content.addView(
+            bar,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(12),
+            ).apply { topMargin = dp(10) },
+        )
+        frWizardProgress = bar
+        frWizardStatus = calibrationText(content, "", 13f, R.color.text_secondary, topPadding = 6)
+        updateFrequencyResponseProgress()
+        calibrationButton(content, R.string.calibration_fr_stop) {
+            abortFrequencyResponseMeasurement()
+            frWizardNotice = getString(R.string.calibration_fr_stopped)
+            renderFrWizard()
+        }
+    }
+
+    private fun updateFrequencyResponseProgress() {
+        val state = frWizard ?: return
+        if (state.step != FrStep.MEASURING) return
+        val elapsed = state.wallElapsedSeconds(SystemClock.elapsedRealtime())
+        val total = state.timeline.totalSeconds
+        frWizardProgress?.progress = (100f * elapsed / total).roundToInt().coerceIn(0, 100)
+        val bandIndex = state.currentBandIndex(elapsed)
+        val phase = when {
+            elapsed <= state.timeline.noiseSeconds -> getString(R.string.calibration_fr_measuring_noise)
+            bandIndex >= 0 -> getString(
+                R.string.calibration_fr_measuring_band,
+                calibrationHz(state.bands[bandIndex].centerHz),
+            )
+            else -> getString(R.string.calibration_fr_measuring_gap)
+        }
+        frWizardStatus?.text = getString(
+            R.string.calibration_fr_measuring_status,
+            phase,
+            calibrationDb(elapsed, signed = false),
+            calibrationDb(total, signed = false),
+            calibrationDb(state.currentPeakDbfs(), signed = false),
+        )
+    }
+
+    private fun tickFrequencyResponseProgress() {
+        val state = frWizard ?: return
+        if (state.step != FrStep.MEASURING) return
+        val elapsed = state.wallElapsedSeconds(SystemClock.elapsedRealtime())
+        updateFrequencyResponseProgress()
+        if (elapsed > state.timeline.totalSeconds + FR_HANG_GRACE_SECONDS) {
+            // Playback finished but the expected frames never arrived.
+            onFrequencyResponseError(null)
+            return
+        }
+        frHandler.postDelayed(frProgressTask, 100)
+    }
+
+    private fun onFrequencyResponseFrame(frame: SpectrumFrame, level: LevelSnapshot) {
+        val state = frWizard ?: return
+        if (state.step != FrStep.MEASURING) return
+        if (frame.sampleRate != state.sampleRate ||
+            frame.fftSize != FrequencyResponseWizardState.MEASUREMENT_FFT_SIZE ||
+            frame.analysisMode != AnalysisMode.FFT ||
+            !frame.isUniformFft
+        ) {
+            return
+        }
+        val bands = state.bands
+        val levels = FloatArray(bands.size) { index ->
+            val band = bands[index]
+            try {
+                BandPowerIntegrator.integrateBand(
+                    frame,
+                    FrequencyResponseWizardState.MEASUREMENT_WINDOW,
+                    band.minHz,
+                    band.maxHz,
+                ).dbfs ?: Float.NaN
+            } catch (_: IllegalArgumentException) {
+                Float.NaN
+            }
+        }
+        state.addFrame(levels, level.peakDb, frame.timestampMs)
+        if (state.measurementComplete()) {
+            completeFrequencyResponseMeasurement()
+        } else {
+            updateFrequencyResponseProgress()
+        }
+    }
+
+    private fun completeFrequencyResponseMeasurement() {
+        val state = frWizard ?: return
+        if (state.step != FrStep.MEASURING) return
+        stopFrequencyResponseAudio()
+        state.finishMeasurement()
+        if (frWizardDialog?.isShowing == true) {
+            renderFrWizard()
+        } else {
+            handleFrWizardDismissed()
+        }
+    }
+
+    private fun onFrequencyResponseError(message: String?) {
+        val state = frWizard ?: return
+        if (state.step != FrStep.MEASURING) {
+            // The capture failed during the lead-in, while the wizard still showed the reference step.
+            if (!frCaptureActive) return
+            stopFrequencyResponseAudio()
+            frWizardNotice = if (message == null) {
+                getString(R.string.calibration_fr_no_frames)
+            } else {
+                getString(R.string.calibration_fr_measure_failed, message)
+            }
+            if (frWizardDialog?.isShowing == true) renderFrWizard()
+            return
+        }
+        stopFrequencyResponseAudio()
+        state.abortMeasurement()
+        frWizardNotice = if (message == null) {
+            getString(R.string.calibration_fr_no_frames)
+        } else {
+            getString(R.string.calibration_fr_measure_failed, message)
+        }
+        if (frWizardDialog?.isShowing == true) renderFrWizard()
+    }
+
+    private fun onFrequencyResponsePlaybackError(message: String) {
+        val state = frWizard ?: return
+        if (state.step != FrStep.MEASURING) return
+        stopFrequencyResponseAudio()
+        state.abortMeasurement()
+        frWizardNotice = getString(R.string.calibration_fr_playback_failed, message)
+        if (frWizardDialog?.isShowing == true) renderFrWizard()
+    }
+
+    private fun renderFrResult(content: LinearLayout, state: FrequencyResponseWizardState) {
+        val result = state.result ?: return
+        val bands = result.bands
+        val firstHz = calibrationHz(bands.first().centerHz)
+        val lastHz = calibrationHz(bands.last().centerHz)
+        val sourceLabel = AppPrefs.sourceLabel(this, result.source)
+        calibrationText(content, getString(R.string.calibration_fr_result_heading))
+        calibrationText(
+            content,
+            getString(
+                R.string.calibration_fr_result_summary,
+                bands.size,
+                firstHz,
+                lastHz,
+                sourceLabel,
+                calibrationHz(result.sampleRate.toFloat()),
+                calibrationDb(result.minCorrectionDb),
+                calibrationDb(result.maxCorrectionDb),
+            ),
+            13f,
+            R.color.text_secondary,
+            topPadding = 6,
+        )
+        calibrationText(
+            content,
+            getString(
+                R.string.calibration_fr_result_quality,
+                calibrationDb(result.peakDbfs, signed = false),
+                calibrationDb(result.headroomDb, signed = false),
+                calibrationDb(result.minSnrDb, signed = false),
+                calibrationDb(result.maxSpreadDb, signed = false),
+            ),
+            13f,
+            R.color.text_secondary,
+            topPadding = 6,
+        )
+        calibrationText(content, getString(R.string.calibration_fr_result_table_title), 14f, topPadding = 12)
+        for (band in bands) {
+            val hz = calibrationHz(band.centerHz)
+            calibrationText(
+                content,
+                getString(
+                    R.string.calibration_fr_result_band_response,
+                    hz,
+                    calibrationDb(band.responseDb),
+                    calibrationDb(band.correctionDb),
+                ),
+                13f,
+                topPadding = 6,
+            )
+            calibrationText(
+                content,
+                getString(
+                    R.string.calibration_fr_result_band_detail,
+                    calibrationDb(band.referenceDb),
+                    calibrationDb(band.measuredDbfs, signed = false),
+                    calibrationDb(band.noiseDbfs, signed = false),
+                    calibrationDb(band.snrDb, signed = false),
+                    calibrationDb(band.spreadDb, signed = false),
+                ),
+                12f,
+                R.color.text_secondary,
+                topPadding = 2,
+            )
+        }
+        calibrationText(content, getString(R.string.calibration_fr_result_curve_title), 14f, topPadding = 12)
+        content.addView(
+            CorrectionCurvePreviewView(this).apply { setCurve(result.curve) },
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(160),
+            ).apply { topMargin = dp(6) },
+        )
+        calibrationText(
+            content,
+            getString(R.string.calibration_fr_result_sha, result.sha256),
+            12f,
+            R.color.text_secondary,
+            topPadding = 6,
+        )
+        calibrationText(content, getString(R.string.calibration_fr_result_csv_title), 14f, topPadding = 12)
+        content.addView(
+            TextView(this).apply {
+                text = result.csvText
+                setTextColor(color(R.color.text_secondary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = Typeface.MONOSPACE
+                setPadding(0, dp(6), 0, 0)
+            },
+        )
+        calibrationText(
+            content,
+            getString(
+                R.string.calibration_fr_caveat,
+                bands.size,
+                firstHz,
+                lastHz,
+                sourceLabel,
+                calibrationHz(result.sampleRate.toFloat()),
+            ),
+            12f,
+            R.color.text_secondary,
+            topPadding = 12,
+        )
+        calibrationButton(content, R.string.calibration_fr_apply) { confirmFrApply() }
+        calibrationButton(content, R.string.calibration_fr_retry) {
+            state.retry()
+            renderFrWizard()
+        }
+    }
+
+    private fun confirmFrApply() {
+        val state = frWizard ?: return
+        if (state.step != FrStep.RESULT) return
+        val result = state.result ?: return
+        val bands = result.bands
+        AlertDialog.Builder(this)
+            .setTitle(R.string.calibration_fr_confirm_title)
+            .setMessage(
+                getString(
+                    R.string.calibration_fr_confirm_message,
+                    bands.size,
+                    calibrationHz(bands.first().centerHz),
+                    calibrationHz(bands.last().centerHz),
+                    calibrationDb(result.minCorrectionDb),
+                    calibrationDb(result.maxCorrectionDb),
+                    AppPrefs.sourceLabel(this, result.source),
+                ),
+            )
+            .setPositiveButton(R.string.calibration_fr_confirm_apply) { _, _ ->
+                applyFrequencyResponseResult()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun applyFrequencyResponseResult() {
+        val state = frWizard ?: return
+        val pending = state.confirmApply() ?: return
+        update {
+            it.copy(
+                micCorrectionEnabled = pending.micCorrectionEnabled,
+                micCorrectionCsv = pending.micCorrectionCsv,
+                micCorrectionName = pending.micCorrectionName,
+            )
+        }
+        frWizardConfig = cfg
+        syncMicCorrectionSwitch()
+        updateMicCorrectionStatus()
+        Toast.makeText(this, R.string.calibration_fr_applied, Toast.LENGTH_SHORT).show()
+        frWizardDialog?.dismiss()
+    }
+
+    private fun renderFrInvalid(content: LinearLayout, state: FrequencyResponseWizardState) {
+        val failure = state.failure ?: return
+        calibrationText(content, getString(R.string.calibration_fr_failure_heading))
+        calibrationText(
+            content,
+            frFailureText(failure, state.bands),
+            14f,
+            topPadding = 6,
+        )
+        frWizardNotice?.let { notice ->
+            calibrationText(content, notice, 13f, R.color.accent, topPadding = 8)
+        }
+        calibrationButton(content, R.string.calibration_fr_retry) {
+            state.retry()
+            frWizardNotice = null
+            renderFrWizard()
+        }
+    }
+
+    private fun frFailureBandLabel(failure: FrFailure, bands: List<FrBand>): String {
+        val index = failure.bandIndex
+        if (index < 0 || index >= bands.size) return ""
+        return calibrationHz(bands[index].centerHz)
+    }
+
+    private fun frFailureText(failure: FrFailure, bands: List<FrBand>): String {
+        val band = frFailureBandLabel(failure, bands)
+        val value = failure.valueDb
+        val safeValue = if (value.isFinite()) value else 0f
+        return when (failure.kind) {
+            FrFailureKind.TOO_SHORT -> getString(R.string.calibration_fr_failure_short)
+            FrFailureKind.NOISE_UNMEASURED -> getString(R.string.calibration_fr_failure_noise)
+            FrFailureKind.MISSING_BAND -> getString(R.string.calibration_fr_failure_missing, band)
+            FrFailureKind.QUIET_BAND ->
+                getString(R.string.calibration_fr_failure_quiet, band, calibrationDb(safeValue, signed = false))
+            FrFailureKind.NOISY_BAND ->
+                getString(R.string.calibration_fr_failure_noisy, band, calibrationDb(safeValue, signed = false))
+            FrFailureKind.CLIPPED ->
+                getString(R.string.calibration_fr_failure_clipped, calibrationDb(safeValue, signed = false))
+            FrFailureKind.LOW_HEADROOM ->
+                getString(R.string.calibration_fr_failure_headroom, calibrationDb(safeValue, signed = false))
+            FrFailureKind.UNSTABLE_BAND ->
+                getString(R.string.calibration_fr_failure_unstable, band, calibrationDb(safeValue, signed = false))
+            FrFailureKind.NO_REFERENCE -> getString(R.string.calibration_fr_failure_reference)
+            FrFailureKind.CORRECTION_OUT_OF_RANGE ->
+                getString(R.string.calibration_fr_failure_range, band, calibrationDb(safeValue))
+            FrFailureKind.CSV_GENERATION_FAILED -> getString(R.string.calibration_fr_failure_csv)
+        }
     }
 
     private fun showAboutDialog() {
@@ -3065,10 +4005,20 @@ class SettingsActivity : LocalizedActivity() {
         benchmarkDialog?.dismiss()
         benchmarkDialog = null
         if (splWizard?.step == SplOffsetStep.MEASURING) abortSplMeasurement()
+        frHandler.removeCallbacksAndMessages(null)
+        frPlayer?.stopAndRelease()
+        frPlayer = null
+        if (frCaptureActive) {
+            AnalysisSession.setListener(null)
+            AnalysisSession.stopCapture()
+            frCaptureActive = false
+        }
         micWizardDialog?.dismiss()
         micWizardDialog = null
         splWizardDialog?.dismiss()
         splWizardDialog = null
+        frWizardDialog?.dismiss()
+        frWizardDialog = null
         super.onDestroy()
     }
 
@@ -3080,6 +4030,10 @@ class SettingsActivity : LocalizedActivity() {
         private const val REQ_MIC_CORRECTION = 301
         private const val REQ_MIC_CORRECTION_WIZARD = 302
         private const val REQ_CALIBRATION_MIC = 303
+        private const val REQ_FR_MEASURE = 304
+        private const val REQ_FR_REFERENCE = 305
+        private const val FR_CAPTURE_LEAD_IN_MS = 200L
+        private const val FR_HANG_GRACE_SECONDS = 2f
         private const val MAX_MIC_CORRECTION_BYTES = 1_000_000
         private val LN_MIN = ln(5.0)
         private val LN_MAX = ln(3600.0)
