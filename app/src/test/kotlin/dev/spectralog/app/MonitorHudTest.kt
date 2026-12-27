@@ -495,4 +495,54 @@ class MonitorHudTest {
             ),
         )
     }
+
+    @Test
+    fun historyRowIsShownInTheHudAndCanBeHidden() {
+        val shown = MonitorHud.visibleRows(HudInput(hasLevel = true))
+        assertTrue(shown.contains(HudRowKey.HISTORY))
+        // History sits after the recording params and before the level rows.
+        assertTrue(shown.indexOf(HudRowKey.HISTORY) < shown.indexOf(HudRowKey.RMS))
+
+        val hidden = MonitorHud.visibleRows(HudInput(hasLevel = true, showHistory = false))
+        assertFalse(hidden.contains(HudRowKey.HISTORY))
+        assertTrue(hidden.contains(HudRowKey.RMS))
+
+        // Tuner mode and record-only sessions keep their existing short rows.
+        assertFalse(MonitorHud.visibleRows(HudInput(tunerMode = true)).contains(HudRowKey.HISTORY))
+        val recordOnly = MonitorHud.visibleRows(
+            HudInput(
+                hasStatus = true,
+                recording = true,
+                recordOnlyRecording = true,
+                showHistory = true,
+                showAdvancedStats = true,
+            ),
+        )
+        assertFalse(recordOnly.contains(HudRowKey.HISTORY))
+        assertFalse(recordOnly.contains(HudRowKey.LEQ))
+    }
+
+    @Test
+    fun advancedRowsAreOffByDefaultAndAppendWhenEnabled() {
+        val base = HudInput(hasLevel = true, hasCursor = true)
+        val off = MonitorHud.visibleRows(base)
+        assertFalse(off.contains(HudRowKey.LEQ))
+        assertFalse(off.contains(HudRowKey.CREST))
+        assertFalse(off.contains(HudRowKey.PERCENTILES))
+
+        val on = MonitorHud.visibleRows(base.copy(showAdvancedStats = true))
+        assertTrue(on.contains(HudRowKey.LEQ))
+        assertTrue(on.contains(HudRowKey.CREST))
+        assertTrue(on.contains(HudRowKey.PERCENTILES))
+        // Realtime advanced rows come after the ordinary level rows and before the slot row.
+        assertTrue(on.indexOf(HudRowKey.LEQ) > on.indexOf(HudRowKey.CURSOR))
+        assertTrue(on.indexOf(HudRowKey.PERCENTILES) < on.indexOf(HudRowKey.SLOT))
+        // The advanced toggle never changes the base rows.
+        assertEquals(
+            off,
+            on.filter {
+                it != HudRowKey.LEQ && it != HudRowKey.CREST && it != HudRowKey.PERCENTILES
+            },
+        )
+    }
 }

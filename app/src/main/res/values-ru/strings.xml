@@ -1020,4 +1020,12 @@
     <string name="learning_doc_format_desc">Форматы SPLG, CSV, WAV/RF64 и ZIP сеанса</string>
     <string name="learning_online_repo_title">Онлайн-репозиторий</string>
     <string name="learning_online_repo_desc">Документы о проверке, разработке и плане работ на GitHub</string>
+    <string name="stats_show_advanced">Показать расширенную статистику</string>
+    <string name="stats_advanced_help">Справка по расширенной статистике</string>
+    <string name="stats_advanced_help_title">Расширенная статистика</string>
+    <string name="stats_advanced_help_message">Столбцы экспортируемого CSV (офлайн, после записи):\nschema_version — версия формата CSV (1)\nleq_dbfs — эквивалентный уровень всей записи\nl10_dbfs / l50_dbfs / l90_dbfs — уровни, превышаемые 10/50/90 % времени (окна RMS 1 с)\ncrest_db — пиковый уровень минус Leq\npsd_noise_floor_dbfs_hz — медианная плотность шумового пола в полосе 40 Гц–Найквист\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — процентили шумового пола\nnoise_floor_mad_db — медианное абсолютное отклонение шумового пола\npeak_confidence — достоверность самого сильного спектрального пика\nharmonicity_score — медианная гармоническая достоверность\n\nHUD в реальном времени показывает только эквиваленты, измеримые онлайн: Leq, крест-фактор (последний пик минус Leq в реальном времени) и L10/L50/L90 по RMS-выборкам 1 с; — означает отсутствие данных. Столбцы PSD/шумового пола, достоверности и гармоничности только офлайн и не выдумываются в HUD. Leq в HUD относится к текущему сеансу мониторинга.</string>
+    <string name="hud_row_history">История</string>
+    <string name="hud_row_leq">Leq</string>
+    <string name="hud_row_crest">Крест-фактор</string>
+    <string name="hud_row_percentiles">L10/L50/L90</string>
 </resources>

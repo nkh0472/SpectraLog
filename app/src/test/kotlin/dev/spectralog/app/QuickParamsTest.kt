@@ -57,6 +57,7 @@ class QuickParamsTest {
             QuickParamField.FFT_SIZE,
             QuickParamField.WINDOW,
             QuickParamField.INTERVAL,
+            QuickParamField.WATERFALL_TIME,
         )
         assertEquals(expected, QuickParams.visibleFields(SettingsMode.SIMPLE))
         assertEquals(expected, QuickParams.visibleFields(SettingsMode.PROFESSIONAL))
@@ -64,6 +65,7 @@ class QuickParamsTest {
         assertTrue(SettingsTierMap.isVisible(SettingsTierMap.FFT_SIZE, SettingsMode.SIMPLE))
         assertTrue(SettingsTierMap.isVisible(SettingsTierMap.WINDOW, SettingsMode.SIMPLE))
         assertTrue(SettingsTierMap.isVisible(SettingsTierMap.INTERVAL, SettingsMode.SIMPLE))
+        assertTrue(SettingsTierMap.isVisible(SettingsTierMap.WATERFALL_TIME, SettingsMode.SIMPLE))
     }
 
     @Test
@@ -102,6 +104,10 @@ class QuickParamsTest {
         assertEquals(
             setOf(QuickParamField.ANALYSIS_MODE),
             QuickParams.changedFields(base, base.copy(analysisMode = AnalysisMode.THIRD_OCTAVE)),
+        )
+        assertEquals(
+            setOf(QuickParamField.WATERFALL_TIME),
+            QuickParams.changedFields(base, base.copy(waterfallTimeSeconds = 120)),
         )
         assertEquals(
             setOf(QuickParamField.FFT_SIZE, QuickParamField.WINDOW, QuickParamField.INTERVAL),
@@ -195,6 +201,7 @@ class QuickParamsTest {
             base.copy(fftSize = 2048),
             base.copy(window = WindowFunction.BLACKMAN),
             base.copy(intervalMs = 10),
+            base.copy(waterfallTimeSeconds = 120),
         )
         for (updated in changes) {
             val decision = QuickParams.decide(SlotSession.RECORDING, base, updated)
@@ -209,6 +216,7 @@ class QuickParamsTest {
             base.copy(fftSize = 2048),
             base.copy(window = WindowFunction.BLACKMAN),
             base.copy(intervalMs = 10),
+            base.copy(waterfallTimeSeconds = 120),
         )
         for (updated in changes) {
             val decision = QuickParams.decide(SlotSession.REPLAYING, base, updated)
@@ -222,6 +230,32 @@ class QuickParamsTest {
         val decision = QuickParams.decide(SlotSession.IDLE, base, updated)
         assertEquals(QuickParamsOutcome.APPLY, decision.outcome)
         assertKeepsViewAndHistory(decision.retention)
+    }
+
+    @Test
+    fun waterfallTimeChangeKeepsWaterfallAndDoesNotRestartMonitoring() {
+        val updated = base.copy(waterfallTimeSeconds = 120)
+        val decision = QuickParams.decide(SlotSession.MONITORING, base, updated)
+        assertEquals(QuickParamsOutcome.APPLY, decision.outcome)
+        assertKeepsViewAndHistory(decision.retention)
+        assertFalse(decision.retention.resetAutoRangeStats)
+        assertFalse(decision.retention.resetAutoRangeRange)
+        assertFalse(decision.retention.clampMaxFrequencyToLimit)
+        // The waterfall time is not a restart-requiring analysis parameter.
+        assertFalse(base.requiresRestart(updated))
+    }
+
+    @Test
+    fun waterfallTimeChangeIsAllowedWhenIdleAndSurvivesClampedRange() {
+        val longer = base.copy(waterfallTimeSeconds = 3600)
+        assertEquals(
+            QuickParamsOutcome.APPLY,
+            QuickParams.decide(SlotSession.IDLE, base, longer).outcome,
+        )
+        val shorter = base.copy(waterfallTimeSeconds = 5)
+        val decision = QuickParams.decide(SlotSession.MONITORING, base, shorter)
+        assertTrue(decision.retention.keepWaterfallHistory)
+        assertFalse(decision.retention.clearWaterfallHistory)
     }
 
     @Test

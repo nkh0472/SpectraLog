@@ -8,13 +8,18 @@ internal object MonitorOverlay {
     /** The expanded stats rows never take more than this share of the host. */
     const val MAX_SCROLL_HEIGHT_FRACTION = 0.45f
     const val MAX_SCROLL_HEIGHT_DP_PORTRAIT = 300f
-    const val MAX_SCROLL_HEIGHT_DP_LANDSCAPE = 148f
+    /**
+     * Landscape phones have enough vertical room for the default rows (about
+     * five lines plus the collapsed/advanced controls) without clipping the
+     * last row; 148 dp used to cut the cursor row off at 1080 px height.
+     */
+    const val MAX_SCROLL_HEIGHT_DP_LANDSCAPE = 240f
 
     /** Height of the window header, which holds the collapse and pause icons. */
     const val HEADER_HEIGHT_DP = 48f
 
     /** Baseline window width and its small-screen floor. */
-    const val DEFAULT_STATS_WIDTH_DP = 320f
+    const val DEFAULT_STATS_WIDTH_DP = 260f
     const val MIN_STATS_WIDTH_DP = 160f
 
     /** Total horizontal margin kept free inside the host (8 dp on each side). */
@@ -22,6 +27,15 @@ internal object MonitorOverlay {
 
     /** Extra width cap per 1.0x font scale above 100%, for wide screens. */
     const val LARGE_FONT_WIDTH_GROWTH_DP = 120f
+
+    /** Collapsed panel is only a compact 48 dp round button. */
+    const val COLLAPSED_BUTTON_DP = 48f
+
+    /** Panel background alpha: near-opaque expanded, clearly translucent collapsed. */
+    const val EXPANDED_BACKGROUND_ALPHA = 0xE0
+    const val COLLAPSED_BACKGROUND_ALPHA = 0x66
+    const val EXPANDED_CORNER_RADIUS_DP = 8f
+    const val COLLAPSED_CORNER_RADIUS_DP = 24f
 
     /** Horizontal padding of the status table (8 dp left + 8 dp right). */
     const val STATS_TABLE_HORIZONTAL_PADDING_DP = 16f
@@ -56,8 +70,23 @@ internal object MonitorOverlay {
     /** The window follows the existing footer/HUD visibility rules. */
     fun statsWindowVisible(footer: Boolean): Boolean = footer
 
-    /** The pause icon lives in the heading, so it stays reachable when collapsed. */
-    fun pauseIconVisible(showPause: Boolean, footer: Boolean): Boolean = showPause && footer
+    /**
+     * Collapsed only shows the single expand button: rows, the pause icon and
+     * the advanced toggle all hide until the panel is expanded again.
+     */
+    fun pauseIconVisible(showPause: Boolean, footer: Boolean, collapsed: Boolean = false): Boolean =
+        showPause && footer && !collapsed
+
+    /** Advanced statistics rows/toggle live inside the expanded rows. */
+    fun advancedControlsVisible(collapsed: Boolean): Boolean = !collapsed
+
+    /** Background alpha for the expanded or collapsed panel. */
+    fun statsBackgroundAlpha(collapsed: Boolean): Int =
+        if (collapsed) COLLAPSED_BACKGROUND_ALPHA else EXPANDED_BACKGROUND_ALPHA
+
+    /** Corner radius in dp: rounded pill/button when collapsed, panel corners expanded. */
+    fun statsCornerRadiusDp(collapsed: Boolean): Float =
+        if (collapsed) COLLAPSED_CORNER_RADIUS_DP else EXPANDED_CORNER_RADIUS_DP
 
     /**
      * The waterfall host stays on screen for the record-only NOTE row even
@@ -67,17 +96,26 @@ internal object MonitorOverlay {
         waterfall || recordOnlyNote
 
     /**
-     * Preferred window width for the host width. At 100% font scale this is the
-     * previous min(320 dp, host - 16 dp) with a 160 dp floor, so the default
-     * look is unchanged. At larger font scales the cap grows by 120 dp per
-     * 1.0x (320 dp -> 440 dp at 200%) so landscape/tablet screens can give
-     * wrapped labels and values more room, while narrow phones still clamp to
-     * the host width.
+     * Preferred window width for the host width. At 100% font scale the cap is
+     * 260 dp, clearly narrower than the former 320 dp panel while still fitting
+     * the compact rows, and never wider than host - 16 dp with a 160 dp floor.
+     * Only larger font scales grow the cap (260 dp -> 380 dp at 200%),
+     * proportionally per 1.0x so wrapped labels and values stay readable.
+     * Collapsed the window shrinks to the single 48 dp expand button.
      */
-    fun statsWindowWidthPx(hostWidthPx: Int, density: Float, fontScale: Float): Int {
+    fun statsWindowWidthPx(
+        hostWidthPx: Int,
+        density: Float,
+        fontScale: Float,
+        collapsed: Boolean = false,
+    ): Int {
         val safeDensity = density.coerceAtLeast(0f)
         val safeScale = fontScale.coerceAtLeast(1f)
-        val capDp = DEFAULT_STATS_WIDTH_DP + (safeScale - 1f) * LARGE_FONT_WIDTH_GROWTH_DP
+        val capDp = if (collapsed) {
+            COLLAPSED_BUTTON_DP
+        } else {
+            DEFAULT_STATS_WIDTH_DP + (safeScale - 1f) * LARGE_FONT_WIDTH_GROWTH_DP
+        }
         val availablePx = (hostWidthPx - STATS_SCREEN_MARGIN_DP * safeDensity)
             .coerceAtLeast(MIN_STATS_WIDTH_DP * safeDensity)
         return minOf(capDp * safeDensity, availablePx).toInt()

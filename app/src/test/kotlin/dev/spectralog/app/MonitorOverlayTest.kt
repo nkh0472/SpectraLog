@@ -23,13 +23,28 @@ class MonitorOverlayTest {
     }
 
     @Test
-    fun collapsingHidesOnlyTheRowsNotTheHeaderControls() {
+    fun collapsingHidesRowsPauseIconAndAdvancedControls() {
         assertTrue(MonitorOverlay.rowsVisible(collapsed = false))
         assertFalse(MonitorOverlay.rowsVisible(collapsed = true))
-        // The pause icon lives in the header, so the collapse flag must not
-        // affect its visibility decision.
+        assertTrue(MonitorOverlay.advancedControlsVisible(collapsed = false))
+        assertFalse(MonitorOverlay.advancedControlsVisible(collapsed = true))
+        // Expanded keeps the existing pause icon gating.
         assertTrue(MonitorOverlay.pauseIconVisible(showPause = true, footer = true))
         assertFalse(MonitorOverlay.pauseIconVisible(showPause = false, footer = true))
+        // Collapsed shows only the single expand button, never the pause icon.
+        assertFalse(MonitorOverlay.pauseIconVisible(showPause = true, footer = true, collapsed = true))
+        assertFalse(MonitorOverlay.pauseIconVisible(showPause = true, footer = false, collapsed = false))
+    }
+
+    @Test
+    fun collapsedPanelHasCompactGeometryAndMoreTransparentBackground() {
+        assertEquals(96, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 1600, density = 2f, fontScale = 1f, collapsed = true))
+        assertEquals(96, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 640, density = 2f, fontScale = 2f, collapsed = true))
+        assertEquals(MonitorOverlay.EXPANDED_BACKGROUND_ALPHA, MonitorOverlay.statsBackgroundAlpha(collapsed = false))
+        assertEquals(MonitorOverlay.COLLAPSED_BACKGROUND_ALPHA, MonitorOverlay.statsBackgroundAlpha(collapsed = true))
+        assertTrue(MonitorOverlay.statsBackgroundAlpha(collapsed = true) < MonitorOverlay.statsBackgroundAlpha(collapsed = false))
+        assertEquals(8f, MonitorOverlay.statsCornerRadiusDp(collapsed = false))
+        assertEquals(24f, MonitorOverlay.statsCornerRadiusDp(collapsed = true))
     }
 
     @Test
@@ -160,8 +175,8 @@ class MonitorOverlayTest {
         val density = 2f
         // Portrait: 300 dp cap = 600 px when host is tall enough.
         assertEquals(600, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 4000, density = density, landscape = false))
-        // Landscape: 148 dp cap = 296 px.
-        assertEquals(296, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 4000, density = density, landscape = true))
+        // Landscape: 240 dp cap = 480 px.
+        assertEquals(480, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 4000, density = density, landscape = true))
         // Short waterfall host: 45% of the available height wins.
         assertEquals(360, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 800, density = density, landscape = false))
         // Degenerate host never yields a negative cap.
@@ -169,26 +184,43 @@ class MonitorOverlayTest {
     }
 
     @Test
+    fun landscape1080PxHeightNoLongerClipsTheDefaultRows() {
+        // 2400x1080 landscape device at 420 dpi (2.625x): the 45% host share
+        // gives 486 px = 185 dp, comfortably above the old 148 dp hard cap
+        // (388 px) that cut off the Cursor row.
+        val height = MonitorOverlay.maxScrollHeightPx(availableHeightPx = 1080, density = 2.625f, landscape = true)
+        assertEquals(486, height)
+        assertTrue(height > 148f * 2.625f)
+        assertTrue(height >= 180f * 2.625f)
+        // A taller host keeps growing until the 240 dp hard cap.
+        assertEquals(630, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 2000, density = 2.625f, landscape = true))
+        // Portrait keeps its own cap at the same height.
+        assertEquals(486, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 1080, density = 2.625f, landscape = false))
+        // A shorter landscape host falls back to the 45% share and still scrolls.
+        assertEquals(405, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 900, density = 2f, landscape = true))
+    }
+
+    @Test
     fun statsWindowWidthKeepsTheBaselineAtDefaultFontScale() {
-        // Same results as the previous min(320 dp, host - 16 dp) with a 160 dp floor.
-        assertEquals(608, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 640, density = 2f, fontScale = 1f))
-        assertEquals(640, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 720, density = 2f, fontScale = 1f))
-        assertEquals(640, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 1600, density = 2f, fontScale = 1f))
+        // New baseline is min(260 dp, host - 16 dp) with a 160 dp floor.
+        assertEquals(520, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 640, density = 2f, fontScale = 1f))
+        assertEquals(520, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 720, density = 2f, fontScale = 1f))
+        assertEquals(520, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 1600, density = 2f, fontScale = 1f))
         assertEquals(160, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 100, density = 1f, fontScale = 1f))
         // Font scales below 100% never shrink the baseline footprint.
-        assertEquals(640, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 720, density = 2f, fontScale = 0.85f))
+        assertEquals(520, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 720, density = 2f, fontScale = 0.85f))
     }
 
     @Test
     fun statsWindowWidthGrowsOnWideScreensAtLargeFontScale() {
-        // 200% font on an 800 dp wide landscape/tablet host: 320 + 120 = 440 dp cap.
-        assertEquals(880, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 1600, density = 2f, fontScale = 2f))
-        // 150% font: 320 + 60 = 380 dp cap.
-        assertEquals(760, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 1000, density = 2f, fontScale = 1.5f))
-        // A 320 dp portrait panel still clamps to the host width.
+        // 200% font on an 800 dp wide landscape/tablet host: 260 + 120 = 380 dp cap.
+        assertEquals(760, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 1600, density = 2f, fontScale = 2f))
+        // 150% font: 260 + 60 = 320 dp cap.
+        assertEquals(640, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 1000, density = 2f, fontScale = 1.5f))
+        // A 200% portrait panel clamps to the host width (304 dp).
         assertEquals(608, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 640, density = 2f, fontScale = 2f))
         // Never wider than the host minus the 16 dp side margin (800 - 32 = 768 px).
-        assertEquals(768, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 800, density = 2f, fontScale = 2f))
+        assertEquals(760, MonitorOverlay.statsWindowWidthPx(hostWidthPx = 800, density = 2f, fontScale = 2f))
     }
 
     @Test
@@ -199,7 +231,7 @@ class MonitorOverlayTest {
 
     @Test
     fun baselineRowSpecIsUnchangedOnNormalWidthAtDefaultFontScale() {
-        // 320 dp phone: 304 dp window minus 16 dp table padding = 288 dp row.
+        // 288 dp row (e.g. a 304 dp window minus 16 dp table padding).
         val baseline = MonitorOverlay.rowSpec(availableRowWidthPx = 576, density = 2f, fontScale = 1f)
         assertEquals(0.36f, baseline.labelWeight)
         assertEquals(0.64f, baseline.valueWeight)

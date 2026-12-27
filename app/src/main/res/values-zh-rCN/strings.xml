@@ -1020,4 +1020,12 @@
     <string name="learning_doc_format_desc">SPLG、CSV、WAV/RF64 与会话 ZIP 格式</string>
     <string name="learning_online_repo_title">在线仓库</string>
     <string name="learning_online_repo_desc">在 GitHub 上查看验证、开发与工作计划文档</string>
+    <string name="stats_show_advanced">显示高级统计</string>
+    <string name="stats_advanced_help">高级统计帮助</string>
+    <string name="stats_advanced_help_title">高级统计</string>
+    <string name="stats_advanced_help_message">导出的 CSV 列（录音结束后离线生成）：\nschema_version — CSV 格式版本（1）\nleq_dbfs — 整段录音的等效声级\nl10_dbfs / l50_dbfs / l90_dbfs — 10/50/90 % 时间超过的声级（1 秒 RMS 窗口）\ncrest_db — 峰值电平减去 Leq\npsd_noise_floor_dbfs_hz — 40 Hz 至奈奎斯特频段内噪声底密度的中位数\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — 噪声底百分位\nnoise_floor_mad_db — 噪声底的中位绝对偏差\npeak_confidence — 最强频谱峰的置信度\nharmonicity_score — 谐波置信度的中位数\n\n实时 HUD 只显示可实时测量的等价指标：Leq、峰值因数（最新峰值 − 实时 Leq）以及基于 1 秒 RMS 样本的 L10/L50/L90；— 表示暂无数据。PSD/噪声底、置信度和谐波度列仅离线计算，不会在 HUD 中编造。HUD 的 Leq 统计当前监测会话。</string>
+    <string name="hud_row_history">历史</string>
+    <string name="hud_row_leq">Leq</string>
+    <string name="hud_row_crest">峰值因数</string>
+    <string name="hud_row_percentiles">L10/L50/L90</string>
 </resources>

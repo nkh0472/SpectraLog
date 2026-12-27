@@ -1020,4 +1020,12 @@
     <string name="learning_doc_format_desc">Formatos SPLG, CSV, WAV/RF64 e ZIP de sessão</string>
     <string name="learning_online_repo_title">Repositório online</string>
     <string name="learning_online_repo_desc">Documentos de validação, desenvolvimento e plano de trabalho no GitHub</string>
+    <string name="stats_show_advanced">Mostrar estatísticas avançadas</string>
+    <string name="stats_advanced_help">Ajuda das estatísticas avançadas</string>
+    <string name="stats_advanced_help_title">Estatísticas avançadas</string>
+    <string name="stats_advanced_help_message">Colunas do CSV exportado (offline, após uma gravação):\nschema_version — versão do formato CSV (1)\nleq_dbfs — nível equivalente de toda a gravação\nl10_dbfs / l50_dbfs / l90_dbfs — níveis excedidos em 10/50/90 % do tempo (janelas RMS de 1 s)\ncrest_db — nível de pico menos Leq\npsd_noise_floor_dbfs_hz — densidade mediana do piso de ruído na banda 40 Hz–Nyquist\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — percentis do piso de ruído\nnoise_floor_mad_db — desvio absoluto mediano do piso de ruído\npeak_confidence — confiança do pico espectral mais forte\nharmonicity_score — confiança harmônica mediana\n\nO HUD ao vivo mostra apenas equivalentes em tempo real: Leq, crest (pico mais recente menos Leq em tempo real) e L10/L50/L90 de amostras RMS de 1 s; — significa sem dados ainda. As colunas de PSD/piso de ruído, confiança e harmonicidade são apenas offline e não são inventadas no HUD. O Leq do HUD cobre a sessão de monitoramento atual.</string>
+    <string name="hud_row_history">Histórico</string>
+    <string name="hud_row_leq">Leq</string>
+    <string name="hud_row_crest">Crest</string>
+    <string name="hud_row_percentiles">L10/L50/L90</string>
 </resources>

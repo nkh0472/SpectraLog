@@ -1020,4 +1020,12 @@
     <string name="learning_doc_format_desc">SPLG, CSV, WAV/RF64 및 세션 ZIP 형식</string>
     <string name="learning_online_repo_title">온라인 저장소</string>
     <string name="learning_online_repo_desc">검증, 개발 및 작업 계획 문서를 GitHub에서 보기</string>
+    <string name="stats_show_advanced">고급 통계 표시</string>
+    <string name="stats_advanced_help">고급 통계 도움말</string>
+    <string name="stats_advanced_help_title">고급 통계</string>
+    <string name="stats_advanced_help_message">내보낸 CSV 열(녹음 후 오프라인):\nschema_version — CSV 형식 버전(1)\nleq_dbfs — 전체 녹음의 등가 음압 레벨\nl10_dbfs / l50_dbfs / l90_dbfs — 10/50/90 % 시간 동안 초과한 레벨(1초 RMS 창)\ncrest_db — 피크 레벨에서 Leq를 뺀 값\npsd_noise_floor_dbfs_hz — 40 Hz–나이퀴스트 대역의 노이즈 플로어 밀도 중앙값\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — 노이즈 플로어 백분위수\nnoise_floor_mad_db — 노이즈 플로어 중앙 절대 편차\npeak_confidence — 가장 강한 스펙트럼 피크의 신뢰도\nharmonicity_score — 하모니시티 신뢰도 중앙값\n\n실시간 HUD는 실시간으로 측정 가능한 등가 지표만 표시합니다: Leq, 크레스트(최신 피크 − 실시간 Leq), 1초 RMS 샘플의 L10/L50/L90. —는 아직 데이터가 없음을 뜻합니다. PSD/노이즈 플로어, 신뢰도, 하모니시티 열은 오프라인 전용이며 HUD에서 값을 꾸며내지 않습니다. HUD의 Leq는 현재 모니터링 세션 기준입니다.</string>
+    <string name="hud_row_history">기록</string>
+    <string name="hud_row_leq">Leq</string>
+    <string name="hud_row_crest">크레스트</string>
+    <string name="hud_row_percentiles">L10/L50/L90</string>
 </resources>

@@ -4,7 +4,7 @@ import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.WindowFunction
 
 /** Analysis parameters that can be adjusted from the main screen (TODO UX-5). */
-enum class QuickParamField { ANALYSIS_MODE, FFT_SIZE, WINDOW, INTERVAL }
+enum class QuickParamField { ANALYSIS_MODE, FFT_SIZE, WINDOW, INTERVAL, WATERFALL_TIME }
 
 /** Reason the quick-parameter panel refuses a change, mirroring [SlotSwitchPolicy]. */
 enum class QuickParamsBlock { RECORDING, REPLAYING }
@@ -80,6 +80,7 @@ object QuickParams {
             QuickParamField.FFT_SIZE -> SettingsTierMap.FFT_SIZE
             QuickParamField.WINDOW -> SettingsTierMap.WINDOW
             QuickParamField.INTERVAL -> SettingsTierMap.INTERVAL
+            QuickParamField.WATERFALL_TIME -> SettingsTierMap.WATERFALL_TIME
         }
         SettingsTierMap.isVisible(id, mode)
     }
@@ -89,6 +90,9 @@ object QuickParams {
         if (before.fftSize != after.fftSize) add(QuickParamField.FFT_SIZE)
         if (before.window != after.window) add(QuickParamField.WINDOW)
         if (before.intervalMs != after.intervalMs) add(QuickParamField.INTERVAL)
+        if (before.waterfallTimeSeconds != after.waterfallTimeSeconds) {
+            add(QuickParamField.WATERFALL_TIME)
+        }
     }
 
     fun retention(before: AnalysisConfig, after: AnalysisConfig): QuickParamsRetention {

@@ -1020,4 +1020,12 @@
     <string name="learning_doc_format_desc">SPLG-, CSV-, WAV/RF64- und Sitzungs-ZIP-Formate</string>
     <string name="learning_online_repo_title">Online-Repository</string>
     <string name="learning_online_repo_desc">Validierungs-, Entwicklungs- und Arbeitsplandokumente auf GitHub</string>
+    <string name="stats_show_advanced">Erweiterte Statistik anzeigen</string>
+    <string name="stats_advanced_help">Hilfe zur erweiterten Statistik</string>
+    <string name="stats_advanced_help_title">Erweiterte Statistik</string>
+    <string name="stats_advanced_help_message">Spalten der exportierten CSV (offline, nach einer Aufnahme):\nschema_version — CSV-Formatversion (1)\nleq_dbfs — äquivalenter Pegel der gesamten Aufnahme\nl10_dbfs / l50_dbfs / l90_dbfs — Pegel, der in 10/50/90 % der Zeit überschritten wird (1-s-RMS-Fenster)\ncrest_db — Spitzenpegel minus Leq\npsd_noise_floor_dbfs_hz — mittlere Rauschboden-Dichte im Band 40 Hz–Nyquist\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — Perzentile des Rauschbodens\nnoise_floor_mad_db — mittlere absolute Abweichung des Rauschbodens\npeak_confidence — Konfidenz der stärksten spektralen Spitze\nharmonicity_score — mittlere harmonische Konfidenz\n\nDas Live-HUD zeigt nur Echtzeit-Äquivalente: Leq, Crest (letzter Spitzenpegel minus Echtzeit-Leq) und L10/L50/L90 aus 1-s-RMS-Proben; — bedeutet noch keine Daten. PSD-/Rauschboden-, Konfidenz- und Harmonizitätswerte werden nur offline berechnet und im HUD nicht erfunden. Das HUD-Leq gilt für die laufende Messsitzung.</string>
+    <string name="hud_row_history">Verlauf</string>
+    <string name="hud_row_leq">Leq</string>
+    <string name="hud_row_crest">Crest</string>
+    <string name="hud_row_percentiles">L10/L50/L90</string>
 </resources>

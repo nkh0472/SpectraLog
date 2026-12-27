@@ -1020,4 +1020,12 @@
     <string name="learning_doc_format_desc">SPLG、CSV、WAV/RF64、セッション ZIP 形式</string>
     <string name="learning_online_repo_title">オンラインリポジトリ</string>
     <string name="learning_online_repo_desc">検証・開発・作業計画のドキュメントを GitHub で表示</string>
+    <string name="stats_show_advanced">拡張統計を表示</string>
+    <string name="stats_advanced_help">拡張統計のヘルプ</string>
+    <string name="stats_advanced_help_title">拡張統計</string>
+    <string name="stats_advanced_help_message">エクスポートCSVの列（録音後にオフラインで生成）：\nschema_version — CSV形式のバージョン（1）\nleq_dbfs — 録音全体の等価騒音レベル\nl10_dbfs / l50_dbfs / l90_dbfs — 10/50/90 %の時間で超えるレベル（1秒RMS窓）\ncrest_db — ピークレベルからLeqを引いた値\npsd_noise_floor_dbfs_hz — 40 Hz–ナイキスト帯のノイズフロア密度の中央値\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — ノイズフロアのパーセンタイル\nnoise_floor_mad_db — ノイズフロアの中央絶対偏差\npeak_confidence — 最強スペクトルピークの信頼度\nharmonicity_score — ハーモニック信頼度の中央値\n\nライブHUDにはリアルタイムで得られる等価指標のみを表示します：Leq、クレスト（最新ピーク − リアルタイムLeq）、1秒RMSサンプルからのL10/L50/L90。—はデータ未取得を示します。PSD/ノイズフロア、信頼度、ハーモニシティの列はオフライン専用で、HUDでは値を生成しません。HUDのLeqは現在の監視セッション対象です。</string>
+    <string name="hud_row_history">履歴</string>
+    <string name="hud_row_leq">Leq</string>
+    <string name="hud_row_crest">クレスト</string>
+    <string name="hud_row_percentiles">L10/L50/L90</string>
 </resources>

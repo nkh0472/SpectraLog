@@ -184,7 +184,6 @@ class SettingsActivity : LocalizedActivity() {
         R.string.pref_show_scope to SettingsTierMap.SHOW_SCOPE,
         R.string.pref_show_tuner to SettingsTierMap.SHOW_TUNER,
         R.string.pref_tuner_readout_confidence to SettingsTierMap.TUNER_READOUT_CONFIDENCE,
-        R.string.pref_waterfall_size to SettingsTierMap.WATERFALL_SIZE,
         R.string.pref_waterfall_time to SettingsTierMap.WATERFALL_TIME,
         R.string.pref_waterfall_guides to SettingsTierMap.WATERFALL_GUIDES,
         R.string.pref_colormap to SettingsTierMap.COLORMAP,
@@ -240,7 +239,6 @@ class SettingsActivity : LocalizedActivity() {
         R.string.pref_show_tuner to R.string.help_show_tuner,
         R.string.pref_tuner_readout_confidence to R.string.help_tuner_readout_confidence,
         R.string.pref_peak_count to R.string.help_peak_count,
-        R.string.pref_waterfall_size to R.string.help_waterfall_size,
         R.string.pref_waterfall_time to R.string.help_waterfall_time,
         R.string.pref_colormap to R.string.help_colormap,
         R.string.pref_keep_screen_on to R.string.help_keep_screen_on,
@@ -613,9 +611,15 @@ class SettingsActivity : LocalizedActivity() {
             update { it.copy(smoothCurve = v) }
         }
         toggle(list, R.string.pref_show_peaks, cfg.showPeaks) { v -> update { it.copy(showPeaks = v) } }
-        toggle(list, R.string.pref_show_harmonics, cfg.showHarmonics) { v ->
-            update { it.copy(showHarmonics = v) }
-        }
+        togglePair(
+            list,
+            R.string.pref_show_harmonics,
+            cfg.showHarmonics,
+            { v -> update { it.copy(showHarmonics = v) } },
+            R.string.pref_waterfall_guides,
+            cfg.showWaterfallGuides,
+            { v -> update { it.copy(showWaterfallGuides = v) } },
+        )
         val peakCounts = listOf(0, 2, 4, 6, 8, 10, 12)
         spinner(
             list,
@@ -715,17 +719,7 @@ class SettingsActivity : LocalizedActivity() {
         updateMicCorrectionStatus()
 
         section(list, R.string.section_waterfall)
-        val fractions = listOf(0.3f, 0.4f, 0.45f, 0.5f, 0.6f)
-        spinner(
-            list,
-            R.string.pref_waterfall_size,
-            fractions.map { "${(it * 100).toInt()}%" },
-            fractions.indexOfFirst { kotlin.math.abs(it - cfg.waterfallFraction) < 0.02f }.coerceAtLeast(0),
-        ) { index -> update { it.copy(waterfallFraction = fractions[index]) } }
         timeSpanSlider(list, cfg.waterfallTimeSeconds)
-        toggle(list, R.string.pref_waterfall_guides, cfg.showWaterfallGuides) { v ->
-            update { it.copy(showWaterfallGuides = v) }
-        }
         val colormaps = Colormap.all.toList()
         spinner(
             list,
@@ -3601,6 +3595,78 @@ class SettingsActivity : LocalizedActivity() {
             )
             else -> getString(R.string.input_channel_unavailable)
         }
+    }
+
+    private fun togglePair(
+        parent: LinearLayout,
+        leftLabelRes: Int,
+        leftChecked: Boolean,
+        leftOnChange: (Boolean) -> Unit,
+        rightLabelRes: Int,
+        rightChecked: Boolean,
+        rightOnChange: (Boolean) -> Unit,
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            minimumHeight = dp(48)
+        }
+        fun addColumn(labelRes: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(4), dp(8), dp(4))
+            }
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(48)
+            }
+            val label = TextView(this).apply {
+                text = getString(labelRes)
+                setTextColor(color(R.color.text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                maxLines = 3
+                setPadding(0, dp(4), 0, dp(4))
+            }
+            header.addView(
+                label,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            helpMap[labelRes]?.let { helpRes ->
+                header.addView(helpIcon(labelRes, helpRes))
+            }
+            val switch = Switch(this).apply {
+                contentDescription = getString(labelRes)
+                isChecked = checked
+                tag = column
+                minimumHeight = dp(48)
+                setOnCheckedChangeListener { _, isChecked ->
+                    if (!loading && !syncingSettingControls) onChange(isChecked)
+                }
+            }
+            label.setOnClickListener { if (switch.isEnabled) switch.toggle() }
+            header.addView(switch)
+            column.addView(
+                header,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            row.addView(
+                column,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            registerTier(tierKeyFor(labelRes), column)
+        }
+        addColumn(leftLabelRes, leftChecked, leftOnChange)
+        addColumn(rightLabelRes, rightChecked, rightOnChange)
+        parent.addView(
+            row,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
     }
 
     private fun toggle(

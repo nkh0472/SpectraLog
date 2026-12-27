@@ -160,6 +160,7 @@ object AppPrefs {
     private const val KEY_TUNER_TARGET = "tunerTarget"
     private const val KEY_APP_LANGUAGE = "appLanguage"
     private const val KEY_SETTINGS_MODE = "settingsMode"
+    private const val KEY_SHOW_ADVANCED_STATS = "showAdvancedStats"
 
     fun capturesDir(context: Context): File {
         val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
@@ -561,6 +562,21 @@ object AppPrefs {
     fun storeSettingsMode(context: Context, mode: SettingsMode) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString(KEY_SETTINGS_MODE, mode.name)
+            .apply()
+    }
+
+    /**
+     * Realtime advanced-statistics HUD rows toggle. Kept outside
+     * [AnalysisConfig] because it is a pure UI preference: it must not alter
+     * configuration slots, history retention or clear the waterfall.
+     */
+    fun showAdvancedStats(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_SHOW_ADVANCED_STATS, false)
+
+    fun storeShowAdvancedStats(context: Context, show: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_SHOW_ADVANCED_STATS, show)
             .apply()
     }
 

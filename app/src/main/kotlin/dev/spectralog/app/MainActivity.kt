@@ -43,6 +43,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedCallback
@@ -98,12 +99,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var waterfallView: View
     private lateinit var waterfall: WaterfallSink
     private lateinit var waterfallOverlay: WaterfallGestureOverlay
-    private lateinit var waterfallTimeLabel: TextView
     private lateinit var statusTable: LinearLayout
     private lateinit var statusScroll: ScrollView
     private lateinit var statsWindow: LinearLayout
     private lateinit var statsCollapseButton: HudWindowIconView
+    private lateinit var statsAdvancedRow: LinearLayout
+    private lateinit var statsAdvancedSwitch: Switch
     private var statsCollapsed = false
+    private var showAdvancedStats = false
+    private val advancedStats = RealtimeAdvancedStats()
+    private var advancedStatsLastSampleMs = 0L
     private val hudRowViews = ArrayList<HudRowViews>()
     /** Geometry currently applied to the statistics rows; null until the first render. */
     private var hudRowSpec: MonitorOverlay.HudRowSpec? = null
@@ -966,27 +971,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             waterfallOverlay,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
-        waterfallTimeLabel = TextView(this).apply {
-            setTextColor(color(R.color.text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            typeface = Typeface.MONOSPACE
-            setPadding(dp(6), dp(3), dp(6), dp(3))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(4).toFloat()
-                setColor(color(R.color.panel))
-            }
-        }
-        // The time readout moves to the top-start corner so it never hides
-        // behind the floating statistics window anchored bottom-end.
-        waterfallHolder.addView(
-            waterfallTimeLabel,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.START,
-            ).apply { marginStart = dp(6); topMargin = dp(6) },
-        )
-
         statusTable = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
@@ -1007,6 +991,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             hostWidthPx = resources.displayMetrics.widthPixels,
             density = resources.displayMetrics.density,
             fontScale = resources.configuration.fontScale,
+            collapsed = statsCollapsed,
         )
         statsWindow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1015,11 +1000,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             isClickable = true
             setOnClickListener { }
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            background = GradientDrawable().apply {
-                cornerRadius = dp(8).toFloat()
-                setColor(withAlpha(color(R.color.panel), 0xE0))
-                setStroke(dp(1), withAlpha(color(R.color.button_stroke), 0xE0))
-            }
+            background = statsWindowBackground(statsCollapsed)
         }
         val statsHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1054,6 +1035,43 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             pauseMonitorButton,
             LinearLayout.LayoutParams(dp(48), dp(48)),
         )
+        showAdvancedStats = AppPrefs.showAdvancedStats(this)
+        statsAdvancedRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48)
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        val advancedLabel = TextView(this).apply {
+            text = getString(R.string.stats_show_advanced)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            maxLines = 3
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val advancedHelp = TextView(this).apply {
+            text = "?"
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER
+            minimumWidth = dp(48)
+            minimumHeight = dp(48)
+            isClickable = true
+            isFocusable = true
+            contentDescription = getString(R.string.stats_advanced_help)
+            setOnClickListener { showAdvancedStatsHelp() }
+        }
+        statsAdvancedSwitch = Switch(this).apply {
+            isChecked = showAdvancedStats
+            contentDescription = getString(R.string.stats_show_advanced)
+            setOnCheckedChangeListener { _, checked ->
+                setShowAdvancedStats(checked, persist = true)
+            }
+        }
+        advancedLabel.setOnClickListener { statsAdvancedSwitch.toggle() }
+        statsAdvancedRow.addView(advancedLabel)
+        statsAdvancedRow.addView(advancedHelp)
+        statsAdvancedRow.addView(statsAdvancedSwitch)
         statsWindow.addView(
             statsHeader,
             LinearLayout.LayoutParams(
@@ -1063,6 +1081,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         )
         statsWindow.addView(
             statusScroll,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        statsWindow.addView(
+            statsAdvancedRow,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1416,6 +1441,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private fun withAlpha(color: Int, alpha: Int): Int =
         Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 
+    /** Panel background for the expanded window or the compact collapsed button. */
+    private fun statsWindowBackground(collapsed: Boolean): GradientDrawable {
+        val alpha = MonitorOverlay.statsBackgroundAlpha(collapsed)
+        return GradientDrawable().apply {
+            cornerRadius = MonitorOverlay.statsCornerRadiusDp(collapsed) * resources.displayMetrics.density
+            setColor(withAlpha(color(R.color.panel), alpha))
+            setStroke(dp(1), withAlpha(color(R.color.button_stroke), alpha))
+        }
+    }
+
     /**
      * Wraps a compact visual button in a 48 dp touch target. The visible button
      * keeps its wrap-content compact height; a TouchDelegate routes the larger
@@ -1462,6 +1497,20 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (!::statusScroll.isInitialized || !::statsCollapseButton.isInitialized) return
         val showRows = MonitorOverlay.rowsVisible(statsCollapsed)
         statusScroll.visibility = if (showRows) View.VISIBLE else View.GONE
+        if (::statsAdvancedRow.isInitialized) {
+            statsAdvancedRow.visibility =
+                if (MonitorOverlay.advancedControlsVisible(statsCollapsed)) View.VISIBLE else View.GONE
+        }
+        if (::statsWindow.isInitialized) {
+            statsWindow.background = statsWindowBackground(statsCollapsed)
+        }
+        if (::pauseMonitorButton.isInitialized) {
+            if (statsCollapsed) {
+                pauseMonitorButton.visibility = View.GONE
+            } else {
+                updatePauseIcon()
+            }
+        }
         statsCollapseButton.setKind(
             if (statsCollapsed) {
                 HudWindowIconView.Kind.CHEVRON_DOWN
@@ -1484,6 +1533,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 },
             ),
         )
+        if (::statsWindow.isInitialized) {
+            val hostWidth = (
+                if (::waterfallHolder.isInitialized) waterfallHolder.width else 0
+            ).takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+            updateStatsWindowWidth(hostWidth)
+        }
     }
 
     /** Re-applies the adaptive stats window width after the host resizes. */
@@ -1494,6 +1549,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             hostWidthPx = hostWidthPx,
             density = resources.displayMetrics.density,
             fontScale = resources.configuration.fontScale,
+            collapsed = statsCollapsed,
         )
         if (params.width != width) {
             params.width = width
@@ -1504,6 +1560,50 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 applyHudRowSpec(spec)
             }
         }
+    }
+
+    /**
+     * Toggles the realtime advanced-statistics rows. This is a pure UI
+     * preference stored outside AnalysisConfig, so it neither changes the
+     * configuration slot nor clears the waterfall.
+     */
+    private fun setShowAdvancedStats(enabled: Boolean, persist: Boolean) {
+        showAdvancedStats = enabled
+        if (persist) AppPrefs.storeShowAdvancedStats(this, enabled)
+        if (::statsAdvancedSwitch.isInitialized && statsAdvancedSwitch.isChecked != enabled) {
+            statsAdvancedSwitch.isChecked = enabled
+        }
+        // Start a fresh monitoring-period aggregation instead of mixing old
+        // samples into the newly shown statistics.
+        advancedStats.reset()
+        advancedStatsLastSampleMs = 0L
+        updateFooter()
+    }
+
+    /** Accessible explanation of every exported extended-statistics column. */
+    private fun showAdvancedStatsHelp() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.stats_advanced_help_title)
+            .setMessage(R.string.stats_advanced_help_message)
+            .setPositiveButton(R.string.action_close, null)
+            .show()
+    }
+
+    /**
+     * Applies a waterfall history span chosen in the quick-parameter dialog.
+     * The waterfall itself is intentionally preserved: only the history
+     * duration changes, so no reset is required.
+     */
+    private fun applyWaterfallTimeSeconds(next: Int) {
+        val clamped = TimeSpanControl.clampSeconds(next)
+        if (clamped == config.waterfallTimeSeconds) return
+        val updated = config.copy(waterfallTimeSeconds = clamped)
+        config = updated
+        appliedConfig = updated
+        AppPrefs.save(this, updated)
+        if (::waterfall.isInitialized) waterfall.timeSpanSeconds = clamped.toFloat()
+        updateWaterfallTimeLabel()
+        updateFooter()
     }
 
     /** Applies [spec] to every existing statistics row. */
@@ -1532,6 +1632,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             hostWidthPx = resources.displayMetrics.widthPixels,
             density = density,
             fontScale = resources.configuration.fontScale,
+            collapsed = statsCollapsed,
         )
         return MonitorOverlay.rowSpec(
             availableRowWidthPx = MonitorOverlay.rowAvailableWidthPx(windowWidth, density),
@@ -1554,6 +1655,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 paused = monitorPaused,
             ),
             footer = !config.tunerMode,
+            collapsed = statsCollapsed,
         ) && !blackoutActive
         pauseMonitorButton.visibility = if (showPause) View.VISIBLE else View.GONE
         if (!showPause) return
@@ -1955,6 +2057,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             waterfall.timeSpanSeconds = next.toFloat()
             updateWaterfallTimeLabel()
             AppPrefs.save(this, config)
+            updateFooter()
         }
         if (::waterfallOverlay.isInitialized) {
             waterfallOverlay.announceAction(
@@ -1976,10 +2079,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             config = config.copy(waterfallTimeSeconds = next)
             waterfall.timeSpanSeconds = next.toFloat()
             updateWaterfallTimeLabel()
+            val now = System.currentTimeMillis()
+            if (now - lastFooterUpdate >= 200) {
+                lastFooterUpdate = now
+                updateFooter()
+            }
         }
         if (finished) {
             timeGestureActive = false
             AppPrefs.save(this, config)
+            updateFooter()
         }
     }
 
@@ -1991,7 +2100,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     private fun updateWaterfallTimeLabel() {
         val span = formatTimeSpan(config.waterfallTimeSeconds)
-        waterfallTimeLabel.text = getString(R.string.waterfall_time_current, span)
         if (::waterfallOverlay.isInitialized) waterfallOverlay.timeSpanText = span
     }
 
@@ -2093,6 +2201,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         stopService(Intent(this, CaptureService::class.java))
         clearPendingDisplayFrames()
         clearPerformanceEvidence()
+        resetAdvancedStats()
         lastLevel = null
         lastLoudness = null
         lastPitch = null
@@ -2181,6 +2290,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         lastTunerLevel = null
         lastLoudness = null
         clearPerformanceEvidence()
+        resetAdvancedStats()
         clearPendingDisplayFrames()
         lastFrame = null
         inspectDb = Float.NaN
@@ -2375,6 +2485,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         lastLoudness = null
         lastPitch = null
         clearPerformanceEvidence()
+        resetAdvancedStats()
         clearPendingDisplayFrames()
         lastFrame = null
         spectrum.setDifferenceFrame(null)
@@ -2393,6 +2504,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         AnalysisSession.stopCapture()
         stopService(Intent(this, CaptureService::class.java))
         lastPitch = null
+        resetAdvancedStats()
         viewModel.syncSession()
         applyConfig()
         updateRunState()
@@ -2456,6 +2568,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             lastLevel = null
             lastLoudness = null
             clearPerformanceEvidence()
+            resetAdvancedStats()
             clearPendingDisplayFrames()
             lastFrame = null
             inspectDb = Float.NaN
@@ -2842,9 +2955,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         if (waterfallOverlay.visibility != waterfallContentVisibility) {
             waterfallOverlay.visibility = waterfallContentVisibility
-        }
-        if (waterfallTimeLabel.visibility != waterfallContentVisibility) {
-            waterfallTimeLabel.visibility = waterfallContentVisibility
         }
         tunerPanelScroll.visibility = if (visibility.tunerPanel) View.VISIBLE else View.GONE
         val normalVisibility = if (
@@ -3368,6 +3478,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val now = System.currentTimeMillis()
         if (now - lastFooterUpdate >= 200) {
             lastFooterUpdate = now
+            recordAdvancedStats(lastLevel, now)
             updateFooter()
         }
     }
@@ -3408,6 +3519,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val now = System.currentTimeMillis()
         if (now - lastFooterUpdate >= 200 && !displayFrames.hasPendingValue) {
             lastFooterUpdate = now
+            recordAdvancedStats(lastLevel, now)
             updateFooter()
         }
     }
@@ -4132,9 +4244,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             showSplOffset = config.showSplOffset,
             showLoudness = config.showLoudness,
             showWeighting = config.showWeighting,
+            showHistory = true,
+            showAdvancedStats = showAdvancedStats,
         )
         val others = MonitorHud.otherSignals(peaks)
         val strongestDb = peaks.firstOrNull()?.db ?: 0f
+        val advancedSnapshot = advancedStats.snapshot()
         var otherIndex = 0
         val rows = ArrayList<HudRow>()
         for (key in MonitorHud.visibleRows(input)) {
@@ -4150,6 +4265,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 HudRowKey.OUTPUTS -> rows.add(HudRow(null, outputs))
                 HudRowKey.NOTE -> rows.add(HudRow(null, getString(R.string.record_only_note)))
                 HudRowKey.PARAMS -> rows.add(HudRow(getString(R.string.hud_row_format), base))
+                HudRowKey.HISTORY -> rows.add(
+                    HudRow(getString(R.string.hud_row_history), formatTimeSpan(config.waterfallTimeSeconds)),
+                )
                 HudRowKey.RMS -> rows.add(
                     HudRow(getString(R.string.hud_row_rms), formatLevelValue(level?.rmsDb)),
                 )
@@ -4185,10 +4303,47 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 HudRowKey.WEIGHTING -> rows.add(
                     HudRow(getString(R.string.hud_row_weighting), weightingValue(lastLoudness?.weighting)),
                 )
+                HudRowKey.LEQ -> rows.add(
+                    HudRow(getString(R.string.hud_row_leq), AdvancedStatsText.level(advancedSnapshot.leqDbfs)),
+                )
+                HudRowKey.CREST -> rows.add(
+                    HudRow(getString(R.string.hud_row_crest), AdvancedStatsText.crest(advancedSnapshot.crestDb)),
+                )
+                HudRowKey.PERCENTILES -> rows.add(
+                    HudRow(
+                        getString(R.string.hud_row_percentiles),
+                        AdvancedStatsText.percentiles(advancedSnapshot),
+                    ),
+                )
                 HudRowKey.SLOT -> rows.add(HudRow(null, slotIndicatorText()))
             }
         }
         renderHud(rows)
+    }
+
+    /**
+     * Feeds the realtime advanced statistics at the existing 200 ms footer
+     * cadence. Called only from the footer-update paths, never per frame.
+     */
+    private fun recordAdvancedStats(level: LevelSnapshot?, nowMs: Long) {
+        if (!showAdvancedStats || level == null) {
+            if (level == null) advancedStatsLastSampleMs = 0L
+            return
+        }
+        val last = advancedStatsLastSampleMs
+        if (last <= 0L) {
+            advancedStatsLastSampleMs = nowMs
+            return
+        }
+        val elapsed = nowMs - last
+        if (elapsed < 200L) return
+        advancedStatsLastSampleMs = nowMs
+        advancedStats.add(level.rmsDb, level.peakDb, elapsed)
+    }
+
+    private fun resetAdvancedStats() {
+        advancedStats.reset()
+        advancedStatsLastSampleMs = 0L
     }
 
     private fun formatLevelValue(db: Float?): String =
@@ -4310,6 +4465,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             QuickParamField.FFT_SIZE -> R.string.pref_fft_size
             QuickParamField.WINDOW -> R.string.pref_window
             QuickParamField.INTERVAL -> R.string.pref_interval
+            QuickParamField.WATERFALL_TIME -> R.string.pref_waterfall_time
         },
     )
 
@@ -4318,6 +4474,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         QuickParamField.FFT_SIZE -> config.fftSize.toString()
         QuickParamField.WINDOW -> UiLabels.window(this, config.window)
         QuickParamField.INTERVAL -> "${config.intervalMs} ms"
+        QuickParamField.WATERFALL_TIME -> formatTimeSpan(config.waterfallTimeSeconds)
     }
 
     private fun quickParamsBlockMessage(block: QuickParamsBlock?): String = getString(
@@ -4348,20 +4505,22 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         content.addView(hint)
         content.addView(status)
-        val rowButtons = LinkedHashMap<QuickParamField, Button>()
+        val dropdowns = LinkedHashMap<QuickParamField, TextView>()
+        var waterfallSlider: SeekBar? = null
+        var waterfallValue: TextView? = null
         lateinit var refresh: () -> Unit
         refresh = {
             val availability = QuickParams.availability(quickParamsSession())
             status.text = if (availability.enabled) "" else quickParamsBlockMessage(availability.block)
             status.visibility = if (availability.enabled) View.GONE else View.VISIBLE
-            rowButtons.forEach { (field, button) ->
+            dropdowns.forEach { (field, control) ->
                 val label = quickParamLabel(field)
                 val value = quickParamValueLabel(field)
-                button.text = value
-                button.isEnabled = availability.enabled
-                button.alpha = if (availability.enabled) 1f else 0.5f
-                button.isSelected = true
-                button.contentDescription = if (availability.enabled) {
+                control.text = "$value ▾"
+                control.isEnabled = availability.enabled
+                control.alpha = if (availability.enabled) 1f else 0.5f
+                control.isSelected = true
+                control.contentDescription = if (availability.enabled) {
                     getString(R.string.quick_params_row_description, label, value)
                 } else {
                     getString(
@@ -4371,7 +4530,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                         quickParamsBlockMessage(availability.block),
                     )
                 }
-                button.accessibilityDelegate = object : View.AccessibilityDelegate() {
+                control.accessibilityDelegate = object : View.AccessibilityDelegate() {
                     override fun onInitializeAccessibilityNodeInfo(
                         host: View,
                         info: AccessibilityNodeInfo,
@@ -4381,40 +4540,100 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                     }
                 }
             }
+            val slider = waterfallSlider
+            if (slider != null) {
+                val label = quickParamLabel(QuickParamField.WATERFALL_TIME)
+                val value = quickParamValueLabel(QuickParamField.WATERFALL_TIME)
+                slider.progress = TimeSpanControl.secondsToProgress(config.waterfallTimeSeconds)
+                slider.isEnabled = availability.enabled
+                slider.alpha = if (availability.enabled) 1f else 0.5f
+                slider.contentDescription = if (availability.enabled) {
+                    getString(R.string.quick_params_row_description, label, value)
+                } else {
+                    getString(
+                        R.string.quick_params_row_description_unavailable,
+                        label,
+                        value,
+                        quickParamsBlockMessage(availability.block),
+                    )
+                }
+                waterfallValue?.text = value
+            }
         }
         fields.forEach { field ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
             val label = TextView(this).apply {
                 text = quickParamLabel(field)
                 setTextColor(color(R.color.text_primary))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                setPadding(0, dp(8), 0, 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            val button = Button(this).apply {
-                setTextColor(color(R.color.accent))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                isAllCaps = false
-                minWidth = dp(48)
-                minimumWidth = dp(48)
-                minHeight = dp(48)
-                minimumHeight = dp(48)
-                setPadding(dp(10), dp(6), dp(10), dp(6))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(8).toFloat()
-                    setColor(color(R.color.button_bg))
-                    setStroke(dp(1), color(R.color.button_stroke))
+            content.addView(label)
+            if (field == QuickParamField.WATERFALL_TIME) {
+                val value = TextView(this).apply {
+                    setTextColor(color(R.color.text_secondary))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    typeface = Typeface.MONOSPACE
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }
-                stateListAnimator = null
-                setOnClickListener { openQuickParamsChoice(field, refresh) }
+                val slider = SeekBar(this).apply {
+                    max = TimeSpanControl.SLIDER_STEPS
+                    minimumHeight = dp(48)
+                    setOnSeekBarChangeListener(
+                        object : SeekBar.OnSeekBarChangeListener {
+                            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                                if (!fromUser) return
+                                applyWaterfallTimeSeconds(TimeSpanControl.progressToSeconds(progress))
+                                refresh()
+                            }
+
+                            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+                        },
+                    )
+                }
+                content.addView(
+                    value,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ),
+                )
+                content.addView(
+                    slider,
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)),
+                )
+                waterfallValue = value
+                waterfallSlider = slider
+            } else {
+                val control = TextView(this).apply {
+                    setTextColor(color(R.color.text_primary))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(48)
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(6).toFloat()
+                        setColor(color(R.color.button_bg))
+                        setStroke(dp(1), color(R.color.button_stroke))
+                    }
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { openQuickParamsChoice(field, refresh) }
+                }
+                content.addView(
+                    control,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(4) },
+                )
+                dropdowns[field] = control
             }
-            row.addView(label)
-            row.addView(button)
-            content.addView(row)
-            rowButtons[field] = button
         }
         refresh()
         AlertDialog.Builder(this)
@@ -4460,6 +4679,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 currentIndex = values.indexOf(current.intervalMs).coerceAtLeast(0)
                 updatedFor = { index -> current.copy(intervalMs = values[index]) }
             }
+            QuickParamField.WATERFALL_TIME -> return
         }
         AlertDialog.Builder(this)
             .setTitle(quickParamLabel(field))

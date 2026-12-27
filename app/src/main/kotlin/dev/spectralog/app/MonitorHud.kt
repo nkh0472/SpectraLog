@@ -14,6 +14,7 @@ internal enum class HudRowKey {
     OUTPUTS,
     NOTE,
     PARAMS,
+    HISTORY,
     RMS,
     PEAK,
     CURSOR,
@@ -23,6 +24,9 @@ internal enum class HudRowKey {
     SPL_OFFSET,
     LOUDNESS,
     WEIGHTING,
+    LEQ,
+    CREST,
+    PERCENTILES,
     SLOT,
 }
 
@@ -44,6 +48,8 @@ internal data class HudInput(
     val showSplOffset: Boolean = false,
     val showLoudness: Boolean = false,
     val showWeighting: Boolean = false,
+    val showHistory: Boolean = true,
+    val showAdvancedStats: Boolean = false,
 )
 
 internal object MonitorHud {
@@ -89,6 +95,9 @@ internal object MonitorHud {
         // The output-format row (sample rate, FFT size, window, Hz/bin) is
         // shown only while a recording is active.
         if (input.recording) rows.add(HudRowKey.PARAMS)
+        // Waterfall history window, moved out of the waterfall overlay so it no
+        // longer covers a separate strip of the plot.
+        if (input.showHistory) rows.add(HudRowKey.HISTORY)
         if (input.hasLevel) {
             rows.add(HudRowKey.RMS)
             rows.add(HudRowKey.PEAK)
@@ -103,6 +112,11 @@ internal object MonitorHud {
         if (input.showSplOffset) rows.add(HudRowKey.SPL_OFFSET)
         if (input.showLoudness) rows.add(HudRowKey.LOUDNESS)
         if (input.showWeighting) rows.add(HudRowKey.WEIGHTING)
+        if (input.showAdvancedStats) {
+            rows.add(HudRowKey.LEQ)
+            rows.add(HudRowKey.CREST)
+            rows.add(HudRowKey.PERCENTILES)
+        }
         if (showSlot(input)) rows.add(HudRowKey.SLOT)
         return rows
     }
