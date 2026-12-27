@@ -118,7 +118,7 @@ apply immediately. "Save SPLG capture" and "Save CSV statistics" apply to the ne
 
 **App language.** Settings → Language selects **System default** or one of ten explicit languages (English, Deutsch, Español, Français, 日本語, 한국어, Português (Brasil), Русский, 简体中文, 繁體中文). The change applies immediately to the whole UI and dialogs; on Android 13+ it stays in sync with the system per-app language picker, and on Android 8–12 the choice is stored in the app. **System default** follows the device language.
 
-**Settings modes.** Settings opens in **Simple** mode (the default) with display and common analysis controls; **Professional** adds input source, sample rate, test signal, DC removal, filters, spectrum averaging, baselines, triggered/segmented recording, record-only, capture encoding, replay cache, benchmark and device/live checks. Switch modes at the top of Settings; the choice is remembered. Sections fold to keep the page short, and each short **?** hint describes its control; the Language section shows its hint inline.
+**Settings modes.** Settings opens in **Simple** mode (the default) with display and common analysis controls; **Professional** adds input source, input device and channel, sample rate, test signal, DC removal, filters, spectrum averaging, baselines, triggered/segmented recording, record-only, capture encoding, replay cache, benchmark and device/live checks. Switch modes at the top of Settings; the choice is remembered. Sections fold to keep the page short, and each short **?** hint describes its control; the Language section shows its hint inline.
 
 ### 3.1 Analysis and display
 
@@ -168,6 +168,8 @@ harmonics and waterfall.
 
 In Settings, only the control matching the averaging mode is enabled (frame count for Power average, time constant for Exponential), and the max-hold decay rate is disabled while decay is off. Display smoothing and beta snap-to-peak are on by default; existing installs migrate once.
 
+**Input device and channel.** Android does not expose individual built-in microphones as separately selectable devices. Where the platform reports more than one input route, Professional settings offer an **Input device** list (System default plus reported routes); a route is requested for `AudioRecord`, but Android may choose another, so capture status and SPLG metadata report the requested route, the observed route and whether it was confirmed or fell back to the system default. The **Input channel** list offers Mono/Left/Right when the selected route or any reported route supports stereo capture, or when a saved non-mono channel needs a fallback note; Left and Right select logical stereo channels that are de-interleaved into the existing mono analysis and recording path, and are not selectors for physical microphones. If a preference is unavailable, capture falls back to mono and/or the system default and reports that fallback. Defaults remain System default route and Mono.
+
 ### 3.2 Recording
 
 | Use | Recording settings | Why / notes |
@@ -200,6 +202,7 @@ them only to see something else, and compare against None before drawing conclus
 2. Settings → Audio input: choose `Source`. Prefer the source that behaves consistently on your
    device (often `UNPROCESSED`); avoid `VOICE_COMMUNICATION` or `CAMCORDER` for measurement
    unless you have checked them. Turn **Built-in test signal** off when measuring real audio.
+   If Professional settings show **Input device** or **Input channel**, select those as well; see 3.1 for what Android can and cannot expose.
 3. Settings → Transform: Analysis mode FFT, FFT size 4096, Window function von Hann, Transform
    interval 25 ms, Subtract DC on, Signal filter None, Spectrum averaging Off (or Exponential
    500 ms).
