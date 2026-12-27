@@ -5,55 +5,77 @@ import dev.spectralog.core.dsp.SpectrumFrame
 internal data class DbRange(val topDb: Float, val bottomDb: Float)
 
 /**
- * Fits the visible dB range to the extrema observed inside the visible
- * frequency window. Bins whose centre is outside the window (including the
- * DC/0 Hz bin, which an FFT frame floors) are ignored.
+ * Fits the visible dB range to robust level statistics of the visible
+ * frequency window. Only bins whose centre lies in [minHz, maxHz] take part;
+ * the DC/0 Hz bin and non-finite bins are ignored as before.
  *
- * Statistics start after a short warm-up so a transient at stream start does
- * not permanently widen the range. The running peak and floor inside the
- * current X window are retained until the frequency window changes, which
- * avoids per-frame jumping while keeping slow level changes visible.
+ * Strategy:
+ *  - The analysers clamp amplitudes at their measurement floor (-140 dBFS by
+ *    default). Bins at or below [FLOOR_CLAMP_DB] are treated as floor-clamped
+ *    and excluded from the noise-floor/peak estimate, so an all-silent corner
+ *    of the spectrum cannot drag the display back down to -120 dB.
+ *  - Each frame's noise floor is the 20th percentile of the remaining finite
+ *    bins (the same quiet-bin convention as the robust statistics in core),
+ *    which follows the noise band rather than a single deep bin. The frame
+ *    peak is the largest remaining bin.
+ *  - The frame estimates are aggregated over the last [historySize] frames
+ *    with a median. A single transient frame or single-frame spike therefore
+ *    does not move the display, while a sustained level change takes over
+ *    after a majority of the window.
+ *  - The displayed range places [marginDb] of headroom above the peak and
+ *    below the noise floor. If that is narrower than [minSpanDb], the extra
+ *    span is added around the data (centred when there is room), so a steady
+ *    signal does not sit against one edge of the plot. [maxSpanDb] and the
+ *    -120 dBFS bottom cap still bound the result.
  *
- * The fitted bottom never drops below [DEFAULT_BOTTOM_DB] (-120 dB), so
- * floor-clamped FFT bins (around -140 dB) cannot pull the display down to
- * an unreadable range.
+ * Statistics start after [warmupMs] so a transient at stream start is not the
+ * only thing observed; changing the frequency window clears the history via
+ * [resetStats] without restarting the warm-up, and a double-tap / auto-range
+ * toggle uses [reset] to restore the default range and warm up again.
  */
 internal class AutoDbRange(
-    private val minSpanDb: Float = 45f,
+    private val minSpanDb: Float = 30f,
     private val maxSpanDb: Float = 120f,
     private val marginDb: Float = 6f,
     private val warmupMs: Long = 1000L,
+    private val historySize: Int = 5,
 ) {
+    private data class FrameLevels(val floorDb: Float, val peakDb: Float)
+
+    init {
+        require(historySize >= 1) { "historySize must be at least 1" }
+        require(minSpanDb > 0f) { "minSpanDb must be positive" }
+        require(maxSpanDb >= minSpanDb) { "maxSpanDb must not be smaller than minSpanDb" }
+    }
+
     var range: DbRange = DbRange(DEFAULT_TOP_DB, DEFAULT_BOTTOM_DB)
         private set
 
     private var startedAtMs = 0L
     private var started = false
-    private var hasSamples = false
-    private var observedPeak = Float.NEGATIVE_INFINITY
-    private var observedFloor = Float.POSITIVE_INFINITY
+    private val history = ArrayDeque<FrameLevels>()
+    private var scratch = FloatArray(0)
+    private val medianScratchFloor = FloatArray(historySize)
+    private val medianScratchPeak = FloatArray(historySize)
 
     /** Resets the range and starts a new warm-up period at [nowMs]. */
     fun reset(nowMs: Long = 0L) {
         started = true
         startedAtMs = nowMs
-        hasSamples = false
-        observedPeak = Float.NEGATIVE_INFINITY
-        observedFloor = Float.POSITIVE_INFINITY
+        history.clear()
         range = DbRange(DEFAULT_TOP_DB, DEFAULT_BOTTOM_DB)
     }
 
-    /** Clears accumulated extrema without restarting the initial warm-up. */
+    /** Clears accumulated statistics without restarting the initial warm-up. */
     fun resetStats() {
-        hasSamples = false
-        observedPeak = Float.NEGATIVE_INFINITY
-        observedFloor = Float.POSITIVE_INFINITY
+        history.clear()
     }
 
     /**
-     * Adds the finite bins in [minHz, maxHz] to the running extrema and returns
-     * the fitted range. Before the warm-up completes, or when the visible window
-     * contains no finite bins, the current range is left unchanged.
+     * Adds the finite bins in [minHz, maxHz] to the recent-statistics window
+     * and returns the fitted range. Before the warm-up completes, or when the
+     * visible window contains no finite bins, the current range is left
+     * unchanged.
      */
     fun update(frame: SpectrumFrame, minHz: Float, maxHz: Float, nowMs: Long): DbRange {
         if (!started) {
@@ -61,35 +83,95 @@ internal class AutoDbRange(
             startedAtMs = nowMs
         }
         if (nowMs - startedAtMs < warmupMs) return range
-        val bins = frame.binsForRange(minHz, maxHz) ?: return range
+        val levels = measure(frame, minHz, maxHz) ?: return range
+        history.addLast(levels)
+        while (history.size > historySize) history.removeFirst()
+        val floor = median(history, { it.floorDb }, medianScratchFloor)
+        val peak = median(history, { it.peakDb }, medianScratchPeak)
+        range = fitRange(floor, peak)
+        return range
+    }
+
+    /** Robust per-frame noise floor and peak, or null when no finite bin is visible. */
+    private fun measure(frame: SpectrumFrame, minHz: Float, maxHz: Float): FrameLevels? {
+        if (!minHz.isFinite() || !maxHz.isFinite() || maxHz < minHz) return null
+        val bins = frame.binsForRange(minHz, maxHz) ?: return null
+        val capacity = bins.last - bins.first + 1
+        if (capacity <= 0) return null
+        if (scratch.size < capacity) scratch = FloatArray(capacity)
+        var usable = 0
+        var anyFinite = false
         for (index in bins) {
             val frequency = frame.frequencyOfBin(index)
             if (frequency <= 0f || frequency < minHz || frequency > maxHz) continue
             val value = frame.binsDb[index]
             if (!value.isFinite()) continue
-            if (value > observedPeak) observedPeak = value
-            if (value < observedFloor) observedFloor = value
-            hasSamples = true
+            anyFinite = true
+            if (value <= FLOOR_CLAMP_DB) continue
+            scratch[usable++] = value
         }
-        if (!hasSamples) return range
+        if (!anyFinite) return null
+        if (usable == 0) {
+            // Everything visible is at the analyser floor: the real signal is
+            // below the -120 dBFS display cap, so settle at the floor cap.
+            return FrameLevels(DEFAULT_BOTTOM_DB, DEFAULT_BOTTOM_DB)
+        }
+        scratch.sort(0, usable)
+        val floorIndex = (usable * FLOOR_PERCENTILE).toInt().coerceIn(0, usable - 1)
+        return FrameLevels(scratch[floorIndex], scratch[usable - 1])
+    }
 
-        val peak = observedPeak
-        val floor = observedFloor
-        val span = (peak - floor + marginDb * 2f).coerceIn(minSpanDb, maxSpanDb)
-        var top = (peak + marginDb).coerceAtMost(0f)
-        var bottom = (top - span).coerceAtLeast(DEFAULT_BOTTOM_DB)
+    private inline fun median(
+        history: ArrayDeque<FrameLevels>,
+        selector: (FrameLevels) -> Float,
+        scratch: FloatArray,
+    ): Float {
+        val size = history.size
+        var i = 0
+        for (entry in history) scratch[i++] = selector(entry)
+        scratch.sort(0, size)
+        val mid = size / 2
+        return if (size % 2 == 1) scratch[mid] else (scratch[mid - 1] + scratch[mid]) / 2f
+    }
+
+    private fun fitRange(floorDb: Float, peakDb: Float): DbRange {
+        var top = (peakDb + marginDb).coerceAtMost(MAX_TOP_DB)
+        var bottom = floorDb - marginDb
+        var span = top - bottom
+        if (span < minSpanDb) {
+            val extra = minSpanDb - span
+            val growTop = (extra / 2f).coerceAtMost(MAX_TOP_DB - top)
+            top += growTop
+            bottom -= extra - growTop
+            span = top - bottom
+        }
+        if (bottom < DEFAULT_BOTTOM_DB) bottom = DEFAULT_BOTTOM_DB
+        if (top > MAX_TOP_DB) top = MAX_TOP_DB
         if (top - bottom < minSpanDb) {
-            top = (bottom + minSpanDb).coerceAtMost(0f)
+            top = (bottom + minSpanDb).coerceAtMost(MAX_TOP_DB)
         }
         if (top - bottom > maxSpanDb) {
             bottom = top - maxSpanDb
         }
-        range = DbRange(top, bottom)
-        return range
+        return DbRange(top, bottom)
     }
 
     companion object {
         const val DEFAULT_TOP_DB = 0f
         const val DEFAULT_BOTTOM_DB = -120f
+
+        /**
+         * Bins at or below this level are treated as floor-clamped. The
+         * analysers clamp amplitudes at -140 dBFS by default; within 5 dB of
+         * that floor a bin carries no usable level information (it is also
+         * below the -120 dBFS display cap).
+         */
+        const val FLOOR_CLAMP_DB = -135f
+
+        /** Quiet-bin percentile used as the per-frame noise floor. */
+        const val FLOOR_PERCENTILE = 0.20f
+
+        /** Upper display bound: full scale in dBFS. */
+        const val MAX_TOP_DB = 0f
     }
 }

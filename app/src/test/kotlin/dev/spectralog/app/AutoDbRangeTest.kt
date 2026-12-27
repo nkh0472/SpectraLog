@@ -1,180 +1,435 @@
 package dev.spectralog.app
 
 import dev.spectralog.core.dsp.SpectrumFrame
+import kotlin.math.pow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutoDbRangeTest {
-    private fun frame(vararg bins: Float): SpectrumFrame =
-        SpectrumFrame(
+    private val defaultRange = DbRange(AutoDbRange.DEFAULT_TOP_DB, AutoDbRange.DEFAULT_BOTTOM_DB)
+
+    /**
+     * Non-uniform (1/3-octave/CQT-like) frame with [count] log-spaced band
+     * centres from 100 Hz to 5 kHz. The first [clampedBins] bands sit at the
+     * analyser floor (-140 dB); the peak band carries [peakDb] (or stays at
+     * [noiseDb] when null).
+     */
+    private fun bandFrame(
+        noiseDb: Float = -90f,
+        peakDb: Float? = -20f,
+        clampedBins: Int = 0,
+        peakIndex: Int = 15,
+        count: Int = 30,
+        configure: (FloatArray) -> Unit = {},
+    ): SpectrumFrame {
+        val bins = FloatArray(count) { noiseDb }
+        for (i in 0 until clampedBins.coerceAtMost(count)) bins[i] = -140f
+        if (peakDb != null) bins[peakIndex] = peakDb
+        configure(bins)
+        val freqs = FloatArray(count) { i ->
+            100f * (5000f / 100f).pow(i / (count - 1).toFloat())
+        }
+        return SpectrumFrame(
             sampleRate = 48000,
-            fftSize = 1024,
+            fftSize = 0,
             binsDb = bins,
             timestampMs = 0L,
-            binFrequenciesHz = floatArrayOf(100f, 1000f, 5000f),
+            binFrequenciesHz = freqs,
+            analysisMode = dev.spectralog.core.dsp.AnalysisMode.THIRD_OCTAVE,
         )
+    }
+
+    private fun fftFrame(
+        fftSize: Int = 128,
+        defaultDb: Float = -80f,
+        configure: (FloatArray) -> Unit = {},
+    ): SpectrumFrame {
+        val bins = FloatArray(fftSize / 2 + 1) { defaultDb }
+        configure(bins)
+        return SpectrumFrame(
+            sampleRate = 48000,
+            fftSize = fftSize,
+            binsDb = bins,
+            timestampMs = 0L,
+        )
+    }
+
+    private fun AutoDbRange.feed(
+        frame: SpectrumFrame,
+        minHz: Float = 100f,
+        maxHz: Float = 5000f,
+        frames: Int = 5,
+        startMs: Long = 1000L,
+        stepMs: Long = 25L,
+    ): DbRange {
+        var result = range
+        repeat(frames) { i -> result = update(frame, minHz, maxHz, startMs + i * stepMs) }
+        return result
+    }
 
     @Test
     fun waitsForWarmupThenFitsVisibleBins() {
         val auto = AutoDbRange()
         auto.reset(nowMs = 0L)
-        val defaultRange = DbRange(AutoDbRange.DEFAULT_TOP_DB, AutoDbRange.DEFAULT_BOTTOM_DB)
-        assertEquals(
-            defaultRange,
-            auto.update(frame(-100f, -40f, -70f), 100f, 5000f, nowMs = 999L),
-        )
-        val range = auto.update(frame(-100f, -40f, -70f), 100f, 5000f, nowMs = 1000L)
-        assertEquals(-34f, range.topDb, 0.001f)
-        assertEquals(-106f, range.bottomDb, 0.001f)
-    }
-
-    @Test
-    fun onlyBinsInsideXWindowContribute() {
-        val auto = AutoDbRange()
-        auto.reset(nowMs = 0L)
-        val range = auto.update(frame(-10f, -80f, -60f), 500f, 2000f, nowMs = 1000L)
-        assertEquals(-74f, range.topDb, 0.001f)
-        assertEquals(-119f, range.bottomDb, 0.001f)
-    }
-
-    @Test
-    fun keepsRunningExtremaUntilStatsReset() {
-        val auto = AutoDbRange()
-        auto.reset(nowMs = 0L)
-        val first = auto.update(frame(-100f, -40f, -70f), 100f, 5000f, nowMs = 1000L)
-        assertEquals(-34f, first.topDb, 0.001f)
-        assertEquals(-106f, first.bottomDb, 0.001f)
-        val wider = auto.update(frame(-120f, -20f, -70f), 100f, 5000f, nowMs = 1025L)
-        assertEquals(-14f, wider.topDb, 0.001f)
-        assertEquals(-120f, wider.bottomDb, 0.001f)
-        val unchanged = auto.update(frame(-110f, -40f, -60f), 100f, 5000f, nowMs = 1050L)
-        assertEquals(wider, unchanged)
-
-        auto.resetStats()
-        val reset = auto.update(frame(-80f, -30f, -60f), 100f, 5000f, nowMs = 1075L)
-        assertEquals(-24f, reset.topDb, 0.001f)
-        assertEquals(-86f, reset.bottomDb, 0.001f)
-    }
-
-    @Test
-    fun floorClampedBinsNeverPullBottomBelowMinus120() {
-        val auto = AutoDbRange().apply { reset(0L) }
-        val range = auto.update(frame(-140f, -40f, -140f), 100f, 5000f, nowMs = 1000L)
-        assertEquals(-34f, range.topDb, 0.001f)
-        assertEquals(-120f, range.bottomDb, 0.001f)
-    }
-
-    @Test
-    fun quietPeakKeepsMinimumSpanAboveCappedBottom() {
-        val auto = AutoDbRange().apply { reset(0L) }
-        val range = auto.update(frame(-140f, -100f, -140f), 100f, 5000f, nowMs = 1000L)
-        assertEquals(-120f, range.bottomDb, 0.001f)
-        assertEquals(-75f, range.topDb, 0.001f)
-        assertEquals(45f, range.topDb - range.bottomDb, 0.001f)
-    }
-
-    @Test
-    fun allFloorFrameDoesNotDropBelowMinus120() {
-        val auto = AutoDbRange().apply { reset(0L) }
-        val range = auto.update(frame(-140f, -140f, -140f), 100f, 5000f, nowMs = 1000L)
-        assertEquals(-120f, range.bottomDb, 0.001f)
-        assertEquals(-75f, range.topDb, 0.001f)
-        assertEquals(45f, range.topDb - range.bottomDb, 0.001f)
-    }
-
-    @Test
-    fun increasinglyQuietFramesStayWithinBottomAndSpanBounds() {
-        val auto = AutoDbRange().apply { reset(0L) }
-        auto.update(frame(-140f, -40f, -140f), 100f, 5000f, nowMs = 1000L)
-        val quiet = auto.update(frame(-140f, -138f, -140f), 100f, 5000f, nowMs = 1025L)
-        assertEquals(-34f, quiet.topDb, 0.001f)
-        assertEquals(-120f, quiet.bottomDb, 0.001f)
-        assertEquals(86f, quiet.topDb - quiet.bottomDb, 0.001f)
-        // Top stays capped at 0 dB even when the span would reach above it.
-        val loud = auto.update(frame(-140f, 5f, -140f), 100f, 5000f, nowMs = 1050L)
-        assertEquals(0f, loud.topDb, 0.001f)
-        assertEquals(-120f, loud.bottomDb, 0.001f)
-        assertEquals(120f, loud.topDb - loud.bottomDb, 0.001f)
-    }
-
-    @Test
-    fun enforcesMinimumAndMaximumSpan() {
-        val narrow = AutoDbRange().apply { reset(0L) }
-            .update(frame(-50f, -40f, -50f), 100f, 5000f, nowMs = 1000L)
-        assertEquals(45f, narrow.topDb - narrow.bottomDb, 0.001f)
-        assertEquals(-34f, narrow.topDb, 0.001f)
-
-        val wide = AutoDbRange().apply { reset(0L) }
-            .update(frame(-150f, 0f, -70f), 100f, 5000f, nowMs = 1000L)
-        assertEquals(120f, wide.topDb - wide.bottomDb, 0.001f)
-        assertEquals(0f, wide.topDb, 0.001f)
-        assertEquals(-120f, wide.bottomDb, 0.001f)
-    }
-
-    @Test
-    fun ignoresNonFiniteBinsAndHandlesSilence() {
-        val auto = AutoDbRange().apply { reset(0L) }
-        val range = auto.update(
-            frame(Float.NaN, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY),
-            100f,
-            5000f,
-            nowMs = 1000L,
-        )
-        assertEquals(
-            DbRange(AutoDbRange.DEFAULT_TOP_DB, AutoDbRange.DEFAULT_BOTTOM_DB),
-            range,
-        )
-    }
-
-    @Test
-    fun uniformFftSkipsDcBinAtZeroHz() {
-        val bins = FloatArray(513) { -80f }
-        bins[0] = -140f
-        bins[100] = -20f
-        val frame = SpectrumFrame(
-            sampleRate = 48000,
-            fftSize = 1024,
-            binsDb = bins,
-            timestampMs = 0L,
-        )
-        val auto = AutoDbRange().apply { reset(0L) }
-        val range = auto.update(frame, 20f, 24000f, nowMs = 1000L)
-        assertEquals(-14f, range.topDb, 0.001f)
-        assertEquals(-86f, range.bottomDb, 0.001f)
-    }
-
-    @Test
-    fun uniformFftIgnoresBinCentresOutsideVisibleWindow() {
-        val bins = FloatArray(65) { -90f }
-        bins[0] = -140f
-        bins[2] = -150f
-        bins[8] = -20f
-        val frame = SpectrumFrame(
-            sampleRate = 48000,
-            fftSize = 128,
-            binsDb = bins,
-            timestampMs = 0L,
-        )
-        val auto = AutoDbRange().apply { reset(0L) }
-        // bin 2 is 750 Hz, just below the visible 1000 Hz boundary.
-        val range = auto.update(frame, 1000f, 6000f, nowMs = 1000L)
+        val frame = bandFrame(noiseDb = -90f, peakDb = -20f)
+        assertEquals(defaultRange, auto.update(frame, 100f, 5000f, nowMs = 999L))
+        val range = auto.update(frame, 100f, 5000f, nowMs = 1000L)
         assertEquals(-14f, range.topDb, 0.001f)
         assertEquals(-96f, range.bottomDb, 0.001f)
     }
 
     @Test
-    fun resetRestartsWarmup() {
+    fun firstUpdateStartsTheWarmupClock() {
         val auto = AutoDbRange()
-        auto.reset(nowMs = 0L)
-        auto.update(frame(-100f, -40f, -70f), 100f, 5000f, nowMs = 1000L)
-        auto.reset(nowMs = 2000L)
-        val waiting = auto.update(frame(-80f, -20f, -60f), 100f, 5000f, nowMs = 2500L)
-        assertEquals(
-            DbRange(AutoDbRange.DEFAULT_TOP_DB, AutoDbRange.DEFAULT_BOTTOM_DB),
-            waiting,
+        val frame = bandFrame(noiseDb = -90f, peakDb = -20f)
+        assertEquals(defaultRange, auto.update(frame, 100f, 5000f, nowMs = 5000L))
+        assertEquals(defaultRange, auto.update(frame, 100f, 5000f, nowMs = 5999L))
+        val range = auto.update(frame, 100f, 5000f, nowMs = 6000L)
+        assertEquals(-14f, range.topDb, 0.001f)
+        assertEquals(-96f, range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun steadySignalsAtDifferentLevelsTrackLevel() {
+        val loud = AutoDbRange().apply { reset(0L) }
+            .update(bandFrame(noiseDb = -70f, peakDb = -20f), 100f, 5000f, 1000L)
+        assertEquals(-14f, loud.topDb, 0.001f)
+        assertEquals(-76f, loud.bottomDb, 0.001f)
+        assertEquals(62f, loud.topDb - loud.bottomDb, 0.001f)
+
+        val medium = AutoDbRange().apply { reset(0L) }
+            .update(bandFrame(noiseDb = -90f, peakDb = -20f), 100f, 5000f, 1000L)
+        assertEquals(-14f, medium.topDb, 0.001f)
+        assertEquals(-96f, medium.bottomDb, 0.001f)
+        assertEquals(82f, medium.topDb - medium.bottomDb, 0.001f)
+
+        val quiet = AutoDbRange().apply { reset(0L) }
+            .update(bandFrame(noiseDb = -110f, peakDb = -70f), 100f, 5000f, 1000L)
+        assertEquals(-64f, quiet.topDb, 0.001f)
+        assertEquals(-116f, quiet.bottomDb, 0.001f)
+        assertEquals(52f, quiet.topDb - quiet.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun floorClampedBinsDoNotDragBottomDown() {
+        val reference = AutoDbRange().apply { reset(0L) }
+            .update(bandFrame(noiseDb = -90f, peakDb = -20f), 100f, 5000f, 1000L)
+        val withClamped = AutoDbRange().apply { reset(0L) }
+            .update(
+                bandFrame(
+                    noiseDb = -90f,
+                    peakDb = -20f,
+                    clampedBins = 20,
+                    peakIndex = 25,
+                ),
+                100f,
+                5000f,
+                1000L,
+            )
+        assertEquals(-14f, withClamped.topDb, 0.001f)
+        assertEquals(-96f, withClamped.bottomDb, 0.001f)
+        assertEquals(reference, withClamped)
+    }
+
+    @Test
+    fun allFloorClampedFrameSettlesAtBottomCap() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val frame = bandFrame(noiseDb = -140f, peakDb = null, count = 10)
+        val range = auto.update(frame, 100f, 5000f, nowMs = 1000L)
+        assertEquals(-90f, range.topDb, 0.001f)
+        assertEquals(-120f, range.bottomDb, 0.001f)
+        assertEquals(30f, range.topDb - range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun singleUsableBinUsesMinimumSpanAroundIt() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val frame = bandFrame(
+            noiseDb = -140f,
+            peakDb = -40f,
+            clampedBins = 3,
+            peakIndex = 1,
+            count = 3,
         )
-        val ready = auto.update(frame(-80f, -20f, -60f), 100f, 5000f, nowMs = 3000L)
-        assertEquals(-14f, ready.topDb, 0.001f)
-        assertEquals(-86f, ready.bottomDb, 0.001f)
+        val range = auto.update(frame, 100f, 5000f, nowMs = 1000L)
+        assertEquals(-25f, range.topDb, 0.001f)
+        assertEquals(-55f, range.bottomDb, 0.001f)
+        assertEquals(30f, range.topDb - range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun quietPeakKeepsMinimumSpanWithinBounds() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val frame = bandFrame(
+            noiseDb = -140f,
+            peakDb = -100f,
+            clampedBins = 3,
+            peakIndex = 1,
+            count = 3,
+        )
+        val range = auto.update(frame, 100f, 5000f, nowMs = 1000L)
+        assertEquals(-85f, range.topDb, 0.001f)
+        assertEquals(-115f, range.bottomDb, 0.001f)
+        assertEquals(30f, range.topDb - range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun quietUsableFloorStillRespectsMinus120BottomCap() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val range = auto.update(
+            bandFrame(noiseDb = -128f, peakDb = -40f),
+            100f,
+            5000f,
+            1000L,
+        )
+        assertEquals(-34f, range.topDb, 0.001f)
+        assertEquals(-120f, range.bottomDb, 0.001f)
+        assertEquals(86f, range.topDb - range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun singleFrameSpikeIsIgnoredByMedianAggregation() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val steady = bandFrame(noiseDb = -90f, peakDb = -40f)
+        auto.feed(steady)
+        val base = auto.range
+        assertEquals(-34f, base.topDb, 0.001f)
+        assertEquals(-96f, base.bottomDb, 0.001f)
+
+        val spike = bandFrame(noiseDb = -90f, peakDb = -40f) { bins -> bins[20] = 0f }
+        assertEquals(base, auto.update(spike, 100f, 5000f, 1125L))
+        assertEquals(base, auto.update(steady, 100f, 5000f, 1150L))
+    }
+
+    @Test
+    fun singleNoisyFrameDoesNotMoveTheRange() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val steady = bandFrame(noiseDb = -90f, peakDb = -40f)
+        auto.feed(steady)
+        val base = auto.range
+        val noisy = bandFrame(noiseDb = -60f, peakDb = -40f)
+        assertEquals(base, auto.update(noisy, 100f, 5000f, 1125L))
+        assertEquals(base, auto.update(steady, 100f, 5000f, 1150L))
+    }
+
+    @Test
+    fun singleDeepBinIsIgnoredByFloorPercentile() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val range = auto.update(
+            bandFrame(noiseDb = -90f, peakDb = -40f) { bins -> bins[10] = -130f },
+            100f,
+            5000f,
+            1000L,
+        )
+        assertEquals(-34f, range.topDb, 0.001f)
+        assertEquals(-96f, range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun sustainedLevelChangeTakesMajorityOfWindow() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(bandFrame(noiseDb = -90f, peakDb = -40f), frames = 5, startMs = 1000L)
+        assertEquals(-34f, auto.range.topDb, 0.001f)
+        val louder = bandFrame(noiseDb = -90f, peakDb = -20f)
+
+        val first = auto.update(louder, 100f, 5000f, 1125L)
+        assertEquals(-34f, first.topDb, 0.001f)
+        assertEquals(-96f, first.bottomDb, 0.001f)
+        val second = auto.update(louder, 100f, 5000f, 1150L)
+        assertEquals(-34f, second.topDb, 0.001f)
+        val third = auto.update(louder, 100f, 5000f, 1175L)
+        assertEquals(-14f, third.topDb, 0.001f)
+        assertEquals(-96f, third.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun slowLevelRampIsTrackedWithoutPumping() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        var previousTop = Float.NEGATIVE_INFINITY
+        for (step in 0..20) {
+            val peakDb = -60f + step * 2f
+            val range = auto.update(
+                bandFrame(noiseDb = -90f, peakDb = peakDb),
+                100f,
+                5000f,
+                1000L + step * 50L,
+            )
+            assertTrue("top moved backwards at step $step", range.topDb >= previousTop - 0.001f)
+            previousTop = range.topDb
+            assertEquals(-96f, range.bottomDb, 0.001f)
+            assertTrue(range.topDb - range.bottomDb >= 30f - 0.001f)
+            assertTrue(range.topDb - range.bottomDb <= 120f + 0.001f)
+        }
+        // The last five peaks are -28..-20, so the median peak is -24 dB.
+        assertEquals(-18f, auto.range.topDb, 0.001f)
+        assertEquals(-96f, auto.range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun startTransientDuringWarmupIsNotObserved() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val loud = bandFrame(noiseDb = -30f, peakDb = 0f)
+        assertEquals(defaultRange, auto.update(loud, 100f, 5000f, 500L))
+        val quiet = bandFrame(noiseDb = -90f, peakDb = -40f)
+        val range = auto.update(quiet, 100f, 5000f, 1000L)
+        assertEquals(-34f, range.topDb, 0.001f)
+        assertEquals(-96f, range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun resetStatsFitsNewWindowWithoutRestartingWarmup() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(bandFrame(noiseDb = -90f, peakDb = -40f))
+        assertEquals(-34f, auto.range.topDb, 0.001f)
+        auto.resetStats()
+        assertEquals(-34f, auto.range.topDb, 0.001f)
+        val range = auto.update(
+            bandFrame(noiseDb = -110f, peakDb = -70f),
+            100f,
+            5000f,
+            1125L,
+        )
+        assertEquals(-64f, range.topDb, 0.001f)
+        assertEquals(-116f, range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun changingXWindowUsesOnlyTheNewWindowBins() {
+        // 128-point FFT at 48 kHz: bin k is at k * 375 Hz.
+        val frame = fftFrame(fftSize = 128, defaultDb = 0f) { bins ->
+            for (k in 3..16) bins[k] = -80f
+            bins[8] = -30f // 3000 Hz
+            for (k in 24..48) bins[k] = -110f
+            bins[30] = -50f // 11250 Hz
+        }
+        val auto = AutoDbRange().apply { reset(0L) }
+        val low = auto.update(frame, 1000f, 6000f, 1000L)
+        assertEquals(-24f, low.topDb, 0.001f)
+        assertEquals(-86f, low.bottomDb, 0.001f)
+
+        auto.resetStats()
+        val high = auto.update(frame, 9000f, 18000f, 2000L)
+        assertEquals(-44f, high.topDb, 0.001f)
+        assertEquals(-116f, high.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun uniformFftSkipsDcAndNonFiniteBins() {
+        val frame = fftFrame(fftSize = 128, defaultDb = -80f) { bins ->
+            bins[0] = 0f
+            bins[5] = Float.NaN
+            bins[6] = Float.POSITIVE_INFINITY
+            bins[10] = -40f
+        }
+        val auto = AutoDbRange().apply { reset(0L) }
+        val range = auto.update(frame, 100f, 24000f, 1000L)
+        assertEquals(-34f, range.topDb, 0.001f)
+        assertEquals(-86f, range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun nonUniformFrameIgnoresBinsOutsideVisibleWindow() {
+        val freqs = FloatArray(30) { i -> 100f * (5000f / 100f).pow(i / 29f) }
+        val bins = FloatArray(30) { 0f }
+        var firstInside = -1
+        for (i in freqs.indices) {
+            if (freqs[i] in 300f..2000f) {
+                bins[i] = -90f
+                if (firstInside < 0) firstInside = i
+            }
+        }
+        bins[firstInside] = -20f
+        val frame = SpectrumFrame(
+            sampleRate = 48000,
+            fftSize = 0,
+            binsDb = bins,
+            timestampMs = 0L,
+            binFrequenciesHz = freqs,
+            analysisMode = dev.spectralog.core.dsp.AnalysisMode.CQT,
+        )
+        val auto = AutoDbRange().apply { reset(0L) }
+        val range = auto.update(frame, 300f, 2000f, 1000L)
+        assertEquals(-14f, range.topDb, 0.001f)
+        assertEquals(-96f, range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun nonFiniteOnlyFrameAndEmptyWindowLeaveRangeUnchanged() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val frame = bandFrame(noiseDb = -90f, peakDb = -40f)
+        auto.feed(frame)
+        val base = auto.range
+
+        val nonFinite = bandFrame(noiseDb = -90f, peakDb = null, count = 3) { bins ->
+            bins[0] = Float.NaN
+            bins[1] = Float.NEGATIVE_INFINITY
+            bins[2] = Float.POSITIVE_INFINITY
+        }
+        assertEquals(base, auto.update(nonFinite, 100f, 5000f, 1125L))
+        assertEquals(base, auto.update(frame, 10000f, 20000f, 1150L))
+        assertEquals(base, auto.update(frame, 5000f, 100f, 1175L))
+        assertEquals(base, auto.update(frame, Float.NaN, 5000f, 1200L))
+        assertEquals(base, auto.update(frame, 100f, Float.POSITIVE_INFINITY, 1225L))
+    }
+
+    @Test
+    fun nonFiniteOnlyFirstFrameKeepsDefaultRange() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        val nonFinite = bandFrame(noiseDb = -90f, peakDb = null, count = 3) { bins ->
+            bins[0] = Float.NaN
+            bins[1] = Float.NEGATIVE_INFINITY
+            bins[2] = Float.POSITIVE_INFINITY
+        }
+        assertEquals(defaultRange, auto.update(nonFinite, 100f, 5000f, 1000L))
+    }
+
+    @Test
+    fun enforcesMinimumSpanAroundFlatData() {
+        val flat = AutoDbRange().apply { reset(0L) }
+            .update(bandFrame(noiseDb = -50f, peakDb = null), 100f, 5000f, 1000L)
+        assertEquals(-35f, flat.topDb, 0.001f)
+        assertEquals(-65f, flat.bottomDb, 0.001f)
+        assertEquals(30f, flat.topDb - flat.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun zeroLevelFlatDataKeepsTopAtZero() {
+        val range = AutoDbRange().apply { reset(0L) }
+            .update(bandFrame(noiseDb = 0f, peakDb = null), 100f, 5000f, 1000L)
+        assertEquals(0f, range.topDb, 0.001f)
+        assertEquals(-30f, range.bottomDb, 0.001f)
+        assertEquals(30f, range.topDb - range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun enforcesMaximumSpanAndDefaultCaps() {
+        val narrowMax = AutoDbRange(minSpanDb = 10f, maxSpanDb = 40f).apply { reset(0L) }
+            .update(bandFrame(noiseDb = -100f, peakDb = -10f), 100f, 5000f, 1000L)
+        assertEquals(-4f, narrowMax.topDb, 0.001f)
+        assertEquals(-44f, narrowMax.bottomDb, 0.001f)
+        assertEquals(40f, narrowMax.topDb - narrowMax.bottomDb, 0.001f)
+
+        val wide = AutoDbRange().apply { reset(0L) }
+            .update(bandFrame(noiseDb = -130f, peakDb = 10f), 100f, 5000f, 1000L)
+        assertEquals(0f, wide.topDb, 0.001f)
+        assertEquals(-120f, wide.bottomDb, 0.001f)
+        assertEquals(120f, wide.topDb - wide.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun resetClearsHistoryRestoresDefaultAndRestartsWarmup() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(bandFrame(noiseDb = -90f, peakDb = -40f))
+        assertEquals(-34f, auto.range.topDb, 0.001f)
+
+        auto.reset(nowMs = 2000L)
+        assertEquals(defaultRange, auto.range)
+        val quiet = bandFrame(noiseDb = -110f, peakDb = -70f)
+        assertEquals(defaultRange, auto.update(quiet, 100f, 5000f, 2500L))
+        assertEquals(defaultRange, auto.update(quiet, 100f, 5000f, 2999L))
+        val ready = auto.update(quiet, 100f, 5000f, 3000L)
+        assertEquals(-64f, ready.topDb, 0.001f)
+        assertEquals(-116f, ready.bottomDb, 0.001f)
     }
 }
