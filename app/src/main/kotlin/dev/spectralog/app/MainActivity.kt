@@ -11,8 +11,10 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
@@ -27,6 +29,7 @@ import android.view.Display
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.TouchDelegate
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -80,6 +83,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var spectrumHolder: FrameLayout
     private lateinit var zoomSelectionButton: RangeSelectButtonView
     private lateinit var quickParamsButton: Button
+    private lateinit var quickParamsAction: View
+    private lateinit var settingsAction: View
+    private lateinit var filesAction: View
+    private lateinit var tunerAction: View
+    private lateinit var recordControlAction: View
     private lateinit var pausedOverlay: TextView
     private lateinit var scope: ScopeView
     private lateinit var divider: FrameLayout
@@ -92,6 +100,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var waterfallTimeLabel: TextView
     private lateinit var statusTable: LinearLayout
     private lateinit var statusScroll: ScrollView
+    private lateinit var statsWindow: LinearLayout
+    private lateinit var statsCollapseButton: HudWindowIconView
+    private var statsCollapsed = false
     private val hudRowViews = ArrayList<HudRowViews>()
     private class HudRowViews(val row: LinearLayout, val label: TextView, val value: TextView)
     private data class HudRow(val label: String?, val value: String)
@@ -127,7 +138,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var blackoutButton: Button
     private lateinit var bandPowerButton: Button
     private lateinit var replayPauseButton: Button
-    private lateinit var pauseMonitorButton: Button
+    private lateinit var pauseMonitorButton: HudWindowIconView
     private lateinit var blackoutOverlay: View
     private lateinit var rootContainer: FrameLayout
     private lateinit var rootView: LinearLayout
@@ -244,6 +255,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             )
         }
         buildUi()
+        statsCollapsed = MonitorOverlay.restoreCollapsed(
+            savedInstanceState?.getBoolean(KEY_STATS_COLLAPSED),
+        )
+        applyStatsCollapsed()
         updateTunerSelectorUi()
         appliedConfig = config
         viewModel.syncSession()
@@ -278,24 +293,35 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun actionButtonRequiredWidth(labelRes: Int): Int =
-        dp(6) + dp(20) +
-            measuredTextWidth(getString(labelRes), 12f, Typeface.DEFAULT) + dp(2)
+        dp(6) + maxOf(
+            dp(48),
+            dp(20) + measuredTextWidth(getString(labelRes), 12f, Typeface.DEFAULT) + dp(2),
+        )
+
+    private fun quickParamsRequiredWidth(): Int =
+        dp(6) + maxOf(
+            dp(48),
+            dp(20) + measuredTextWidth("≡", 12f, Typeface.DEFAULT) + dp(2),
+        )
 
     private fun actionsRequiredWidth(): Int =
-        actionButtonRequiredWidth(R.string.action_settings) +
+        recordControlRequiredWidth() +
+            quickParamsRequiredWidth() +
+            actionButtonRequiredWidth(R.string.action_settings) +
             actionButtonRequiredWidth(R.string.action_files) +
-            actionButtonRequiredWidth(R.string.action_tuner_mode) +
-            dp(6) + dp(48)
+            actionButtonRequiredWidth(R.string.action_tuner_mode)
 
     private fun recordControlRequiredWidth(): Int {
         val mono = Typeface.MONOSPACE
         val labelWidth = maxOf(
-            measuredTextWidth(getString(R.string.record_state_not_recording), 13f, mono),
-            measuredTextWidth(getString(R.string.record_state_replay), 13f, mono),
-            measuredTextWidth("00:00:00", 13f, mono),
+            measuredTextWidth(getString(R.string.record_state_not_recording), 12f, mono),
+            measuredTextWidth(getString(R.string.record_state_replay), 12f, mono),
+            measuredTextWidth("00:00:00", 12f, mono),
         )
-        // 4+6 dp padding, 34 dp indicator + 8 dp gap, label, 2 dp slack.
-        return dp(4) + dp(34) + dp(8) + labelWidth + dp(6) + dp(2)
+        // 4+6 dp padding, 14 dp indicator + 4 dp gap, label, 2 dp slack; the
+        // wrapper guarantees at least a 48 dp touch target without making the
+        // visible control taller.
+        return maxOf(dp(48), dp(4) + dp(14) + dp(4) + labelWidth + dp(6) + dp(2))
     }
 
     private fun buildUi() {
@@ -332,27 +358,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             startActivityForResult(Intent(this@MainActivity, FilesActivity::class.java), REQ_FILES)
         }
         tunerEntryButton = toolButton(R.string.action_tuner_mode) { setTunerMode(true) }
-        quickParamsButton = Button(this).apply {
-            text = "≡"
+        quickParamsButton = toolButtonText("≡") { openQuickParamsDialog() }.apply {
             contentDescription = getString(R.string.action_quick_params)
-            setTextColor(color(R.color.text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            isAllCaps = false
-            minWidth = dp(48)
-            minimumWidth = dp(48)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            setPadding(0, 0, 0, 0)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(8).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener { openQuickParamsDialog() }
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-                marginStart = dp(6)
-            }
         }
         recordControl = RecordControlView(this).apply {
             setOnClickListener { toggleRun() }
@@ -363,19 +370,26 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 getString(R.string.record_state_not_recording),
             )
         }
+        quickParamsAction = compactTouchTarget(quickParamsButton)
+        settingsAction = compactTouchTarget(settingsButton)
+        filesAction = compactTouchTarget(filesButton)
+        tunerAction = compactTouchTarget(tunerEntryButton)
+        recordControlAction = compactTouchTarget(recordControl)
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL or Gravity.END
         }
-        actions.addView(quickParamsButton)
-        actions.addView(settingsButton)
-        actions.addView(filesButton)
-        actions.addView(tunerEntryButton)
+        // Record sits at the start of the action row, to the left of the menu.
+        actions.addView(recordControlAction)
+        actions.addView(quickParamsAction)
+        actions.addView(settingsAction)
+        actions.addView(filesAction)
+        actions.addView(tunerAction)
         // Keep the single-row toolbar only when its measured contents fit at the
         // current font scale and locale; longer translations fall back to the
-        // two-row header with a scrollable action row.
+        // two-row header with the title on its own row and a scrollable action
+        // row that also contains the recording control.
         val titleTypeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        val recordWidth = recordControlRequiredWidth()
         val headerPadding = dp(12) + dp(8)
         val wideHeader = MainHeaderLayout.fitsSingleRow(
             availableWidthPx = resources.displayMetrics.widthPixels,
@@ -386,25 +400,21 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 titleTypeface,
             ),
             actionsWidthPx = actionsRequiredWidth(),
-            recordWidthPx = recordWidth,
-            recordGapPx = dp(6),
             slackPx = dp(8),
         )
-        // At narrow widths with a large font scale the record control can leave
-        // too little room for the app name to stay on one readable line. In that
-        // case give the title its own full-width row instead of wrapping it.
-        val titleOwnRow = !wideHeader && MainHeaderLayout.titleNeedsOwnRow(
-            availableWidthPx = resources.displayMetrics.widthPixels,
-            toolbarPaddingPx = headerPadding,
-            recordGapPx = dp(6),
-            recordWidthPx = recordWidth,
-            minTitleWidthPx = measuredTextWidth(
-                getString(R.string.app_name),
-                TITLE_MIN_SP.toFloat(),
-                titleTypeface,
-            ),
-        )
-        if (titleOwnRow) {
+        if (wideHeader) {
+            toolbar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            toolbar.addView(
+                actions,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            root.addView(toolbar)
+        } else {
+            // Narrow header: title keeps a full-width single-line row; all
+            // actions (record first) scroll horizontally on the row below.
             toolbar.orientation = LinearLayout.VERTICAL
             toolbar.addView(
                 title,
@@ -413,39 +423,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                 ),
             )
-            toolbar.addView(
-                recordControl,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply {
-                    marginStart = dp(6)
-                    topMargin = dp(2)
-                    gravity = Gravity.END
-                },
-            )
             root.addView(toolbar)
-        } else {
-            toolbar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            if (wideHeader) {
-                toolbar.addView(
-                    actions,
-                    LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ),
-                )
-            }
-            toolbar.addView(
-                recordControl,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { marginStart = dp(6) },
-            )
-            root.addView(toolbar)
-        }
-        if (!wideHeader) {
             val actionRow = HorizontalScrollView(this).apply {
                 isHorizontalScrollBarEnabled = false
                 isFillViewport = true
@@ -488,37 +466,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         root.addView(
             replayPauseButton,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                marginStart = dp(10)
-                marginEnd = dp(10)
-                bottomMargin = dp(8)
-            },
-        )
-
-        pauseMonitorButton = Button(this).apply {
-            text = getString(R.string.action_pause_monitoring)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            isAllCaps = false
-            minWidth = dp(48)
-            minimumWidth = dp(48)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            visibility = View.GONE
-            setOnClickListener { toggleMonitorPause() }
-        }
-        root.addView(
-            pauseMonitorButton,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1026,13 +973,15 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 setColor(color(R.color.panel))
             }
         }
+        // The time readout moves to the top-start corner so it never hides
+        // behind the floating statistics window anchored bottom-end.
         waterfallHolder.addView(
             waterfallTimeLabel,
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM or Gravity.START,
-            ).apply { marginStart = dp(6); bottomMargin = dp(6) },
+                Gravity.TOP or Gravity.START,
+            ).apply { marginStart = dp(6); topMargin = dp(6) },
         )
 
         statusTable = LinearLayout(this).apply {
@@ -1040,12 +989,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
             dividerDrawable = ColorDrawable(color(R.color.divider))
             dividerPadding = dp(2)
-            setPadding(dp(12), dp(4), dp(12), dp(6))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.panel))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
+            setPadding(dp(8), dp(2), dp(8), dp(6))
         }
         statusScroll = MaxHeightScrollView(this).apply {
             addView(
@@ -1056,15 +1000,71 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 ),
             )
         }
-        root.addView(
+        val statsWidth = minOf(
+            dp(320),
+            (resources.displayMetrics.widthPixels - dp(16)).coerceAtLeast(dp(160)),
+        )
+        statsWindow = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            // The panel itself consumes touches so waterfall gestures start
+            // only outside its bounds; children still receive their touches.
+            isClickable = true
+            setOnClickListener { }
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(withAlpha(color(R.color.panel), 0xE0))
+                setStroke(dp(1), withAlpha(color(R.color.button_stroke), 0xE0))
+            }
+        }
+        val statsHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48)
+        }
+        statsCollapseButton = HudWindowIconView(this, HudWindowIconView.Kind.CHEVRON_UP).apply {
+            setOnClickListener { setStatsCollapsed(!statsCollapsed) }
+            contentDescription = getString(R.string.action_collapse_stats)
+        }
+        pauseMonitorButton = HudWindowIconView(this, HudWindowIconView.Kind.PAUSE).apply {
+            visibility = View.GONE
+            setOnClickListener { toggleMonitorPause() }
+        }
+        statsHeader.addView(
+            statsCollapseButton,
+            LinearLayout.LayoutParams(dp(48), dp(48)),
+        )
+        statsHeader.addView(
+            View(this),
+            LinearLayout.LayoutParams(0, 1, 1f),
+        )
+        statsHeader.addView(
+            pauseMonitorButton,
+            LinearLayout.LayoutParams(dp(48), dp(48)),
+        )
+        statsWindow.addView(
+            statsHeader,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        statsWindow.addView(
             statusScroll,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        waterfallHolder.addView(
+            statsWindow,
+            FrameLayout.LayoutParams(
+                statsWidth,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.END,
             ).apply {
-                marginStart = dp(8)
                 marginEnd = dp(8)
-                bottomMargin = dp(6)
+                bottomMargin = dp(8)
             },
         )
         perfWarning = TextView(this).apply {
@@ -1396,9 +1396,97 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
     }
 
+    private fun withAlpha(color: Int, alpha: Int): Int =
+        Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+
+    /**
+     * Wraps a compact visual button in a 48 dp touch target. The visible button
+     * keeps its wrap-content compact height; a TouchDelegate routes the larger
+     * wrapper bounds to the button so the row height is not inflated.
+     */
+    private fun compactTouchTarget(button: View): FrameLayout {
+        val marginStart = (button.layoutParams as? LinearLayout.LayoutParams)?.marginStart ?: 0
+        button.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER,
+        )
+        val wrapper = FrameLayout(this).apply {
+            minimumWidth = dp(48)
+            minimumHeight = dp(48)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { this.marginStart = marginStart }
+        }
+        wrapper.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+            view.touchDelegate = TouchDelegate(Rect(0, 0, view.width, view.height), button)
+        }
+        wrapper.addView(button)
+        return wrapper
+    }
+
+    private fun setStatsCollapsed(collapsed: Boolean) {
+        statsCollapsed = collapsed
+        applyStatsCollapsed()
+    }
+
+    private fun applyStatsCollapsed() {
+        if (!::statusScroll.isInitialized || !::statsCollapseButton.isInitialized) return
+        val showRows = MonitorOverlay.rowsVisible(statsCollapsed)
+        statusScroll.visibility = if (showRows) View.VISIBLE else View.GONE
+        statsCollapseButton.setKind(
+            if (statsCollapsed) {
+                HudWindowIconView.Kind.CHEVRON_DOWN
+            } else {
+                HudWindowIconView.Kind.CHEVRON_UP
+            },
+        )
+        statsCollapseButton.contentDescription = getString(
+            if (statsCollapsed) R.string.action_expand_stats else R.string.action_collapse_stats,
+        )
+    }
+
+    /** Refreshes the icon-only live pause/resume control in the stats header. */
+    private fun updatePauseIcon(state: MainUiState = viewModel.uiState.value) {
+        if (!::pauseMonitorButton.isInitialized) return
+        val recording = state.isRecording
+        val liveCapturing = state.sessionState == AnalysisSession.State.CAPTURING && !recording
+        val showPause = MonitorOverlay.pauseIconVisible(
+            showPause = MonitorPause.showsPauseControl(
+                tunerMode = config.tunerMode,
+                replaying = state.isReplaying,
+                recording = recording,
+                liveCapturing = liveCapturing,
+                paused = monitorPaused,
+            ),
+            footer = !config.tunerMode,
+        ) && !blackoutActive
+        pauseMonitorButton.visibility = if (showPause) View.VISIBLE else View.GONE
+        if (!showPause) return
+        val effectivePaused = monitorPauseEffective(state)
+        pauseMonitorButton.setKind(
+            if (monitorPaused) HudWindowIconView.Kind.PLAY else HudWindowIconView.Kind.PAUSE,
+        )
+        val label = getString(
+            if (monitorPaused) {
+                R.string.action_resume_monitoring
+            } else {
+                R.string.action_pause_monitoring
+            },
+        )
+        pauseMonitorButton.setAccessibleLabelAndState(
+            label,
+            getString(if (effectivePaused) R.string.status_paused else R.string.status_phase_monitoring),
+        )
+    }
+
     private fun toolButton(labelRes: Int, accent: Boolean = false, onClick: () -> Unit): Button =
+        toolButtonText(getString(labelRes), accent, onClick)
+
+    private fun toolButtonText(text: String, accent: Boolean = false, onClick: () -> Unit): Button =
         Button(this).apply {
-            text = getString(labelRes)
+            this.text = text
             setTextColor(color(if (accent) R.color.accent else R.color.text_primary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             isAllCaps = false
@@ -2632,16 +2720,48 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val visibility = TunerModeState.visibility(config, state.isRecording)
         spectrumHolder.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
         zoomSelectionButton.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
-        quickParamsButton.visibility =
-            if (visibility.spectrum && visibility.normalControls) View.VISIBLE else View.GONE
+        quickParamsAction.visibility = if (
+            HeaderActionVisibility.quickParamsVisible(visibility.spectrum, visibility.normalControls)
+        ) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
         divider.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
-        waterfallHolder.visibility = if (visibility.waterfall) View.VISIBLE else View.GONE
+        waterfallHolder.visibility = if (
+            MonitorOverlay.waterfallHostVisible(visibility.waterfall, recordOnly)
+        ) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+        val waterfallContentVisibility = if (visibility.waterfall) View.VISIBLE else View.GONE
+        if (waterfallView.visibility != waterfallContentVisibility) {
+            waterfallView.visibility = waterfallContentVisibility
+        }
+        if (waterfallOverlay.visibility != waterfallContentVisibility) {
+            waterfallOverlay.visibility = waterfallContentVisibility
+        }
+        if (waterfallTimeLabel.visibility != waterfallContentVisibility) {
+            waterfallTimeLabel.visibility = waterfallContentVisibility
+        }
         tunerPanelScroll.visibility = if (visibility.tunerPanel) View.VISIBLE else View.GONE
-        settingsButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
-        filesButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
-        recordControl.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
-        tunerEntryButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
-        statusScroll.visibility = if (visibility.footer) View.VISIBLE else View.GONE
+        val normalVisibility = if (
+            HeaderActionVisibility.normalControlVisible(visibility.normalControls)
+        ) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+        settingsAction.visibility = normalVisibility
+        filesAction.visibility = normalVisibility
+        recordControlAction.visibility = normalVisibility
+        tunerAction.visibility = normalVisibility
+        statsWindow.visibility = if (MonitorOverlay.statsWindowVisible(visibility.footer)) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
         if (liveCheck != null) {
             if (liveCheckConfig != null && liveCheckConfig != config) {
                 invalidateLiveCheck(LiveCheckInvalidation.SETTINGS_CHANGED, notify = false)
@@ -2763,6 +2883,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         invalidateTriggerPreview(TriggerPreviewInvalidation.BACKGROUNDED, notify = false)
         blackoutActive = true
         blackoutOverlay.visibility = View.VISIBLE
+        updatePauseIcon()
         updateTriggerPreviewUi()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
@@ -2810,6 +2931,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (!blackoutActive) return
         blackoutActive = false
         blackoutOverlay.visibility = View.GONE
+        updatePauseIcon()
         val attrs = window.attributes
         attrs.screenBrightness = savedScreenBrightness
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -2843,6 +2965,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         } else {
             applyLegacyBlackoutImmersive()
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_STATS_COLLAPSED, statsCollapsed)
     }
 
     override fun onPause() {
@@ -2938,23 +3065,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (::pausedOverlay.isInitialized) {
             pausedOverlay.visibility = if (effectivePaused) View.VISIBLE else View.GONE
         }
-        val showPause = MonitorPause.showsPauseControl(
-            tunerMode = tunerMode,
-            replaying = state.isReplaying,
-            recording = recording,
-            liveCapturing = liveCapturing,
-            paused = monitorPaused,
-        )
-        pauseMonitorButton.visibility = if (showPause) View.VISIBLE else View.GONE
-        if (showPause) {
-            pauseMonitorButton.text = getString(
-                if (monitorPaused) R.string.action_resume_monitoring else R.string.action_pause_monitoring,
-            )
-            pauseMonitorButton.setAccessibleLabelAndState(
-                pauseMonitorButton.text,
-                getString(if (effectivePaused) R.string.status_paused else R.string.status_phase_monitoring),
-            )
-        }
+        updatePauseIcon(state)
         updateRecordControl(state)
         updatePerformanceWarning(state)
         updateTunerReadout(state)
@@ -5319,13 +5430,14 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         private const val RECORD_TICK_MS = 250L
         private const val TITLE_MIN_SP = 12
         private const val TITLE_MAX_SP = 18
+        private const val KEY_STATS_COLLAPSED = "stats_window_collapsed"
     }
 }
 
 /**
- * Keeps the HUD footer table from squeezing the spectrum: once the table
- * reaches a readable cap it scrolls internally. The cap is smaller in
- * landscape so narrow/short layouts still show the main signal rows.
+ * Caps the floating statistics rows so the overlay never covers the whole
+ * waterfall: the rows scroll internally once they reach the smaller of a
+ * height cap and a share of the available host height.
  */
 private class MaxHeightScrollView(context: Context) : ScrollView(context) {
     private val density = resources.displayMetrics.density
@@ -5333,9 +5445,9 @@ private class MaxHeightScrollView(context: Context) : ScrollView(context) {
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val landscape = resources.configuration.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val cap = ((if (landscape) 148f else 300f) * density).toInt()
         val mode = MeasureSpec.getMode(heightMeasureSpec)
         val available = MeasureSpec.getSize(heightMeasureSpec)
+        val cap = MonitorOverlay.maxScrollHeightPx(available, density, landscape)
         val limited = if (mode == MeasureSpec.UNSPECIFIED) cap else minOf(cap, available)
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limited, MeasureSpec.AT_MOST))
     }

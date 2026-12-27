@@ -901,6 +901,8 @@
     <string name="a11y_recording">Aufnahme läuft, %1$s vergangen</string>
     <string name="action_pause_monitoring">Überwachung pausieren</string>
     <string name="action_resume_monitoring">Überwachung fortsetzen</string>
+    <string name="action_collapse_stats">Statistik einklappen</string>
+    <string name="action_expand_stats">Statistik ausklappen</string>
     <string name="status_paused">Pausiert</string>
     <string name="a11y_waterfall_height_peak">%1$s · Spitze %2$s</string>
     <string name="divider_peak_frequency">Spitze %1$s</string>

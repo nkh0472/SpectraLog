@@ -901,6 +901,8 @@
     <string name="a11y_recording">録音中、経過時間 %1$s</string>
     <string name="action_pause_monitoring">監視を一時停止</string>
     <string name="action_resume_monitoring">監視を再開</string>
+    <string name="action_collapse_stats">統計を折りたたむ</string>
+    <string name="action_expand_stats">統計を展開</string>
     <string name="status_paused">一時停止中</string>
     <string name="a11y_waterfall_height_peak">%1$s · ピーク %2$s</string>
     <string name="divider_peak_frequency">ピーク %1$s</string>

@@ -13,11 +13,13 @@ import android.widget.TextView
 import dev.spectralog.R
 
 /**
- * Top-right recording control: a large red state circle plus a compact text label.
- * While recording the filled dot blinks at 1 Hz (500 ms on, 500 ms off) and the
- * label shows the elapsed recording time; while idle the circle is hollow and
- * the label reads "Not recorded". The circle and label form one touch target
- * and one accessibility node.
+ * Recording control placed at the start of the header action row: a compact
+ * red state circle plus a compact text label matching the header buttons.
+ * While recording the filled dot blinks at 1 Hz (500 ms on, 500 ms off) and
+ * the label shows the elapsed recording time; while idle the circle is hollow
+ * and the label reads "Not recorded". The circle and label form one touch
+ * target and one accessibility node; the 48 dp touch target is provided by the
+ * surrounding wrapper without inflating the visible height.
  */
 internal class RecordControlView(context: Context) : LinearLayout(context) {
     enum class Mode { NOT_RECORDING, RECORDING, REPLAYING }
@@ -42,17 +44,15 @@ internal class RecordControlView(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER_VERTICAL
         isClickable = true
         isFocusable = true
-        minimumWidth = dp(48)
-        minimumHeight = dp(48)
-        setPadding(dp(4), dp(2), dp(6), dp(2))
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setPadding(dp(4), dp(6), dp(6), dp(6))
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         label.typeface = Typeface.MONOSPACE
         label.setTextColor(UiTheme.color(context, R.color.text_primary))
         label.maxLines = 1
         label.includeFontPadding = false
         label.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         indicator.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        addView(indicator, LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(8) })
+        addView(indicator, LayoutParams(dp(14), dp(14)).apply { marginEnd = dp(4) })
         addView(label, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
     }
 

@@ -902,6 +902,8 @@
     <string name="a11y_recording">Recording, elapsed %1$s</string>
     <string name="action_pause_monitoring">Pause monitoring</string>
     <string name="action_resume_monitoring">Resume monitoring</string>
+    <string name="action_collapse_stats">Collapse statistics</string>
+    <string name="action_expand_stats">Expand statistics</string>
     <string name="status_paused">Paused</string>
     <string name="a11y_waterfall_height_peak">%1$s · peak %2$s</string>
     <string name="divider_peak_frequency">Peak %1$s</string>

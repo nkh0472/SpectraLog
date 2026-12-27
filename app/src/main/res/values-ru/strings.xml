@@ -901,6 +901,8 @@
     <string name="a11y_recording">Идёт запись, прошло %1$s</string>
     <string name="action_pause_monitoring">Приостановить мониторинг</string>
     <string name="action_resume_monitoring">Возобновить мониторинг</string>
+    <string name="action_collapse_stats">Свернуть статистику</string>
+    <string name="action_expand_stats">Развернуть статистику</string>
     <string name="status_paused">Приостановлено</string>
     <string name="a11y_waterfall_height_peak">%1$s · пик %2$s</string>
     <string name="divider_peak_frequency">Пик %1$s</string>
