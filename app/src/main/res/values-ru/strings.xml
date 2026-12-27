@@ -335,7 +335,7 @@
     <string name="weighting_a">Коррекция A</string>
     <string name="weighting_c">Коррекция C</string>
     <string name="weighting_z">Z (без коррекции)</string>
-    <string name="footer_weighting_none">%1$s-взвеш. (dBFS, не SPL): —</string>
+    <string name="footer_weighting_none">—</string>
     <string name="footer_weighting">%1$s-взвеш. (dBFS, не SPL): Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · пик-фактор %6$s · тип LRA %7$s</string>
     <string name="pref_show_spl_offset">Прибл. dB SPL (не откалибровано)</string>
     <string name="pref_spl_offset_db">Калибровочное смещение (дБ)</string>
@@ -851,4 +851,22 @@
     <string name="slot_restore_defaults_confirm_message">Сбросить текущую конфигурацию к значениям по умолчанию? Сохранённые слоты останутся без изменений.</string>
     <string name="slot_defaults_restored">Значения по умолчанию восстановлены.</string>
     <string name="slot_defaults_restored_restart">Значения по умолчанию восстановлены. Мониторинг перезапустится при необходимости при возврате на экран спектра.</string>
+    <!-- Monitor HUD / pause monitoring / record control -->
+    <string name="record_state_not_recording">Запись не ведётся</string>
+    <string name="record_state_replay">Воспроизведение</string>
+    <string name="a11y_recording">Идёт запись, прошло %1$s</string>
+    <string name="action_pause_monitoring">Приостановить мониторинг</string>
+    <string name="action_resume_monitoring">Возобновить мониторинг</string>
+    <string name="status_paused">Приостановлено</string>
+    <string name="a11y_waterfall_height_peak">%1$s · пик %2$s</string>
+    <string name="divider_peak_frequency">Пик %1$s</string>
+    <string name="hud_row_format">Формат</string>
+    <string name="hud_row_rms">RMS</string>
+    <string name="hud_row_peak">Пик</string>
+    <string name="hud_row_cursor">Курсор</string>
+    <string name="hud_other_signals">Другие пики</string>
+    <string name="hud_signal_rel">%1$s дБ отн.</string>
+    <string name="hud_row_spl">Смещение SPL</string>
+    <string name="hud_row_loudness">Громкость</string>
+    <string name="hud_row_weighting">Взвешивание</string>
 </resources>

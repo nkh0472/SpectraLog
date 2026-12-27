@@ -335,7 +335,7 @@
     <string name="weighting_a">A 計權</string>
     <string name="weighting_c">C 計權</string>
     <string name="weighting_z">Z（不計權）</string>
-    <string name="footer_weighting_none">%1$s 計權（dBFS，非 SPL）：—</string>
+    <string name="footer_weighting_none">—</string>
     <string name="footer_weighting">%1$s 計權（dBFS，非 SPL）：Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · 波峰因數 %6$s · 類 LRA %7$s</string>
     <string name="pref_show_spl_offset">近似 dB SPL（未校正）</string>
     <string name="pref_spl_offset_db">校正偏移（dB）</string>
@@ -851,4 +851,22 @@
     <string name="slot_restore_defaults_confirm_message">將目前設定重設為預設值？已儲存的槽位維持不變。</string>
     <string name="slot_defaults_restored">已恢復預設值。</string>
     <string name="slot_defaults_restored_restart">已恢復預設值。回到頻譜畫面時，如有需要會重新開始監測。</string>
+    <!-- Monitor HUD / pause monitoring / record control -->
+    <string name="record_state_not_recording">未錄製</string>
+    <string name="record_state_replay">播放</string>
+    <string name="a11y_recording">錄音中，已錄製 %1$s</string>
+    <string name="action_pause_monitoring">暫停監聽</string>
+    <string name="action_resume_monitoring">繼續監聽</string>
+    <string name="status_paused">已暫停</string>
+    <string name="a11y_waterfall_height_peak">%1$s · 峰值 %2$s</string>
+    <string name="divider_peak_frequency">峰值 %1$s</string>
+    <string name="hud_row_format">格式</string>
+    <string name="hud_row_rms">RMS</string>
+    <string name="hud_row_peak">峰值</string>
+    <string name="hud_row_cursor">游標</string>
+    <string name="hud_other_signals">其他峰值</string>
+    <string name="hud_signal_rel">%1$s dB（相對）</string>
+    <string name="hud_row_spl">SPL 位移</string>
+    <string name="hud_row_loudness">響度</string>
+    <string name="hud_row_weighting">計權</string>
 </resources>

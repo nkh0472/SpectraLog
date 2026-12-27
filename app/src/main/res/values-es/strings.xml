@@ -335,7 +335,7 @@
     <string name="weighting_a">Ponderación A</string>
     <string name="weighting_c">Ponderación C</string>
     <string name="weighting_z">Z (sin ponderar)</string>
-    <string name="footer_weighting_none">%1$s ponderado (dBFS, no SPL): —</string>
+    <string name="footer_weighting_none">—</string>
     <string name="footer_weighting">%1$s ponderado (dBFS, no SPL): Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · cresta %6$s · tipo LRA %7$s</string>
     <string name="pref_show_spl_offset">dB SPL aproximado (sin calibrar)</string>
     <string name="pref_spl_offset_db">Desplazamiento de calibración (dB)</string>
@@ -851,4 +851,22 @@
     <string name="slot_restore_defaults_confirm_message">¿Restablecer la configuración actual a los valores predeterminados? Las ranuras guardadas no cambian.</string>
     <string name="slot_defaults_restored">Valores predeterminados restaurados.</string>
     <string name="slot_defaults_restored_restart">Valores predeterminados restaurados. La monitorización se reinicia si es necesario al volver a la pantalla de espectro.</string>
+    <!-- Monitor HUD / pause monitoring / record control -->
+    <string name="record_state_not_recording">Sin grabar</string>
+    <string name="record_state_replay">Reproducción</string>
+    <string name="a11y_recording">Grabando, tiempo transcurrido %1$s</string>
+    <string name="action_pause_monitoring">Pausar monitoreo</string>
+    <string name="action_resume_monitoring">Reanudar monitoreo</string>
+    <string name="status_paused">En pausa</string>
+    <string name="a11y_waterfall_height_peak">%1$s · pico %2$s</string>
+    <string name="divider_peak_frequency">Pico %1$s</string>
+    <string name="hud_row_format">Formato</string>
+    <string name="hud_row_rms">RMS</string>
+    <string name="hud_row_peak">Pico</string>
+    <string name="hud_row_cursor">Cursor</string>
+    <string name="hud_other_signals">Otros picos</string>
+    <string name="hud_signal_rel">%1$s dB rel.</string>
+    <string name="hud_row_spl">Desplazamiento SPL</string>
+    <string name="hud_row_loudness">Sonoridad</string>
+    <string name="hud_row_weighting">Ponderación</string>
 </resources>

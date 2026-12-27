@@ -8,9 +8,11 @@ import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -57,6 +59,7 @@ import dev.spectralog.core.dsp.PitchResult
 import dev.spectralog.core.dsp.PitchStatus
 import dev.spectralog.core.dsp.ScopeMath
 import dev.spectralog.core.dsp.SpectrumFrame
+import dev.spectralog.core.dsp.SpectrumPeak
 import dev.spectralog.core.dsp.ThirdOctave
 import dev.spectralog.core.dsp.WeightingStats
 import kotlinx.coroutines.launch
@@ -72,16 +75,22 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private val viewModel: MainViewModel by viewModels()
     private lateinit var spectrum: SpectrumView
     private lateinit var spectrumHolder: FrameLayout
-    private lateinit var zoomSelectionButton: TextView
+    private lateinit var zoomSelectionButton: RangeSelectButtonView
+    private lateinit var pausedOverlay: TextView
     private lateinit var scope: ScopeView
     private lateinit var divider: FrameLayout
+    private lateinit var dividerPeakFrequency: TextView
+    private lateinit var dividerPeakLevel: TextView
     private lateinit var waterfallHolder: FrameLayout
     private lateinit var waterfallView: View
     private lateinit var waterfall: WaterfallSink
     private lateinit var waterfallOverlay: WaterfallGestureOverlay
     private lateinit var waterfallTimeLabel: TextView
-    private lateinit var slotIndicator: TextView
-    private lateinit var statusText: TextView
+    private lateinit var statusTable: LinearLayout
+    private lateinit var statusScroll: ScrollView
+    private val hudRowViews = ArrayList<HudRowViews>()
+    private class HudRowViews(val row: LinearLayout, val label: TextView, val value: TextView)
+    private data class HudRow(val label: String?, val value: String)
     private lateinit var tunerReadout: TextView
     private lateinit var tunerFormatter: TunerReadoutFormatter
     private lateinit var tunerEntryButton: Button
@@ -117,10 +126,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var blackoutButton: Button
     private lateinit var bandPowerButton: Button
     private lateinit var replayPauseButton: Button
+    private lateinit var pauseMonitorButton: Button
     private lateinit var blackoutOverlay: View
     private lateinit var rootContainer: FrameLayout
     private lateinit var rootView: LinearLayout
-    private lateinit var startButton: Button
+    private lateinit var recordControl: RecordControlView
     private lateinit var settingsButton: Button
     private lateinit var filesButton: Button
     private lateinit var scopeControls: LinearLayout
@@ -130,6 +140,14 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private var config = AnalysisConfig()
     private var slotLibrary = ConfigSlotLibrary()
     private var appliedConfig: AnalysisConfig? = null
+    private var monitorPaused = false
+    private val recordTickHandler = Handler(Looper.getMainLooper())
+    private val recordTick = object : Runnable {
+        override fun run() {
+            val state = viewModel.uiState.value
+            if (state.isRecording) updateRecordControl(state)
+        }
+    }
     private var viewMap = DisplayMap()
     private val waterfallHistoryNoticeGate = WaterfallHistoryNoticeGate()
     private var inspectFrequency = 1000f
@@ -262,7 +280,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
-        toolbar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         settingsButton = toolButton(R.string.action_settings) {
             openSettings()
         }
@@ -271,12 +288,58 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             startActivityForResult(Intent(this@MainActivity, FilesActivity::class.java), REQ_FILES)
         }
         tunerEntryButton = toolButton(R.string.action_tuner_mode) { setTunerMode(true) }
-        startButton = toolButton(R.string.action_start, accent = true) { toggleRun() }
-        toolbar.addView(settingsButton)
-        toolbar.addView(filesButton)
-        toolbar.addView(tunerEntryButton)
-        toolbar.addView(startButton)
+        recordControl = RecordControlView(this).apply {
+            setOnClickListener { toggleRun() }
+            update(
+                RecordControlView.Mode.NOT_RECORDING,
+                getString(R.string.record_state_not_recording),
+                getString(R.string.action_start),
+                getString(R.string.record_state_not_recording),
+            )
+        }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        actions.addView(settingsButton)
+        actions.addView(filesButton)
+        actions.addView(tunerEntryButton)
+        // Narrow portrait headers keep the record control next to the title so
+        // longer translations can never push it off the right edge.
+        val wideHeader = resources.displayMetrics.widthPixels >= dp(480)
+        toolbar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (wideHeader) {
+            toolbar.addView(
+                actions,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+        toolbar.addView(
+            recordControl,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = dp(6) },
+        )
         root.addView(toolbar)
+        if (!wideHeader) {
+            val actionRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.END
+                setPadding(dp(12), 0, dp(8), dp(4))
+            }
+            actionRow.addView(
+                actions,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            root.addView(actionRow)
+        }
 
         replayPauseButton = Button(this).apply {
             text = getString(R.string.action_pause_replay)
@@ -309,6 +372,37 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             },
         )
 
+        pauseMonitorButton = Button(this).apply {
+            text = getString(R.string.action_pause_monitoring)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            isAllCaps = false
+            minWidth = dp(48)
+            minimumWidth = dp(48)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            visibility = View.GONE
+            setOnClickListener { toggleMonitorPause() }
+        }
+        root.addView(
+            pauseMonitorButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                marginStart = dp(10)
+                marginEnd = dp(10)
+                bottomMargin = dp(8)
+            },
+        )
+
         val limit = minOf(24000f, config.sampleRate / 2f)
         spectrum = SpectrumView(this).apply {
             maxHzLimit = limit
@@ -328,20 +422,32 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
-        zoomSelectionButton = TextView(this).apply {
-            text = "⤢"
-            contentDescription = getString(R.string.action_select_range)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+        pausedOverlay = TextView(this).apply {
+            text = getString(R.string.status_paused)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            isClickable = true
-            isFocusable = true
+            setPadding(dp(16), dp(10), dp(16), dp(10))
             background = GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
+                cornerRadius = dp(10).toFloat()
                 setColor(color(R.color.panel))
                 setStroke(dp(1), color(R.color.button_stroke))
+                alpha = 0xD9
             }
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        spectrumHolder.addView(
+            pausedOverlay,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            ),
+        )
+        zoomSelectionButton = RangeSelectButtonView(this).apply {
+            contentDescription = getString(R.string.action_select_range)
             setOnClickListener { onZoomSelectionClick() }
         }
         spectrumHolder.addView(
@@ -691,13 +797,68 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 }
             }
         }
-        val dividerTrack = View(this).apply {
-            setBackgroundColor(color(R.color.divider))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        fun dividerReadoutRow(): Pair<LinearLayout, TextView> {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), 0, dp(8), 0)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val leadingLine = View(this).apply {
+                setBackgroundColor(color(R.color.divider))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val readout = TextView(this).apply {
+                setTextColor(color(R.color.peak))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                typeface = Typeface.MONOSPACE
+                maxLines = 1
+                includeFontPadding = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val trailingLine = View(this).apply {
+                setBackgroundColor(color(R.color.divider))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            row.addView(
+                leadingLine,
+                LinearLayout.LayoutParams(0, dp(1), 1f).apply { gravity = Gravity.CENTER_VERTICAL },
+            )
+            row.addView(
+                readout,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    marginStart = dp(6)
+                    marginEnd = dp(6)
+                },
+            )
+            row.addView(
+                trailingLine,
+                LinearLayout.LayoutParams(0, dp(1), 1f).apply { gravity = Gravity.CENTER_VERTICAL },
+            )
+            return row to readout
         }
+        val (topRow, topReadout) = dividerReadoutRow()
+        val (bottomRow, bottomReadout) = dividerReadoutRow()
+        dividerPeakFrequency = topReadout
+        dividerPeakLevel = bottomReadout
         divider.addView(
-            dividerTrack,
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1), Gravity.CENTER),
+            topRow,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP,
+            ).apply { topMargin = dp(3) },
+        )
+        divider.addView(
+            bottomRow,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM,
+            ).apply { bottomMargin = dp(3) },
         )
         val handle = View(this).apply {
             background = GradientDrawable().apply {
@@ -708,7 +869,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         divider.addView(
             handle,
-            FrameLayout.LayoutParams(dp(44), dp(3), Gravity.CENTER),
+            FrameLayout.LayoutParams(dp(28), dp(2), Gravity.CENTER),
         )
         root.addView(
             divider,
@@ -756,22 +917,38 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             ).apply { marginStart = dp(6); bottomMargin = dp(6) },
         )
 
-        slotIndicator = TextView(this).apply {
-            setTextColor(color(R.color.text_secondary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setPadding(dp(10), dp(6), dp(10), 0)
-            setOnClickListener { openSettings() }
+        statusTable = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+            dividerDrawable = ColorDrawable(color(R.color.divider))
+            dividerPadding = dp(2)
+            setPadding(dp(12), dp(4), dp(12), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.panel))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
         }
-        root.addView(slotIndicator)
-        statusText = TextView(this).apply {
-            setTextColor(color(R.color.text_secondary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            typeface = Typeface.MONOSPACE
-            setPadding(dp(10), dp(6), dp(10), dp(8))
-            maxLines = 12
-            text = getString(R.string.hint_gestures)
+        statusScroll = MaxHeightScrollView(this).apply {
+            addView(
+                statusTable,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
         }
-        root.addView(statusText)
+        root.addView(
+            statusScroll,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                marginStart = dp(8)
+                marginEnd = dp(8)
+                bottomMargin = dp(6)
+            },
+        )
         perfWarning = TextView(this).apply {
             setTextColor(color(R.color.peak))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
@@ -1442,7 +1619,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (::divider.isInitialized) {
             divider.setAccessibleLabelAndState(
                 getString(R.string.a11y_divider_label),
-                getString(R.string.a11y_waterfall_height, percent),
+                dividerStateText(),
             )
         }
         if (::waterfallOverlay.isInitialized) {
@@ -1450,8 +1627,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
     }
 
-    private fun dividerStateText(): String =
-        getString(R.string.a11y_waterfall_height, AccessibilitySteps.waterfallPercent(config.waterfallFraction))
+    private fun dividerStateText(): String {
+        val heightText =
+            getString(R.string.a11y_waterfall_height, AccessibilitySteps.waterfallPercent(config.waterfallFraction))
+        val peak = currentDisplayPeaks().firstOrNull() ?: return heightText
+        return getString(
+            R.string.a11y_waterfall_height_peak,
+            heightText,
+            PeakLabel.format(peak.frequencyHz, peak.db),
+        )
+    }
 
     private fun adjustWaterfallShare(delta: Float) {
         val next = AccessibilitySteps.nudgeWaterfallShare(config.waterfallFraction, delta)
@@ -1520,9 +1705,15 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             }
             AnalysisSession.State.CAPTURING -> {
                 if (AnalysisSession.recording) {
-                    // Stop saving but keep the live monitor running in the same
-                    // foreground service.
-                    beginCapture(recording = false)
+                    if (monitorPaused) {
+                        // Recording may start from a paused monitor: stop saving
+                        // and restore the paused monitoring state.
+                        pauseMonitoring()
+                    } else {
+                        // Stop saving but keep the live monitor running in the same
+                        // foreground service.
+                        beginCapture(recording = false)
+                    }
                 } else {
                     startRecordingWithPermission()
                 }
@@ -1541,6 +1732,97 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         updateRunState()
         updateFooter()
     }
+
+    private fun toggleMonitorPause() {
+        val state = viewModel.uiState.value
+        if (monitorPaused) {
+            // Resume only applies to plain live monitoring; recording, replay
+            // and tuner mode keep running and restore the pause afterwards.
+            if (!MonitorPause.isEffectivelyPaused(
+                    paused = true,
+                    tunerMode = config.tunerMode,
+                    recording = state.isRecording,
+                    replaying = state.isReplaying,
+                )
+            ) {
+                return
+            }
+            monitorPaused = false
+            if (AnalysisSession.state == AnalysisSession.State.IDLE) {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    beginCapture(recording = false)
+                } else if (!permissionRequestInFlight) {
+                    pendingRecording = false
+                    requestCapturePermissions()
+                }
+            }
+            viewModel.syncSession()
+            updateRunState()
+            updateFooter()
+            return
+        }
+        val canPause = MonitorPause.canPause(
+            tunerMode = config.tunerMode,
+            capturing = state.sessionState == AnalysisSession.State.CAPTURING,
+            recording = state.isRecording,
+            replaying = state.isReplaying,
+            blackout = blackoutActive,
+        )
+        if (canPause) pauseMonitoring()
+    }
+
+    /**
+     * Pauses live monitoring by stopping the capture worker and foreground
+     * service, then freezing the screen in an explicit paused state. Settings
+     * and slot selection stay intact; queued frames are dropped and the next
+     * resume starts a fresh session with newly captured audio.
+     */
+    private fun pauseMonitoring() {
+        if (blackoutActive) exitBlackout()
+        monitorPaused = true
+        AnalysisSession.stopCapture()
+        stopService(Intent(this, CaptureService::class.java))
+        clearPendingDisplayFrames()
+        clearPerformanceEvidence()
+        lastLevel = null
+        lastLoudness = null
+        lastPitch = null
+        lastTunerLevel = null
+        lastFrame = null
+        inspectDb = Float.NaN
+        if (liveCheck != null) {
+            invalidateLiveCheck(LiveCheckInvalidation.SESSION_CHANGED, notify = false)
+        }
+        if (triggerPreview != null) {
+            invalidateTriggerPreview(TriggerPreviewInvalidation.SESSION_CHANGED, notify = false)
+        }
+        viewModel.syncSession()
+        updateRunState()
+        updateFooter()
+    }
+
+    /** Pause intent only takes effect for plain live monitoring. */
+    private fun monitorPauseEffective(state: MainUiState): Boolean =
+        MonitorPause.isEffectivelyPaused(
+            paused = monitorPaused,
+            tunerMode = config.tunerMode,
+            recording = state.isRecording,
+            replaying = state.isReplaying,
+        )
+
+    /**
+     * Frame handlers must keep working for recording, replay and tuner even
+     * when a pause intent is remembered from before the transition.
+     */
+    private fun pauseAllowsFrames(): Boolean = MonitorPause.frameAllowed(
+        paused = monitorPaused,
+        tunerMode = config.tunerMode,
+        recording = AnalysisSession.recording,
+        replaying = AnalysisSession.state == AnalysisSession.State.REPLAYING,
+        active = AnalysisSession.isActive(),
+    )
 
     private fun startRecordingWithPermission() {
         val validation = SessionStatusUi.validationMessage(this, config)
@@ -1569,6 +1851,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             requestCapturePermissions()
             return
         }
+        if (!config.tunerMode) monitorPaused = false
         beginCapture(recording = false)
     }
 
@@ -1602,11 +1885,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         applyConfig(viewModel.uiState.value)
         updateRunState()
         updateFooter()
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            beginCapture(recording = false)
-        } else if (!permissionRequestInFlight) {
-            pendingRecording = false
-            requestCapturePermissions()
+        // Entering tuner mode always starts the tuner; leaving it restores the
+        // previous pause state instead of silently resuming monitoring.
+        val shouldRun = updated.tunerMode || !monitorPaused
+        if (shouldRun) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                beginCapture(recording = false)
+            } else if (!permissionRequestInFlight) {
+                pendingRecording = false
+                requestCapturePermissions()
+            }
         }
     }
 
@@ -1727,7 +2015,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         applyConfig()
         CaptureService.start(this, effectiveRecording)
         viewModel.syncSession()
-        statusText.text = getString(R.string.status_starting)
         updateRunState()
         updateFooter()
     }
@@ -1761,7 +2048,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val recording = pendingRecording
         pendingRecording = false
         if (granted) {
-            beginCapture(recording)
+            if (recording || config.tunerMode || !monitorPaused) {
+                beginCapture(recording)
+            } else {
+                viewModel.syncSession()
+                updateRunState()
+                updateFooter()
+            }
             maybeShowFirstRunPrompts()
         } else {
             Toast.makeText(this, R.string.status_permission_required, Toast.LENGTH_LONG).show()
@@ -1827,7 +2120,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         // Live monitoring starts automatically whenever the analyzer is in the
         // foreground. A permission prompt is shown once; recording is still
         // explicit through the toolbar button.
-        if (AnalysisSession.state == AnalysisSession.State.IDLE && !permissionRequestInFlight) {
+        if (MonitorPause.shouldAutoStartOnResume(
+                tunerMode = newConfig.tunerMode,
+                paused = monitorPaused,
+                sessionIdle = AnalysisSession.state == AnalysisSession.State.IDLE,
+                permissionRequestInFlight = permissionRequestInFlight,
+            )
+        ) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 beginCapture(recording = false)
             } else if (!autoPermissionRequested) {
@@ -1938,10 +2237,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         tunerPanelScroll.visibility = if (visibility.tunerPanel) View.VISIBLE else View.GONE
         settingsButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
         filesButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
-        startButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
+        recordControl.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
         tunerEntryButton.visibility = if (visibility.normalControls) View.VISIBLE else View.GONE
-        statusText.visibility = if (visibility.footer) View.VISIBLE else View.GONE
-        slotIndicator.visibility = if (visibility.footer) View.VISIBLE else View.GONE
+        statusScroll.visibility = if (visibility.footer) View.VISIBLE else View.GONE
         if (liveCheck != null) {
             if (liveCheckConfig != null && liveCheckConfig != config) {
                 invalidateLiveCheck(LiveCheckInvalidation.SETTINGS_CHANGED, notify = false)
@@ -2144,6 +2442,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     override fun onPause() {
+        recordTickHandler.removeCallbacks(recordTick)
         invalidateLiveCheck(LiveCheckInvalidation.BACKGROUNDED, notify = false)
         invalidateTriggerPreview(TriggerPreviewInvalidation.BACKGROUNDED, notify = false)
         if (blackoutActive) exitBlackout()
@@ -2226,21 +2525,67 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 getString(if (paused) R.string.a11y_replay_paused else R.string.a11y_replay_playing),
             )
         }
-        startButton.text = when (state.sessionState) {
-            AnalysisSession.State.REPLAYING -> getString(R.string.action_stop_playback)
-            AnalysisSession.State.CAPTURING -> if (recording) {
-                getString(R.string.action_stop)
-            } else {
-                getString(R.string.action_start)
-            }
-            else -> getString(R.string.action_start)
+        val liveCapturing = state.sessionState == AnalysisSession.State.CAPTURING && !recording
+        val effectivePaused = monitorPauseEffective(state)
+        // Overlay only while plain live monitoring is paused; recording, replay
+        // and tuner mode own their own surfaces (and blackout owns the screen).
+        if (::pausedOverlay.isInitialized) {
+            pausedOverlay.visibility = if (effectivePaused) View.VISIBLE else View.GONE
         }
+        val showPause = MonitorPause.showsPauseControl(
+            tunerMode = tunerMode,
+            replaying = state.isReplaying,
+            recording = recording,
+            liveCapturing = liveCapturing,
+            paused = monitorPaused,
+        )
+        pauseMonitorButton.visibility = if (showPause) View.VISIBLE else View.GONE
+        if (showPause) {
+            pauseMonitorButton.text = getString(
+                if (monitorPaused) R.string.action_resume_monitoring else R.string.action_pause_monitoring,
+            )
+            pauseMonitorButton.setAccessibleLabelAndState(
+                pauseMonitorButton.text,
+                getString(if (effectivePaused) R.string.status_paused else R.string.status_phase_monitoring),
+            )
+        }
+        updateRecordControl(state)
         updatePerformanceWarning(state)
         updateTunerReadout(state)
         updateTunerPanel(state)
     }
 
+    private fun updateRecordControl(state: MainUiState = viewModel.uiState.value) {
+        if (!::recordControl.isInitialized) return
+        recordTickHandler.removeCallbacks(recordTick)
+        when {
+            state.isReplaying -> recordControl.update(
+                RecordControlView.Mode.REPLAYING,
+                getString(R.string.record_state_replay),
+                getString(R.string.action_stop_playback),
+                getString(if (state.isReplayPaused) R.string.a11y_replay_paused else R.string.a11y_replay_playing),
+            )
+            state.isRecording -> {
+                val elapsed = RecordElapsed.format(AnalysisSession.recordingElapsedMs)
+                recordControl.update(
+                    RecordControlView.Mode.RECORDING,
+                    elapsed,
+                    getString(R.string.action_stop),
+                    getString(R.string.a11y_recording, elapsed),
+                )
+                recordTickHandler.postDelayed(recordTick, RECORD_TICK_MS)
+            }
+            else -> recordControl.update(
+                RecordControlView.Mode.NOT_RECORDING,
+                getString(R.string.record_state_not_recording),
+                getString(R.string.action_start),
+                getString(R.string.record_state_not_recording),
+            )
+        }
+    }
+
     override fun onDestroy() {
+        recordTickHandler.removeCallbacks(recordTick)
         if (blackoutActive) exitBlackout()
         liveCheckHandler.removeCallbacks(liveCheckTick)
         if (liveCheck != null || liveCheckDisplayRegistered) stopLiveCheck()
@@ -2303,7 +2648,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         if (resumeMonitorAfterReplay && current != AnalysisSession.State.REPLAYING) {
             resumeMonitorAfterReplay = false
-            if (current == AnalysisSession.State.IDLE &&
+            if (MonitorPause.shouldAutoStartOnResume(
+                    tunerMode = config.tunerMode,
+                    paused = monitorPaused,
+                    sessionIdle = current == AnalysisSession.State.IDLE,
+                    permissionRequestInFlight = permissionRequestInFlight,
+                ) &&
                 checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             ) {
                 beginCapture(recording = false)
@@ -2316,7 +2666,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     override fun onFrame(frame: SpectrumFrame, level: LevelSnapshot, sequence: Long) {
         // A stopped worker may still have a frame queued on the main queue.
         // Do not let it repopulate the UI after the IDLE transition cleared it.
-        if (!AnalysisSession.isActive() || config.tunerMode) return
+        if (!pauseAllowsFrames()) return
         val provenance = frame.provenance
         if (provenance == null || provenance.sessionToken != AnalysisSession.sessionId) return
         val check = liveCheck
@@ -2370,7 +2720,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
      */
     private fun drainDisplayFrame() {
         val display = displayFrames.take() ?: return
-        if (!AnalysisSession.isActive() || config.tunerMode) return
+        if (!pauseAllowsFrames()) return
         val provenance = display.frame.provenance
         if (provenance == null || provenance.sessionToken != AnalysisSession.sessionId) return
         if (config.autoRange && !spectrumAutoRangeSuspended) {
@@ -2399,7 +2749,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     override fun onWaveform(samples: FloatArray) {
-        if (!AnalysisSession.isActive() || config.tunerMode || !config.showScope) return
+        if (!pauseAllowsFrames() || config.tunerMode || !config.showScope) return
         if (scopeFrames.submit(samples)) {
             Choreographer.getInstance().postFrameCallback(scopeFrameCallback)
         }
@@ -2407,7 +2757,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     private fun drainScopeFrame() {
         val samples = scopeFrames.take() ?: return
-        if (!AnalysisSession.isActive() || config.tunerMode || !config.showScope) return
+        if (!pauseAllowsFrames() || config.tunerMode || !config.showScope) return
         scope.setSamples(samples)
     }
 
@@ -2429,7 +2779,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     override fun onLoudness(loudness: LoudnessSnapshot) {
-        if (!AnalysisSession.isActive() || config.tunerMode) return
+        if (!pauseAllowsFrames() || config.tunerMode) return
         lastLoudness = loudness
         val now = System.currentTimeMillis()
         if (now - lastFooterUpdate >= 200 && !displayFrames.hasPendingValue) {
@@ -2945,13 +3295,100 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             .show()
     }
 
-    private fun updateSlotIndicator() {
-        if (!::slotIndicator.isInitialized) return
+    private fun slotIndicatorText(): String {
         val active = slotLibrary.activeSlot
-        slotIndicator.text = when {
+        return when {
             active == null -> getString(R.string.slot_indicator_none)
             slotLibrary.isDirty(config) -> getString(R.string.slot_indicator_dirty, active.name)
             else -> getString(R.string.slot_indicator_active, active.name)
+        }
+    }
+
+    private fun currentDisplayPeaks(): List<SpectrumPeak> {
+        if (!pauseAllowsFrames() || config.tunerMode) return emptyList()
+        val frame = lastFrame ?: return emptyList()
+        return PeakDetector.findDisplayPeaks(
+            frame,
+            minHz = viewMap.minHz,
+            maxHz = viewMap.maxHz,
+            maxPeaks = 4,
+        )
+    }
+
+    private fun updateDividerPeak(peaks: List<SpectrumPeak>) {
+        if (!::dividerPeakFrequency.isInitialized) return
+        val strongest = peaks.firstOrNull()
+        if (strongest == null) {
+            dividerPeakFrequency.text = ""
+            dividerPeakLevel.text = ""
+        } else {
+            dividerPeakFrequency.text = getString(
+                R.string.divider_peak_frequency,
+                PeakLabel.formatFrequency(strongest.frequencyHz),
+            )
+            dividerPeakLevel.text = PeakLabel.formatLevel(strongest.db)
+        }
+    }
+
+    private fun renderHud(rows: List<HudRow>) {
+        if (!::statusTable.isInitialized) return
+        while (hudRowViews.size < rows.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            }
+            val label = TextView(this).apply {
+                setTextColor(color(R.color.text_secondary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                includeFontPadding = false
+                maxLines = 2
+                setPadding(0, 0, dp(6), 0)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val value = TextView(this).apply {
+                setTextColor(color(R.color.text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                typeface = Typeface.MONOSPACE
+                includeFontPadding = false
+                maxLines = 3
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.36f))
+            row.addView(value, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.64f))
+            statusTable.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            hudRowViews.add(HudRowViews(row, label, value))
+        }
+        for (index in hudRowViews.indices) {
+            val views = hudRowViews[index]
+            if (index >= rows.size) {
+                views.row.visibility = View.GONE
+                continue
+            }
+            val data = rows[index]
+            views.row.visibility = View.VISIBLE
+            if (data.label == null) {
+                views.label.visibility = View.GONE
+                (views.value.layoutParams as LinearLayout.LayoutParams).weight = 1f
+            } else {
+                views.label.visibility = View.VISIBLE
+                views.label.text = data.label
+                (views.label.layoutParams as LinearLayout.LayoutParams).weight = 0.36f
+                (views.value.layoutParams as LinearLayout.LayoutParams).weight = 0.64f
+            }
+            views.value.text = data.value
+            views.row.contentDescription = if (data.label != null) {
+                "${data.label}: ${data.value}"
+            } else {
+                data.value
+            }
         }
     }
 
@@ -2959,18 +3396,15 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (::spectrum.isInitialized) {
             spectrum.baselineStatus = baselineStatusLine().takeIf { it.isNotBlank() }
         }
-        updateSlotIndicator()
-        if (config.tunerMode) {
-            statusText.text = ""
-            return
-        }
+        val peaks = currentDisplayPeaks()
+        updateDividerPeak(peaks)
         val base = when (config.analysisMode) {
             AnalysisMode.FFT -> getString(
                 R.string.footer_params,
                 config.sampleRate / 1000f,
                 config.fftSize,
                 UiLabels.window(this, config.window),
-                config.sampleRate.toFloat() / config.fftSize,
+                config.sampleRate / config.fftSize.toFloat(),
             )
             AnalysisMode.THIRD_OCTAVE -> getString(
                 R.string.footer_params_bands,
@@ -2986,105 +3420,126 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             )
         }
         val level = lastLevel
-        val levelLine = if (level != null && !inspectDb.isNaN()) {
-            getString(
-                R.string.footer_level,
-                level.rmsDb,
-                level.peakDb,
-                inspectFrequency,
-                inspectDb,
-            )
-        } else if (inspectDb.isNaN()) {
-            "${inspectFrequency.toInt()} Hz: —"
-        } else {
-            getString(
-                R.string.footer_inspect,
-                inspectFrequency,
-                inspectDb,
-            )
-        }
         val phase = SessionStatusModel.phase(
             state = state.sessionState,
             recording = state.isRecording,
             triggerPhase = state.triggerPhase,
             config = config,
         )
-        val headline = when (phase) {
-            SessionPhase.IDLE, SessionPhase.ERROR -> state.statusMessage
-                ?: SessionStatusUi.sessionPhaseLabel(this, phase)
-            else -> SessionStatusUi.sessionPhaseLabel(this, phase)
+        val phaseLabel = SessionStatusUi.sessionPhaseLabel(this, phase)
+        val effectivePaused = monitorPauseEffective(state)
+        val isError = phase == SessionPhase.ERROR
+        // The idle "Ready — press Start recording" hint is intentionally not
+        // shown in the footer table: recording lives in the top-right control.
+        // Session status is only rendered for errors (always) and while a
+        // recording is actually active; live monitoring shows signals only.
+        val headline = when {
+            isError -> state.statusMessage ?: phaseLabel
+            effectivePaused -> getString(R.string.status_paused)
+            else -> phaseLabel
         }
-        val detail = state.statusMessage?.takeIf { it != headline }
+        val hasStatus = isError || state.isRecording
+        val detail = state.statusMessage?.takeIf { it != headline && it.isNotEmpty() }
         val validation = SessionStatusUi.validationMessage(this, config)
         val plan = CaptureOutputPlan.of(config, recording = true)
         val outputs = SessionStatusUi.outputSummary(this, config, plan, phase)
-        statusText.text = if (config.recordOnly && state.isRecording) {
-            buildString {
-                append(headline)
-                if (detail != null) append('\n').append(detail)
-                if (validation != null) append('\n').append(validation)
-                append('\n').append(outputs)
-                append('\n').append(getString(R.string.record_only_note))
-            }
-        } else {
-            val baselineText = baselineStatusLine()
-            val loudnessLine = if (config.showLoudness) loudnessLine(lastLoudness) else ""
-            val weightingText = if (config.showWeighting) {
-                weightingLine(lastLoudness?.weighting)
-            } else {
-                ""
-            }
-            val splOffsetText = if (config.showSplOffset) {
-                val offset = config.splOffsetDb
-                if (level != null && !inspectDb.isNaN()) {
-                    getString(
-                        R.string.footer_spl_offset,
-                        offset,
-                        level.rmsDb + offset,
-                        level.peakDb + offset,
-                        inspectFrequency,
-                        inspectDb + offset,
+        val baselineText = baselineStatusLine()
+        val recordOnlyRecording = config.recordOnly && state.isRecording
+        val hasCursor = inspectDb.isFinite()
+        val input = HudInput(
+            tunerMode = config.tunerMode,
+            paused = monitorPaused,
+            capturing = state.sessionState == AnalysisSession.State.CAPTURING,
+            recording = state.isRecording,
+            replaying = state.isReplaying,
+            hasStatus = hasStatus,
+            hasDetail = detail != null,
+            error = isError,
+            hasValidation = validation != null,
+            recordOnlyRecording = recordOnlyRecording,
+            hasLevel = level != null,
+            hasCursor = hasCursor,
+            otherSignalCount = MonitorHud.otherSignalCount(peaks.size),
+            hasBaseline = baselineText.isNotEmpty(),
+            showSplOffset = config.showSplOffset,
+            showLoudness = config.showLoudness,
+            showWeighting = config.showWeighting,
+        )
+        val others = MonitorHud.otherSignals(peaks)
+        val strongestDb = peaks.firstOrNull()?.db ?: 0f
+        var otherIndex = 0
+        val rows = ArrayList<HudRow>()
+        for (key in MonitorHud.visibleRows(input)) {
+            when (key) {
+                HudRowKey.STATUS -> rows.add(
+                    HudRow(
+                        null,
+                        headline,
+                    ),
+                )
+                HudRowKey.DETAIL -> rows.add(HudRow(null, detail.orEmpty()))
+                HudRowKey.VALIDATION -> rows.add(HudRow(null, validation.orEmpty()))
+                HudRowKey.OUTPUTS -> rows.add(HudRow(null, outputs))
+                HudRowKey.NOTE -> rows.add(HudRow(null, getString(R.string.record_only_note)))
+                HudRowKey.PARAMS -> rows.add(HudRow(getString(R.string.hud_row_format), base))
+                HudRowKey.RMS -> rows.add(
+                    HudRow(getString(R.string.hud_row_rms), formatLevelValue(level?.rmsDb)),
+                )
+                HudRowKey.PEAK -> rows.add(
+                    HudRow(getString(R.string.hud_row_peak), formatLevelValue(level?.peakDb)),
+                )
+                HudRowKey.CURSOR -> rows.add(
+                    HudRow(
+                        getString(R.string.hud_row_cursor),
+                        if (hasCursor) PeakLabel.format(inspectFrequency, inspectDb) else "—",
+                    ),
+                )
+                HudRowKey.SIGNALS_HEADER -> rows.add(HudRow(null, getString(R.string.hud_other_signals)))
+                HudRowKey.SIGNAL -> {
+                    val peak = others.getOrNull(otherIndex++) ?: continue
+                    rows.add(
+                        HudRow(
+                            PeakLabel.formatFrequency(peak.frequencyHz),
+                            getString(
+                                R.string.hud_signal_rel,
+                                formatSignedDecimal(MonitorHud.signalRelativeDb(peak.db, strongestDb)),
+                            ),
+                        ),
                     )
-                } else {
-                    getString(R.string.footer_spl_offset_none, offset)
                 }
-            } else {
-                ""
-            }
-            buildString {
-                append(headline)
-                if (detail != null) append('\n').append(detail)
-                if (validation != null) append('\n').append(validation)
-                append('\n').append(outputs).append('\n')
-                append(base).append('\n')
-                append(levelLine)
-                append('\n').append(topSignalsLine())
-                if (baselineText.isNotEmpty()) append('\n').append(baselineText)
-                if (splOffsetText.isNotEmpty()) append('\n').append(splOffsetText)
-                if (loudnessLine.isNotEmpty()) append('\n').append(loudnessLine)
-                if (weightingText.isNotEmpty()) append('\n').append(weightingText)
+                HudRowKey.BASELINE -> rows.add(HudRow(null, baselineText))
+                HudRowKey.SPL_OFFSET -> rows.add(
+                    HudRow(getString(R.string.hud_row_spl), splOffsetValue(level, hasCursor)),
+                )
+                HudRowKey.LOUDNESS -> rows.add(
+                    HudRow(getString(R.string.hud_row_loudness), loudnessValue(lastLoudness)),
+                )
+                HudRowKey.WEIGHTING -> rows.add(
+                    HudRow(getString(R.string.hud_row_weighting), weightingValue(lastLoudness?.weighting)),
+                )
+                HudRowKey.SLOT -> rows.add(HudRow(null, slotIndicatorText()))
             }
         }
+        renderHud(rows)
     }
 
-    private fun topSignalsLine(): String {
-        val frame = lastFrame ?: return getString(R.string.footer_top_peaks_none)
-        val peaks = PeakDetector.findDisplayPeaks(
-            frame,
-            minHz = viewMap.minHz,
-            maxHz = viewMap.maxHz,
-            maxPeaks = 3,
-        )
-        if (peaks.isEmpty()) return getString(R.string.footer_top_peaks_none)
-        val strongest = peaks.maxOf { it.db }
-        val items = peaks.take(3).joinToString(" · ") { peak ->
+    private fun formatLevelValue(db: Float?): String =
+        if (db == null || !db.isFinite()) "—" else String.format(Locale.US, "%.1f dBFS", db)
+
+    private fun splOffsetValue(level: LevelSnapshot?, hasCursor: Boolean): String {
+        val offset = config.splOffsetDb
+        return if (level != null && hasCursor) {
             getString(
-                R.string.footer_top_peak_item,
-                formatFrequency(peak.frequencyHz),
-                formatSignedDecimal(peak.db - strongest),
+                R.string.footer_spl_offset,
+                offset,
+                level.rmsDb + offset,
+                level.peakDb + offset,
+                inspectFrequency,
+                inspectDb + offset,
             )
+        } else {
+            getString(R.string.footer_spl_offset_none, offset)
         }
-        return getString(R.string.footer_top_peaks, items)
     }
 
     private fun formatFrequency(frequencyHz: Float): String =
@@ -3136,7 +3591,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             spectrum.isRangeSelectMode,
             spectrum.hasSelection,
         )
-        zoomSelectionButton.text = if (action == RangeSelectionAction.CANCEL) "✕" else "⤢"
+        zoomSelectionButton.setAction(action)
         val labelRes = when (action) {
             RangeSelectionAction.SELECT -> R.string.action_select_range
             RangeSelectionAction.ZOOM -> R.string.action_zoom_selection
@@ -3174,7 +3629,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
     }
 
-    private fun loudnessLine(loudness: LoudnessSnapshot?): String {
+    private fun loudnessValue(loudness: LoudnessSnapshot?): String {
         if (loudness == null) return getString(R.string.footer_loudness_none)
         val level = when (config.loudnessMethod) {
             LoudnessMethod.LUFS -> getString(
@@ -3196,14 +3651,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         )
     }
 
-    private fun weightingLine(weighting: WeightingStats?): String {
-        val label = config.weighting.name
+    private fun weightingValue(weighting: WeightingStats?): String {
         if (weighting == null) {
-            return getString(R.string.footer_weighting_none, label)
+            return getString(R.string.footer_weighting_none)
         }
         return getString(
             R.string.footer_weighting,
-            label,
+            config.weighting.name,
             formatDecimal(weighting.leqDb),
             formatNullableDecimal(weighting.l10Db),
             formatNullableDecimal(weighting.l50Db),
@@ -4204,5 +4658,25 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         private const val REQ_PERMISSIONS = 100
         private const val REQ_FILES = 101
         private const val REQ_SETTINGS = 102
+        private const val RECORD_TICK_MS = 250L
+    }
+}
+
+/**
+ * Keeps the HUD footer table from squeezing the spectrum: once the table
+ * reaches a readable cap it scrolls internally. The cap is smaller in
+ * landscape so narrow/short layouts still show the main signal rows.
+ */
+private class MaxHeightScrollView(context: Context) : ScrollView(context) {
+    private val density = resources.displayMetrics.density
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val landscape = resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val cap = ((if (landscape) 148f else 300f) * density).toInt()
+        val mode = MeasureSpec.getMode(heightMeasureSpec)
+        val available = MeasureSpec.getSize(heightMeasureSpec)
+        val limited = if (mode == MeasureSpec.UNSPECIFIED) cap else minOf(cap, available)
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limited, MeasureSpec.AT_MOST))
     }
 }

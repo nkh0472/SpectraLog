@@ -335,7 +335,7 @@
     <string name="weighting_a">Pondération A</string>
     <string name="weighting_c">Pondération C</string>
     <string name="weighting_z">Z (sans pondération)</string>
-    <string name="footer_weighting_none">%1$s pondéré (dBFS, pas SPL) : —</string>
+    <string name="footer_weighting_none">—</string>
     <string name="footer_weighting">%1$s pondéré (dBFS, pas SPL) : Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · crête %6$s · type LRA %7$s</string>
     <string name="pref_show_spl_offset">dB SPL approx. (non calibré)</string>
     <string name="pref_spl_offset_db">Décalage d’étalonnage (dB)</string>
@@ -851,4 +851,22 @@
     <string name="slot_restore_defaults_confirm_message">Réinitialiser la configuration actuelle aux valeurs par défaut ? Les emplacements enregistrés restent inchangés.</string>
     <string name="slot_defaults_restored">Valeurs par défaut rétablies.</string>
     <string name="slot_defaults_restored_restart">Valeurs par défaut rétablies. La surveillance redémarre si nécessaire au retour sur l’écran du spectre.</string>
+    <!-- Monitor HUD / pause monitoring / record control -->
+    <string name="record_state_not_recording">Pas d’enregistrement</string>
+    <string name="record_state_replay">Lecture</string>
+    <string name="a11y_recording">Enregistrement en cours, %1$s écoulé</string>
+    <string name="action_pause_monitoring">Mettre la surveillance en pause</string>
+    <string name="action_resume_monitoring">Reprendre la surveillance</string>
+    <string name="status_paused">En pause</string>
+    <string name="a11y_waterfall_height_peak">%1$s · crête %2$s</string>
+    <string name="divider_peak_frequency">Crête %1$s</string>
+    <string name="hud_row_format">Format</string>
+    <string name="hud_row_rms">RMS</string>
+    <string name="hud_row_peak">Crête</string>
+    <string name="hud_row_cursor">Curseur</string>
+    <string name="hud_other_signals">Autres crêtes</string>
+    <string name="hud_signal_rel">%1$s dB rel.</string>
+    <string name="hud_row_spl">Décalage SPL</string>
+    <string name="hud_row_loudness">Sonie</string>
+    <string name="hud_row_weighting">Pondération</string>
 </resources>

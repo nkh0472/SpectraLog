@@ -538,7 +538,6 @@ class SpectrumView @JvmOverloads constructor(
             maxHz = map.maxHz,
             maxPeaks = maxPeaks.coerceAtLeast(0),
         )
-        var index = 1
         val placedLabels = ArrayList<RectF>(peaks.size)
         for (peak in peaks) {
             val frequencyHz = peak.frequencyHz
@@ -546,7 +545,7 @@ class SpectrumView @JvmOverloads constructor(
             val x = map.frequencyToX(frequencyHz).coerceIn(0f, 1f) * w
             val y = map.dbToY(peak.db).coerceIn(0f, 1f) * h
             canvas.drawCircle(x, y, 2.5f * density, peakDotPaint)
-            val text = "$index ${formatHz(frequencyHz)} ${formatDb(peak.db)}"
+            val text = PeakLabel.format(frequencyHz, peak.db)
             val textWidth = peakPaint.measureText(text)
             val tx = (x + 4f * density).coerceIn(2f * density, (w - textWidth - 2f * density).coerceAtLeast(2f * density))
             // Keep labels near the top below the peak so they don't sit on the
@@ -559,7 +558,6 @@ class SpectrumView @JvmOverloads constructor(
                 canvas.drawText(text, tx, ty, peakPaint)
                 placedLabels.add(bounds)
             }
-            index++
         }
     }
 

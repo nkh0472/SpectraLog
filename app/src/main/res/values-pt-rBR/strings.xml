@@ -335,7 +335,7 @@
     <string name="weighting_a">Ponderação A</string>
     <string name="weighting_c">Ponderação C</string>
     <string name="weighting_z">Z (sem ponderação)</string>
-    <string name="footer_weighting_none">%1$s ponderado (dBFS, não SPL): —</string>
+    <string name="footer_weighting_none">—</string>
     <string name="footer_weighting">%1$s ponderado (dBFS, não SPL): Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · crista %6$s · tipo LRA %7$s</string>
     <string name="pref_show_spl_offset">dB SPL aprox. (não calibrado)</string>
     <string name="pref_spl_offset_db">Deslocamento de calibração (dB)</string>
@@ -851,4 +851,22 @@
     <string name="slot_restore_defaults_confirm_message">Redefinir a configuração atual para os padrões? Os slots salvos permanecem como estão.</string>
     <string name="slot_defaults_restored">Padrões restaurados.</string>
     <string name="slot_defaults_restored_restart">Padrões restaurados. O monitoramento reinicia se necessário ao voltar à tela de espectro.</string>
+    <!-- Monitor HUD / pause monitoring / record control -->
+    <string name="record_state_not_recording">Sem gravação</string>
+    <string name="record_state_replay">Reprodução</string>
+    <string name="a11y_recording">Gravando, decorrido %1$s</string>
+    <string name="action_pause_monitoring">Pausar monitoramento</string>
+    <string name="action_resume_monitoring">Retomar monitoramento</string>
+    <string name="status_paused">Pausado</string>
+    <string name="a11y_waterfall_height_peak">%1$s · pico %2$s</string>
+    <string name="divider_peak_frequency">Pico %1$s</string>
+    <string name="hud_row_format">Formato</string>
+    <string name="hud_row_rms">RMS</string>
+    <string name="hud_row_peak">Pico</string>
+    <string name="hud_row_cursor">Cursor</string>
+    <string name="hud_other_signals">Outros picos</string>
+    <string name="hud_signal_rel">%1$s dB rel.</string>
+    <string name="hud_row_spl">Deslocamento SPL</string>
+    <string name="hud_row_loudness">Loudness</string>
+    <string name="hud_row_weighting">Ponderação</string>
 </resources>

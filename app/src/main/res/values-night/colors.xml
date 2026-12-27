@@ -11,6 +11,7 @@
     <color name="label">#88FFFFFF</color>
     <color name="trace">#FFFFD54F</color>
     <color name="max_hold">#FFEF5350</color>
+    <color name="record_red">#FFFF5252</color>
     <color name="peak">#FFFFEE58</color>
     <color name="inspect">#FF4DD0E1</color>
     <color name="harmonic">#FF69F0AE</color>

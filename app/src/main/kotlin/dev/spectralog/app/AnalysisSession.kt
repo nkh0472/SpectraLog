@@ -133,6 +133,17 @@ object AnalysisSession {
     var recording: Boolean = false
         private set
 
+    @Volatile
+    private var recordingStartedElapsedRealtime: Long = 0L
+
+    /** Elapsed real time since the current recording started, or 0 when not recording. */
+    val recordingElapsedMs: Long
+        get() {
+            val started = recordingStartedElapsedRealtime
+            if (!recording || started <= 0L) return 0L
+            return (SystemClock.elapsedRealtime() - started).coerceAtLeast(0L)
+        }
+
     /**
      * Files whose capture writers are open right now, including active CSV
      * sidecars and the current rotated segment. Cleared only by the worker
@@ -376,6 +387,12 @@ object AnalysisSession {
         // still asks for a recording.
         val effectiveRecording = recording && !cfg.tunerMode
         this.recording = effectiveRecording
+        recordingStartedElapsedRealtime =
+            if (effectiveRecording && !(cfg.triggeredRecording && cfg.saveCapture)) {
+                SystemClock.elapsedRealtime()
+            } else {
+                0L
+            }
         publishTriggerPhase(
             if (effectiveRecording && cfg.triggeredRecording && cfg.saveCapture) {
                 TriggerPhase.ARMED
@@ -479,6 +496,7 @@ object AnalysisSession {
         replayPause.release()
         publishTriggerPhase(TriggerPhase.OFF)
         recording = false
+        recordingStartedElapsedRealtime = 0L
         sessionGeneration.incrementAndGet()
         pending.set(null)
         pendingPerformance.set(null)
@@ -921,6 +939,12 @@ object AnalysisSession {
                 if (triggeredMode) {
                     when (val chunk = triggerGate!!.process(shortBuf)) {
                         is TriggeredChunk.Begin -> {
+                            // In triggered mode the session is armed before any
+                            // file is written; start the HUD timer with the first
+                            // triggered event and keep it across later re-arms.
+                            if (recordingStartedElapsedRealtime == 0L) {
+                                recordingStartedElapsedRealtime = SystemClock.elapsedRealtime()
+                            }
                             publishTriggerPhase(TriggerPhase.WRITING_EVENT)
                             val startMs =
                                 System.currentTimeMillis() -

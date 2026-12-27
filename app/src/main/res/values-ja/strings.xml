@@ -335,7 +335,7 @@
     <string name="weighting_a">A 重み付け</string>
     <string name="weighting_c">C 重み付け</string>
     <string name="weighting_z">Z（重み付けなし）</string>
-    <string name="footer_weighting_none">%1$s 重み付け（dBFS、SPL ではありません）：—</string>
+    <string name="footer_weighting_none">—</string>
     <string name="footer_weighting">%1$s 重み付け（dBFS、SPL ではありません）：Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · クレスト %6$s · LRA 風 %7$s</string>
     <string name="pref_show_spl_offset">概算 dB SPL（未校正）</string>
     <string name="pref_spl_offset_db">校正オフセット（dB）</string>
@@ -851,4 +851,22 @@
     <string name="slot_restore_defaults_confirm_message">現在の設定を既定値に戻しますか？ 保存済みスロットは変更されません。</string>
     <string name="slot_defaults_restored">既定値を復元しました。</string>
     <string name="slot_defaults_restored_restart">既定値を復元しました。スペクトル画面に戻ると、必要に応じてモニタリングが再開されます。</string>
+    <!-- Monitor HUD / pause monitoring / record control -->
+    <string name="record_state_not_recording">録音なし</string>
+    <string name="record_state_replay">再生</string>
+    <string name="a11y_recording">録音中、経過時間 %1$s</string>
+    <string name="action_pause_monitoring">監視を一時停止</string>
+    <string name="action_resume_monitoring">監視を再開</string>
+    <string name="status_paused">一時停止中</string>
+    <string name="a11y_waterfall_height_peak">%1$s · ピーク %2$s</string>
+    <string name="divider_peak_frequency">ピーク %1$s</string>
+    <string name="hud_row_format">形式</string>
+    <string name="hud_row_rms">RMS</string>
+    <string name="hud_row_peak">ピーク</string>
+    <string name="hud_row_cursor">カーソル</string>
+    <string name="hud_other_signals">その他のピーク</string>
+    <string name="hud_signal_rel">%1$s dB（相対）</string>
+    <string name="hud_row_spl">SPL オフセット</string>
+    <string name="hud_row_loudness">ラウドネス</string>
+    <string name="hud_row_weighting">重み付け</string>
 </resources>

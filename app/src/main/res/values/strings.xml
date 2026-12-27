@@ -335,7 +335,7 @@
     <string name="weighting_a">A-weighting</string>
     <string name="weighting_c">C-weighting</string>
     <string name="weighting_z">Z (unweighted)</string>
-    <string name="footer_weighting_none">%1$s-weighted (dBFS, not SPL): —</string>
+    <string name="footer_weighting_none">—</string>
     <string name="footer_weighting">%1$s-weighted (dBFS, not SPL): Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · crest %6$s · LRA-like %7$s</string>
     <string name="pref_show_spl_offset">Approx. dB SPL (uncalibrated)</string>
     <string name="pref_spl_offset_db">Calibration offset (dB)</string>
@@ -852,4 +852,22 @@
     <string name="slot_restore_defaults_confirm_message">Reset the current configuration to defaults? Saved slots stay as they are.</string>
     <string name="slot_defaults_restored">Defaults restored.</string>
     <string name="slot_defaults_restored_restart">Defaults restored. Monitoring restarts if needed when you return to the spectrum screen.</string>
+    <!-- Monitor HUD / pause monitoring / record control -->
+    <string name="record_state_not_recording">Not recorded</string>
+    <string name="record_state_replay">Replay</string>
+    <string name="a11y_recording">Recording, elapsed %1$s</string>
+    <string name="action_pause_monitoring">Pause monitoring</string>
+    <string name="action_resume_monitoring">Resume monitoring</string>
+    <string name="status_paused">Paused</string>
+    <string name="a11y_waterfall_height_peak">%1$s · peak %2$s</string>
+    <string name="divider_peak_frequency">Peak %1$s</string>
+    <string name="hud_row_format">Format</string>
+    <string name="hud_row_rms">RMS</string>
+    <string name="hud_row_peak">Peak</string>
+    <string name="hud_row_cursor">Cursor</string>
+    <string name="hud_other_signals">Other peaks</string>
+    <string name="hud_signal_rel">%1$s dB rel.</string>
+    <string name="hud_row_spl">SPL offset</string>
+    <string name="hud_row_loudness">Loudness</string>
+    <string name="hud_row_weighting">Weighting</string>
 </resources>
