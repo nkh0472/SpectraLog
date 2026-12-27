@@ -965,4 +965,12 @@
     <string name="calibration_fr_failure_reference">Опорные значения отсутствуют или неверны. Введите или загрузите корректный эталон.</string>
     <string name="calibration_fr_failure_range">Коррекция на %1$s Гц (%2$s дБ) превышает поддерживаемый диапазон ±12 дБ. Проверьте размещение, громкость или опорные значения.</string>
     <string name="calibration_fr_failure_csv">Сгенерированный CSV коррекции не прошёл проверку. Результат не применён.</string>
+    <string name="action_quick_params">Параметры</string>
+    <string name="quick_params_title">Быстрые параметры</string>
+    <string name="quick_params_hint">Настройте основные параметры анализа, не покидая этот экран. Изменения применяются сразу.</string>
+    <string name="quick_params_blocked_recording">Идёт запись. Остановите запись, чтобы изменить размер БПФ, оконную функцию, интервал или режим анализа.</string>
+    <string name="quick_params_blocked_replay">Идёт воспроизведение. Остановите воспроизведение, чтобы изменить размер БПФ, оконную функцию, интервал или режим анализа.</string>
+    <string name="quick_params_row_description">%1$s: %2$s. Дважды коснитесь, чтобы изменить.</string>
+    <string name="quick_params_row_description_unavailable">%1$s: %2$s. %3$s</string>
+    <string name="quick_params_applied">Применено: %1$s: %2$s</string>
 </resources>

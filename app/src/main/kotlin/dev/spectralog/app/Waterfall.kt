@@ -174,7 +174,7 @@ internal class WaterfallHistoryNoticeGate(private val minIntervalMs: Long = 2000
  */
 internal class WaterfallHistory {
     private class Level(
-        val bucketMs: Long,
+        var bucketMs: Long,
         val rows: Array<ByteArray> = Array(WF_ROWS) { ByteArray(WF_WIDTH) },
     ) {
         var head = 0
@@ -185,18 +185,39 @@ internal class WaterfallHistory {
 
     private var baseIntervalMs = 25
     private var levels = buildLevels(baseIntervalMs)
+    private var lastTimestampMs = -1L
     private var referenceMap = DisplayMap(topDb = REFERENCE_TOP_DB, bottomDb = REFERENCE_BOTTOM_DB)
     private val row = ByteArray(WF_WIDTH)
 
     private fun buildLevels(baseMs: Int): Array<Level> =
         Array(LEVELS) { index -> Level(baseMs.toLong() shl index) }
 
+    /**
+     * Updates the frame interval without discarding history (TODO UX-5).
+     * Stored rows stay frequency-addressed and keep their pixel values; only
+     * the time bucket duration changes. The ring indices are rebased on the
+     * last pushed timestamp so the next frame continues the existing history
+     * instead of being treated as a clock jump that resets the level.
+     */
     @Synchronized
     fun setInterval(intervalMs: Int) {
         val clean = intervalMs.coerceIn(1, 500)
         if (clean == baseIntervalMs) return
         baseIntervalMs = clean
-        levels = buildLevels(clean)
+        for (index in 0 until LEVELS) {
+            val level = levels[index]
+            level.bucketMs = clean.toLong() shl index
+            if (level.currentIdx >= 0L && lastTimestampMs >= 0L) {
+                level.currentIdx = lastTimestampMs / level.bucketMs
+                // Re-align the partial bucket with the row it would merge into
+                // so a push in the same bucket keeps the previous maximum.
+                if (level.filled > 0) {
+                    System.arraycopy(level.rows[level.head], 0, level.pending, 0, WF_WIDTH)
+                } else {
+                    level.pending.fill(0)
+                }
+            }
+        }
     }
 
     /**
@@ -220,6 +241,7 @@ internal class WaterfallHistory {
             }
             // Rows stay in the ring buffers but filled = 0 hides them; the next
             // push overwrites the head row before any snapshot can read it.
+            lastTimestampMs = -1L
             referenceMap = next
             return invalidated
         }
@@ -235,6 +257,7 @@ internal class WaterfallHistory {
             level.currentIdx = -1L
             level.pending.fill(0)
         }
+        lastTimestampMs = -1L
     }
 
     @Synchronized
@@ -248,6 +271,7 @@ internal class WaterfallHistory {
             row[i] = ((level * 254f).toInt().coerceIn(0, 254) + 1).toByte()
         }
         val ts = frame.timestampMs.coerceAtLeast(0L)
+        lastTimestampMs = ts
         for (level in levels) {
             val idx = ts / level.bucketMs
             if (level.currentIdx < 0L || idx < level.currentIdx) {

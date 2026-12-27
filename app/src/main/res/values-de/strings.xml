@@ -965,4 +965,12 @@
     <string name="calibration_fr_failure_reference">Die Referenzwerte fehlen oder sind ungültig. Geben Sie eine gültige Referenz ein oder laden Sie sie.</string>
     <string name="calibration_fr_failure_range">Die Korrektur bei %1$s Hz (%2$s dB) überschreitet den unterstützten Bereich von ±12 dB. Prüfen Sie Aufstellung, Lautstärke oder die Referenzwerte.</string>
     <string name="calibration_fr_failure_csv">Die erzeugte Korrektur-CSV hat die Validierung nicht bestanden. Das Ergebnis wurde nicht angewendet.</string>
+    <string name="action_quick_params">Parameter</string>
+    <string name="quick_params_title">Schnellparameter</string>
+    <string name="quick_params_hint">Häufige Analyseparameter ohne Verlassen dieses Bildschirms anpassen. Änderungen werden sofort übernommen.</string>
+    <string name="quick_params_blocked_recording">Aufnahme läuft. Beende die Aufnahme, um FFT-Größe, Fensterfunktion, Intervall oder Analysemodus zu ändern.</string>
+    <string name="quick_params_blocked_replay">Wiedergabe läuft. Beende die Wiedergabe, um FFT-Größe, Fensterfunktion, Intervall oder Analysemodus zu ändern.</string>
+    <string name="quick_params_row_description">%1$s: %2$s. Zum Ändern doppelt tippen.</string>
+    <string name="quick_params_row_description_unavailable">%1$s: %2$s. %3$s</string>
+    <string name="quick_params_applied">%1$s angewendet: %2$s</string>
 </resources>

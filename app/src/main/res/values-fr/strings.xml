@@ -965,4 +965,12 @@
     <string name="calibration_fr_failure_reference">Les valeurs de référence sont manquantes ou invalides. Saisissez ou chargez une référence valide.</string>
     <string name="calibration_fr_failure_range">La correction à %1$s Hz (%2$s dB) dépasse la plage prise en charge de ±12 dB. Vérifiez le placement, le volume ou les valeurs de référence.</string>
     <string name="calibration_fr_failure_csv">Le CSV de correction généré a échoué à la validation. Le résultat n’a pas été appliqué.</string>
+    <string name="action_quick_params">Paramètres</string>
+    <string name="quick_params_title">Paramètres rapides</string>
+    <string name="quick_params_hint">Réglez les paramètres d\'analyse courants sans quitter cet écran. Les modifications s\'appliquent immédiatement.</string>
+    <string name="quick_params_blocked_recording">Enregistrement en cours. Arrêtez l\'enregistrement pour modifier la taille FFT, la fonction de fenêtrage, l\'intervalle ou le mode d\'analyse.</string>
+    <string name="quick_params_blocked_replay">Lecture en cours. Arrêtez la lecture pour modifier la taille FFT, la fonction de fenêtrage, l\'intervalle ou le mode d\'analyse.</string>
+    <string name="quick_params_row_description">%1$s : %2$s. Appuyez deux fois pour modifier.</string>
+    <string name="quick_params_row_description_unavailable">%1$s: %2$s. %3$s</string>
+    <string name="quick_params_applied">%1$s appliqué : %2$s</string>
 </resources>

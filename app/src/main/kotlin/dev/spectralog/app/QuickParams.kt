@@ -1,0 +1,156 @@
+package dev.spectralog.app
+
+import dev.spectralog.core.dsp.AnalysisMode
+import dev.spectralog.core.dsp.WindowFunction
+
+/** Analysis parameters that can be adjusted from the main screen (TODO UX-5). */
+enum class QuickParamField { ANALYSIS_MODE, FFT_SIZE, WINDOW, INTERVAL }
+
+/** Reason the quick-parameter panel refuses a change, mirroring [SlotSwitchPolicy]. */
+enum class QuickParamsBlock { RECORDING, REPLAYING }
+
+data class QuickParamsAvailability(val enabled: Boolean, val block: QuickParamsBlock?)
+
+/** What the main screen must keep or reset when a quick-parameter change is applied. */
+data class QuickParamsRetention(
+    /** Keep zoom/pan/frequency range (viewMap minHz/maxHz/logScale); only clamp to the new limit. */
+    val keepFrequencyView: Boolean,
+    /** Keep the manual display dB range (viewMap topDb/bottomDb). */
+    val keepDisplayDbRange: Boolean,
+    /** Keep auto-range's current displayed range instead of snapping back to 0/-120 dB. */
+    val keepAutoRangeDisplayRange: Boolean,
+    /** Keep waterfall rows (they are frequency-addressed, so FFT bin changes are safe). */
+    val keepWaterfallHistory: Boolean,
+    /** Drop auto-range statistics without changing the currently displayed range. */
+    val resetAutoRangeStats: Boolean,
+    /** Reset auto-range to the default range and restart its warm-up (existing mode/range semantics). */
+    val resetAutoRangeRange: Boolean,
+    /** Apply the existing resetRangeOnNextFrame max-frequency clamp. */
+    val clampMaxFrequencyToLimit: Boolean,
+    /** Clear all waterfall rows (existing analysis-mode/frequency-range invalidation). */
+    val clearWaterfallHistory: Boolean,
+)
+
+enum class QuickParamsOutcome {
+    NO_CHANGE,
+    APPLY,
+    APPLY_AND_RESTART_MONITORING,
+    BLOCK_RECORDING,
+    BLOCK_REPLAY,
+}
+
+data class QuickParamsDecision(
+    val outcome: QuickParamsOutcome,
+    val retention: QuickParamsRetention,
+)
+
+/**
+ * Pure state and invalidation rules for the compact on-main-screen parameter
+ * panel. The option lists mirror the Settings screen so both entry points
+ * offer exactly the same values.
+ *
+ * Retention contract: when the frequency range and analysis mode are
+ * unchanged, changing the FFT size, window or interval preserves the frequency
+ * view (zoom/pan), the manual display dB range, auto-range's current displayed
+ * range and the waterfall history. Only auto-range statistics are rebuilt for
+ * FFT/window changes because the bins/levels they were measured from changed.
+ * An analysis-mode or sample-rate change keeps the existing Settings/onResume
+ * invalidation semantics (waterfall cleared, auto-range reset, max-frequency
+ * clamp and capture restart).
+ */
+object QuickParams {
+    val FFT_SIZES: List<Int> = listOf(512, 1024, 2048, 4096, 8192, 16384, 32768)
+
+    val INTERVALS_MS: List<Int> = PerformanceThresholds.SUPPORTED_INTERVALS_MS
+
+    val WINDOWS: List<WindowFunction> = WindowFunction.entries
+
+    val ANALYSIS_MODES: List<AnalysisMode> = AnalysisMode.entries
+
+    fun availability(session: SlotSession): QuickParamsAvailability = when (session) {
+        SlotSession.RECORDING -> QuickParamsAvailability(false, QuickParamsBlock.RECORDING)
+        SlotSession.REPLAYING -> QuickParamsAvailability(false, QuickParamsBlock.REPLAYING)
+        SlotSession.IDLE, SlotSession.MONITORING -> QuickParamsAvailability(true, null)
+    }
+
+    /** Mirrors the Settings tier map: all quick parameters are BASIC in both modes. */
+    fun visibleFields(mode: SettingsMode): List<QuickParamField> = QuickParamField.entries.filter { field ->
+        val id = when (field) {
+            QuickParamField.ANALYSIS_MODE -> SettingsTierMap.ANALYSIS_MODE
+            QuickParamField.FFT_SIZE -> SettingsTierMap.FFT_SIZE
+            QuickParamField.WINDOW -> SettingsTierMap.WINDOW
+            QuickParamField.INTERVAL -> SettingsTierMap.INTERVAL
+        }
+        SettingsTierMap.isVisible(id, mode)
+    }
+
+    fun changedFields(before: AnalysisConfig, after: AnalysisConfig): Set<QuickParamField> = buildSet {
+        if (before.analysisMode != after.analysisMode) add(QuickParamField.ANALYSIS_MODE)
+        if (before.fftSize != after.fftSize) add(QuickParamField.FFT_SIZE)
+        if (before.window != after.window) add(QuickParamField.WINDOW)
+        if (before.intervalMs != after.intervalMs) add(QuickParamField.INTERVAL)
+    }
+
+    fun retention(before: AnalysisConfig, after: AnalysisConfig): QuickParamsRetention {
+        val modeChanged = before.analysisMode != after.analysisMode
+        val frequencyRangeAffecting = before.sampleRate != after.sampleRate
+        val statInputsChanged = before.fftSize != after.fftSize || before.window != after.window
+        if (modeChanged || frequencyRangeAffecting) {
+            // Existing Settings/onResume restart semantics for a mode or
+            // frequency-range change: the waterfall can no longer be
+            // interpreted, auto-range returns to its default range, and the
+            // visible maximum frequency is clamped. Zoom and the manual dB
+            // range were already preserved by that path.
+            return QuickParamsRetention(
+                keepFrequencyView = true,
+                keepDisplayDbRange = true,
+                keepAutoRangeDisplayRange = false,
+                keepWaterfallHistory = false,
+                resetAutoRangeStats = false,
+                resetAutoRangeRange = true,
+                clampMaxFrequencyToLimit = true,
+                clearWaterfallHistory = true,
+            )
+        }
+        return QuickParamsRetention(
+            keepFrequencyView = true,
+            keepDisplayDbRange = true,
+            keepAutoRangeDisplayRange = true,
+            keepWaterfallHistory = true,
+            resetAutoRangeStats = statInputsChanged,
+            resetAutoRangeRange = false,
+            clampMaxFrequencyToLimit = false,
+            clearWaterfallHistory = false,
+        )
+    }
+
+    /**
+     * Retention for the Settings-return path ([MainActivity.onResume]) when the
+     * only differences between the applied and reloaded configuration are the
+     * FFT size, window and/or interval. Returns null when anything else changed
+     * (analysis mode, sample rate, source, ...), so those callers keep the
+     * existing restart invalidation semantics.
+     */
+    fun quickOnlyRetention(before: AnalysisConfig, after: AnalysisConfig): QuickParamsRetention? {
+        val onlyQuick = before.copy(
+            fftSize = after.fftSize,
+            window = after.window,
+            intervalMs = after.intervalMs,
+        ) == after
+        return if (onlyQuick) retention(before, after) else null
+    }
+
+    fun decide(session: SlotSession, before: AnalysisConfig, after: AnalysisConfig): QuickParamsDecision {
+        if (before == after) {
+            return QuickParamsDecision(QuickParamsOutcome.NO_CHANGE, retention(before, after))
+        }
+        val slot = SlotSwitchPolicy.decide(session, requiresRestart = before.requiresRestart(after))
+        val outcome = when (slot) {
+            SlotSwitchDecision.APPLY_NOW -> QuickParamsOutcome.APPLY
+            SlotSwitchDecision.APPLY_AND_RESTART_MONITORING -> QuickParamsOutcome.APPLY_AND_RESTART_MONITORING
+            SlotSwitchDecision.BLOCK_RECORDING -> QuickParamsOutcome.BLOCK_RECORDING
+            SlotSwitchDecision.BLOCK_REPLAY -> QuickParamsOutcome.BLOCK_REPLAY
+        }
+        return QuickParamsDecision(outcome, retention(before, after))
+    }
+}

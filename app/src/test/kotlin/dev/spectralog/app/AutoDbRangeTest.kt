@@ -295,6 +295,28 @@ class AutoDbRangeTest {
     }
 
     @Test
+    fun resetStatsKeepingRangeHoldsDisplayedRangeUntilFreshWindow() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(bandFrame(noiseDb = -90f, peakDb = -40f))
+        val previous = auto.range
+        assertEquals(-34f, previous.topDb, 0.001f)
+        assertEquals(-96f, previous.bottomDb, 0.001f)
+
+        auto.resetStatsKeepingRange()
+        assertEquals(previous, auto.range)
+        val quiet = bandFrame(noiseDb = -110f, peakDb = -70f)
+        // First historySize - 1 frames must not move the displayed range.
+        repeat(4) { i ->
+            val kept = auto.update(quiet, 100f, 5000f, 1125L + i * 25L)
+            assertEquals("frame $i moved the range too early", previous, kept)
+        }
+        // The fifth fresh frame completes the new statistics window.
+        val refit = auto.update(quiet, 100f, 5000f, 1225L)
+        assertEquals(-64f, refit.topDb, 0.001f)
+        assertEquals(-116f, refit.bottomDb, 0.001f)
+    }
+
+    @Test
     fun changingXWindowUsesOnlyTheNewWindowBins() {
         // 128-point FFT at 48 kHz: bin k is at k * 375 Hz.
         val frame = fftFrame(fftSize = 128, defaultDb = 0f) { bins ->

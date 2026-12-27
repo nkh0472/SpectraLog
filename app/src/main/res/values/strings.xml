@@ -966,4 +966,12 @@
     <string name="calibration_fr_failure_reference">The reference values are missing or invalid. Enter or load a valid reference.</string>
     <string name="calibration_fr_failure_range">The correction at %1$s Hz (%2$s dB) exceeds the supported ±12 dB range. Check placement, volume, or the reference values.</string>
     <string name="calibration_fr_failure_csv">The generated correction CSV failed validation. The result was not applied.</string>
+    <string name="action_quick_params">Parameters</string>
+    <string name="quick_params_title">Quick parameters</string>
+    <string name="quick_params_hint">Adjust common analysis parameters without leaving this screen. Changes apply immediately.</string>
+    <string name="quick_params_blocked_recording">Recording in progress. Stop recording to change FFT size, window function, interval or analysis mode.</string>
+    <string name="quick_params_blocked_replay">Replay is in progress. Stop replay to change FFT size, window function, interval or analysis mode.</string>
+    <string name="quick_params_row_description">%1$s: %2$s. Double-tap to change.</string>
+    <string name="quick_params_row_description_unavailable">%1$s: %2$s. %3$s</string>
+    <string name="quick_params_applied">Applied %1$s: %2$s</string>
 </resources>

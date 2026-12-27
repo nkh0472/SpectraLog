@@ -77,6 +77,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var spectrum: SpectrumView
     private lateinit var spectrumHolder: FrameLayout
     private lateinit var zoomSelectionButton: RangeSelectButtonView
+    private lateinit var quickParamsButton: Button
     private lateinit var pausedOverlay: TextView
     private lateinit var scope: ScopeView
     private lateinit var divider: FrameLayout
@@ -454,6 +455,32 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply {
                 topMargin = dp(6)
                 marginEnd = dp(6)
+            },
+        )
+        quickParamsButton = Button(this).apply {
+            text = "≡"
+            contentDescription = getString(R.string.action_quick_params)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            isAllCaps = false
+            minWidth = dp(48)
+            minimumWidth = dp(48)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setPadding(0, 0, 0, 0)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            setOnClickListener { openQuickParamsDialog() }
+        }
+        spectrumHolder.addView(
+            quickParamsButton,
+            FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(6)
+                marginEnd = dp(60)
             },
         )
         // Contextual overlays: Band power only exists while a frequency range is
@@ -2156,13 +2183,26 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         viewModel.syncSession()
         applyConfig()
         refreshBaseline(showWarning = true)
+        // TODO UX-5 retention: FFT size / window / interval changes made in
+        // Settings preserve zoom/pan, the dB range and the waterfall history;
+        // any other restart-requiring change keeps the previous invalidation.
+        val quickOnlyRetention = if (oldConfig != null && oldConfig != newConfig) {
+            QuickParams.quickOnlyRetention(oldConfig, newConfig)
+        } else {
+            null
+        }
+        if (quickOnlyRetention != null && quickOnlyRetention.resetAutoRangeStats) {
+            autoDbRange.resetStatsKeepingRange()
+        }
         if (oldConfig != null && oldConfig.requiresRestart(newConfig) &&
             AnalysisSession.state == AnalysisSession.State.CAPTURING
         ) {
             AnalysisSession.stopCapture()
-            resetRangeOnNextFrame = true
             clearPendingDisplayFrames()
-            waterfall.clear()
+            if (quickOnlyRetention == null) {
+                resetRangeOnNextFrame = true
+                waterfall.clear()
+            }
             CaptureService.start(this, recording)
             viewModel.syncSession()
         }
@@ -2282,6 +2322,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val visibility = TunerModeState.visibility(config, state.isRecording)
         spectrumHolder.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
         zoomSelectionButton.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
+        quickParamsButton.visibility =
+            if (visibility.spectrum && visibility.normalControls) View.VISIBLE else View.GONE
         divider.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
         waterfallHolder.visibility = if (visibility.waterfall) View.VISIBLE else View.GONE
         tunerPanelScroll.visibility = if (visibility.tunerPanel) View.VISIBLE else View.GONE
@@ -3689,6 +3731,224 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (enable) {
             Toast.makeText(this, getString(R.string.hint_select_range), Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /** TODO UX-5: compact on-main-screen panel for common analysis parameters. */
+    private fun quickParamsSession(): SlotSession = SlotSwitchPolicy.session(
+        capturing = AnalysisSession.state == AnalysisSession.State.CAPTURING,
+        recording = AnalysisSession.recording,
+        replaying = AnalysisSession.state == AnalysisSession.State.REPLAYING,
+    )
+
+    private fun quickParamLabel(field: QuickParamField): String = getString(
+        when (field) {
+            QuickParamField.ANALYSIS_MODE -> R.string.pref_analysis_mode
+            QuickParamField.FFT_SIZE -> R.string.pref_fft_size
+            QuickParamField.WINDOW -> R.string.pref_window
+            QuickParamField.INTERVAL -> R.string.pref_interval
+        },
+    )
+
+    private fun quickParamValueLabel(field: QuickParamField): String = when (field) {
+        QuickParamField.ANALYSIS_MODE -> UiLabels.analysisMode(this, config.analysisMode)
+        QuickParamField.FFT_SIZE -> config.fftSize.toString()
+        QuickParamField.WINDOW -> UiLabels.window(this, config.window)
+        QuickParamField.INTERVAL -> "${config.intervalMs} ms"
+    }
+
+    private fun quickParamsBlockMessage(block: QuickParamsBlock?): String = getString(
+        when (block) {
+            QuickParamsBlock.RECORDING -> R.string.quick_params_blocked_recording
+            QuickParamsBlock.REPLAYING -> R.string.quick_params_blocked_replay
+            null -> R.string.quick_params_hint
+        },
+    )
+
+    private fun openQuickParamsDialog() {
+        val fields = QuickParams.visibleFields(AppPrefs.storedSettingsMode(this))
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), dp(4))
+        }
+        val hint = TextView(this).apply {
+            text = getString(R.string.quick_params_hint)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val status = TextView(this).apply {
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(4), 0, dp(4))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        content.addView(hint)
+        content.addView(status)
+        val rowButtons = LinkedHashMap<QuickParamField, Button>()
+        lateinit var refresh: () -> Unit
+        refresh = {
+            val availability = QuickParams.availability(quickParamsSession())
+            status.text = if (availability.enabled) "" else quickParamsBlockMessage(availability.block)
+            status.visibility = if (availability.enabled) View.GONE else View.VISIBLE
+            rowButtons.forEach { (field, button) ->
+                val label = quickParamLabel(field)
+                val value = quickParamValueLabel(field)
+                button.text = value
+                button.isEnabled = availability.enabled
+                button.alpha = if (availability.enabled) 1f else 0.5f
+                button.isSelected = true
+                button.contentDescription = if (availability.enabled) {
+                    getString(R.string.quick_params_row_description, label, value)
+                } else {
+                    getString(
+                        R.string.quick_params_row_description_unavailable,
+                        label,
+                        value,
+                        quickParamsBlockMessage(availability.block),
+                    )
+                }
+                button.accessibilityDelegate = object : View.AccessibilityDelegate() {
+                    override fun onInitializeAccessibilityNodeInfo(
+                        host: View,
+                        info: AccessibilityNodeInfo,
+                    ) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        info.isSelected = true
+                    }
+                }
+            }
+        }
+        fields.forEach { field ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val label = TextView(this).apply {
+                text = quickParamLabel(field)
+                setTextColor(color(R.color.text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val button = Button(this).apply {
+                setTextColor(color(R.color.accent))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                isAllCaps = false
+                minWidth = dp(48)
+                minimumWidth = dp(48)
+                minHeight = dp(48)
+                minimumHeight = dp(48)
+                setPadding(dp(10), dp(6), dp(10), dp(6))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(8).toFloat()
+                    setColor(color(R.color.button_bg))
+                    setStroke(dp(1), color(R.color.button_stroke))
+                }
+                stateListAnimator = null
+                setOnClickListener { openQuickParamsChoice(field, refresh) }
+            }
+            row.addView(label)
+            row.addView(button)
+            content.addView(row)
+            rowButtons[field] = button
+        }
+        refresh()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.quick_params_title)
+            .setView(ScrollView(this).apply { addView(content) })
+            .setNegativeButton(R.string.action_close, null)
+            .show()
+    }
+
+    private fun openQuickParamsChoice(field: QuickParamField, refresh: () -> Unit) {
+        val availability = QuickParams.availability(quickParamsSession())
+        if (!availability.enabled) {
+            Toast.makeText(this, quickParamsBlockMessage(availability.block), Toast.LENGTH_SHORT).show()
+            refresh()
+            return
+        }
+        val current = config
+        val options: List<String>
+        val currentIndex: Int
+        val updatedFor: (Int) -> AnalysisConfig
+        when (field) {
+            QuickParamField.ANALYSIS_MODE -> {
+                val values = QuickParams.ANALYSIS_MODES
+                options = values.map { UiLabels.analysisMode(this, it) }
+                currentIndex = values.indexOf(current.analysisMode).coerceAtLeast(0)
+                updatedFor = { index -> current.copy(analysisMode = values[index]) }
+            }
+            QuickParamField.FFT_SIZE -> {
+                val values = QuickParams.FFT_SIZES
+                options = values.map { it.toString() }
+                currentIndex = values.indexOf(current.fftSize).coerceAtLeast(0)
+                updatedFor = { index -> current.copy(fftSize = values[index]) }
+            }
+            QuickParamField.WINDOW -> {
+                val values = QuickParams.WINDOWS
+                options = values.map { UiLabels.window(this, it) }
+                currentIndex = values.indexOf(current.window).coerceAtLeast(0)
+                updatedFor = { index -> current.copy(window = values[index]) }
+            }
+            QuickParamField.INTERVAL -> {
+                val values = QuickParams.INTERVALS_MS
+                options = values.map { "$it ms" }
+                currentIndex = values.indexOf(current.intervalMs).coerceAtLeast(0)
+                updatedFor = { index -> current.copy(intervalMs = values[index]) }
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(quickParamLabel(field))
+            .setSingleChoiceItems(options.toTypedArray(), currentIndex) { dialog, which ->
+                dialog.dismiss()
+                applyQuickParams(updatedFor(which), field, options[which])
+                refresh()
+            }
+            .setNegativeButton(R.string.action_close, null)
+            .show()
+    }
+
+    private fun applyQuickParams(updated: AnalysisConfig, field: QuickParamField, valueLabel: String) {
+        val before = config
+        val decision = QuickParams.decide(quickParamsSession(), before, updated)
+        when (decision.outcome) {
+            QuickParamsOutcome.NO_CHANGE -> return
+            QuickParamsOutcome.BLOCK_RECORDING, QuickParamsOutcome.BLOCK_REPLAY -> {
+                val block = if (decision.outcome == QuickParamsOutcome.BLOCK_RECORDING) {
+                    QuickParamsBlock.RECORDING
+                } else {
+                    QuickParamsBlock.REPLAYING
+                }
+                Toast.makeText(this, quickParamsBlockMessage(block), Toast.LENGTH_SHORT).show()
+                return
+            }
+            QuickParamsOutcome.APPLY, QuickParamsOutcome.APPLY_AND_RESTART_MONITORING -> Unit
+        }
+        val retention = decision.retention
+        config = updated
+        AppPrefs.save(this, updated)
+        appliedConfig = updated
+        perfWarningDismissed = false
+        clearPerformanceEvidence()
+        applyConfig()
+        if (AnalysisSession.state == AnalysisSession.State.CAPTURING) {
+            val recording = !updated.tunerMode && AnalysisSession.recording
+            AnalysisSession.stopCapture()
+            clearPendingDisplayFrames()
+            if (retention.clearWaterfallHistory) waterfall.clear()
+            if (retention.resetAutoRangeRange) resetRangeOnNextFrame = true
+            if (retention.resetAutoRangeStats) autoDbRange.resetStatsKeepingRange()
+            CaptureService.start(this, recording)
+            viewModel.syncSession()
+        } else if (retention.resetAutoRangeStats) {
+            autoDbRange.resetStatsKeepingRange()
+        }
+        updateRunState()
+        Toast.makeText(
+            this,
+            getString(R.string.quick_params_applied, quickParamLabel(field), valueLabel),
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     private fun loudnessValue(loudness: LoudnessSnapshot?): String {

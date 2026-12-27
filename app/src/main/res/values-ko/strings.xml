@@ -965,4 +965,12 @@
     <string name="calibration_fr_failure_reference">참조 값이 없거나 유효하지 않습니다. 유효한 참조를 입력하거나 불러오세요.</string>
     <string name="calibration_fr_failure_range">%1$s Hz의 보정(%2$s dB)이 지원 범위 ±12 dB를 넘습니다. 배치, 볼륨 또는 참조 값을 확인하세요.</string>
     <string name="calibration_fr_failure_csv">생성된 보정 CSV가 검증에 실패했습니다. 결과는 적용되지 않았습니다.</string>
+    <string name="action_quick_params">매개변수</string>
+    <string name="quick_params_title">빠른 매개변수</string>
+    <string name="quick_params_hint">이 화면을 떠나지 않고 일반적인 분석 매개변수를 조정합니다. 변경 사항이 즉시 적용됩니다.</string>
+    <string name="quick_params_blocked_recording">녹음 중입니다. FFT 크기, 창 함수, 간격 또는 분석 모드를 변경하려면 녹음을 중지하세요.</string>
+    <string name="quick_params_blocked_replay">재생 중입니다. FFT 크기, 창 함수, 간격 또는 분석 모드를 변경하려면 재생을 중지하세요.</string>
+    <string name="quick_params_row_description">%1$s: %2$s. 변경하려면 두 번 탭하세요.</string>
+    <string name="quick_params_row_description_unavailable">%1$s: %2$s. %3$s</string>
+    <string name="quick_params_applied">%1$s 적용됨: %2$s</string>
 </resources>

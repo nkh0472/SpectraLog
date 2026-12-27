@@ -53,6 +53,7 @@ internal class AutoDbRange(
 
     private var startedAtMs = 0L
     private var started = false
+    private var requireFullHistory = false
     private val history = ArrayDeque<FrameLevels>()
     private var scratch = FloatArray(0)
     private val medianScratchFloor = FloatArray(historySize)
@@ -63,12 +64,26 @@ internal class AutoDbRange(
         started = true
         startedAtMs = nowMs
         history.clear()
+        requireFullHistory = false
         range = DbRange(DEFAULT_TOP_DB, DEFAULT_BOTTOM_DB)
     }
 
     /** Clears accumulated statistics without restarting the initial warm-up. */
     fun resetStats() {
         history.clear()
+        requireFullHistory = false
+    }
+
+    /**
+     * Clears bin-dependent statistics (e.g. after an FFT-size or window change)
+     * while preserving the currently displayed range until a full fresh
+     * statistics window has been collected. This keeps auto-range's on-screen
+     * dB range stable across analysis-parameter changes instead of jumping to
+     * a fit of the very first new frame.
+     */
+    fun resetStatsKeepingRange() {
+        history.clear()
+        requireFullHistory = true
     }
 
     /**
@@ -86,6 +101,8 @@ internal class AutoDbRange(
         val levels = measure(frame, minHz, maxHz) ?: return range
         history.addLast(levels)
         while (history.size > historySize) history.removeFirst()
+        if (requireFullHistory && history.size < historySize) return range
+        requireFullHistory = false
         val floor = median(history, { it.floorDb }, medianScratchFloor)
         val peak = median(history, { it.peakDb }, medianScratchPeak)
         range = fitRange(floor, peak)

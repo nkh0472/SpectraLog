@@ -965,4 +965,12 @@
     <string name="calibration_fr_failure_reference">参照値が不足または無効です。有効な参照を入力または読み込んでください。</string>
     <string name="calibration_fr_failure_range">%1$s Hz の補正（%2$s dB）が対応範囲 ±12 dB を超えています。配置、音量、参照値を確認してください。</string>
     <string name="calibration_fr_failure_csv">生成した補正 CSV が検証に失敗しました。結果は適用されていません。</string>
+    <string name="action_quick_params">パラメータ</string>
+    <string name="quick_params_title">クイックパラメータ</string>
+    <string name="quick_params_hint">この画面を離れずに一般的な解析パラメータを調整できます。変更はすぐに適用されます。</string>
+    <string name="quick_params_blocked_recording">録音中です。FFT サイズ、窓関数、間隔、解析モードを変更するには録音を停止してください。</string>
+    <string name="quick_params_blocked_replay">再生中です。FFT サイズ、窓関数、間隔、解析モードを変更するには再生を停止してください。</string>
+    <string name="quick_params_row_description">%1$s: %2$s。変更するにはダブルタップします。</string>
+    <string name="quick_params_row_description_unavailable">%1$s: %2$s. %3$s</string>
+    <string name="quick_params_applied">%1$s を適用しました: %2$s</string>
 </resources>

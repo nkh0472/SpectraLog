@@ -965,4 +965,12 @@
     <string name="calibration_fr_failure_reference">參考值缺失或無效。請輸入或載入有效參考。</string>
     <string name="calibration_fr_failure_range">%1$s Hz 的校正（%2$s dB）超出支援的 ±12 dB 範圍。請檢查擺放、音量或參考值。</string>
     <string name="calibration_fr_failure_csv">產生的校正 CSV 未通過驗證，結果未套用。</string>
+    <string name="action_quick_params">參數</string>
+    <string name="quick_params_title">快速參數</string>
+    <string name="quick_params_hint">無需離開此畫面即可調整常用分析參數。變更會立即套用。</string>
+    <string name="quick_params_blocked_recording">正在錄音。請停止錄音後再變更 FFT 大小、窗函數、間隔或分析模式。</string>
+    <string name="quick_params_blocked_replay">正在回放。請停止回放後再變更 FFT 大小、窗函數、間隔或分析模式。</string>
+    <string name="quick_params_row_description">%1$s：%2$s。點兩下即可變更。</string>
+    <string name="quick_params_row_description_unavailable">%1$s: %2$s. %3$s</string>
+    <string name="quick_params_applied">已套用 %1$s：%2$s</string>
 </resources>
