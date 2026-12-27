@@ -19,7 +19,7 @@ internal class RecordOnlyAnalysis(
     private val cfg: AnalysisConfig,
     private val rate: Int,
     saveStats: Boolean,
-    private val createFilter: () -> SignalFilter = { cfg.filter.create(rate) },
+    private val createFilter: () -> SignalFilter = { cfg.createFilter(rate) },
     private val createAnalyzer: () -> SpectrumAnalyzer,
     private val micCorrection: () -> MicCorrectionCurve?,
 ) {

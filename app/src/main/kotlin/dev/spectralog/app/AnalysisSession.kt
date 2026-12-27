@@ -781,7 +781,7 @@ object AnalysisSession {
             // In record-only mode CSV statistics are the only analysis
             // consumer; SPLG-only (and triggered) recording keeps only the
             // capture hop and creates no filter, ring FFT or level state.
-            val filter = if (recordOnly) null else cfg.filter.create(rate)
+        val filter = if (recordOnly) null else cfg.createFilter(rate)
             val recordOnlyWork = if (recordOnly) {
                 RecordOnlyAnalysis(
                     cfg = cfg,
@@ -1481,7 +1481,7 @@ object AnalysisSession {
             }
             reader = SplgReader(file)
             val rate = reader.header.sampleRate
-            val filter = cfg.filter.create(rate)
+        val filter = cfg.createFilter(rate)
             val replayAnalyzer = if (cfg.analysisMode == AnalysisMode.FFT) {
                 createAnalyzer(cfg.copy(sampleRate = rate))
             } else {

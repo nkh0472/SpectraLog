@@ -295,6 +295,21 @@
     <string name="filter_notch_60">Notch 60 Hz</string>
     <string name="filter_mains_50">Mains hum filter (50 Hz + harmonics)</string>
     <string name="filter_mains_60">Mains hum filter (60 Hz + harmonics)</string>
+    <string name="filter_custom">Custom biquad</string>
+    <string name="action_edit_filter">Edit custom filter</string>
+    <string name="filter_edit_title">Custom biquad filter</string>
+    <string name="filter_type_label">Biquad type</string>
+    <string name="filter_type_low_pass">Low-pass</string>
+    <string name="filter_type_high_pass">High-pass</string>
+    <string name="filter_type_band_pass">Band-pass</string>
+    <string name="filter_type_notch">Notch</string>
+    <string name="filter_frequency_label">Cutoff / centre frequency (Hz)</string>
+    <string name="filter_q_label">Q</string>
+    <string name="filter_error_frequency">Frequency must be between %1$s and %2$s Hz</string>
+    <string name="filter_error_q">Q must be between %1$s and %2$s</string>
+    <string name="filter_response_a11y">Magnitude response</string>
+    <string name="filter_response_metrics">Peak gain %1$s at %2$s · %3$s–%4$s</string>
+    <string name="filter_range_hint">Editable range: %1$s–%2$s Hz, Q %3$s–%4$s</string>
 
     <string name="waterfall_time_current">History %1$s</string>
     <string name="waterfall_history_cleared">Waterfall history cleared: the frequency range changed</string>

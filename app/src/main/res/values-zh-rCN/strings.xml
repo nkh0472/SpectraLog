@@ -177,6 +177,21 @@
     <string name="filter_notch_60">陷波 60 Hz</string>
     <string name="filter_mains_50">工频滤波（50 Hz + 谐波）</string>
     <string name="filter_mains_60">工频滤波（60 Hz + 谐波）</string>
+    <string name="filter_custom">自定义双二阶</string>
+    <string name="action_edit_filter">编辑自定义滤波器</string>
+    <string name="filter_edit_title">自定义双二阶滤波器</string>
+    <string name="filter_type_label">双二阶类型</string>
+    <string name="filter_type_low_pass">低通</string>
+    <string name="filter_type_high_pass">高通</string>
+    <string name="filter_type_band_pass">带通</string>
+    <string name="filter_type_notch">陷波</string>
+    <string name="filter_frequency_label">截止 / 中心频率 (Hz)</string>
+    <string name="filter_q_label">Q</string>
+    <string name="filter_error_frequency">频率必须在 %1$s 至 %2$s Hz 之间</string>
+    <string name="filter_error_q">Q 必须在 %1$s 至 %2$s 之间</string>
+    <string name="filter_response_a11y">幅频响应</string>
+    <string name="filter_response_metrics">峰值增益 %1$s，位于 %2$s · %3$s–%4$s</string>
+    <string name="filter_range_hint">可编辑范围：%1$s–%2$s Hz，Q %3$s–%4$s</string>
 
     <string name="waterfall_time_current">历史 %1$s</string>
     <string name="waterfall_history_cleared">瀑布图历史已清除：频率范围已更改</string>

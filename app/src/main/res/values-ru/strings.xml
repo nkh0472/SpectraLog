@@ -176,6 +176,21 @@
     <string name="filter_notch_60">Режекторный фильтр 60 Гц</string>
     <string name="filter_mains_50">Фильтр сетевого фона (50 Гц + гармоники)</string>
     <string name="filter_mains_60">Фильтр сетевого фона (60 Гц + гармоники)</string>
+    <string name="filter_custom">Пользовательский биквад</string>
+    <string name="action_edit_filter">Изменить пользовательский фильтр</string>
+    <string name="filter_edit_title">Пользовательский биквад-фильтр</string>
+    <string name="filter_type_label">Тип биквада</string>
+    <string name="filter_type_low_pass">ФНЧ</string>
+    <string name="filter_type_high_pass">ФВЧ</string>
+    <string name="filter_type_band_pass">Полосовой</string>
+    <string name="filter_type_notch">Режекторный</string>
+    <string name="filter_frequency_label">Частота среза / центра (Гц)</string>
+    <string name="filter_q_label">Q</string>
+    <string name="filter_error_frequency">Частота должна быть от %1$s до %2$s Гц</string>
+    <string name="filter_error_q">Q должен быть от %1$s до %2$s</string>
+    <string name="filter_response_a11y">Амплитудно-частотная характеристика</string>
+    <string name="filter_response_metrics">Макс. усиление %1$s на %2$s · %3$s–%4$s</string>
+    <string name="filter_range_hint">Диапазон: %1$s–%2$s Гц, Q %3$s–%4$s</string>
 
     <string name="waterfall_time_current">История %1$s</string>
     <string name="waterfall_history_cleared">История водопада очищена: изменился диапазон частот</string>

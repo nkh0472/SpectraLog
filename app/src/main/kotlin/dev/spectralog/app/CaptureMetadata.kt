@@ -40,7 +40,7 @@ object CaptureMetadata {
                 window = config.window.name,
                 hop = hop,
                 dcRemoval = config.subtractDc,
-                filterPreset = config.filter.name,
+                filterPreset = config.filterMetadataValue(),
                 averaging = config.spectrumAveraging.name,
             )
         }
@@ -56,7 +56,7 @@ object CaptureMetadata {
             window = if (fft) config.window.name else "",
             hop = hop,
             dcRemoval = if (fft) config.subtractDc else false,
-            filterPreset = config.filter.name,
+            filterPreset = config.filterMetadataValue(),
             averaging = config.spectrumAveraging.name,
         )
     }

@@ -176,6 +176,21 @@
     <string name="filter_notch_60">Coupe-bande 60 Hz</string>
     <string name="filter_mains_50">Filtre d’hum secteur (50 Hz + harmoniques)</string>
     <string name="filter_mains_60">Filtre d’hum secteur (60 Hz + harmoniques)</string>
+    <string name="filter_custom">Biquad personnalisé</string>
+    <string name="action_edit_filter">Modifier le filtre personnalisé</string>
+    <string name="filter_edit_title">Filtre biquad personnalisé</string>
+    <string name="filter_type_label">Type de biquad</string>
+    <string name="filter_type_low_pass">Passe-bas</string>
+    <string name="filter_type_high_pass">Passe-haut</string>
+    <string name="filter_type_band_pass">Passe-bande</string>
+    <string name="filter_type_notch">Coupe-bande</string>
+    <string name="filter_frequency_label">Fréquence de coupure / centrale (Hz)</string>
+    <string name="filter_q_label">Q</string>
+    <string name="filter_error_frequency">La fréquence doit être comprise entre %1$s et %2$s Hz</string>
+    <string name="filter_error_q">Q doit être compris entre %1$s et %2$s</string>
+    <string name="filter_response_a11y">Réponse en amplitude</string>
+    <string name="filter_response_metrics">Gain maximal %1$s à %2$s · %3$s–%4$s</string>
+    <string name="filter_range_hint">Plage modifiable : %1$s–%2$s Hz, Q %3$s–%4$s</string>
 
     <string name="waterfall_time_current">Historique %1$s</string>
     <string name="waterfall_history_cleared">Historique du waterfall effacé : la plage de fréquences a changé</string>

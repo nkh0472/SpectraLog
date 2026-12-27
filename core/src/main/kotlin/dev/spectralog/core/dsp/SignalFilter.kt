@@ -2,6 +2,7 @@ package dev.spectralog.core.dsp
 
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.log10
 import kotlin.math.sin
 
 /** A stateful sample filter. Instances are not thread-safe. */
@@ -15,6 +16,13 @@ interface SignalFilter {
     }
 
     fun reset() {}
+
+    /**
+     * Magnitude response in dB at [frequencyHz]. Purely informational: it does
+     * not change the processed samples and allocates nothing, so it can be
+     * evaluated repeatedly while drawing a response curve.
+     */
+    fun magnitudeResponseDb(frequencyHz: Float): Float
 }
 
 /**
@@ -25,7 +33,7 @@ class BiquadFilter(
     val type: Type,
     val frequencyHz: Float,
     val q: Float = 0.70710678f,
-    sampleRate: Int,
+    val sampleRate: Int,
 ) : SignalFilter {
     enum class Type { LOW_PASS, HIGH_PASS, BAND_PASS, NOTCH }
 
@@ -34,6 +42,13 @@ class BiquadFilter(
     private val b2: Float
     private val a1: Float
     private val a2: Float
+    // Double-precision copies used only for the response curve, so a notch
+    // centre reaches the floor instead of being limited by Float rounding.
+    private val b0d: Double
+    private val b1d: Double
+    private val b2d: Double
+    private val a1d: Double
+    private val a2d: Double
     private var z1 = 0f
     private var z2 = 0f
 
@@ -72,11 +87,16 @@ class BiquadFilter(
                 rawB2 = 1.0
             }
         }
-        b0 = (rawB0 / a0).toFloat()
-        b1 = (rawB1 / a0).toFloat()
-        b2 = (rawB2 / a0).toFloat()
-        a1 = (-2.0 * cosW0 / a0).toFloat()
-        a2 = ((1.0 - alpha) / a0).toFloat()
+        b0d = rawB0 / a0
+        b1d = rawB1 / a0
+        b2d = rawB2 / a0
+        a1d = -2.0 * cosW0 / a0
+        a2d = (1.0 - alpha) / a0
+        b0 = b0d.toFloat()
+        b1 = b1d.toFloat()
+        b2 = b2d.toFloat()
+        a1 = a1d.toFloat()
+        a2 = a2d.toFloat()
     }
 
     override fun process(x: Float): Float {
@@ -105,6 +125,28 @@ class BiquadFilter(
         z1 = 0f
         z2 = 0f
     }
+
+    override fun magnitudeResponseDb(frequencyHz: Float): Float {
+        if (!frequencyHz.isFinite()) return Float.NaN
+        val w = 2.0 * PI * frequencyHz.toDouble() / sampleRate.toDouble()
+        val cosW = cos(w)
+        val sinW = sin(w)
+        val cos2W = cos(2.0 * w)
+        val sin2W = sin(2.0 * w)
+        val numRe = b0d + b1d * cosW + b2d * cos2W
+        val numIm = -(b1d * sinW + b2d * sin2W)
+        val denRe = 1.0 + a1d * cosW + a2d * cos2W
+        val denIm = -(a1d * sinW + a2d * sin2W)
+        val numPower = numRe * numRe + numIm * numIm
+        val denPower = denRe * denRe + denIm * denIm
+        if (denPower <= 0.0) return Float.NEGATIVE_INFINITY
+        val ratio = (numPower / denPower).coerceAtLeast(MIN_RESPONSE_POWER)
+        return (10.0 * log10(ratio)).toFloat()
+    }
+
+    companion object {
+        private const val MIN_RESPONSE_POWER = 1e-24
+    }
 }
 
 /** A cascade of filters applied in order. */
@@ -125,6 +167,61 @@ class FilterChain(private val filters: List<SignalFilter>) : SignalFilter {
     override fun reset() {
         for (filter in filters) filter.reset()
     }
+
+    override fun magnitudeResponseDb(frequencyHz: Float): Float {
+        var sum = 0f
+        for (filter in filters) sum += filter.magnitudeResponseDb(frequencyHz)
+        return sum
+    }
+}
+
+/**
+ * Editable description of one biquad section. The limits are the ones offered
+ * by the custom-filter editor: 20 Hz up to 0.45 x sample rate, Q 0.1 to 30.
+ * [sanitized] clamps stored or typed values into those bounds instead of
+ * failing, so older or hand-edited saves always yield a usable filter.
+ */
+data class BiquadSpec(
+    val type: BiquadFilter.Type = BiquadFilter.Type.LOW_PASS,
+    val frequencyHz: Float = DEFAULT_FREQUENCY_HZ,
+    val q: Float = DEFAULT_Q,
+) {
+    fun isValid(sampleRate: Int): Boolean {
+        if (sampleRate <= 0) return false
+        val maxFrequency = sampleRate * MAX_FREQUENCY_RATIO
+        return frequencyHz.isFinite() &&
+            q.isFinite() &&
+            frequencyHz >= MIN_FREQUENCY_HZ &&
+            frequencyHz <= maxFrequency &&
+            q >= MIN_Q &&
+            q <= MAX_Q
+    }
+
+    fun sanitized(sampleRate: Int): BiquadSpec {
+        val upper = (sampleRate * MAX_FREQUENCY_RATIO).coerceAtLeast(MIN_FREQUENCY_HZ)
+        val frequency = if (frequencyHz.isFinite()) {
+            frequencyHz.coerceIn(MIN_FREQUENCY_HZ, upper)
+        } else {
+            DEFAULT_FREQUENCY_HZ.coerceIn(MIN_FREQUENCY_HZ, upper)
+        }
+        val quality = if (q.isFinite()) q.coerceIn(MIN_Q, MAX_Q) else DEFAULT_Q
+        return BiquadSpec(type, frequency, quality)
+    }
+
+    fun create(sampleRate: Int): SignalFilter {
+        val safe = sanitized(sampleRate)
+        // BiquadFilter needs frequency strictly below Nyquist; 0.45 x rate is.
+        return BiquadFilter(safe.type, safe.frequencyHz, safe.q, sampleRate)
+    }
+
+    companion object {
+        const val MIN_FREQUENCY_HZ = 20f
+        const val MAX_FREQUENCY_RATIO = 0.45f
+        const val MIN_Q = 0.1f
+        const val MAX_Q = 30f
+        const val DEFAULT_FREQUENCY_HZ = 1000f
+        const val DEFAULT_Q = 0.70710678f
+    }
 }
 
 /**
@@ -141,9 +238,15 @@ enum class FilterPreset {
     NOTCH_60,
     MAINS_50,
     MAINS_60,
+    CUSTOM,
     ;
 
-    fun create(sampleRate: Int): FilterChain {
+    /**
+     * Builds the chain for this preset. System presets ignore [custom];
+     * [CUSTOM] uses the supplied [BiquadSpec], sanitised into range. Passing
+     * no spec for [CUSTOM] yields an empty (unfiltered) chain.
+     */
+    fun create(sampleRate: Int, custom: BiquadSpec? = null): FilterChain {
         val nyquistLimit = sampleRate * 0.49f
         fun hp(f: Float) = BiquadFilter(BiquadFilter.Type.HIGH_PASS, f, 0.70710678f, sampleRate)
         fun lp(f: Float) = BiquadFilter(BiquadFilter.Type.LOW_PASS, f, 0.70710678f, sampleRate)
@@ -172,6 +275,7 @@ enum class FilterPreset {
             NOTCH_60 -> validNotch(60f)
             MAINS_50 -> mains(50f)
             MAINS_60 -> mains(60f)
+            CUSTOM -> if (custom != null) listOf(custom.create(sampleRate)) else emptyList()
         }
         return FilterChain(chain)
     }

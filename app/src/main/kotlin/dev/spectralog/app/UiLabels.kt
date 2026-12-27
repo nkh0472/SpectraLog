@@ -55,8 +55,19 @@ object UiLabels {
             FilterPreset.NOTCH_60 -> R.string.filter_notch_60
             FilterPreset.MAINS_50 -> R.string.filter_mains_50
             FilterPreset.MAINS_60 -> R.string.filter_mains_60
+            FilterPreset.CUSTOM -> R.string.filter_custom
         },
     )
+
+    fun biquadType(context: Context, type: dev.spectralog.core.dsp.BiquadFilter.Type): String =
+        context.getString(
+            when (type) {
+                dev.spectralog.core.dsp.BiquadFilter.Type.LOW_PASS -> R.string.filter_type_low_pass
+                dev.spectralog.core.dsp.BiquadFilter.Type.HIGH_PASS -> R.string.filter_type_high_pass
+                dev.spectralog.core.dsp.BiquadFilter.Type.BAND_PASS -> R.string.filter_type_band_pass
+                dev.spectralog.core.dsp.BiquadFilter.Type.NOTCH -> R.string.filter_type_notch
+            },
+        )
 
     fun codec(context: Context, codec: dev.spectralog.core.format.SplgFormat.Codec): String = context.getString(
         when (codec) {

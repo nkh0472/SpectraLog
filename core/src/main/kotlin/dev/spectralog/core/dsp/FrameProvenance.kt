@@ -24,6 +24,11 @@ data class ProcessingIdentity(
     val averagingFrames: Int,
     val averagingTauMs: Int,
     val micCorrectionSha256: String?,
+    /**
+     * Canonical description of an editable custom filter (type, cutoff, Q),
+     * or null for the fixed system presets so their identity stays [filter].
+     */
+    val filterDetail: String? = null,
 )
 
 /** Actual frequency grid of a produced frame: uniform FFT bins or explicit centres. */

@@ -176,6 +176,21 @@
     <string name="filter_notch_60">Filtro rejeita-faixa 60 Hz</string>
     <string name="filter_mains_50">Filtro de zumbido da rede (50 Hz + harmônicos)</string>
     <string name="filter_mains_60">Filtro de zumbido da rede (60 Hz + harmônicos)</string>
+    <string name="filter_custom">Biquad personalizado</string>
+    <string name="action_edit_filter">Editar filtro personalizado</string>
+    <string name="filter_edit_title">Filtro biquad personalizado</string>
+    <string name="filter_type_label">Tipo de biquad</string>
+    <string name="filter_type_low_pass">Passa-baixa</string>
+    <string name="filter_type_high_pass">Passa-alta</string>
+    <string name="filter_type_band_pass">Passa-banda</string>
+    <string name="filter_type_notch">Notch</string>
+    <string name="filter_frequency_label">Frequência de corte / central (Hz)</string>
+    <string name="filter_q_label">Q</string>
+    <string name="filter_error_frequency">A frequência deve estar entre %1$s e %2$s Hz</string>
+    <string name="filter_error_q">Q deve estar entre %1$s e %2$s</string>
+    <string name="filter_response_a11y">Resposta de magnitude</string>
+    <string name="filter_response_metrics">Ganho máximo %1$s em %2$s · %3$s–%4$s</string>
+    <string name="filter_range_hint">Faixa editável: %1$s–%2$s Hz, Q %3$s–%4$s</string>
 
     <string name="waterfall_time_current">Histórico %1$s</string>
     <string name="waterfall_history_cleared">Histórico do waterfall apagado: a faixa de frequências mudou</string>

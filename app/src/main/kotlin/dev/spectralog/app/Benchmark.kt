@@ -2,6 +2,7 @@ package dev.spectralog.app
 
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.BandSpectrumAnalyzer
+import dev.spectralog.core.dsp.BiquadSpec
 import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.FftEngine
 import dev.spectralog.core.dsp.FilterPreset
@@ -49,6 +50,8 @@ object Benchmark {
         val subtractDc: Boolean = true,
         val intervalMs: Int = 25,
         val filter: FilterPreset = FilterPreset.NONE,
+        /** Editable design used when [filter] is [FilterPreset.CUSTOM]. */
+        val customFilter: BiquadSpec? = null,
         val spectrumAveraging: SpectrumAveraging = SpectrumAveraging.NONE,
         val micCorrectionEnabled: Boolean = false,
         val weightingEnabled: Boolean = false,
@@ -102,6 +105,11 @@ object Benchmark {
                 subtractDc = cfg.subtractDc,
                 intervalMs = cfg.intervalMs,
                 filter = cfg.filter,
+                customFilter = if (cfg.filter == FilterPreset.CUSTOM) {
+                    cfg.customFilterSpec()
+                } else {
+                    null
+                },
                 spectrumAveraging = cfg.spectrumAveraging,
                 micCorrectionEnabled = cfg.micCorrectionEnabled && cfg.micCorrectionCsv != null,
                 weightingEnabled = cfg.showWeighting,

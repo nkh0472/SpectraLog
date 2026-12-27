@@ -33,6 +33,11 @@ object AnalysisContext {
             window = if (fftMode) cfg.window else null,
             subtractDc = if (fftMode) cfg.subtractDc else null,
             filter = cfg.filter,
+            filterDetail = if (cfg.filter == dev.spectralog.core.dsp.FilterPreset.CUSTOM) {
+                cfg.filterMetadataValue(actualSampleRate)
+            } else {
+                null
+            },
             hopSamples = effectiveHop(actualSampleRate, cfg.intervalMs, cfg.fftSize),
             averagingMode = cfg.spectrumAveraging,
             averagingFrames = cfg.spectrumAverageFrames,

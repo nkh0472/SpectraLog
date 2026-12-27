@@ -176,6 +176,21 @@
     <string name="filter_notch_60">ノッチ 60 Hz</string>
     <string name="filter_mains_50">商用電源ハムフィルター（50 Hz + 高調波）</string>
     <string name="filter_mains_60">商用電源ハムフィルター（60 Hz + 高調波）</string>
+    <string name="filter_custom">カスタム Biquad</string>
+    <string name="action_edit_filter">カスタムフィルターを編集</string>
+    <string name="filter_edit_title">カスタム Biquad フィルター</string>
+    <string name="filter_type_label">Biquad の種類</string>
+    <string name="filter_type_low_pass">ローパス</string>
+    <string name="filter_type_high_pass">ハイパス</string>
+    <string name="filter_type_band_pass">バンドパス</string>
+    <string name="filter_type_notch">ノッチ</string>
+    <string name="filter_frequency_label">カットオフ / 中心周波数 (Hz)</string>
+    <string name="filter_q_label">Q</string>
+    <string name="filter_error_frequency">周波数は %1$s～%2$s Hz の範囲で指定してください</string>
+    <string name="filter_error_q">Q は %1$s～%2$s の範囲で指定してください</string>
+    <string name="filter_response_a11y">振幅特性</string>
+    <string name="filter_response_metrics">最大ゲイン %1$s（%2$s）· %3$s～%4$s</string>
+    <string name="filter_range_hint">編集可能範囲: %1$s～%2$s Hz、Q %3$s～%4$s</string>
 
     <string name="waterfall_time_current">履歴 %1$s</string>
     <string name="waterfall_history_cleared">ウォーターフォールの履歴を消去しました：周波数範囲が変更されました</string>

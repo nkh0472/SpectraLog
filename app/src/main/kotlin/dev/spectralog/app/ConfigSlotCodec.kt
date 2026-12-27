@@ -2,6 +2,7 @@ package dev.spectralog.app
 
 import dev.spectralog.core.dsp.AcousticWeighting
 import dev.spectralog.core.dsp.AnalysisMode
+import dev.spectralog.core.dsp.BiquadSpec
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.SpectrumAveraging
 import dev.spectralog.core.dsp.WindowFunction
@@ -52,6 +53,10 @@ object ConfigSlotCodec {
         }
         put("subtractDc", config.subtractDc)
         put("filter", config.filter.name)
+        val customFilter = config.customFilterSpec()
+        put("customFilterType", customFilter.type.name)
+        put("customFilterFrequencyHz", customFilter.frequencyHz)
+        put("customFilterQ", customFilter.q)
         put("useTestSignal", config.useTestSignal)
         put("logScale", config.logScale)
         put("maxHold", config.maxHold)
@@ -175,8 +180,14 @@ object ConfigSlotCodec {
         } else {
             values["inputDeviceName"]?.let { decodeStringOrNull(it) } ?: ""
         }
+        val sampleRate = values.intOr("sampleRate", defaults.sampleRate)
+        val customFilter = BiquadSpec(
+            values.enumOr("customFilterType", defaults.customFilterType),
+            values.floatOr("customFilterFrequencyHz", defaults.customFilterFrequencyHz),
+            values.floatOr("customFilterQ", defaults.customFilterQ),
+        ).sanitized(sampleRate)
         return AnalysisConfig(
-            sampleRate = values.intOr("sampleRate", defaults.sampleRate),
+            sampleRate = sampleRate,
             fftSize = values.intOr("fftSize", defaults.fftSize),
             window = values.enumOr("window", defaults.window),
             analysisMode = values.enumOr("analysisMode", defaults.analysisMode),
@@ -187,6 +198,9 @@ object ConfigSlotCodec {
             inputDeviceName = inputDeviceName,
             subtractDc = values.boolOr("subtractDc", defaults.subtractDc),
             filter = values.enumOr("filter", defaults.filter),
+            customFilterType = customFilter.type,
+            customFilterFrequencyHz = customFilter.frequencyHz,
+            customFilterQ = customFilter.q,
             useTestSignal = values.boolOr("useTestSignal", defaults.useTestSignal),
             logScale = values.boolOr("logScale", defaults.logScale),
             maxHold = values.boolOr("maxHold", defaults.maxHold),

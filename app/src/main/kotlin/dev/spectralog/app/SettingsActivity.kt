@@ -36,6 +36,8 @@ import dev.spectralog.BuildConfig
 import dev.spectralog.core.dsp.BandPowerIntegrator
 import dev.spectralog.core.dsp.AcousticWeighting
 import dev.spectralog.core.dsp.AnalysisMode
+import dev.spectralog.core.dsp.BiquadFilter
+import dev.spectralog.core.dsp.BiquadSpec
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.LevelSnapshot
 import dev.spectralog.core.dsp.LoudnessSnapshot
@@ -63,6 +65,9 @@ class SettingsActivity : LocalizedActivity() {
     private var loading = true
     private var windowPreview: WindowPreviewView? = null
     private var windowMetrics: TextView? = null
+    private var filterPreview: FilterResponseView? = null
+    private var filterMetrics: TextView? = null
+    private var filterEditButton: Button? = null
     private var colormapPreview: ColormapPreviewView? = null
     private var benchmarkThread: Thread? = null
     private var benchmarkDialog: AlertDialog? = null
@@ -478,7 +483,10 @@ class SettingsActivity : LocalizedActivity() {
             R.string.pref_sample_rate,
             rates.map { "$it Hz" },
             rates.indexOf(cfg.sampleRate).coerceAtLeast(0),
-        ) { index -> update { it.copy(sampleRate = rates[index]) } }
+        ) { index ->
+            update { it.copy(sampleRate = rates[index]) }
+            refreshFilterPreview()
+        }
         toggle(list, R.string.pref_test_signal, cfg.useTestSignal) { v ->
             update { it.copy(useTestSignal = v) }
         }
@@ -543,7 +551,50 @@ class SettingsActivity : LocalizedActivity() {
             R.string.pref_filter,
             filters.map { UiLabels.filter(this, it) },
             filters.indexOf(cfg.filter).coerceAtLeast(0),
-        ) { index -> update { it.copy(filter = filters[index]) } }
+        ) { index ->
+            update { it.copy(filter = filters[index]) }
+            refreshFilterPreview()
+        }
+        val filterView = FilterResponseView(this)
+        filterPreview = filterView
+        list.addView(filterView, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(110),
+        ).apply { topMargin = dp(8) })
+        val filterMetricsView = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(6), 0, 0)
+        }
+        filterMetrics = filterMetricsView
+        list.addView(filterMetricsView)
+        val editFilter = Button(this).apply {
+            text = getString(R.string.action_edit_filter)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            setOnClickListener { openFilterEditor() }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(6) }
+        }
+        filterEditButton = editFilter
+        list.addView(editFilter)
+        registerTier(SettingsTierMap.FILTER, filterView, filterMetricsView, editFilter)
+        refreshFilterPreview()
         var averageFramesView: TextView? = null
         var averageTauView: TextView? = null
         fun applyAveragingMode() {
@@ -1090,6 +1141,238 @@ class SettingsActivity : LocalizedActivity() {
         val coherentGain = if (sum == 0.0) 0.0 else sum / cfg.fftSize
         val enbw = if (sum == 0.0) 0.0 else cfg.fftSize * sumSquares / (sum * sum)
         windowMetrics?.text = getString(R.string.window_metrics, coherentGain, enbw)
+    }
+
+    private fun filterMaxFrequency(sampleRate: Int): Float =
+        (sampleRate.toFloat() * BiquadSpec.MAX_FREQUENCY_RATIO)
+            .coerceAtLeast(BiquadSpec.MIN_FREQUENCY_HZ)
+
+    private fun filterHzNumber(hz: Float): String =
+        if (hz == hz.roundToInt().toFloat()) {
+            hz.roundToInt().toString()
+        } else {
+            String.format(Locale.US, "%.1f", hz)
+        }
+
+    private fun formatSpecNumber(value: Float): String =
+        if (value == value.roundToInt().toFloat()) {
+            value.roundToInt().toString()
+        } else {
+            String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
+        }
+
+    private fun refreshFilterPreview() {
+        val preview = filterPreview ?: return
+        val config = cfg
+        preview.setFilter(config.filter, config.customFilterSpec(), config.sampleRate)
+        filterEditButton?.visibility =
+            if (config.filter == FilterPreset.CUSTOM) View.VISIBLE else View.GONE
+        val minHz = BiquadSpec.MIN_FREQUENCY_HZ
+        val maxHz = filterMaxFrequency(config.sampleRate)
+        val peakText = if (preview.peakGainDb.isFinite()) {
+            String.format(Locale.US, "%+.1f dB", preview.peakGainDb)
+        } else {
+            "—"
+        }
+        val text = getString(
+            R.string.filter_response_metrics,
+            peakText,
+            AccessibilitySteps.formatFrequency(preview.peakGainFrequencyHz),
+            AccessibilitySteps.formatFrequency(minHz),
+            AccessibilitySteps.formatFrequency(maxHz),
+        )
+        filterMetrics?.text = text
+        val label = UiLabels.filter(this, config.filter)
+        preview.contentDescription =
+            "${getString(R.string.filter_response_a11y)} — $label. $text"
+    }
+
+    /**
+     * Read-only response curve is always visible; only the custom biquad
+     * design is editable. Validation keeps the dialog open with an inline
+     * message until the values are inside the published ranges.
+     */
+    private fun openFilterEditor() {
+        if (cfg.filter != FilterPreset.CUSTOM) return
+        val sampleRate = cfg.sampleRate
+        val minHz = BiquadSpec.MIN_FREQUENCY_HZ
+        val maxHz = filterMaxFrequency(sampleRate)
+        val start = cfg.customFilterSpec()
+        var type = start.type
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        fun addLabel(res: Int) {
+            content.addView(TextView(this).apply {
+                text = getString(res)
+                setTextColor(color(R.color.text_secondary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(0, dp(10), 0, dp(4))
+            })
+        }
+        addLabel(R.string.filter_type_label)
+        val typeView = TextView(this).apply {
+            text = "${UiLabels.biquadType(this@SettingsActivity, type)} ▾"
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isClickable = true
+            isFocusable = true
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+        }
+        content.addView(typeView)
+        addLabel(R.string.filter_frequency_label)
+        val freqField = EditText(this).apply {
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setTextColor(color(R.color.text_primary))
+            setText(formatSpecNumber(start.frequencyHz))
+        }
+        content.addView(freqField)
+        addLabel(R.string.filter_q_label)
+        val qField = EditText(this).apply {
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setTextColor(color(R.color.text_primary))
+            setText(formatSpecNumber(start.q))
+        }
+        content.addView(qField)
+        val errorView = TextView(this).apply {
+            setTextColor(color(R.color.record_red))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(6), 0, 0)
+            visibility = View.GONE
+        }
+        content.addView(errorView)
+        val previewView = FilterResponseView(this)
+        content.addView(previewView, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(110),
+        ).apply { topMargin = dp(8) })
+        val previewMetrics = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(6), 0, 0)
+        }
+        content.addView(previewMetrics)
+        val rangeHint = TextView(this).apply {
+            text = getString(
+                R.string.filter_range_hint,
+                filterHzNumber(minHz),
+                filterHzNumber(maxHz),
+                formatSpecNumber(BiquadSpec.MIN_Q),
+                formatSpecNumber(BiquadSpec.MAX_Q),
+            )
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        content.addView(rangeHint)
+
+        fun parseField(field: EditText): Float? =
+            field.text.toString().trim().replace(',', '.').toFloatOrNull()
+
+        fun syncPreview() {
+            val freq = parseField(freqField) ?: return
+            val q = parseField(qField) ?: return
+            if (!freq.isFinite() || !q.isFinite()) return
+            val sanitized = BiquadSpec(type, freq, q).sanitized(sampleRate)
+            previewView.setFilter(FilterPreset.CUSTOM, sanitized, sampleRate)
+            val peakText = if (previewView.peakGainDb.isFinite()) {
+                String.format(Locale.US, "%+.1f dB", previewView.peakGainDb)
+            } else {
+                "—"
+            }
+            val text = getString(
+                R.string.filter_response_metrics,
+                peakText,
+                AccessibilitySteps.formatFrequency(previewView.peakGainFrequencyHz),
+                AccessibilitySteps.formatFrequency(minHz),
+                AccessibilitySteps.formatFrequency(maxHz),
+            )
+            previewMetrics.text = text
+            val label = UiLabels.filter(this, FilterPreset.CUSTOM)
+            previewView.contentDescription =
+                "${getString(R.string.filter_response_a11y)} — $label. $text"
+        }
+
+        typeView.setOnClickListener {
+            val types = BiquadFilter.Type.entries
+            AlertDialog.Builder(this@SettingsActivity)
+                .setTitle(R.string.filter_type_label)
+                .setSingleChoiceItems(
+                    types.map { UiLabels.biquadType(this@SettingsActivity, it) }.toTypedArray(),
+                    types.indexOf(type).coerceAtLeast(0),
+                ) { dialog, which ->
+                    type = types[which]
+                    typeView.text = "${UiLabels.biquadType(this@SettingsActivity, type)} ▾"
+                    errorView.visibility = View.GONE
+                    syncPreview()
+                    dialog.dismiss()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                errorView.visibility = View.GONE
+                syncPreview()
+            }
+        }
+        freqField.addTextChangedListener(watcher)
+        qField.addTextChangedListener(watcher)
+        syncPreview()
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.filter_edit_title)
+            .setView(ScrollView(this).apply { addView(content) })
+            .setPositiveButton(R.string.slot_action_save, null)
+            .setNegativeButton(R.string.action_cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val freq = parseField(freqField)
+                if (freq == null || !freq.isFinite() || freq < minHz || freq > maxHz) {
+                    errorView.text = getString(
+                        R.string.filter_error_frequency,
+                        filterHzNumber(minHz),
+                        filterHzNumber(maxHz),
+                    )
+                    errorView.visibility = View.VISIBLE
+                    return@setOnClickListener
+                }
+                val q = parseField(qField)
+                if (q == null || !q.isFinite() ||
+                    q < BiquadSpec.MIN_Q || q > BiquadSpec.MAX_Q
+                ) {
+                    errorView.text = getString(
+                        R.string.filter_error_q,
+                        formatSpecNumber(BiquadSpec.MIN_Q),
+                        formatSpecNumber(BiquadSpec.MAX_Q),
+                    )
+                    errorView.visibility = View.VISIBLE
+                    return@setOnClickListener
+                }
+                update {
+                    it.copy(
+                        customFilterType = type,
+                        customFilterFrequencyHz = freq,
+                        customFilterQ = q,
+                    )
+                }
+                refreshFilterPreview()
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     private fun update(transform: (AnalysisConfig) -> AnalysisConfig) {

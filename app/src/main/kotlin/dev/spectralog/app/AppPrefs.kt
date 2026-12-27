@@ -6,9 +6,12 @@ import android.content.Context
 import android.media.MediaRecorder
 import android.os.Environment
 import dev.spectralog.core.dsp.AcousticWeighting
+import dev.spectralog.core.dsp.BiquadFilter
+import dev.spectralog.core.dsp.BiquadSpec
 import dev.spectralog.core.dsp.MicCorrectionCurve
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
+import dev.spectralog.core.dsp.FilterChain
 import dev.spectralog.core.dsp.SpectrumAveraging
 import dev.spectralog.core.dsp.WindowFunction
 import dev.spectralog.core.format.SplgFormat
@@ -25,6 +28,10 @@ data class AnalysisConfig(
     val source: Int = MediaRecorder.AudioSource.DEFAULT,
     val subtractDc: Boolean = true,
     val filter: FilterPreset = FilterPreset.NONE,
+    /** Editable single-biquad design used when [filter] is [FilterPreset.CUSTOM]. */
+    val customFilterType: BiquadFilter.Type = BiquadFilter.Type.LOW_PASS,
+    val customFilterFrequencyHz: Float = BiquadSpec.DEFAULT_FREQUENCY_HZ,
+    val customFilterQ: Float = BiquadSpec.DEFAULT_Q,
     val useTestSignal: Boolean = false,
     val logScale: Boolean = true,
     val maxHold: Boolean = true,
@@ -89,6 +96,39 @@ data class AnalysisConfig(
     /** Last known label for [inputDeviceId]; empty when no explicit route was chosen. */
     val inputDeviceName: String = "",
 ) {
+    /** Custom biquad design clamped to the editable range for this config. */
+    fun customFilterSpec(): BiquadSpec =
+        BiquadSpec(customFilterType, customFilterFrequencyHz, customFilterQ).sanitized(sampleRate)
+
+    /**
+     * Builds the analysis filter chain for [sampleRate] (which for replay is
+     * the source file's rate). System presets are unchanged; CUSTOM sanitises
+     * its design for the actual rate so a stored value can never crash a
+     * worker with an out-of-Nyquist cutoff.
+     */
+    fun createFilter(sampleRate: Int): FilterChain =
+        filter.create(
+            sampleRate,
+            if (filter == FilterPreset.CUSTOM) {
+                BiquadSpec(customFilterType, customFilterFrequencyHz, customFilterQ)
+                    .sanitized(sampleRate)
+            } else {
+                null
+            },
+        )
+
+    /**
+     * Value stored in capture metadata/comparison for the filter: the preset
+     * name for system presets, or a canonical description of the custom design
+     * so a changed type/cutoff/Q is detected as a different filter.
+     */
+    fun filterMetadataValue(sampleRate: Int = this.sampleRate): String {
+        if (filter != FilterPreset.CUSTOM) return filter.name
+        val spec = BiquadSpec(customFilterType, customFilterFrequencyHz, customFilterQ)
+            .sanitized(sampleRate)
+        return "CUSTOM:${spec.type.name}:${spec.frequencyHz}:${spec.q}"
+    }
+
     /**
      * Audio/FFT/recording settings require a new worker. Display-only settings
      * (palette, waterfall geometry, scope, harmonics, max hold, axis style) can
@@ -105,6 +145,10 @@ data class AnalysisConfig(
             inputDeviceId != other.inputDeviceId ||
             subtractDc != other.subtractDc ||
             filter != other.filter ||
+            (filter == FilterPreset.CUSTOM &&
+                (customFilterType != other.customFilterType ||
+                    customFilterFrequencyHz != other.customFilterFrequencyHz ||
+                    customFilterQ != other.customFilterQ)) ||
             useTestSignal != other.useTestSignal ||
             codec != other.codec ||
             recordOnly != other.recordOnly ||
@@ -243,6 +287,18 @@ object AppPrefs {
         val filter = runCatching {
             FilterPreset.valueOf(p.getString("filter", defaults.filter.name)!!)
         }.getOrDefault(defaults.filter)
+        val customFilterType = runCatching {
+            BiquadFilter.Type.valueOf(
+                p.getString("customFilterType", defaults.customFilterType.name)!!,
+            )
+        }.getOrDefault(defaults.customFilterType)
+        val storedCustomSpec = BiquadSpec(
+            customFilterType,
+            p.getFloat("customFilterFrequencyHz", defaults.customFilterFrequencyHz),
+            p.getFloat("customFilterQ", defaults.customFilterQ),
+        )
+        val sampleRate = p.getInt("sampleRate", defaults.sampleRate)
+        val customFilter = storedCustomSpec.sanitized(sampleRate)
         val loudnessMethod = runCatching {
             LoudnessMethod.valueOf(p.getString("loudnessMethod", defaults.loudnessMethod.name)!!)
         }.getOrDefault(defaults.loudnessMethod)
@@ -264,7 +320,7 @@ object AppPrefs {
         )
         val defaultColormap = defaultColormap(context)
         return AnalysisConfig(
-            sampleRate = p.getInt("sampleRate", defaults.sampleRate),
+            sampleRate = sampleRate,
             fftSize = p.getInt("fftSize", defaults.fftSize),
             window = window,
             analysisMode = analysisMode,
@@ -275,6 +331,9 @@ object AppPrefs {
             inputDeviceName = input.deviceName,
             subtractDc = p.getBoolean("subtractDc", defaults.subtractDc),
             filter = filter,
+            customFilterType = customFilter.type,
+            customFilterFrequencyHz = customFilter.frequencyHz,
+            customFilterQ = customFilter.q,
             useTestSignal = p.getBoolean("useTestSignal", defaults.useTestSignal),
             logScale = p.getBoolean("logScale", defaults.logScale),
             maxHold = p.getBoolean("maxHold", defaults.maxHold),
@@ -399,6 +458,12 @@ object AppPrefs {
             .putString("inputDeviceName", cfg.inputDeviceName)
             .putBoolean("subtractDc", cfg.subtractDc)
             .putString("filter", cfg.filter.name)
+            .putString(
+                "customFilterType",
+                cfg.customFilterSpec().type.name,
+            )
+            .putFloat("customFilterFrequencyHz", cfg.customFilterSpec().frequencyHz)
+            .putFloat("customFilterQ", cfg.customFilterSpec().q)
             .putBoolean("useTestSignal", cfg.useTestSignal)
             .putBoolean("logScale", cfg.logScale)
             .putBoolean("maxHold", cfg.maxHold)

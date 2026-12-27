@@ -176,6 +176,21 @@
     <string name="filter_notch_60">노치 60 Hz</string>
     <string name="filter_mains_50">전원 험 필터 (50 Hz + 고조파)</string>
     <string name="filter_mains_60">전원 험 필터 (60 Hz + 고조파)</string>
+    <string name="filter_custom">사용자 정의 바이쿼드</string>
+    <string name="action_edit_filter">사용자 정의 필터 편집</string>
+    <string name="filter_edit_title">사용자 정의 바이쿼드 필터</string>
+    <string name="filter_type_label">바이쿼드 유형</string>
+    <string name="filter_type_low_pass">저역 통과</string>
+    <string name="filter_type_high_pass">고역 통과</string>
+    <string name="filter_type_band_pass">대역 통과</string>
+    <string name="filter_type_notch">노치</string>
+    <string name="filter_frequency_label">차단 / 중심 주파수 (Hz)</string>
+    <string name="filter_q_label">Q</string>
+    <string name="filter_error_frequency">주파수는 %1$s~%2$s Hz 사이여야 합니다</string>
+    <string name="filter_error_q">Q는 %1$s~%2$s 사이여야 합니다</string>
+    <string name="filter_response_a11y">크기 응답</string>
+    <string name="filter_response_metrics">최대 이득 %1$s @ %2$s · %3$s~%4$s</string>
+    <string name="filter_range_hint">편집 범위: %1$s~%2$s Hz, Q %3$s~%4$s</string>
 
     <string name="waterfall_time_current">기록 %1$s</string>
     <string name="waterfall_history_cleared">워터폴 기록을 지웠습니다: 주파수 범위가 바뀌었습니다</string>

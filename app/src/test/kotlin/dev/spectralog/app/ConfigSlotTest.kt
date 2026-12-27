@@ -2,6 +2,8 @@ package dev.spectralog.app
 
 import dev.spectralog.core.dsp.AcousticWeighting
 import dev.spectralog.core.dsp.AnalysisMode
+import dev.spectralog.core.dsp.BiquadFilter
+import dev.spectralog.core.dsp.BiquadSpec
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.MicCorrectionCurve
 import dev.spectralog.core.dsp.SpectrumAveraging
@@ -157,6 +159,57 @@ class ConfigSlotTest {
         // A present but undecodable curve is empty text, not null, so an enabled
         // correction becomes invalid instead of silently disabling the curve.
         assertEquals("", decoded.micCorrectionCsv)
+    }
+
+    @Test
+    fun customFilterRoundTripsAndLegacySlotKeepsPreset() {
+        val custom = AnalysisConfig(
+            filter = FilterPreset.CUSTOM,
+            customFilterType = BiquadFilter.Type.BAND_PASS,
+            customFilterFrequencyHz = 2500f,
+            customFilterQ = 6f,
+        )
+        val encoded = ConfigSlotCodec.encodeConfig(custom)
+        assertTrue(encoded.contains("filter=CUSTOM"))
+        assertEquals(custom, ConfigSlotCodec.decodeConfig(encoded))
+        assertEquals("CUSTOM:BAND_PASS:2500.0:6.0", custom.filterMetadataValue())
+
+        // Slots saved before the custom filter existed only carry the preset.
+        val legacy = ConfigSlotCodec.decodeConfig("filter=SPEECH_BAND\nsampleRate=48000\n")
+        assertEquals(FilterPreset.SPEECH_BAND, legacy.filter)
+        assertEquals(BiquadFilter.Type.LOW_PASS, legacy.customFilterType)
+        assertEquals(BiquadSpec.DEFAULT_FREQUENCY_HZ, legacy.customFilterFrequencyHz)
+        assertEquals(BiquadSpec.DEFAULT_Q, legacy.customFilterQ)
+
+        val legacyCustom = ConfigSlotCodec.decodeConfig("filter=CUSTOM\n")
+        assertEquals(FilterPreset.CUSTOM, legacyCustom.filter)
+        assertEquals(BiquadFilter.Type.LOW_PASS, legacyCustom.customFilterType)
+        assertEquals(BiquadSpec.DEFAULT_Q, legacyCustom.customFilterQ)
+    }
+
+    @Test
+    fun customFilterDecodeClampsStoredValuesToSampleRate() {
+        val decoded = ConfigSlotCodec.decodeConfig(
+            "filter=CUSTOM\nsampleRate=16000\ncustomFilterType=NOTCH\n" +
+                "customFilterFrequencyHz=60000\ncustomFilterQ=99\n",
+        )
+        assertEquals(FilterPreset.CUSTOM, decoded.filter)
+        assertEquals(BiquadFilter.Type.NOTCH, decoded.customFilterType)
+        assertEquals(7200f, decoded.customFilterFrequencyHz, 0f)
+        assertEquals(30f, decoded.customFilterQ, 0f)
+        assertEquals("CUSTOM:NOTCH:7200.0:30.0", decoded.filterMetadataValue())
+    }
+
+    @Test
+    fun unknownCustomFilterKeysAreIgnored() {
+        val decoded = ConfigSlotCodec.decodeConfig(
+            "filter=CUSTOM\ncustomFilterType=NO_SUCH_TYPE\n" +
+                "customFilterFrequencyHz=not-a-number\ncustomFilterQ=NaN\n",
+        )
+        assertEquals(FilterPreset.CUSTOM, decoded.filter)
+        assertEquals(BiquadFilter.Type.LOW_PASS, decoded.customFilterType)
+        assertEquals(BiquadSpec.DEFAULT_FREQUENCY_HZ, decoded.customFilterFrequencyHz)
+        assertEquals(BiquadSpec.DEFAULT_Q, decoded.customFilterQ)
     }
 
     @Test

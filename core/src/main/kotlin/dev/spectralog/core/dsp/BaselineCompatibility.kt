@@ -102,7 +102,9 @@ object BaselineCompatibility {
         if (baseline.grid != provenance.grid) {
             result += BaselineMismatch.GRID
         }
-        if (baselineIdentity.filter != current.filter) {
+        if (baselineIdentity.filter != current.filter ||
+            baselineIdentity.filterDetail != current.filterDetail
+        ) {
             result += BaselineMismatch.FILTER
         }
         if (baselineIdentity.hopSamples != current.hopSamples) {

@@ -176,6 +176,21 @@
     <string name="filter_notch_60">Kerbfilter 60 Hz</string>
     <string name="filter_mains_50">Netzbrummfilter (50 Hz + Oberwellen)</string>
     <string name="filter_mains_60">Netzbrummfilter (60 Hz + Oberwellen)</string>
+    <string name="filter_custom">Benutzerdefiniertes Biquad</string>
+    <string name="action_edit_filter">Benutzerdefinierten Filter bearbeiten</string>
+    <string name="filter_edit_title">Benutzerdefiniertes Biquad-Filter</string>
+    <string name="filter_type_label">Biquad-Typ</string>
+    <string name="filter_type_low_pass">Tiefpass</string>
+    <string name="filter_type_high_pass">Hochpass</string>
+    <string name="filter_type_band_pass">Bandpass</string>
+    <string name="filter_type_notch">Kerbfilter</string>
+    <string name="filter_frequency_label">Grenz- / Mittenfrequenz (Hz)</string>
+    <string name="filter_q_label">Q</string>
+    <string name="filter_error_frequency">Frequenz muss zwischen %1$s und %2$s Hz liegen</string>
+    <string name="filter_error_q">Q muss zwischen %1$s und %2$s liegen</string>
+    <string name="filter_response_a11y">Betragsfrequenzgang</string>
+    <string name="filter_response_metrics">Spitzenverstärkung %1$s bei %2$s · %3$s–%4$s</string>
+    <string name="filter_range_hint">Einstellbarer Bereich: %1$s–%2$s Hz, Q %3$s–%4$s</string>
 
     <string name="waterfall_time_current">Verlauf %1$s</string>
     <string name="waterfall_history_cleared">Wasserfallverlauf gelöscht: Der Frequenzbereich wurde geändert</string>

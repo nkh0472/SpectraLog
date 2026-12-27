@@ -252,6 +252,9 @@ class RecordOnlyAnalysisTest {
         }
 
         override fun reset() = delegate.reset()
+
+        override fun magnitudeResponseDb(frequencyHz: Float): Float =
+            delegate.magnitudeResponseDb(frequencyHz)
     }
 
     private fun readPcm(file: File): ShortArray {
