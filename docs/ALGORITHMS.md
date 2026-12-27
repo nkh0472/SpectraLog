@@ -12,7 +12,7 @@ Implementation reference for developers: [WindowFunction.kt](../core/src/main/ko
 
 ### Interpreting differences between estimates
 
-[Measurement checks](VALIDATION.md) gives controlled inputs, predicted readings and reference methods. Use the following distinctions before comparing estimates.
+[Measurement checks](https://github.com/nkh0472/SpectraLog/blob/main/docs/VALIDATION.md) gives controlled inputs, predicted readings and reference methods. Use the following distinctions before comparing estimates.
 
 - **DC removal.** Let `y = wx`. Subtracting `mean(y)` changes only DFT bin zero in exact arithmetic, since the DFT of a constant vanishes at the other integer bins. A sensor bias `b` contributes `bW[k]` after windowing. Its nonzero-bin leakage survives this operation. Use the time-domain DC blocker to investigate low-frequency bias and allow filter transients to settle.
 - **Resolution.** For a tone at fractional bin offset δ the response follows the shifted window transform `W(k−δ)` together with its negative-frequency image. Null spacing characterizes one response. Resolving a pair also depends on level ratio, phase and noise. A sub-bin peak estimate cannot establish a second component.

@@ -27,7 +27,7 @@ SpectraLog 分析手机麦克风、内置测试信号或导入录音的音频。
 | 显示滞后 | 先保存一段短录音，依次关闭示波器、差值叠加层，在帧长允许范围内增大变换间隔。另行导出 WAV 用播放器检查音频连续性。仅录制模式会改变 CSV 的取样方式。 |
 | 无法打开导出文件 | 保留原件，改用本地目录，检查可用空间并重新打开副本。大文件需确认接收端支持 RF64。删除原件前核对时长，用播放器试听 WAV 首尾。 |
 
-理论读数和受控对比步骤见[测量复核](VALIDATION.md)。
+理论读数和受控对比步骤见[测量复核](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/VALIDATION.md)。
 
 ## 如何解读现有基准测试
 
@@ -40,7 +40,7 @@ SpectraLog 分析手机麦克风、内置测试信号或导入录音的音频。
 | 仅录音时实时负载升高 | 在相同设置下对比短时录制和监听。实时计时包含同步写入，先检查存储与分段轮转，再考虑牺牲分辨率。 |
 | 未录音时 FFT 计算仍偏慢 | 若有效跳步确实增加，可试 25 → 30 ms。在 48 kHz、4096 点下，频点间距仍为 11.72 Hz，标称更新率从 40 降至约 33.3 次/秒。缩短 FFT 则会改变分辨率。 |
 
-持续分析时，底栏数值通常最多约每秒更新五次。不能单凭读数刷新速度判断动画或录音性能。设置 → 设备检查中的 **检查实时显示** 会返回分析页，在不启动采集的情况下测量当前会话；频谱上的紧凑状态条可点按取消；只更改一个选项后再次检查会对比两次结果，并可在确认后恢复上一个取值。详见[当前设置性能检查](TODO.md#当前设置性能检查)。
+持续分析时，底栏数值通常最多约每秒更新五次。不能单凭读数刷新速度判断动画或录音性能。设置 → 设备检查中的 **检查实时显示** 会返回分析页，在不启动采集的情况下测量当前会话；频谱上的紧凑状态条可点按取消；只更改一个选项后再次检查会对比两次结果，并可在确认后恢复上一个取值。详见[当前设置性能检查](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/TODO.md#当前设置性能检查)。
 
 ## 1. 适用范围、安全与精度说明
 
@@ -445,14 +445,14 @@ dB 范围：自动 dB 范围会在 1 秒预热后按可见噪声带与最强峰�
 - [ALGORITHMS.md](ALGORITHMS.md) — 信号路径、窗函数、响度、计权、峰值、触发与校正细节。
 - [FORMAT.md](FORMAT.md) — SPLG v1、CSV、WAV/RF64 与会话 ZIP 格式。
 - [ARCHITECTURE.md](ARCHITECTURE.md) — 模块划分、采集管线与渲染。
-- [VALIDATION.md](VALIDATION.md) — 可复现的测量复核与参考方法。
-- [DEVELOPMENT.md](DEVELOPMENT.md) — 工具链、构建、测试与文档约定。
-- [TODO.md](TODO.md) — 工作计划、验收条件与后续路线图。
+- [VALIDATION.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/VALIDATION.md) — 可复现的测量复核与参考方法。
+- [DEVELOPMENT.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/DEVELOPMENT.md) — 工具链、构建、测试与文档约定。
+- [TODO.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/TODO.md) — 工作计划、验收条件与后续路线图。
 
 英文文档：[README.md](../../README.md)、[docs/ALGORITHMS.md](../ALGORITHMS.md)、
 [docs/FORMAT.md](../FORMAT.md)、[docs/ARCHITECTURE.md](../ARCHITECTURE.md)、
-[docs/VALIDATION.md](../VALIDATION.md)、[docs/DEVELOPMENT.md](../DEVELOPMENT.md)、
-[docs/TODO.md](../TODO.md)。
+[docs/VALIDATION.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/VALIDATION.md)、[docs/DEVELOPMENT.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/DEVELOPMENT.md)、
+[docs/TODO.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/TODO.md)。
 
 响度表遵循 ITU-R BS.1770-4 风格的 K 计权与门限；A/C 计权使用 IEC 61672 原型曲线。这里
 引用这些标准只为说明读数含义——SpectraLog 不是合规测量仪器。

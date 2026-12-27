@@ -314,7 +314,7 @@ argument still produces that byte-identical legacy layout.
 
 [AnalysisSession](../app/src/main/kotlin/dev/spectralog/app/AnalysisSession.kt) uses the selected analyzer in normal recording. In record-only it runs an FFT only when a row is due and enough samples exist. An eight-frame sliding average therefore covers eight updates roughly a second apart instead of eight closely spaced hops. Triggered capture writes no such CSV. Extended export reanalyses the file separately.
 
-For example, rows at 86 and 1094 ms are plausible. A 100 ms burst between those frames can raise the second sample peak without affecting its spectral peak. Do not synthesize missing rows or use row count as duration. At rotation the current implementation writes the crossing hop to the closing SPLG but adds its levels after resetting the accumulator. Avoid sample-exact joins at boundaries pending [C2](TODO.md). Use verified PCM frames divided by sample rate for duration.
+For example, rows at 86 and 1094 ms are plausible. A 100 ms burst between those frames can raise the second sample peak without affecting its spectral peak. Do not synthesize missing rows or use row count as duration. At rotation the current implementation writes the crossing hop to the closing SPLG but adds its levels after resetting the accumulator. Avoid sample-exact joins at boundaries pending [C2](https://github.com/nkh0472/SpectraLog/blob/main/docs/TODO.md). Use verified PCM frames divided by sample rate for duration.
 
 ### Interoperability checks
 
@@ -395,4 +395,4 @@ For example, rows at 86 and 1094 ms are plausible. A 100 ms burst between those 
 ## Other
 
 - Spectrum frames, display mapping, peaks and level statistics are in-memory data structures and are not persisted; see [ARCHITECTURE.md](ARCHITECTURE.md).
-- A D1 study evaluated Opus / FLAC as SPLG codecs (desktop benchmarks only; see [TODO.md](TODO.md)); neither is **implemented**. SPLG v1 still supports only `PCM16_RAW` and `PCM16_DEFLATE`, and no codec IDs or version slots are reserved. Opus is unsuitable for exact-PCM analysis archives; lossless FLAC is deferred pending real-session savings, device measurements, APK-budget and migration gates. Any lossy option must be a separate, explicitly labeled export/share feature rather than an SPLG codec.
+- A D1 study evaluated Opus / FLAC as SPLG codecs (desktop benchmarks only; see [TODO.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/TODO.md)); neither is **implemented**. SPLG v1 still supports only `PCM16_RAW` and `PCM16_DEFLATE`, and no codec IDs or version slots are reserved. Opus is unsuitable for exact-PCM analysis archives; lossless FLAC is deferred pending real-session savings, device measurements, APK-budget and migration gates. Any lossy option must be a separate, explicitly labeled export/share feature rather than an SPLG codec.

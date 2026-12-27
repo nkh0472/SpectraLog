@@ -277,7 +277,7 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 
 [AnalysisSession](../../app/src/main/kotlin/dev/spectralog/app/AnalysisSession.kt) 在普通录制时使用选定分析器。仅录制时只在到达写行时间且样本足够时执行一次 FFT。因此八帧滑动平均覆盖约每秒更新一次的八帧，与普通模式下连续八个跳步的时间尺度不同。触发录制不写此 CSV。扩展统计另行分析文件。
 
-例如前两行可能出现在 86 和 1094 ms。两帧之间持续 100 ms 的突发声可能提高第二行的时域峰值，却不影响其频谱峰值。不要擅自补行或按行数计算时长。当前分段轮转会先把跨界跳步写入即将关闭的 SPLG，重置统计后才累加该跳步电平。在 [C2](TODO.md) 完成前，应避免在分段边界按样本精确关联两者。时长按已验证的 PCM 帧数除以采样率计算。
+例如前两行可能出现在 86 和 1094 ms。两帧之间持续 100 ms 的突发声可能提高第二行的时域峰值，却不影响其频谱峰值。不要擅自补行或按行数计算时长。当前分段轮转会先把跨界跳步写入即将关闭的 SPLG，重置统计后才累加该跳步电平。在 [C2](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/TODO.md) 完成前，应避免在分段边界按样本精确关联两者。时长按已验证的 PCM 帧数除以采样率计算。
 
 ### 互操作检查
 
@@ -358,4 +358,4 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 ## 其他
 
 - 频谱帧、显示映射、峰值、电平统计都是内存中的数据结构，不落盘；详见 [ARCHITECTURE.md](ARCHITECTURE.md)。
-- D1 已调研把 Opus / FLAC 用作 SPLG 编码（仅桌面基准，见 [TODO.md](TODO.md)）；两者均**尚未实现**。SPLG v1 仍只支持 `PCM16_RAW` 与 `PCM16_DEFLATE`，未预留任何编码编号或版本槽位。Opus 不适合精确 PCM 分析归档；无损 FLAC 暂缓，待真实录音节省率、真机测量、包体预算与迁移条件满足后再考虑。任何有损选项都必须作为单独、明确标注的导出/分享功能，而不能用作 SPLG 编码。
+- D1 已调研把 Opus / FLAC 用作 SPLG 编码（仅桌面基准，见 [TODO.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/TODO.md)）；两者均**尚未实现**。SPLG v1 仍只支持 `PCM16_RAW` 与 `PCM16_DEFLATE`，未预留任何编码编号或版本槽位。Opus 不适合精确 PCM 分析归档；无损 FLAC 暂缓，待真实录音节省率、真机测量、包体预算与迁移条件满足后再考虑。任何有损选项都必须作为单独、明确标注的导出/分享功能，而不能用作 SPLG 编码。

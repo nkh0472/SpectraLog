@@ -29,7 +29,7 @@ At 48 kHz, mono PCM16 requires 96,000 bytes/s or 345.6 MB/h before headers. Eigh
 | Display lags | Save a short baseline clip. Disable scope and difference overlays one at a time. Increase the transform interval within the frame duration. Export WAV and check audio continuity in a player. Record-only changes CSV sampling. |
 | Export cannot be opened | Keep the original. Try a local destination, check available space and reopen the copy. Confirm RF64 support for large exports. Compare duration and check both ends in a WAV player before deleting the source. |
 
-For expected levels and controlled comparisons see [Measurement checks](VALIDATION.md).
+For expected levels and controlled comparisons see [Measurement checks](https://github.com/nkh0472/SpectraLog/blob/main/docs/VALIDATION.md).
 
 ## Interpreting the current benchmark
 
@@ -42,7 +42,7 @@ The settings test runs eight fixed synthetic workloads at the selected sample ra
 | High live load only during recording | Compare a short saved trial with monitoring under identical conditions. Live timing includes synchronous writes. Check storage and rotation before reducing resolution. |
 | High FFT cost even without recording | Try 25 → 30 ms if this increases the effective hop. At 48 kHz and 4096 samples, bin spacing stays 11.72 Hz while nominal update rate drops from 40 to 33.3/s. A shorter FFT changes resolution. |
 
-The status table normally refreshes at most about five times per second during continuous analysis. Readout cadence alone cannot establish animation or capture performance. **Check live display** in Settings → Device check returns to the analyzer and measures the running session without starting capture; a compact tappable status over the spectrum cancels a running check; after changing one option, a later check compares the two results and can restore the previous value after confirmation. See the [current performance check](TODO.md#current-settings-performance-check).
+The status table normally refreshes at most about five times per second during continuous analysis. Readout cadence alone cannot establish animation or capture performance. **Check live display** in Settings → Device check returns to the analyzer and measures the running session without starting capture; a compact tappable status over the spectrum cancels a running check; after changing one option, a later check compares the two results and can restore the previous value after confirmation. See the [current performance check](https://github.com/nkh0472/SpectraLog/blob/main/docs/TODO.md#current-settings-performance-check).
 
 ## 1. Scope, safety and accuracy
 
@@ -555,11 +555,11 @@ The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown key
   correction details.
 - [FORMAT.md](FORMAT.md) — SPLG v1, CSV, WAV/RF64 and session ZIP formats.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — module layout, capture pipeline and rendering.
-- [VALIDATION.md](VALIDATION.md) — reproducible measurement checks and reference methods.
-- [DEVELOPMENT.md](DEVELOPMENT.md) — toolchain, build, tests and documentation conventions.
-- [TODO.md](TODO.md) — work plan, acceptance criteria and forward-looking roadmap.
+- [VALIDATION.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/VALIDATION.md) — reproducible measurement checks and reference methods.
+- [DEVELOPMENT.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/DEVELOPMENT.md) — toolchain, build, tests and documentation conventions.
+- [TODO.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/TODO.md) — work plan, acceptance criteria and forward-looking roadmap.
 
-Simplified Chinese docs: [README.zh-CN.md](../README.zh-CN.md), [docs/zh-CN/ALGORITHMS.md](zh-CN/ALGORITHMS.md), [docs/zh-CN/FORMAT.md](zh-CN/FORMAT.md), [docs/zh-CN/ARCHITECTURE.md](zh-CN/ARCHITECTURE.md), [docs/zh-CN/VALIDATION.md](zh-CN/VALIDATION.md), [docs/zh-CN/DEVELOPMENT.md](zh-CN/DEVELOPMENT.md), [docs/zh-CN/TODO.md](zh-CN/TODO.md).
+Simplified Chinese docs: [README.zh-CN.md](../README.zh-CN.md), [docs/zh-CN/ALGORITHMS.md](zh-CN/ALGORITHMS.md), [docs/zh-CN/FORMAT.md](zh-CN/FORMAT.md), [docs/zh-CN/ARCHITECTURE.md](zh-CN/ARCHITECTURE.md), [docs/zh-CN/VALIDATION.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/VALIDATION.md), [docs/zh-CN/DEVELOPMENT.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/DEVELOPMENT.md), [docs/zh-CN/TODO.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/TODO.md).
 
 The loudness meter follows the ITU-R BS.1770-4 style of K-weighting and gating; the A/C
 weighting uses the IEC 61672 prototype curves. These standards are referenced only for the
