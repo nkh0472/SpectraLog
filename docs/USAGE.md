@@ -42,7 +42,7 @@ The settings test runs eight fixed synthetic workloads at the selected sample ra
 | High live load only during recording | Compare a short saved trial with monitoring under identical conditions. Live timing includes synchronous writes. Check storage and rotation before reducing resolution. |
 | High FFT cost even without recording | Try 25 → 30 ms if this increases the effective hop. At 48 kHz and 4096 samples, bin spacing stays 11.72 Hz while nominal update rate drops from 40 to 33.3/s. A shorter FFT changes resolution. |
 
-The footer normally refreshes at most about five times per second during continuous analysis. Readout cadence alone cannot establish animation or capture performance. **Check live display** in Settings → Device check returns to the analyzer and measures the running session without starting capture; a compact tappable status over the spectrum cancels a running check; after changing one option, a later check compares the two results and can restore the previous value after confirmation. See the [current performance check](TODO.md#current-settings-performance-check).
+The status table normally refreshes at most about five times per second during continuous analysis. Readout cadence alone cannot establish animation or capture performance. **Check live display** in Settings → Device check returns to the analyzer and measures the running session without starting capture; a compact tappable status over the spectrum cancels a running check; after changing one option, a later check compares the two results and can restore the previous value after confirmation. See the [current performance check](TODO.md#current-settings-performance-check).
 
 ## 1. Scope, safety and accuracy
 
@@ -74,7 +74,7 @@ The footer normally refreshes at most about five times per second during continu
 | Show a time-domain waveform and an approximate monophonic pitch | Produce a calibrated microphone frequency-response curve without a known reference source |
 
 All analysis and files stay on the device. The app has no network permission. Recording starts
-only when you press **Start recording**; monitoring does not write files.
+only when you tap the red record control; monitoring does not write files.
 
 ## 2. Quick selection: goal → analysis, display, recording
 
@@ -108,11 +108,11 @@ export off, Record-only off.
 
 Settings that affect the audio worker (audio input, FFT/transform, filter, spectrum averaging,
 record-only, trigger, segmentation settings and microphone correction) apply when the worker
-restarts, which also restarts an active capture. Set them **before** you press Start recording.
+restarts, which also restarts an active capture. Set them **before** you start recording.
 Display-only settings (dB range, axis, palettes, markers, max hold, scope, weighting, SPL offset)
 apply immediately. "Save SPLG capture" and "Save CSV statistics" apply to the next recording.
 
-**Configuration slots.** Settings can save the current setup as a named local slot and later apply, rename or delete slots (with confirmation). A slot stores the full analysis, display, recording, triggering and calibration configuration (including the microphone-correction curve), but not baselines, the active session, file list, replay position or capture files. The active slot name and an unsaved-changes marker appear in Settings and the footer. Applying while monitoring restarts capture if any worker setting changed; applying is blocked while recording or file replay is active. The section always shows the **Save as new slot…** action, and applying a calibration wizard immediately refreshes its visible controls. **Restore defaults** asks for confirmation, is blocked while recording or file replay is active, and otherwise resets the configuration to the app defaults and clears the active slot.
+**Configuration slots.** Settings can save the current setup as a named local slot and later apply, rename or delete slots (with confirmation). A slot stores the full analysis, display, recording, triggering and calibration configuration (including the microphone-correction curve), but not baselines, the active session, file list, replay position or capture files. The active slot name and an unsaved-changes marker appear in Settings and, outside live monitoring, in the status table. Applying while monitoring restarts capture if any worker setting changed; applying is blocked while recording or file replay is active. The section always shows the **Save as new slot…** action, and applying a calibration wizard immediately refreshes its visible controls. **Restore defaults** asks for confirmation, is blocked while recording or file replay is active, and otherwise resets the configuration to the app defaults and clears the active slot.
 
 **Device check.** A skippable prompt on first launch, and the Device check entry in Settings, runs the capability check on demand. It tests microphone permission, each offered audio-source preset and sample rate (8, 16, 44.1, 48 and 96 kHz) with real `AudioRecord` initialization, native PFFFT availability, the storage destination and free space, notification permission, screen wake and display refresh information. Each row shows status, evidence and a next action, clearly separating unsupported, denied, unverified and emulator-only results; it links to validation guidance, can be re-run or retried, and never changes settings, starts recording or creates capture files.
 
@@ -195,7 +195,7 @@ them only to see something else, and compare against None before drawing conclus
 ### 4.1 (a) Basic live spectrum, peaks and harmonics
 
 1. Open SpectraLog and grant the microphone permission; on Android 13+ allow notifications so the
-   recording notification can be shown. Live analysis starts automatically. **Start recording**
+   recording notification can be shown. Live analysis starts automatically. The red record control at the upper right
    is only needed to save files.
 2. Settings → Audio input: choose `Source`. Prefer the source that behaves consistently on your
    device (often `UNPROCESSED`); avoid `VOICE_COMMUNICATION` or `CAMCORDER` for measurement
@@ -206,12 +206,12 @@ them only to see something else, and compare against None before drawing conclus
 4. Settings → Display: Logarithmic frequency axis on, Auto dB range on, Max hold trace off
    (turn it on only while hunting intermittent spurs), Peak markers on, Number of peak markers
    6–8, Harmonic markers at inspected frequency on.
-5. Return to the analyzer (Back). Touch the spectrum with one finger: the footer shows the
+5. Return to the analyzer (Back). Touch the spectrum with one finger: the status table shows the
    inspected frequency and level (`RMS … dBFS · Peak … dBFS · … Hz: … dB`) plus any loudness and
-   weighting lines that are enabled. A "Top signals (rel. dB)" line lists up to three strongest
-   peaks in the visible range as frequency plus level relative to the strongest peak. The floating
-   **⤢** button starts box selection: drag a frequency region, then press **⤢** again to zoom that
-   region into the display range. The beta **Snap to recent peaks** option moves the one-finger
+   weighting lines that are enabled. The divider shows the strongest visible peak's frequency above
+   and its level below; additional peaks are listed in the status table relative to that peak. The
+   translucent box-select button at the upper right starts box selection: drag a frequency region,
+   then press it again to zoom that region into the display range. The beta **Snap to recent peaks** option moves the one-finger
    inspection to a nearby detected peak within about 10 dp when enabled. When a current reading is shown, **long-press the spectrum** to copy the selected frequency, level, unit and analysis mode from one frame (cursor or nearest interpolated peak, absolute or baseline difference, with a chooser when several apply); it is refused without a valid current frame and copies no path or history. After selecting a spectrum range, a compact **Band power** floating button appears at the lower-right of the spectrum; pressing it confirms the chosen range, effective bin-cell edges and included bin count, then reports the RMS-equivalent level in dBFS; only interior bins are used, and no file, setting or recording is changed. The button is hidden when no valid selection exists.
 6. Read peak markers: they mark the strongest spectrum peaks in the visible range, and their
    frequency is interpolated between bins. The level is the peak bin's dB, not corrected for
@@ -235,14 +235,15 @@ them only to see something else, and compare against None before drawing conclus
 ### 4.2 (b) Record and export SPLG, CSV, extended statistics and session ZIP
 
 1. Settings → Recording: enable **Save SPLG capture for replay** and/or **Save CSV statistics**
-   (independent options). If both are off, Start recording is refused with "Enable at least one
+   (independent options). If both are off, starting a recording is refused with "Enable at least one
    save option in Settings before recording." Choose **Capture encoding** (Deflate default, or
    raw). Leave **Triggered recording** off for a normal capture.
-2. Back in the analyzer press **Start recording** (it changes to **Stop recording**). Analysis
+2. Back in the analyzer, tap the hollow red record circle at the upper right; it becomes a blinking
+   red dot with elapsed time. Tap it again to stop. Analysis
    continues while recording; the foreground service keeps capture running with the screen off.
    **Record-only mode** hides the spectrum, waterfall and scope while recording but still writes
    the SPLG and CSV.
-3. Press **Stop recording** to close the files. Open **Files**. The list shows only SPLG, WAV and
+3. Tap the record control again to close the files. Open **Files**. The list shows only SPLG, WAV and
    CSV files from the app's captures folder, newest first. A normal recording is
    `capture-YYYYMMDD-HHMMSS.splg` with a matching `.csv` when CSV saving is enabled. Large folders load in the background and rows are reused while scrolling; each action rechecks the current file before running.
 4. On an SPLG row, **Play** sends the file to the analyzer, **Export WAV** writes a WAV, **SPLG**
@@ -285,12 +286,12 @@ them only to see something else, and compare against None before drawing conclus
    A short hint under the button explains that it stores the current spectrum as a comparison reference.
 3. Change the condition you are testing (for example, load, location, covers or a changed
    component). Keep the analysis mode and actual sample rate unchanged, and keep the filter, effective hop, averaging and microphone correction the same. For FFT, also keep FFT size, window and Subtract DC; for band modes, keep the mode, rate and centre sequence (inactive FFT settings do not matter). Replay uses the file's actual rate.
-4. The footer shows "Baseline: current − baseline shown" and the app overlays the difference
+4. The status table shows "Baseline: current − baseline shown" and the app overlays the difference
    (current minus baseline in dB) on the same axes. The current trace, max hold, peaks,
    inspection readout, CSV and captures are not modified.
 5. If the analysis mode, sample rate or frequency grid changes (FFT size/window/DC removal for
    FFT; centre sequence for bands), or the filter, effective hop, averaging or microphone correction
-   changes, the baseline is hidden: the footer and a one-time toast show a grid or processing reason
+   changes, the baseline is hidden: the status table and a one-time toast show a grid or processing reason
    until the settings match again. A frame without provenance or from an old session run is rejected.
    Restore the original settings to bring the overlay back; use **Clear baseline** to remove it.
 6. The baseline lives in memory only and is lost if the process is killed. It is not saved in
@@ -320,16 +321,16 @@ them only to see something else, and compare against None before drawing conclus
    without it), turn **Triggered recording** on, and set **Trigger threshold (dBFS)** (default
    −30), **Pre-roll (seconds)** (default 5) and **Post-roll (seconds)** (default 5), each 0–60.
    Triggered mode ignores segmentation and retention, and disables the per-second CSV.
-2. Choose the threshold from normal monitoring with Signal filter None: watch the footer RMS and
+2. Choose the threshold from normal monitoring with Signal filter None: watch the status-table RMS and
    set the threshold a few dB above the background. Too close to the background causes frequent
    retriggering; too high misses events. The gate uses the per-hop RMS of the unfiltered PCM.
-3. Press **Start recording** and wait. No file is created until a hop reaches the threshold.
+3. Tap the red record control and wait. No file is created until a hop reaches the threshold. The recording timer starts with the first triggered event.
    Detection can take up to one transform interval (hop). At the start of capture, the pre-roll
    may be shorter than configured if less audio has been buffered.
 4. On a trigger the app opens `trigger-YYYYMMDD-HHMMSS.splg`, backdated by the pre-roll. It keeps
    writing while the level is at or above the threshold and closes after Post-roll seconds below
    it. A retrigger resets the post-roll countdown. There is no hysteresis.
-5. Press **Stop recording** to finish. The trigger files appear in Files. Triggered mode runs
+5. Tap the record control again to finish. The trigger files appear in Files. Triggered mode runs
    only while you are recording and writes the unfiltered raw PCM.
 6. The app does not use spectral-flux or crest-based event detection for this; that detector is
    core-only and not exposed in the UI.
@@ -385,7 +386,7 @@ them only to see something else, and compare against None before drawing conclus
 ### 4.8 (h) Use the approximate dB SPL offset safely
 
 1. Settings → Display: turn **Approx. dB SPL (uncalibrated)** on and set **Calibration offset
-   (dB)** (−200 to 200, default 0). The footer then shows an approximate SPL line with the
+   (dB)** (−200 to 200, default 0). The status table then shows an approximate SPL line with the
    offset applied to RMS, peak and inspected level. The dBFS readouts stay visible.
 2. You need an external calibrated SPL reference at the same position, using the same source,
    sample rate, source selection and acoustic setup. With a steady reference signal, note the
@@ -425,7 +426,7 @@ them only to see something else, and compare against None before drawing conclus
    noise and chords show low confidence or "not applicable"; use it on a single steady tone.
 7. **Tuner mode** (independent of the tuner readout and of the normal analysis UI):
    press **Tuner mode** in the toolbar; **Tuner readout** remains in Settings → Display. The
-   normal spectrum, waterfall, scope, readout, status footer and recording controls are hidden;
+   normal spectrum, waterfall, scope, readout, status table and recording controls are hidden;
    the scrollable tuner panel shows a needle gauge (−50 to +50 cents, with a ±5-cent in-tune
    zone and flat/sharp labels), note, target, frequency, true cents, clarity, input level and
    Start/Stop (plus Exit) controls. Choose **Chromatic** or **Violin**; for violin, choose the
@@ -457,7 +458,7 @@ them only to see something else, and compare against None before drawing conclus
    Replay updates the analyzer without speaker output. Export WAV to listen in a player.
    The worker waits the requested interval after processing each complete hop. If the hop
    is capped by FFT size, elapsed time may substantially exceed the recording duration.
-   The Start button becomes **Stop playback** while replaying. While file replay is running, a **Pause analysis** button appears above the spectrum; pausing waits for the next hop boundary without advancing sample time, and **Resume analysis** shifts the pacing origin by the pause duration so playback continues without a catch-up burst. **Stop playback** or leaving the screen releases a paused worker. Pause and resume apply only to file analysis replay; live monitoring, recording and the scope Hold control are unaffected.
+   The Start button becomes **Stop playback** while replaying. While file replay is running, a **Pause analysis** button appears above the spectrum; pausing waits for the next hop boundary without advancing sample time, and **Resume analysis** shifts the pacing origin by the pause duration so playback continues without a catch-up burst. **Stop playback** or leaving the screen releases a paused worker. The **Pause monitoring** button appears above the spectrum during live monitoring: tapping it stops capture and freezes the display, and tapping again resumes. Its paused state is retained across recording, replay, tuner and black screen and restored when live monitoring returns. Pause analysis and Pause monitoring are independent, and the scope Hold control remains separate.
 4. To try different analysis settings, press **Stop playback**, change Settings, and press
    **Play** again. Replay does not start recording or triggered capture; SPLG/CSV save options do
    not apply during replay.
