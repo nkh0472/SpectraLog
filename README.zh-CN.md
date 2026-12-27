@@ -26,9 +26,17 @@ Android 8.0+　 / 　离线运行　 / 　10 种界面语言　 / 　v1.4.4 通�
 | :---: | :---: | :---: |
 | <img src="docs/images/readme/oscilloscope.png" width="190" alt="频谱、示波器条与瀑布图同屏显示"><br><sub><b>时域波形</b> — 显示 Vpp、RMS 与频率</sub> | <img src="docs/images/readme/trigger-preview.png" width="190" alt="触发阈值预览结果对话框"><br><sub><b>触发预览</b> — 跳数、越阈比例与假想片段，不保存文件</sub> | <img src="docs/images/readme/tuner.png" width="190" alt="调音器模式（Chromatic 预设）：指针仪表、B5 与 +21 音分，带播放参考音按钮"><br><sub><b>调音器模式</b> — 指针仪表、音名、频率与音分，含乐器预设与参考音播放/停止</sub> |
 
-| 文件 | 设置 |
-| :---: | :---: |
-| <img src="docs/images/readme/files.png" width="190" alt="文件列表中的 SPLG 采集与同名 CSV"><br><sub><b>文件</b> — 回放、比较分析、导出与完整性检查</sub> | <img src="docs/images/readme/settings.png" width="190" alt="设置：输入、测试信号与变换"><br><sub><b>设置</b> — 输入、测试信号、FFT 与窗函数</sub> |
+**三种分析模式，同一个测试信号。** 内置 1 kHz 测试信号及谐波，分别用窄带 FFT、31 个 1/3 倍频程频带和 240 个 Constant-Q 频带呈现。
+
+| 线性 FFT | 1/3 倍频程 | Constant-Q |
+| :---: | :---: | :---: |
+| <img src="docs/images/readme/analysis-fft.png" width="190" alt="内置 1 kHz 测试信号的线性 FFT：1、2、3 kHz 处为尖锐谱峰，瀑布图呈细窄谱线"><br><sub><b>线性 FFT</b> — 等间隔频点，分辨相近音调，谐波呈尖锐谱峰</sub> | <img src="docs/images/readme/analysis-third-octave.png" width="190" alt="内置 1 kHz 测试信号的 1/3 倍频程频谱：31 个频带构成平滑曲线"><br><sub><b>1/3 倍频程</b> — 31 个标准频带，便于比较宽频噪声与整体电平</sub> | <img src="docs/images/readme/analysis-constantq.png" width="190" alt="内置 1 kHz 测试信号的 Constant-Q 频谱：240 个频带在 1、2、3 kHz 附近出现谱峰"><br><sub><b>Constant-Q</b> — 240 个对数间隔频带，全频段保留细节</sub> |
+
+<p align="center">
+  <img src="docs/images/readme/files.png" width="220" alt="文件列表中的 SPLG 采集与同名 CSV">
+</p>
+
+<p align="center"><sub><b>文件</b> — 回放、比较分析、导出与完整性检查</sub></p>
 
 ### 应用示例 · 区分转速相关噪声与固定频率干扰
 

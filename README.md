@@ -26,9 +26,17 @@ Android 8.0+　 / 　Offline　 / 　10 languages　 / 　~941 KiB universal APK
 | :---: | :---: | :---: |
 | <img src="docs/images/readme/oscilloscope.png" width="190" alt="Spectrum, oscilloscope strip and waterfall together"><br><sub><b>Time domain</b> — waveform with Vpp, RMS and frequency</sub> | <img src="docs/images/readme/trigger-preview.png" width="190" alt="Trigger threshold preview result dialog"><br><sub><b>Trigger preview</b> — hops, crossings and hypothetical segments; nothing is saved</sub> | <img src="docs/images/readme/tuner.png" width="190" alt="Tuner mode in the Chromatic preset showing a needle gauge, B5 at 1000.0 Hz and +21 cents, with a Play tone button"><br><sub><b>Tuner mode</b> — needle gauge, note, frequency and cents, with instrument presets and reference-tone Play/Stop</sub> |
 
-| Files | Settings |
-| :---: | :---: |
-| <img src="docs/images/readme/files.png" width="190" alt="Files list with a recorded SPLG capture and its CSV"><br><sub><b>Files</b> — replay, compare, export and integrity check</sub> | <img src="docs/images/readme/settings.png" width="190" alt="Settings: input, test signal and transform options"><br><sub><b>Settings</b> — input, test signal, FFT and window</sub> |
+**Three analysis modes, one test signal.** The same built-in 1 kHz tone plus harmonics, viewed as a narrow FFT, 31 one-third-octave bands and 240 Constant-Q bands.
+
+| Linear FFT | 1/3-octave | Constant-Q |
+| :---: | :---: | :---: |
+| <img src="docs/images/readme/analysis-fft.png" width="190" alt="Linear FFT of the built-in 1 kHz test signal: sharp peaks at 1, 2 and 3 kHz with narrow waterfall lines"><br><sub><b>Linear FFT</b> — uniformly spaced bins resolve close tones and show harmonics as sharp peaks</sub> | <img src="docs/images/readme/analysis-third-octave.png" width="190" alt="1/3-octave spectrum of the built-in 1 kHz test signal: a smooth curve across 31 bands"><br><sub><b>1/3-octave</b> — 31 standard bands make broadband noise and overall level easy to compare</sub> | <img src="docs/images/readme/analysis-constantq.png" width="190" alt="Constant-Q spectrum of the built-in 1 kHz test signal: 240 bands showing peaks near 1, 2 and 3 kHz"><br><sub><b>Constant-Q</b> — 240 logarithmically spaced bands keep detail across the whole frequency range</sub> |
+
+<p align="center">
+  <img src="docs/images/readme/files.png" width="220" alt="Files list with a recorded SPLG capture and its CSV">
+</p>
+
+<p align="center"><sub><b>Files</b> — replay, compare, export and integrity check</sub></p>
 
 ### Example · Separating speed-dependent noise from fixed-frequency interference
 
