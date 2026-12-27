@@ -54,6 +54,16 @@
             android:exported="false"
             android:label="@string/learning_center_title" />
 
+        <activity
+            android:name="dev.spectralog.app.SignalGeneratorActivity"
+            android:exported="false"
+            android:label="@string/tools_item_signal_generator" />
+
+        <activity
+            android:name="dev.spectralog.app.LoudnessMeterActivity"
+            android:exported="false"
+            android:label="@string/tools_item_loudness_meter" />
+
         <service
             android:name="dev.spectralog.app.CaptureService"
             android:exported="false"
