@@ -17,6 +17,7 @@ class TunerToneTest {
             { TunerToneGenerator(Float.POSITIVE_INFINITY) },
             { TunerToneGenerator(440f, sampleRate = 0) },
             { TunerToneGenerator(440f, gain = 0f) },
+            { TunerToneGenerator(440f, gain = TunerToneGenerator.MAX_GAIN + 0.01f) },
             { TunerToneGenerator(440f, gain = 1.5f) },
             { TunerToneGenerator(440f, gain = Float.NaN) },
         )
@@ -37,7 +38,7 @@ class TunerToneTest {
         val generator = TunerToneGenerator(440f, sampleRate = rate, gain = 0.15f)
         val out = ShortArray(rate)
         assertEquals(rate, generator.render(out))
-        // About -16 dBFS: peak stays well below full scale.
+        // Explicit gain keeps its peak and RMS, with plenty of headroom.
         val peak = out.maxOf { abs(it.toInt()) }
         assertTrue("peak $peak", peak <= (0.15 * Short.MAX_VALUE).toInt() + 2)
         assertTrue("peak $peak should be audible", peak > 1000)
@@ -129,6 +130,26 @@ class TunerToneTest {
         assertEquals(1L, TunerToneGenerator.attackSamples(1))
         assertEquals(1, TunerToneGenerator.releaseSamples(1))
         assertNotEquals(0, TunerToneGenerator.DEFAULT_GAIN)
-        assertEquals(0.15f, TunerToneGenerator.DEFAULT_GAIN, 0f)
+        // Default reference tone is clearly audible (about -8 dBFS) and stays
+        // inside the safe 0.35..0.5 range recommended for speaker playback.
+        assertEquals(0.4f, TunerToneGenerator.DEFAULT_GAIN, 0f)
+        assertTrue(TunerToneGenerator.DEFAULT_GAIN in 0.35f..0.5f)
+        assertEquals(0.5f, TunerToneGenerator.MAX_GAIN, 0f)
+        // The ceiling itself is accepted.
+        TunerToneGenerator(440f, gain = TunerToneGenerator.MAX_GAIN)
+    }
+
+    @Test
+    fun defaultGainIsAudiblyLouderThanOldLevelButStillSafelyBounded() {
+        val rate = 48000
+        val generator = TunerToneGenerator(440f, sampleRate = rate)
+        val out = ShortArray(rate)
+        generator.render(out)
+        val steady = out.copyOfRange(rate / 2, rate)
+        val rms = sqrt(steady.sumOf { it.toDouble() * it } / steady.size)
+        val expected = TunerToneGenerator.DEFAULT_GAIN / sqrt(2.0) * Short.MAX_VALUE
+        assertEquals(expected, rms, expected * 0.05)
+        val peak = out.maxOf { abs(it.toInt()) }
+        assertTrue("peak $peak", peak <= (TunerToneGenerator.MAX_GAIN * Short.MAX_VALUE).toInt() + 2)
     }
 }

@@ -3,33 +3,34 @@ package dev.spectralog.app
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import dev.spectralog.core.signal.PcmRenderer
 import kotlin.math.PI
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 
 /**
  * Pure sine reference-tone generator for the tuner.
  *
- * Samples are 16-bit mono PCM at [sampleRate]. The tone amplitude is kept
- * deliberately low ([DEFAULT_GAIN], about -16 dBFS) to stay audible without
- * being excessively loud or feeding back easily when the microphone is near the
- * speaker. A short linear attack avoids a click at the start, and
- * [renderRelease] renders a short fade-out for click-free stops. Phase is
+ * Samples are 16-bit mono PCM at [sampleRate]. The tone amplitude uses
+ * [DEFAULT_GAIN] (0.4, about -8 dBFS), which is clearly audible on a phone
+ * speaker without being excessively loud. The gain is capped at [MAX_GAIN]
+ * (0.5, about -6 dBFS) so reference tones and synthesized waveforms always keep
+ * headroom and never clip. A short linear attack avoids a click at the start,
+ * and [renderRelease] renders a short fade-out for click-free stops. Phase is
  * carried across blocks so the tone is continuous.
  */
 class TunerToneGenerator(
     val frequencyHz: Float,
     val sampleRate: Int = DEFAULT_SAMPLE_RATE,
     val gain: Float = DEFAULT_GAIN,
-) {
+) : PcmRenderer {
     init {
         require(frequencyHz.isFinite() && frequencyHz > 0f) {
             "frequencyHz must be finite and positive, was $frequencyHz"
         }
         require(sampleRate > 0) { "sampleRate must be positive, was $sampleRate" }
-        require(gain.isFinite() && gain > 0f && gain <= 1f) {
-            "gain must be finite and in (0, 1], was $gain"
+        require(gain.isFinite() && gain > 0f && gain <= MAX_GAIN) {
+            "gain must be finite and in (0, $MAX_GAIN], was $gain"
         }
     }
 
@@ -44,7 +45,7 @@ class TunerToneGenerator(
      * applying the attack ramp at the beginning. Returns the number of samples
      * written (clamped to the buffer).
      */
-    fun render(out: ShortArray, offset: Int = 0, count: Int = out.size - offset): Int {
+    override fun render(out: ShortArray, offset: Int, count: Int): Int {
         if (offset < 0 || count < 0 || offset > out.size || offset + count > out.size) return 0
         val attack = attackSamples(sampleRate)
         val step = 2.0 * PI * frequencyHz.toDouble() / sampleRate
@@ -66,7 +67,7 @@ class TunerToneGenerator(
      * Renders a linear fade from the current phase and amplitude to zero, then
      * stops producing sound. Returns the number of samples written.
      */
-    fun renderRelease(out: ShortArray, offset: Int = 0): Int {
+    override fun renderRelease(out: ShortArray, offset: Int): Int {
         if (offset < 0 || offset > out.size) return 0
         val release = releaseSamples(sampleRate).coerceAtMost(out.size - offset)
         val step = 2.0 * PI * frequencyHz.toDouble() / sampleRate
@@ -85,8 +86,12 @@ class TunerToneGenerator(
 
     companion object {
         const val DEFAULT_SAMPLE_RATE = 48000
-        /** Linear amplitude (about -16 dBFS): audible but avoids feedback risk. */
-        const val DEFAULT_GAIN = 0.15f
+
+        /** Linear amplitude (about -8 dBFS): clearly audible with safe headroom. */
+        const val DEFAULT_GAIN = 0.4f
+
+        /** Hard ceiling (about -6 dBFS) so generated audio never clips. */
+        const val MAX_GAIN = 0.5f
         const val ATTACK_MS = 5
         const val RELEASE_MS = 5
 
@@ -99,13 +104,16 @@ class TunerToneGenerator(
 }
 
 /**
- * Android [AudioTrack] wrapper that plays a [TunerToneGenerator] on a
- * background writer thread. [play] replaces any current tone and [stop] fades
- * and releases it. All state transitions are synchronized so rapid play/stop
+ * Android [AudioTrack] wrapper that plays a [PcmRenderer] on a background
+ * writer thread. [play] replaces any current source and [stop] fades and
+ * releases it. All state transitions are synchronized so rapid play/stop
  * toggles are serialized and never leak a track or writer thread.
  */
-class TunerTonePlayer : AutoCloseable {
-    private class Session(val track: AudioTrack, val generator: TunerToneGenerator) {
+class PcmStreamPlayer(
+    private val sampleRate: Int = TunerToneGenerator.DEFAULT_SAMPLE_RATE,
+    private val threadName: String = "PcmStreamPlayer",
+) : AutoCloseable {
+    private class Session(val track: AudioTrack, val renderer: PcmRenderer) {
         @Volatile var running = true
     }
 
@@ -117,18 +125,19 @@ class TunerTonePlayer : AutoCloseable {
     val isPlaying: Boolean get() = synchronized(lock) { playingFlag }
 
     /**
-     * Starts playing a sine tone at [frequencyHz]. Returns false when the
-     * system cannot provide an AudioTrack or playback cannot start. Any
-     * previous tone is stopped first.
+     * Starts playing the renderer produced by [factory]. Returns false when the
+     * system cannot provide an AudioTrack, the factory fails, or playback
+     * cannot start. Any previous playback is stopped first.
      */
-    fun play(frequencyHz: Float): Boolean = synchronized(lock) {
-        if (!frequencyHz.isFinite() || frequencyHz <= 0f || frequencyHz > MAX_FREQUENCY_HZ) {
-            stopLocked()
+    fun play(factory: () -> PcmRenderer): Boolean = synchronized(lock) {
+        stopLocked()
+        val renderer = try {
+            factory()
+        } catch (_: Exception) {
             return false
         }
-        stopLocked()
         val minBufferBytes = AudioTrack.getMinBufferSize(
-            SAMPLE_RATE,
+            sampleRate,
             AudioFormat.CHANNEL_OUT_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
         )
@@ -145,7 +154,7 @@ class TunerTonePlayer : AutoCloseable {
                 .setAudioFormat(
                     AudioFormat.Builder()
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(SAMPLE_RATE)
+                        .setSampleRate(sampleRate)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build(),
                 )
@@ -159,8 +168,8 @@ class TunerTonePlayer : AutoCloseable {
             runCatching { newTrack?.release() }
             return false
         }
-        val newSession = Session(newTrack, TunerToneGenerator(frequencyHz, SAMPLE_RATE))
-        val thread = Thread({ writeLoop(newSession) }, "TunerTonePlayer").apply { isDaemon = true }
+        val newSession = Session(newTrack, renderer)
+        val thread = Thread({ writeLoop(newSession) }, threadName).apply { isDaemon = true }
         try {
             newTrack.play()
         } catch (_: Exception) {
@@ -174,7 +183,7 @@ class TunerTonePlayer : AutoCloseable {
         return true
     }
 
-    /** Fades out and releases the current tone, if any. Safe to call repeatedly. */
+    /** Fades out and releases the current playback, if any. Safe to call repeatedly. */
     fun stop() {
         synchronized(lock) { stopLocked() }
     }
@@ -205,10 +214,10 @@ class TunerTonePlayer : AutoCloseable {
         val buffer = ShortArray(BLOCK_SAMPLES)
         try {
             while (s.running) {
-                val count = s.generator.render(buffer)
+                val count = s.renderer.render(buffer, 0, buffer.size)
                 if (!writeFully(s.track, buffer, count)) break
             }
-            val release = s.generator.renderRelease(buffer)
+            val release = s.renderer.renderRelease(buffer, 0)
             writeFully(s.track, buffer, release)
             runCatching { s.track.stop() }
         } catch (_: Exception) {
@@ -227,11 +236,45 @@ class TunerTonePlayer : AutoCloseable {
     }
 
     companion object {
-        const val SAMPLE_RATE = TunerToneGenerator.DEFAULT_SAMPLE_RATE
         private const val BLOCK_SAMPLES = 512
         private const val MIN_BUFFER_SAMPLES = 2048
         private const val FADE_JOIN_MS = 60L
         private const val STOP_JOIN_MS = 150L
+    }
+}
+
+/**
+ * Player for the tuner's reference tone. Wraps [PcmStreamPlayer] and keeps the
+ * historical 2 kHz upper bound used by the tuner UI.
+ */
+class TunerTonePlayer : AutoCloseable {
+    private val player = PcmStreamPlayer(SAMPLE_RATE, "TunerTonePlayer")
+
+    val isPlaying: Boolean get() = player.isPlaying
+
+    /**
+     * Starts playing a sine tone at [frequencyHz]. Returns false when the
+     * system cannot provide an AudioTrack or playback cannot start. Any
+     * previous tone is stopped first.
+     */
+    fun play(frequencyHz: Float): Boolean {
+        if (!frequencyHz.isFinite() || frequencyHz <= 0f || frequencyHz > MAX_FREQUENCY_HZ) {
+            player.stop()
+            return false
+        }
+        return player.play { TunerToneGenerator(frequencyHz, SAMPLE_RATE) }
+    }
+
+    /** Fades out and releases the current tone, if any. Safe to call repeatedly. */
+    fun stop() {
+        player.stop()
+    }
+
+    /** Stops playback. Call from lifecycle teardown; the player can be reused after. */
+    override fun close() = player.close()
+
+    companion object {
+        const val SAMPLE_RATE = TunerToneGenerator.DEFAULT_SAMPLE_RATE
         private const val MAX_FREQUENCY_HZ = 2000f
     }
 }
