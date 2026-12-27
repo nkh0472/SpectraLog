@@ -429,16 +429,19 @@ them only to see something else, and compare against None before drawing conclus
 6. Optional **Tuner readout (monophonic pitch)**: Settings → Display, off by default; it shows
    note, frequency and cents on the unfiltered input at about 10 updates per second. Silence,
    noise and chords show low confidence or "not applicable"; use it on a single steady tone.
+   **Tuner readout confidence** in Settings → Display is off by default and controls the extra
+   confidence/clarity calculation and low-confidence labels for this readout; tuner mode always
+   computes confidence.
 7. **Tuner mode** (independent of the tuner readout and of the normal analysis UI):
    press **Tuner mode** in the toolbar; **Tuner readout** remains in Settings → Display. The
    normal spectrum, waterfall, scope, readout, status table and recording controls are hidden;
    the scrollable tuner panel shows a needle gauge (−50 to +50 cents, with a ±5-cent in-tune
    zone and flat/sharp labels), note, target, frequency, true cents, clarity, input level and
-   Start/Stop (plus Exit) controls. Choose **Chromatic** or **Violin**; for violin, choose the
-   target string **Auto**, **G**, **D**, **A** or **E** (G3 196.00 Hz, D4 293.66 Hz,
+   preset, target, Play tone/Stop tone and Exit controls. Choose **Chromatic** or a guitar, bass, ukulele, violin, viola or cello preset.
+   Non-chromatic presets offer **Auto** or manual open-string targets (for violin: **G**, **D**, **A** or **E** — G3 196.00 Hz, D4 293.66 Hz,
    A4 440.00 Hz, E5 659.26 Hz). Low-confidence and not-applicable results stay neutral and are
-   never marked in tune. The mode and violin string selection persist separately from the
-   tuner readout and do not enable normal spectrum analysis. It runs a lightweight pitch-only
+   never marked in tune. The preset and target selection persist separately from the
+   tuner readout and do not enable normal spectrum analysis. **Play tone** plays the chosen target, or the nearest target to the current pitch in Auto/chromatic mode; it stops when the target or preset changes, when you leave tuner mode, or when the app goes to the background. Tuner mode always computes confidence, while the spectrum readout's **Tuner readout confidence** setting affects only that readout. **Start recording** is hidden while tuner mode is active; leave with **Exit tuner**, the system back action, or by backgrounding the app. It runs a lightweight pitch-only
    path (4th-order low-pass filter, decimation to 8–16 kHz, 125 ms detection cadence, 0.5
    confidence threshold) without FFT frames, waterfall, SPLG or CSV recording. Both the device
    microphone and the built-in test signal work; recording is disabled while tuner mode is
