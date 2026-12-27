@@ -410,7 +410,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 
 瀑布图光标几何已有 JVM 覆盖：围绕选中频率的对称左右细线、显示边界夹取、0 与宽度边界、窄视图，以及无效宽度、中心或间隔的回退（`WaterfallCursorGeometryTest`，7 个测试）；`WaterfallGestureOverlay` 绘制两条细线与顶部小圆点手柄，不再绘制居中单根竖线，中间保持可见；设备渲染、对比度与翻译字符串仍待验证。
 
-设置默认值与自动范围已有 JVM 覆盖：`DisplayDefaultsTest`（4 个测试）覆盖新安装默认值、旧安装一次性迁移、无历史键的新安装以及之后手动修改不被覆盖；`AutoDbRangeTest`（12 个测试）新增被 floor 钳住的频点、安静峰值、全 floor 帧与逐渐变静帧的检查，使自动 dB 底部保持在不低于 −120 dBFS，同时保留运行极值、预热、跨度与重置行为。设置控件置灰、可见的槽位保存操作与基线提示尚未在设备上验证。
+设置默认值与自动 dB 范围已有 JVM 覆盖：`DisplayDefaultsTest`（4 个测试）覆盖新安装默认值、旧安装一次性迁移、无历史键的新安装以及之后手动修改不被覆盖；`AutoDbRangeTest`（24 个测试）覆盖 floor 钳位频点排除、p20 底噪与全 floor 回退、单帧/单频点异常值、最近 5 帧中位数聚合、持续变化、30–120 dB 跨度与余量分配、0 dB 顶部与 −120 dBFS 底部限制、预热/重置时序、无效/空窗口以及自定义跨度上限。新帧统计、预热时序与 30 dB 最小跨度的真实设备观感仍待验证。
 
 调音器指针仪表与目标已有 JVM 覆盖：±50 音分钳制、±5 音分准音区、偏低/偏高/中性方向、低置信度处理、平滑、刻度以及数值到角度/位置的几何（`TunerNeedleMathTest`，10 个测试），以及 Chromatic/Violin 选择、小提琴空弦目标（G3 196.00 Hz、D4 293.66 Hz、A4 440.00 Hz、E5 659.26 Hz）、自动最近弦与手动目标、真实音分与钳制指针偏转、`tunerInstrument`/`tunerViolinString` 持久化（`TunerTargetsTest`，11 个测试）。API 37.2 模拟器上 50.6 Hz 单音显示 G#1 偏低 43 音分、指针向左且低置信度，1 kHz 测试信号显示 B5 偏高 21 音分、清晰度 100% 且指针向右，小提琴 Auto 选中 E5（659.26 Hz）、手动 G 选中 G3（196.00 Hz），选择可持久化；该模拟器还验证了 API 30+ 全屏黑屏（隐藏系统栏、首次进入一次性系统确认、单次点击唤醒且采集继续）。居中准音指针（缺少 987.77 Hz 信号源）、TalkBack 指针朗读、API 26–29 旧版沉浸路径与非英语调音器字符串仍待验证。应用内语言选择器已有 JVM 覆盖：十种明确语言与本名、代码/标签/Locale 映射、下划线/脚本/地区变体、回退到系统默认与选择索引往返（`AppLanguageTest`，5 个测试）；`AppLocales` 持久化、Android 13+ 的 `LocaleManager` 及 `LocalizedActivity`/`LocalizedComponentActivity` 的语言包裹尚未在设备上测试，运行时重建、对话框/提示与语言选择器翻译字符串也仍待验证。
 

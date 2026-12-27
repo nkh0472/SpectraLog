@@ -182,8 +182,8 @@ In Settings, only the control matching the averaging mode is enabled (frame coun
 | Extended statistics | Extended statistics export on (adds a Files action) | Nothing runs in the background; analysis runs only when you export and uses the current FFT size/window/DC removal and mic correction |
 | Baseline comparison | Save SPLG + CSV on for both states | The baseline overlay is not written to files; captures let you revisit the comparison with other settings |
 
-dB range: Auto dB range fits the running extrema of the visible frequency span after a 1 s
-warm-up (45–120 dB span, no smoothing, bottom never below −120 dBFS), with a few dB of headroom above the strongest bin.
+dB range: Auto dB range follows the visible noise floor and strongest peak after a 1 s
+warm-up (30–120 dB span, bottom never below −120 dBFS). It uses the p20 of finite in-window bins as each frame's floor, ignores bins resting on the analyzer's −135 dB clamp, and median-aggregates the last five frames so a single spike or noisy frame does not jump the scale; the strongest bin gets 6 dB of headroom.
 Changing the frequency range clears the statistics. A vertical two-finger pinch suspends automatic tracking, and a
 double-tap resets the view and re-enables it. For comparisons, turn Auto off (defaults to
 0 to −120 dBFS) and use the same top and bottom for every run.
@@ -501,9 +501,9 @@ The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown key
   columns and does not change peaks, inspection, CSV or waterfall. Analyzer-level spectrum
   averaging is different: it changes the displayed spectrum, peaks, CSV and waterfall rows,
   but not the SPLG audio. Band modes have their own smoothing.
-- **Auto range vs manual range.** Auto dB range fits the running extrema of the visible span
-  after a 1 s warm-up (45–120 dB, no smoothing), resets when the frequency range changes, and
-  clamps the bottom to −120 dBFS or higher (the FFT floor no longer drags it down); it changes the view, not the data. Any manual vertical gesture
+- **Auto range vs manual range.** Auto dB range follows the visible p20 noise floor and strongest peak
+  over the last five frames after a 1 s warm-up (30–120 dB span, floor-clamped bins excluded), resets when the frequency range changes, and
+  clamps the bottom to −120 dBFS or higher; it changes the view, not the data. Any manual vertical gesture
   suspends it; double-tap re-enables it and resets the frequency view. Auto range on different
   frames can make two screenshots look different even when the data is similar; use a fixed
   range for comparisons.
