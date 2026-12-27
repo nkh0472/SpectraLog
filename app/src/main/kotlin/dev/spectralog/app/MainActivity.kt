@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.graphics.Paint
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
@@ -67,6 +68,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -263,6 +265,39 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     private fun color(res: Int): Int = UiTheme.color(this, res)
 
+    private fun measuredTextWidth(text: String, sizeSp: Float, typeface: Typeface): Int {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.typeface = typeface
+            textSize = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP,
+                sizeSp,
+                resources.displayMetrics,
+            )
+        }
+        return ceil(paint.measureText(text)).toInt()
+    }
+
+    private fun actionButtonRequiredWidth(labelRes: Int): Int =
+        dp(6) + dp(20) +
+            measuredTextWidth(getString(labelRes), 12f, Typeface.DEFAULT) + dp(2)
+
+    private fun actionsRequiredWidth(): Int =
+        actionButtonRequiredWidth(R.string.action_settings) +
+            actionButtonRequiredWidth(R.string.action_files) +
+            actionButtonRequiredWidth(R.string.action_tuner_mode) +
+            dp(6) + dp(48)
+
+    private fun recordControlRequiredWidth(): Int {
+        val mono = Typeface.MONOSPACE
+        val labelWidth = maxOf(
+            measuredTextWidth(getString(R.string.record_state_not_recording), 13f, mono),
+            measuredTextWidth(getString(R.string.record_state_replay), 13f, mono),
+            measuredTextWidth("00:00:00", 13f, mono),
+        )
+        // 4+6 dp padding, 34 dp indicator + 8 dp gap, label, 2 dp slack.
+        return dp(4) + dp(34) + dp(8) + labelWidth + dp(6) + dp(2)
+    }
+
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -289,6 +324,28 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             startActivityForResult(Intent(this@MainActivity, FilesActivity::class.java), REQ_FILES)
         }
         tunerEntryButton = toolButton(R.string.action_tuner_mode) { setTunerMode(true) }
+        quickParamsButton = Button(this).apply {
+            text = "≡"
+            contentDescription = getString(R.string.action_quick_params)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            isAllCaps = false
+            minWidth = dp(48)
+            minimumWidth = dp(48)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setPadding(0, 0, 0, 0)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.button_stroke))
+            }
+            stateListAnimator = null
+            setOnClickListener { openQuickParamsDialog() }
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+                marginStart = dp(6)
+            }
+        }
         recordControl = RecordControlView(this).apply {
             setOnClickListener { toggleRun() }
             update(
@@ -300,14 +357,28 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL or Gravity.END
         }
+        actions.addView(quickParamsButton)
         actions.addView(settingsButton)
         actions.addView(filesButton)
         actions.addView(tunerEntryButton)
-        // Narrow portrait headers keep the record control next to the title so
-        // longer translations can never push it off the right edge.
-        val wideHeader = resources.displayMetrics.widthPixels >= dp(480)
+        // Keep the single-row toolbar only when its measured contents fit at the
+        // current font scale and locale; longer translations fall back to the
+        // two-row header with a scrollable action row.
+        val wideHeader = MainHeaderLayout.fitsSingleRow(
+            availableWidthPx = resources.displayMetrics.widthPixels,
+            toolbarPaddingPx = dp(12) + dp(8),
+            titleWidthPx = measuredTextWidth(
+                getString(R.string.app_name),
+                18f,
+                Typeface.create("sans-serif-medium", Typeface.NORMAL),
+            ),
+            actionsWidthPx = actionsRequiredWidth(),
+            recordWidthPx = recordControlRequiredWidth(),
+            recordGapPx = dp(6),
+            slackPx = dp(8),
+        )
         toolbar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (wideHeader) {
             toolbar.addView(
@@ -327,19 +398,25 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         )
         root.addView(toolbar)
         if (!wideHeader) {
-            val actionRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.END
+            val actionRow = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                isFillViewport = true
                 setPadding(dp(12), 0, dp(8), dp(4))
             }
             actionRow.addView(
                 actions,
-                LinearLayout.LayoutParams(
+                FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                 ),
             )
-            root.addView(actionRow)
+            root.addView(
+                actionRow,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
         }
 
         replayPauseButton = Button(this).apply {
@@ -453,35 +530,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         spectrumHolder.addView(
             zoomSelectionButton,
-            FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(6)
-                marginEnd = dp(6)
-            },
-        )
-        quickParamsButton = Button(this).apply {
-            text = "≡"
-            contentDescription = getString(R.string.action_quick_params)
-            setTextColor(color(R.color.text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            isAllCaps = false
-            minWidth = dp(48)
-            minimumWidth = dp(48)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            setPadding(0, 0, 0, 0)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(8).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener { openQuickParamsDialog() }
-        }
-        spectrumHolder.addView(
-            quickParamsButton,
-            FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(6)
-                marginEnd = dp(60)
+            FrameLayout.LayoutParams(
+                dp(RangeSelectButtonView.SIZE_DP),
+                dp(RangeSelectButtonView.SIZE_DP),
+                Gravity.TOP or Gravity.END,
+            ).apply {
+                topMargin = dp(RangeSelectButtonView.MARGIN_DP)
+                marginEnd = dp(RangeSelectButtonView.MARGIN_DP)
             },
         )
         // Contextual overlays: Band power only exists while a frequency range is

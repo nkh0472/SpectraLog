@@ -100,4 +100,12 @@ internal class RangeSelectButtonView(context: Context) : View(context) {
 
     private fun withAlpha(color: Int, alpha: Int): Int =
         (alpha shl 24) or (color and 0x00FFFFFF)
+
+    companion object {
+        /** Overlay touch target size in dp; the visible circle is inset inside it. */
+        const val SIZE_DP = 48
+
+        /** Gap from the spectrum's top and end edges in dp. */
+        const val MARGIN_DP = 6
+    }
 }

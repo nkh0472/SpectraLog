@@ -539,6 +539,16 @@ class SpectrumView @JvmOverloads constructor(
             maxPeaks = maxPeaks.coerceAtLeast(0),
         )
         val placedLabels = ArrayList<RectF>(peaks.size)
+        // Match the range-selection overlay in MainActivity so peak readouts
+        // never sit underneath its 48 dp touch target.
+        val rangeSize = RangeSelectButtonView.SIZE_DP * density
+        val rangeMargin = RangeSelectButtonView.MARGIN_DP * density
+        val rangeButton = RectF(
+            w - rangeMargin - rangeSize,
+            rangeMargin,
+            w - rangeMargin,
+            rangeMargin + rangeSize,
+        )
         for (peak in peaks) {
             val frequencyHz = peak.frequencyHz
             if (frequencyHz < map.minHz || frequencyHz > map.maxHz) continue
@@ -547,13 +557,25 @@ class SpectrumView @JvmOverloads constructor(
             canvas.drawCircle(x, y, 2.5f * density, peakDotPaint)
             val text = PeakLabel.format(frequencyHz, peak.db)
             val textWidth = peakPaint.measureText(text)
-            val tx = (x + 4f * density).coerceIn(2f * density, (w - textWidth - 2f * density).coerceAtLeast(2f * density))
+            var tx = (x + 4f * density).coerceIn(
+                2f * density,
+                (w - textWidth - 2f * density).coerceAtLeast(2f * density),
+            )
             // Keep labels near the top below the peak so they don't sit on the
             // frequency-axis labels, and skip labels that would overlap.
             val above = y - 5f * density
             val ty = (if (y < 32f * density) y + 18f * density else above)
                 .coerceIn(14f * density, h - 4f * density)
-            val bounds = RectF(tx, ty - peakPaint.textSize, tx + textWidth, ty + 2f * density)
+            var bounds = RectF(tx, ty - peakPaint.textSize, tx + textWidth, ty + 2f * density)
+            if (RectF.intersects(bounds, rangeButton)) {
+                // Move the readout left of the overlay while keeping it on the
+                // same baseline; fall back to the overlay's left edge on narrow plots.
+                val maxTx = (rangeButton.left - 2f * density - textWidth)
+                    .coerceAtLeast(2f * density)
+                tx = (x - 4f * density - textWidth)
+                    .coerceIn(2f * density, maxTx)
+                bounds = RectF(tx, ty - peakPaint.textSize, tx + textWidth, ty + 2f * density)
+            }
             if (placedLabels.none { RectF.intersects(it, bounds) }) {
                 canvas.drawText(text, tx, ty, peakPaint)
                 placedLabels.add(bounds)
