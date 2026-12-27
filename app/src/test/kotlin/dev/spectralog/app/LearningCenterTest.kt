@@ -134,7 +134,7 @@ class LearningCenterTest {
 
     @Test
     fun everyBundledDocumentParsesWithUniqueHeadingSlugs() {
-        assertEquals(16, LearningDocs.markdownPaths.size)
+        assertEquals(10, LearningDocs.markdownPaths.size)
         for (path in LearningDocs.markdownPaths) {
             val doc = parsed(path)
             assertTrue("$path should have headings", doc.headings.isNotEmpty())
@@ -154,7 +154,7 @@ class LearningCenterTest {
     fun catalogCoversTheProjectDocumentsInBothLanguages() {
         val ids = LearningDoc.entries.map { it.id }.toSet()
         assertEquals(
-            setOf("readme", "usage", "algorithms", "architecture", "format", "validation", "development", "todo"),
+            setOf("readme", "usage", "algorithms", "architecture", "format"),
             ids,
         )
         for (doc in LearningDoc.entries) {
@@ -254,6 +254,10 @@ class LearningCenterTest {
         assertEquals(
             DocLink.TextAsset("NOTICE"),
             LearningDocs.resolveLink("docs/zh-CN/USAGE.md", "../../NOTICE"),
+        )
+        assertEquals(
+            DocLink.Image("docs/images/readme/monitor.webp"),
+            LearningDocs.resolveLink("README.md", "docs/images/readme/monitor.webp"),
         )
         assertEquals(
             DocLink.Image("docs/images/readme/monitor.png"),
@@ -381,7 +385,7 @@ class LearningCenterTest {
     fun inlineParserHandlesCodeEmphasisLinksLineBreaksAndHtmlSafely() {
         val nodes = MarkdownInline.parse(
             "Use `a <b> c` and [docs](USAGE.md#1-window-functions) *em* **strong**<br>" +
-                "x <script>bad</script> <img src=\"docs/images/readme/monitor.png\" alt=\"shot\">",
+                "x <script>bad</script> <img src=\"docs/images/readme/monitor.webp\" alt=\"shot\">",
         )
         val code = nodes.filterIsInstance<MdInline.Code>().single()
         assertEquals("a <b> c", code.text)
@@ -392,7 +396,7 @@ class LearningCenterTest {
         assertEquals(1, nodes.filterIsInstance<MdInline.Bold>().size)
         assertEquals(1, nodes.count { it is MdInline.LineBreak })
         val image = nodes.filterIsInstance<MdInline.Image>().single()
-        assertEquals("docs/images/readme/monitor.png", image.src)
+        assertEquals("docs/images/readme/monitor.webp", image.src)
         assertEquals("shot", image.alt)
         val textNodes = nodes.filterIsInstance<MdInline.Text>().joinToString(" ") { it.text }
         assertFalse(textNodes.contains("<script"))
@@ -438,7 +442,7 @@ class LearningCenterTest {
 
             ---
 
-            ![alt](docs/images/readme/monitor.png)
+            ![alt](docs/images/readme/monitor.webp)
         """.trimIndent(),
         )
         val rendered = buildLearningRows(doc)
@@ -569,18 +573,8 @@ class LearningCenterTest {
             "learning_image_unavailable",
             "learning_no_contents",
         ) + LearningDoc.entries.flatMap { doc ->
-            val suffix = when (doc) {
-                LearningDoc.OVERVIEW -> "readme"
-                LearningDoc.USAGE -> "usage"
-                LearningDoc.ALGORITHMS -> "algorithms"
-                LearningDoc.ARCHITECTURE -> "architecture"
-                LearningDoc.FORMAT -> "format"
-                LearningDoc.VALIDATION -> "validation"
-                LearningDoc.DEVELOPMENT -> "development"
-                LearningDoc.TODO -> "todo"
-            }
-            listOf("learning_doc_${suffix}_title", "learning_doc_${suffix}_desc")
-        }
+            listOf("learning_doc_${doc.id}_title", "learning_doc_${doc.id}_desc")
+        } + listOf("learning_online_repo_title", "learning_online_repo_desc")
         val localeDirs = resRoot.listFiles { file -> file.isDirectory && file.name.startsWith("values") }
             ?.filter { File(it, "strings.xml").isFile }
             ?: emptyList()
@@ -597,5 +591,173 @@ class LearningCenterTest {
             assertFalse("${dir.name} should use LF", text.contains("\r\n"))
         }
         assertEquals("all locale files should have the same key count", 1, keyCounts.size)
+    }
+
+    // ------------------------------------- library, images and layout rules
+
+    @Test
+    fun libraryListsFiveOfflineDocumentsPlusTheOnlineRepository() {
+        val items = LearningDocs.libraryItems()
+        assertEquals(5, LearningDoc.entries.size)
+        assertEquals(6, items.size)
+        assertEquals(
+            LearningDoc.entries.map { LearningLibraryItem.Document(it) },
+            items.dropLast(1),
+        )
+        assertEquals(
+            LearningLibraryItem.OnlineRepository(LearningDocs.REPOSITORY_URL),
+            items.last(),
+        )
+        assertTrue(LearningDocs.REPOSITORY_URL.startsWith("https://github.com/"))
+    }
+
+    @Test
+    fun onlineOnlyDocumentsStayInTheRepositoryButAreNotBundled() {
+        val excluded = listOf(
+            "docs/VALIDATION.md",
+            "docs/zh-CN/VALIDATION.md",
+            "docs/DEVELOPMENT.md",
+            "docs/zh-CN/DEVELOPMENT.md",
+            "docs/TODO.md",
+            "docs/zh-CN/TODO.md",
+        )
+        assertEquals(excluded, LearningDocs.onlineOnlyDocPaths)
+        val gradle = File(repoRoot, "app/build.gradle.kts").readText(Charsets.UTF_8)
+        for (path in excluded) {
+            assertTrue("$path should still exist in the repository", docFile(path).isFile)
+            assertFalse("$path must not be bundled offline", path in LearningDocs.markdownPaths)
+            assertTrue("$path should be excluded from the learning assets tree", gradle.contains("\"$path\""))
+            assertEquals("${LearningDocs.REPOSITORY_URL}/blob/main/$path", LearningDocs.onlineDocUrl(path))
+        }
+        assertTrue(gradle.contains("exclude("))
+        // Bundled documents must not keep relative links to the removed offline entries.
+        val linkPattern = Regex("\\]\\(([^)]*?(?:VALIDATION|DEVELOPMENT|TODO)\\.md[^)]*)\\)")
+        for (path in LearningDocs.markdownPaths) {
+            val text = readDoc(path)
+            for (match in linkPattern.findAll(text)) {
+                val target = match.groupValues[1]
+                assertTrue(
+                    "$path -> $target should point at the online repository",
+                    target.startsWith("${LearningDocs.REPOSITORY_URL}/blob/main/"),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun readmeAndDocImagesAreWebPAndAllReferencesExist() {
+        val imageDir = File(repoRoot, "docs/images/readme")
+        val images = imageDir.listFiles()?.filter { it.isFile } ?: emptyList()
+        assertTrue("expected README images", images.isNotEmpty())
+        assertTrue(
+            "unexpected image formats: ${images.map { it.name }.filter { it.substringAfterLast('.') != "webp" }}",
+            images.all { it.extension == "webp" },
+        )
+        assertEquals(0, images.count { it.extension.equals("png", ignoreCase = true) })
+        for (readme in listOf("README.md", "README.zh-CN.md")) {
+            val sources = Regex("src=\"([^\"]+)\"").findAll(readDoc(readme))
+                .map { it.groupValues[1] }
+                .toList()
+            assertTrue("$readme should reference README images", sources.size >= 8)
+            for (src in sources) {
+                assertTrue("$readme image $src should be webp", src.endsWith(".webp"))
+                assertTrue("$readme image $src missing", File(repoRoot, src).isFile)
+            }
+        }
+        for (path in LearningDocs.markdownPaths) {
+            for (href in linksOf(parsed(path))) {
+                val link = LearningDocs.resolveLink(path, href)
+                if (link is DocLink.Image) {
+                    assertTrue("$path -> $href should be webp", link.path.endsWith(".webp"))
+                    assertTrue("$path -> $href missing", docFile(link.path).isFile)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun tableLayoutRulesChooseCompactGridsOrStackedRows() {
+        assertEquals(LearningTableMode.COMPACT_GRID, LearningTable.modeFor(1))
+        assertEquals(LearningTableMode.COMPACT_GRID, LearningTable.modeFor(2))
+        assertEquals(LearningTableMode.COMPACT_GRID, LearningTable.modeFor(3))
+        assertEquals(LearningTableMode.STACKED, LearningTable.modeFor(4))
+        assertEquals(LearningTableMode.STACKED, LearningTable.modeFor(0))
+        assertEquals(1, LearningTable.columnCount(0))
+        assertEquals(3, LearningTable.columnCount(3))
+        assertEquals(listOf("a", "", ""), LearningTable.cells(listOf("a"), 3))
+        assertEquals(listOf("a", "b"), LearningTable.cells(listOf("a", "b", "c"), 2))
+        assertEquals(
+            listOf("Name: Gain", "Notes: "),
+            LearningTable.stackedLines(listOf("Gain", ""), listOf("Name", "Notes"), 2),
+        )
+        assertEquals(
+            listOf("Gain", "1.5 dB"),
+            LearningTable.stackedLines(listOf("Gain", "1.5 dB"), emptyList(), 2),
+        )
+    }
+
+    @Test
+    fun tableRowsAlwaysHaveOneCellPerColumnInEitherLayoutMode() {
+        for (path in LearningDocs.markdownPaths) {
+            for (row in buildLearningRows(parsed(path)).rows.filterIsInstance<LearningRow.TableRow>()) {
+                assertTrue("$path table row must have columns", row.columns >= 1)
+                assertEquals(
+                    "$path table row should pad cells to the column count",
+                    row.columns,
+                    row.cells.size,
+                )
+                val mode = LearningTable.modeFor(row.columns)
+                if (mode == LearningTableMode.STACKED) {
+                    assertTrue("$path wide table needs header labels", row.labels.isNotEmpty())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun learningSpacingAddsAirBetweenBlocksWhileStayingDensityScaled() {
+        assertTrue(LearningSpacing.headingTopDp(1) > 12)
+        assertTrue(LearningSpacing.headingTopDp(2) > 16)
+        assertTrue(LearningSpacing.headingTopDp(3) > 12)
+        assertTrue(LearningSpacing.HEADING_BOTTOM_DP > 4)
+        assertTrue(LearningSpacing.PARAGRAPH_TOP_DP + LearningSpacing.PARAGRAPH_BOTTOM_DP > 8)
+        assertTrue(LearningSpacing.LIST_ITEM_BOTTOM_DP > 3)
+        assertTrue(LearningSpacing.TABLE_ROW_GAP_DP > 0)
+        assertTrue(LearningSpacing.IMAGE_TOP_DP >= 10)
+        assertTrue(LearningSpacing.IMAGE_BOTTOM_DP >= 10)
+        assertTrue(LearningSpacing.RULE_HEIGHT_DP > 17)
+        assertEquals(LearningSpacing.HEADING_DEFAULT_TOP_DP, LearningSpacing.headingTopDp(0))
+        assertEquals(LearningSpacing.HEADING_DEFAULT_TOP_DP, LearningSpacing.headingTopDp(4))
+        assertEquals(LearningSpacing.QUOTE_TOP_DP, LearningSpacing.paragraphTopDp(quote = true))
+        assertEquals(LearningSpacing.PARAGRAPH_TOP_DP, LearningSpacing.paragraphTopDp(quote = false))
+        assertEquals(LearningSpacing.QUOTE_BOTTOM_DP, LearningSpacing.paragraphBottomDp(quote = true))
+        assertEquals(LearningSpacing.PARAGRAPH_BOTTOM_DP, LearningSpacing.paragraphBottomDp(quote = false))
+        assertEquals(LearningSpacing.QUOTE_LEFT_DP, LearningSpacing.paragraphLeftDp(quote = true))
+        assertEquals(LearningSpacing.BODY_LEFT_DP, LearningSpacing.paragraphLeftDp(quote = false))
+        val allPaddings = listOf(
+            LearningSpacing.HEADING_LEVEL_1_TOP_DP,
+            LearningSpacing.HEADING_LEVEL_2_TOP_DP,
+            LearningSpacing.HEADING_LEVEL_3_TOP_DP,
+            LearningSpacing.HEADING_DEFAULT_TOP_DP,
+            LearningSpacing.HEADING_BOTTOM_DP,
+            LearningSpacing.PARAGRAPH_TOP_DP,
+            LearningSpacing.PARAGRAPH_BOTTOM_DP,
+            LearningSpacing.QUOTE_TOP_DP,
+            LearningSpacing.QUOTE_BOTTOM_DP,
+            LearningSpacing.QUOTE_LEFT_DP,
+            LearningSpacing.BODY_LEFT_DP,
+            LearningSpacing.LIST_ITEM_TOP_DP,
+            LearningSpacing.LIST_ITEM_BOTTOM_DP,
+            LearningSpacing.CODE_TOP_DP,
+            LearningSpacing.CODE_BOTTOM_DP,
+            LearningSpacing.TABLE_ROW_GAP_DP,
+            LearningSpacing.IMAGE_TOP_DP,
+            LearningSpacing.IMAGE_BOTTOM_DP,
+            LearningSpacing.RULE_HEIGHT_DP,
+        )
+        assertTrue(
+            "spacing should stay modest on small screens and large fonts",
+            allPaddings.all { it in 1..24 },
+        )
     }
 }

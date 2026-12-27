@@ -1018,10 +1018,6 @@
     <string name="learning_doc_architecture_desc">模块、数据管线与应用结构</string>
     <string name="learning_doc_format_title">文件格式</string>
     <string name="learning_doc_format_desc">SPLG、CSV、WAV/RF64 与会话 ZIP 格式</string>
-    <string name="learning_doc_validation_title">验证</string>
-    <string name="learning_doc_validation_desc">参考测量检查</string>
-    <string name="learning_doc_development_title">开发</string>
-    <string name="learning_doc_development_desc">构建、测试与发布流程</string>
-    <string name="learning_doc_todo_title">工作计划</string>
-    <string name="learning_doc_todo_desc">计划工作与验收条件</string>
+    <string name="learning_online_repo_title">在线仓库</string>
+    <string name="learning_online_repo_desc">在 GitHub 上查看验证、开发与工作计划文档</string>
 </resources>

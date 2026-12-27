@@ -50,10 +50,11 @@ import java.util.concurrent.Executors
 
 /**
  * Offline Learning center: a document library (README, USAGE, ALGORITHMS,
- * ARCHITECTURE, FORMAT, VALIDATION, DEVELOPMENT, TODO and their zh-CN copies)
- * bundled as generated assets at build time, with a compact Markdown reader
- * built from programmatic Views. Fully offline: no WebView, no raw HTML
- * rendering, no network access.
+ * ARCHITECTURE, FORMAT and their zh-CN copies) bundled as generated assets at
+ * build time, with a compact Markdown reader built from programmatic Views.
+ * The library also links to the GitHub repository for the online-only
+ * validation, development and work-plan documents. Fully offline otherwise:
+ * no WebView, no raw HTML rendering, no network access in the reader.
  */
 class LearningCenterActivity : LocalizedActivity() {
 
@@ -226,45 +227,70 @@ class LearningCenterActivity : LocalizedActivity() {
             setPadding(dp(2), 0, dp(2), dp(12))
         })
         val chinese = isChinese()
-        for (doc in LearningDoc.entries) {
-            val titleText = getString(titleRes(doc))
-            val descText = getString(descRes(doc))
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                isClickable = true
-                isFocusable = true
-                minimumHeight = dp(48)
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(8).toFloat()
-                    setColor(color(R.color.panel))
-                    setStroke(dp(1), color(R.color.divider))
+        for (item in LearningDocs.libraryItems()) {
+            when (item) {
+                is LearningLibraryItem.Document -> {
+                    val doc = item.doc
+                    addLibraryRow(
+                        column = column,
+                        titleText = getString(titleRes(doc)),
+                        descText = getString(descRes(doc)),
+                    ) {
+                        val path = doc.pathFor(chinese) { assetExists(it) }
+                        loadDocument(path, null)
+                    }
                 }
-                contentDescription = "$titleText. $descText"
+                is LearningLibraryItem.OnlineRepository -> {
+                    addLibraryRow(
+                        column = column,
+                        titleText = getString(R.string.learning_online_repo_title),
+                        descText = getString(R.string.learning_online_repo_desc),
+                    ) {
+                        openExternal(item.url)
+                    }
+                }
             }
-            row.addView(TextView(this).apply {
-                text = titleText
-                textSize = 15f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(color(R.color.text_primary))
-            })
-            row.addView(TextView(this).apply {
-                text = descText
-                textSize = 12f
-                setTextColor(color(R.color.text_secondary))
-                setPadding(0, dp(3), 0, 0)
-            })
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.bottomMargin = dp(8)
-            row.layoutParams = lp
-            row.setOnClickListener {
-                val path = doc.pathFor(chinese) { assetExists(it) }
-                loadDocument(path, null)
-            }
-            column.addView(row)
         }
         scroll.addView(column)
         showContent(scroll)
+    }
+
+    private fun addLibraryRow(
+        column: LinearLayout,
+        titleText: String,
+        descText: String,
+        onClick: () -> Unit,
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            isFocusable = true
+            minimumHeight = dp(48)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(color(R.color.panel))
+                setStroke(dp(1), color(R.color.divider))
+            }
+            contentDescription = "$titleText. $descText"
+            setOnClickListener { onClick() }
+        }
+        row.addView(TextView(this).apply {
+            text = titleText
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(color(R.color.text_primary))
+        })
+        row.addView(TextView(this).apply {
+            text = descText
+            textSize = 12f
+            setTextColor(color(R.color.text_secondary))
+            setPadding(0, dp(3), 0, 0)
+        })
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.bottomMargin = dp(8)
+        row.layoutParams = lp
+        column.addView(row)
     }
 
     private fun showError(message: String) {
@@ -510,9 +536,6 @@ class LearningCenterActivity : LocalizedActivity() {
         LearningDoc.ALGORITHMS -> R.string.learning_doc_algorithms_title
         LearningDoc.ARCHITECTURE -> R.string.learning_doc_architecture_title
         LearningDoc.FORMAT -> R.string.learning_doc_format_title
-        LearningDoc.VALIDATION -> R.string.learning_doc_validation_title
-        LearningDoc.DEVELOPMENT -> R.string.learning_doc_development_title
-        LearningDoc.TODO -> R.string.learning_doc_todo_title
     }
 
     private fun descRes(doc: LearningDoc): Int = when (doc) {
@@ -521,9 +544,6 @@ class LearningCenterActivity : LocalizedActivity() {
         LearningDoc.ALGORITHMS -> R.string.learning_doc_algorithms_desc
         LearningDoc.ARCHITECTURE -> R.string.learning_doc_architecture_desc
         LearningDoc.FORMAT -> R.string.learning_doc_format_desc
-        LearningDoc.VALIDATION -> R.string.learning_doc_validation_desc
-        LearningDoc.DEVELOPMENT -> R.string.learning_doc_development_desc
-        LearningDoc.TODO -> R.string.learning_doc_todo_desc
     }
 
     // ---------------------------------------------------- inline rendering
@@ -639,13 +659,12 @@ class LearningCenterActivity : LocalizedActivity() {
             3 -> 15f
             else -> 14f
         }
-        val top = when (row.level) {
-            1 -> 12
-            2 -> 16
-            3 -> 12
-            else -> 10
-        }
-        tv.setPadding(dp(2), dp(top), dp(2), dp(4))
+        tv.setPadding(
+            dp(LearningSpacing.BODY_LEFT_DP),
+            dp(LearningSpacing.headingTopDp(row.level)),
+            dp(2),
+            dp(LearningSpacing.HEADING_BOTTOM_DP),
+        )
         tv.text = row.text
         tv.movementMethod = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tv.isAccessibilityHeading = true
@@ -660,12 +679,17 @@ class LearningCenterActivity : LocalizedActivity() {
                 tag = TAG_PARAGRAPH
                 layoutParams = listParams()
                 textSize = 14f
-                setLineSpacing(0f, 1.25f)
+                setLineSpacing(0f, 1.3f)
             }
         }
         val quote = row.style == LearningRow.Paragraph.Style.QUOTE
         tv.setTextColor(color(if (quote) R.color.text_secondary else R.color.text_primary))
-        tv.setPadding(dp(if (quote) 12 else 2), dp(4), dp(2), dp(4))
+        tv.setPadding(
+            dp(LearningSpacing.paragraphLeftDp(quote)),
+            dp(LearningSpacing.paragraphTopDp(quote)),
+            dp(2),
+            dp(LearningSpacing.paragraphBottomDp(quote)),
+        )
         tv.background = if (quote) {
             GradientDrawable().apply {
                 cornerRadius = dp(6).toFloat()
@@ -693,7 +717,12 @@ class LearningCenterActivity : LocalizedActivity() {
                 setTextColor(color(R.color.text_primary))
             }
         }
-        tv.setPadding(dp(12 + row.depth * 14), dp(3), dp(2), dp(3))
+        tv.setPadding(
+            dp(12 + row.depth * 14),
+            dp(LearningSpacing.LIST_ITEM_TOP_DP),
+            dp(2),
+            dp(LearningSpacing.LIST_ITEM_BOTTOM_DP),
+        )
         val sb = SpannableStringBuilder()
         sb.append(row.marker).append("  ")
         appendInline(sb, MarkdownInline.parse(row.text))
@@ -724,7 +753,7 @@ class LearningCenterActivity : LocalizedActivity() {
                 }, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
         }
-        hsv.setPadding(dp(2), dp(4), dp(2), dp(4))
+        hsv.setPadding(dp(2), dp(LearningSpacing.CODE_TOP_DP), dp(2), dp(LearningSpacing.CODE_BOTTOM_DP))
         val tv = hsv.getChildAt(0) as TextView
         tv.background = GradientDrawable().apply {
             cornerRadius = dp(6).toFloat()
@@ -736,63 +765,103 @@ class LearningCenterActivity : LocalizedActivity() {
     }
 
     private fun tableRowView(convertView: View?, row: LearningRow.TableRow): View {
-        return if (row.columns <= 3) compactTableRow(convertView, row) else stackedTableRow(convertView, row)
+        return when (LearningTable.modeFor(row.columns)) {
+            LearningTableMode.COMPACT_GRID -> compactTableRow(convertView, row)
+            LearningTableMode.STACKED -> stackedTableRow(convertView, row)
+        }
     }
 
     private fun compactTableRow(convertView: View?, row: LearningRow.TableRow): View {
-        val layout: LinearLayout
-        if (convertView is LinearLayout && convertView.tag == TAG_TABLE_COMPACT && convertView.childCount == row.columns) {
-            layout = convertView
+        val columns = LearningTable.columnCount(row.columns)
+        val existing = convertView as? FrameLayout
+        val existingCard = existing?.takeIf {
+            it.tag == TAG_TABLE_COMPACT && it.childCount == 1 && it.getChildAt(0) is LearningTableRowView
+        }?.getChildAt(0) as? LearningTableRowView
+        val wrapper: FrameLayout
+        val card: LearningTableRowView
+        if (existing != null && existingCard != null && existingCard.childCount == columns) {
+            wrapper = existing
+            card = existingCard
         } else {
-            layout = LinearLayout(this).apply {
+            wrapper = FrameLayout(this).apply {
                 tag = TAG_TABLE_COMPACT
-                orientation = LinearLayout.HORIZONTAL
                 layoutParams = listParams()
-                setPadding(dp(2), dp(2), dp(2), dp(2))
+                setPadding(0, 0, 0, dp(LearningSpacing.TABLE_ROW_GAP_DP))
             }
-            for (i in 0 until row.columns) {
-                layout.addView(TextView(this).apply {
-                    textSize = 13f
-                    setPadding(dp(7), dp(6), dp(7), dp(6))
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                })
+            card = LearningTableRowView(this).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                for (i in 0 until columns) {
+                    addView(TextView(this@LearningCenterActivity).apply {
+                        textSize = 13f
+                        setLineSpacing(0f, 1.2f)
+                        gravity = Gravity.TOP
+                        setPadding(dp(8), dp(7), dp(8), dp(7))
+                        layoutParams = LinearLayout.LayoutParams(
+                            0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            1f,
+                        )
+                    })
+                }
             }
+            wrapper.addView(card)
         }
-        layout.setBackgroundColor(color(R.color.bg))
-        for (i in 0 until row.columns) {
-            val cell = layout.getChildAt(i) as TextView
-            val raw = row.cells.getOrElse(i) { "" }
-            val sb = SpannableStringBuilder(spannable(raw))
+        card.setCardStyle(
+            fillColor = color(if (row.header) R.color.button_bg else R.color.panel),
+            borderColor = color(R.color.divider),
+            cornerDp = 6,
+            strokeDp = 1,
+        )
+        val cells = LearningTable.cells(row.cells, columns)
+        for (i in 0 until columns) {
+            val cell = card.getChildAt(i) as TextView
+            val sb = SpannableStringBuilder(spannable(cells[i]))
             if (row.header && sb.isNotEmpty()) {
                 sb.setSpan(StyleSpan(Typeface.BOLD), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             cell.text = sb
             cell.setTextColor(color(R.color.text_primary))
-            cell.background = GradientDrawable().apply {
-                setColor(color(if (row.header) R.color.button_bg else R.color.panel))
-                setStroke(dp(1), color(R.color.divider))
-            }
+            cell.background = null
             applyMovement(cell, sb)
         }
-        return layout
+        return wrapper
     }
 
     private fun stackedTableRow(convertView: View?, row: LearningRow.TableRow): View {
-        val tv: TextView = if (convertView is TextView && convertView.tag == TAG_TABLE_STACKED) {
-            convertView
+        val columns = LearningTable.columnCount(row.columns)
+        val wrapper: FrameLayout
+        val tv: TextView
+        if (convertView is FrameLayout && convertView.tag == TAG_TABLE_STACKED && convertView.childCount == 1) {
+            wrapper = convertView
+            tv = wrapper.getChildAt(0) as TextView
         } else {
-            TextView(this).apply {
+            wrapper = FrameLayout(this).apply {
                 tag = TAG_TABLE_STACKED
                 layoutParams = listParams()
+                setPadding(0, 0, 0, dp(LearningSpacing.TABLE_ROW_GAP_DP))
+            }
+            tv = TextView(this).apply {
                 textSize = 13f
                 setLineSpacing(0f, 1.2f)
                 setTextColor(color(R.color.text_primary))
+                setPadding(dp(8), dp(8), dp(8), dp(8))
             }
+            wrapper.addView(
+                tv,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
         }
-        tv.setPadding(dp(6), dp(8), dp(6), dp(8))
+        val cells = LearningTable.cells(row.cells, columns)
+        val labels = row.labels
         val sb = SpannableStringBuilder()
         if (row.header) {
-            row.cells.forEachIndexed { index, cell ->
+            cells.forEachIndexed { index, cell ->
                 if (index > 0) sb.append(" · ")
                 sb.append(spannable(cell))
             }
@@ -800,13 +869,14 @@ class LearningCenterActivity : LocalizedActivity() {
                 sb.setSpan(StyleSpan(Typeface.BOLD), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             tv.background = GradientDrawable().apply {
-                cornerRadius = dp(4).toFloat()
+                cornerRadius = dp(6).toFloat()
                 setColor(color(R.color.button_bg))
+                setStroke(dp(1), color(R.color.divider))
             }
         } else {
-            row.cells.forEachIndexed { index, cell ->
+            cells.forEachIndexed { index, cell ->
                 if (index > 0) sb.append('\n')
-                val label = row.labels.getOrElse(index) { "" }
+                val label = labels.getOrElse(index) { "" }
                 if (label.isNotEmpty()) {
                     sb.append(label).append(": ")
                     val end = sb.length - 2
@@ -825,7 +895,7 @@ class LearningCenterActivity : LocalizedActivity() {
         }
         tv.text = sb
         applyMovement(tv, sb)
-        return tv
+        return wrapper
     }
 
     private fun ruleView(convertView: View?): View {
@@ -836,7 +906,7 @@ class LearningCenterActivity : LocalizedActivity() {
                 tag = TAG_RULE
                 layoutParams = AbsListView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(17),
+                    dp(LearningSpacing.RULE_HEIGHT_DP),
                 )
                 addView(View(this@LearningCenterActivity).apply {
                     setBackgroundColor(color(R.color.divider))
@@ -859,7 +929,12 @@ class LearningCenterActivity : LocalizedActivity() {
                 tag = TAG_IMAGE
                 orientation = LinearLayout.VERTICAL
                 layoutParams = listParams()
-                setPadding(dp(2), dp(8), dp(2), dp(8))
+                setPadding(
+                    dp(LearningSpacing.BODY_LEFT_DP),
+                    dp(LearningSpacing.IMAGE_TOP_DP),
+                    dp(2),
+                    dp(LearningSpacing.IMAGE_BOTTOM_DP),
+                )
             }
             iv = ImageView(this).apply {
                 adjustViewBounds = true

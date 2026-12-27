@@ -528,6 +528,16 @@ tasks.register<SignReleaseV31V32Task>("signReleaseV31V32") {
 // READMEs, license texts and doc images as generated assets on every build.
 val learningDocsSourceTree = rootProject.fileTree(rootProject.layout.projectDirectory.asFile) {
     include("README.md", "README.zh-CN.md", "LICENSE", "NOTICE", "docs/**/*.md", "docs/images/**")
+    // Validation, development and work-plan docs stay in the repository but
+    // are linked online from the Learning center instead of bundled offline.
+    exclude(
+        "docs/VALIDATION.md",
+        "docs/DEVELOPMENT.md",
+        "docs/TODO.md",
+        "docs/zh-CN/VALIDATION.md",
+        "docs/zh-CN/DEVELOPMENT.md",
+        "docs/zh-CN/TODO.md",
+    )
 }
 val syncLearningDocs = tasks.register<SyncLearningDocsTask>("syncLearningDocs") {
     group = "build"

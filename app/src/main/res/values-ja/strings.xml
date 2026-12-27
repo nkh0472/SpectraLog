@@ -1018,10 +1018,6 @@
     <string name="learning_doc_architecture_desc">モジュール、データ パイプライン、アプリの構造</string>
     <string name="learning_doc_format_title">ファイル形式</string>
     <string name="learning_doc_format_desc">SPLG、CSV、WAV/RF64、セッション ZIP 形式</string>
-    <string name="learning_doc_validation_title">検証</string>
-    <string name="learning_doc_validation_desc">リファレンス測定の確認</string>
-    <string name="learning_doc_development_title">開発</string>
-    <string name="learning_doc_development_desc">ビルド、テスト、リリースのワークフロー</string>
-    <string name="learning_doc_todo_title">作業計画</string>
-    <string name="learning_doc_todo_desc">予定作業と受け入れ条件</string>
+    <string name="learning_online_repo_title">オンラインリポジトリ</string>
+    <string name="learning_online_repo_desc">検証・開発・作業計画のドキュメントを GitHub で表示</string>
 </resources>

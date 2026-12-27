@@ -13,10 +13,7 @@ enum class LearningDoc(val id: String, val englishPath: String, val chinesePath:
     USAGE("usage", "docs/USAGE.md", "docs/zh-CN/USAGE.md"),
     ALGORITHMS("algorithms", "docs/ALGORITHMS.md", "docs/zh-CN/ALGORITHMS.md"),
     ARCHITECTURE("architecture", "docs/ARCHITECTURE.md", "docs/zh-CN/ARCHITECTURE.md"),
-    FORMAT("format", "docs/FORMAT.md", "docs/zh-CN/FORMAT.md"),
-    VALIDATION("validation", "docs/VALIDATION.md", "docs/zh-CN/VALIDATION.md"),
-    DEVELOPMENT("development", "docs/DEVELOPMENT.md", "docs/zh-CN/DEVELOPMENT.md"),
-    TODO("todo", "docs/TODO.md", "docs/zh-CN/TODO.md");
+    FORMAT("format", "docs/FORMAT.md", "docs/zh-CN/FORMAT.md");
 
     /**
      * Path to open for this document in the chosen language: the Chinese copy
@@ -34,6 +31,15 @@ enum class LearningDoc(val id: String, val englishPath: String, val chinesePath:
         fun byPath(path: String): LearningDoc? =
             entries.firstOrNull { it.englishPath == path || it.chinesePath == path }
     }
+}
+
+/** One top-level entry of the Learning center library, in display order. */
+sealed interface LearningLibraryItem {
+    /** Bundled offline document, opened in the reader. */
+    data class Document(val doc: LearningDoc) : LearningLibraryItem
+
+    /** Opens the project's GitHub repository in the browser (online-only docs). */
+    data class OnlineRepository(val url: String) : LearningLibraryItem
 }
 
 /** How a Markdown link resolves inside the offline document library. */
@@ -65,8 +71,24 @@ object LearningDocs {
     /** Asset directory (under the app's merged assets) holding the bundled docs. */
     const val ASSET_ROOT = "learning"
 
+    /** Canonical GitHub repository, used for documents that stay online only. */
+    const val REPOSITORY_URL = "https://github.com/nkh0472/SpectraLog"
+
     /** Bundled image directory, relative to the repository root. */
     const val IMAGE_DIR = "docs/images/"
+
+    /**
+     * Documents that remain in the repository but are not bundled offline.
+     * The Learning center links to them on GitHub (see [onlineDocUrl]).
+     */
+    val onlineOnlyDocPaths: List<String> = listOf(
+        "docs/VALIDATION.md",
+        "docs/zh-CN/VALIDATION.md",
+        "docs/DEVELOPMENT.md",
+        "docs/zh-CN/DEVELOPMENT.md",
+        "docs/TODO.md",
+        "docs/zh-CN/TODO.md",
+    )
 
     /** All Markdown documents bundled as assets, relative to the repository root. */
     val markdownPaths: List<String> =
@@ -77,6 +99,14 @@ object LearningDocs {
     val textAssetPaths: List<String> = listOf("LICENSE", "NOTICE")
 
     private val IMAGE_EXTS = setOf("png", "jpg", "jpeg", "webp", "gif")
+
+    /** Library entries: every bundled document followed by the online repository. */
+    fun libraryItems(): List<LearningLibraryItem> =
+        LearningDoc.entries.map { LearningLibraryItem.Document(it) } +
+            LearningLibraryItem.OnlineRepository(REPOSITORY_URL)
+
+    /** Absolute GitHub blob URL for a repository-relative document path. */
+    fun onlineDocUrl(path: String): String = "$REPOSITORY_URL/blob/main/$path"
 
     /** Asset path for a repo-relative document path (`docs/USAGE.md` → `learning/docs/USAGE.md`). */
     fun assetPath(relative: String): String = "$ASSET_ROOT/$relative"

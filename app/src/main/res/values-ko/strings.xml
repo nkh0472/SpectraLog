@@ -1018,10 +1018,6 @@
     <string name="learning_doc_architecture_desc">모듈, 데이터 파이프라인 및 앱 구조</string>
     <string name="learning_doc_format_title">파일 형식</string>
     <string name="learning_doc_format_desc">SPLG, CSV, WAV/RF64 및 세션 ZIP 형식</string>
-    <string name="learning_doc_validation_title">검증</string>
-    <string name="learning_doc_validation_desc">참조 측정 확인</string>
-    <string name="learning_doc_development_title">개발</string>
-    <string name="learning_doc_development_desc">빌드, 테스트 및 릴리스 워크플로</string>
-    <string name="learning_doc_todo_title">작업 계획</string>
-    <string name="learning_doc_todo_desc">계획된 작업 및 수락 기준</string>
+    <string name="learning_online_repo_title">온라인 저장소</string>
+    <string name="learning_online_repo_desc">검증, 개발 및 작업 계획 문서를 GitHub에서 보기</string>
 </resources>

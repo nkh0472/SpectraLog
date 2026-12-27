@@ -1018,10 +1018,6 @@
     <string name="learning_doc_architecture_desc">Module, Datenpipeline und App-Struktur</string>
     <string name="learning_doc_format_title">Dateiformate</string>
     <string name="learning_doc_format_desc">SPLG-, CSV-, WAV/RF64- und Sitzungs-ZIP-Formate</string>
-    <string name="learning_doc_validation_title">Validierung</string>
-    <string name="learning_doc_validation_desc">Referenzmessungen zur Überprüfung</string>
-    <string name="learning_doc_development_title">Entwicklung</string>
-    <string name="learning_doc_development_desc">Build-, Test- und Release-Workflow</string>
-    <string name="learning_doc_todo_title">Arbeitsplan</string>
-    <string name="learning_doc_todo_desc">Geplante Arbeiten und Abnahmekriterien</string>
+    <string name="learning_online_repo_title">Online-Repository</string>
+    <string name="learning_online_repo_desc">Validierungs-, Entwicklungs- und Arbeitsplandokumente auf GitHub</string>
 </resources>
