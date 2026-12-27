@@ -1,6 +1,7 @@
 package dev.spectralog.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -90,6 +91,7 @@ class LoudnessMeterActivity : LocalizedActivity() {
     }
 
     @Suppress("DEPRECATION")
+    @SuppressLint("GestureBackNavigation")
     override fun onBackPressed() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) handleBack()
     }

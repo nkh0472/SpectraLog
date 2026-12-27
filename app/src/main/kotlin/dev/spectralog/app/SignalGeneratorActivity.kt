@@ -1,5 +1,6 @@
 package dev.spectralog.app
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Typeface
@@ -115,6 +116,7 @@ class SignalGeneratorActivity : LocalizedActivity() {
     }
 
     @Suppress("DEPRECATION")
+    @SuppressLint("GestureBackNavigation")
     override fun onBackPressed() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) handleBack()
     }
