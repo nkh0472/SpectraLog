@@ -2818,6 +2818,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val historyKey = CaptureWaterfallPolicy.key(config)
         if (CaptureWaterfallPolicy.shouldClear(captureHistoryKey, historyKey)) {
             waterfall.clear()
+        } else {
+            waterfall.continueRetainedHistory()
         }
         captureHistoryKey = historyKey
         viewModel.syncSession()
@@ -2936,11 +2938,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             AnalysisSession.stopCapture()
             clearPendingDisplayFrames()
             val historyKey = CaptureWaterfallPolicy.key(newConfig)
-            if (quickOnlyRetention == null &&
+            val clearHistory = quickOnlyRetention == null &&
                 CaptureWaterfallPolicy.shouldClear(captureHistoryKey, historyKey)
-            ) {
+            if (clearHistory) {
                 resetRangeOnNextFrame = true
                 waterfall.clear()
+            } else {
+                waterfall.continueRetainedHistory()
             }
             captureHistoryKey = historyKey
             CaptureService.start(this, recording)
@@ -5078,7 +5082,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             val recording = !updated.tunerMode && AnalysisSession.recording
             AnalysisSession.stopCapture()
             clearPendingDisplayFrames()
-            if (retention.clearWaterfallHistory) waterfall.clear()
+            if (retention.clearWaterfallHistory) {
+                waterfall.clear()
+            } else {
+                waterfall.continueRetainedHistory()
+            }
             if (retention.resetAutoRangeRange) resetRangeOnNextFrame = true
             if (retention.resetAutoRangeStats) autoDbRange.resetStatsKeepingRange()
             captureHistoryKey = CaptureWaterfallPolicy.key(updated)

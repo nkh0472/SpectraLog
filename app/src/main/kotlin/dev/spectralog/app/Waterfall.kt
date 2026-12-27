@@ -37,6 +37,11 @@ interface WaterfallSink {
     fun setDisplayMap(map: DisplayMap): Boolean
     fun pushFrame(frame: SpectrumFrame)
     fun clear()
+    /**
+     * Continues retained rows after a capture restart when no new history
+     * session is intended (for example pausing and resuming monitoring).
+     */
+    fun continueRetainedHistory() {}
     fun onHostPause() {}
     fun onHostResume() {}
 }
@@ -186,6 +191,8 @@ internal class WaterfallHistory {
     private var baseIntervalMs = 25
     private var levels = buildLevels(baseIntervalMs)
     private var lastTimestampMs = -1L
+    private var timeOffsetMs = 0L
+    private var continueAfterGap = false
     private var referenceMap = DisplayMap(topDb = REFERENCE_TOP_DB, bottomDb = REFERENCE_BOTTOM_DB)
     private val row = ByteArray(WF_WIDTH)
 
@@ -221,6 +228,18 @@ internal class WaterfallHistory {
     }
 
     /**
+     * Marks the next pushed frame as a continuation of the retained rows.
+     * A live session restarts its elapsed-time clock across a monitor pause;
+     * without this, the pause would appear as a wide empty band between the
+     * preserved history and the first new frame. The next push rebases its
+     * timestamp directly after the last stored row.
+     */
+    @Synchronized
+    fun continueAfterGap() {
+        if (lastTimestampMs >= 0L) continueAfterGap = true
+    }
+
+    /**
      * Updates the mapping. Stored rows encode columns under the old horizontal
      * frequency mapping, so they cannot be reinterpreted under a new one; those
      * rows are dropped in O(levels) without zeroing the row storage.
@@ -242,6 +261,8 @@ internal class WaterfallHistory {
             // Rows stay in the ring buffers but filled = 0 hides them; the next
             // push overwrites the head row before any snapshot can read it.
             lastTimestampMs = -1L
+            timeOffsetMs = 0L
+            continueAfterGap = false
             referenceMap = next
             return invalidated
         }
@@ -258,6 +279,8 @@ internal class WaterfallHistory {
             level.pending.fill(0)
         }
         lastTimestampMs = -1L
+        timeOffsetMs = 0L
+        continueAfterGap = false
     }
 
     @Synchronized
@@ -270,7 +293,14 @@ internal class WaterfallHistory {
             // while real samples use the full 1..255 range.
             row[i] = ((level * 254f).toInt().coerceIn(0, 254) + 1).toByte()
         }
-        val ts = frame.timestampMs.coerceAtLeast(0L)
+        val rawTs = frame.timestampMs.coerceAtLeast(0L)
+        if (continueAfterGap) {
+            continueAfterGap = false
+            if (lastTimestampMs >= 0L && rawTs > lastTimestampMs + baseIntervalMs) {
+                timeOffsetMs = rawTs - (lastTimestampMs + baseIntervalMs)
+            }
+        }
+        val ts = (rawTs - timeOffsetMs).coerceAtLeast(0L)
         lastTimestampMs = ts
         for (level in levels) {
             val idx = ts / level.bucketMs
@@ -417,6 +447,10 @@ class WaterfallCanvasView @JvmOverloads constructor(
         invalidate()
     }
 
+    override fun continueRetainedHistory() {
+        history.continueAfterGap()
+    }
+
     override fun onDraw(canvas: Canvas) {
         val w = width
         val h = height
@@ -502,6 +536,10 @@ class WaterfallGlView @JvmOverloads constructor(
     override fun clear() {
         history.clear()
         requestRender()
+    }
+
+    override fun continueRetainedHistory() {
+        history.continueAfterGap()
     }
 
     override fun onHostPause() = onPause()
