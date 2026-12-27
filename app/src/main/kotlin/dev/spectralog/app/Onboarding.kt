@@ -73,6 +73,59 @@ class OnboardingFlow {
 }
 
 /**
+ * State of one showing of the first-run tour.
+ *
+ * Running a step's action (for example the device check) opens another screen
+ * but keeps the tour open on the same step so the user can come back, read the
+ * result and continue or skip. Only finishing, skipping or dismissing the
+ * dialog ends the tour and marks it as seen.
+ */
+class OnboardingTourState {
+    val flow: OnboardingFlow = OnboardingFlow()
+
+    var showing: Boolean = false
+        private set
+
+    var lastAction: OnboardingAction? = null
+        private set
+
+    /** Opens the tour on its first step. */
+    fun start() {
+        flow.reset()
+        showing = true
+        lastAction = null
+    }
+
+    fun next(): Boolean = if (showing) flow.next() else false
+
+    fun back(): Boolean = if (showing) flow.back() else false
+
+    /**
+     * Requests the current step's action without ending the tour. Returns null
+     * for guidance-only steps.
+     */
+    fun performAction(): OnboardingAction? {
+        if (!showing) return null
+        val action = flow.current.action() ?: return null
+        lastAction = action
+        return action
+    }
+
+    /** Ends the tour because the user finished, skipped or dismissed it; true when it was open. */
+    fun finish(): Boolean {
+        if (!showing) return false
+        showing = false
+        return true
+    }
+
+    /** Ends the tour without handling it as seen, e.g. when the activity is destroyed. */
+    fun interrupt() {
+        showing = false
+        lastAction = null
+    }
+}
+
+/**
  * Persistence contract for the first-run tour. Implemented by
  * [PrefsOnboardingStore] against [AppPrefs].
  */

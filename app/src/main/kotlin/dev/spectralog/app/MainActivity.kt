@@ -209,7 +209,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private var autoPermissionRequested = false
     private var permissionRequestInFlight = false
     private var resumeMonitorAfterReplay = false
-    private var onboardingShowing = false
+    private val onboardingTour = OnboardingTourState()
+    private val onboardingShowing: Boolean get() = onboardingTour.showing
     private var onboardingDialog: AlertDialog? = null
     private var pendingFirstRunTour = false
     private var pendingLiveCheck = false
@@ -2741,8 +2742,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun showOnboarding() {
-        onboardingShowing = true
-        val flow = OnboardingFlow()
+        if (onboardingTour.showing) return
+        onboardingTour.start()
+        AppPrefs.claimOnboardingTour(this)
+        val flow = onboardingTour.flow
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(8))
@@ -2752,11 +2755,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             .create()
         onboardingDialog = dialog
         dialog.setOnDismissListener {
-            onboardingShowing = false
-            onboardingDialog = null
             // Finish, Skip, Back and outside dismissal all count as handled so the
             // tour stays quiet until the user replays it from Settings.
-            FirstRunOnboardingPrompt(PrefsOnboardingStore(this)).complete()
+            if (onboardingDialog === dialog) onboardingDialog = null
+            if (onboardingTour.finish()) {
+                FirstRunOnboardingPrompt(PrefsOnboardingStore(this)).complete()
+            }
         }
         renderOnboardingStep(content, flow, dialog)
         dialog.show()
@@ -2820,8 +2824,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                     label = getString(page.actionLabel),
                     primary = true,
                 ) {
-                    dialog.dismiss()
-                    performOnboardingAction(action)
+                    // Keep the tour open on this step so the user can read the
+                    // result of the action (e.g. the device check) and then
+                    // continue or skip.
+                    onboardingTour.performAction()?.let { performOnboardingAction(it) }
                 },
                 onboardingButtonParams(bottomMargin = dp(8)),
             )
@@ -2836,7 +2842,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 if (flow.isLast) {
                     dialog.dismiss()
                 } else {
-                    flow.next()
+                    onboardingTour.next()
                     renderOnboardingStep(content, flow, dialog)
                     announceOnboardingStep(content, flow)
                 }
@@ -2851,7 +2857,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                     label = getString(R.string.onboarding_back),
                     primary = false,
                 ) {
-                    flow.back()
+                    onboardingTour.back()
                     renderOnboardingStep(content, flow, dialog)
                     announceOnboardingStep(content, flow)
                 },
@@ -2926,7 +2932,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             OnboardingAction.DEVICE_CHECK ->
                 startActivity(Intent(this, CapabilityCheckActivity::class.java))
             OnboardingAction.CALIBRATION ->
-                openSettings(openCalibration = SettingsActivity.CALIBRATION_FREQUENCY_RESPONSE)
+                openSettings(openCalibration = CalibrationGuide.onboardingDeepLink())
             OnboardingAction.SETTINGS_MODES -> openSettings(openCalibration = null)
         }
     }
@@ -3321,6 +3327,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             it.dismiss()
         }
         onboardingDialog = null
+        onboardingTour.interrupt()
         recordTickHandler.removeCallbacks(recordTick)
         tunerTonePlayer.close()
         if (blackoutActive) exitBlackout()

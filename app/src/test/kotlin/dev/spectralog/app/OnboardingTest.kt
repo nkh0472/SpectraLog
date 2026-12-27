@@ -181,4 +181,88 @@ class OnboardingTest {
         repeat(4) { flow.next() }
         assertEquals(OnboardingStep.SETTINGS_MODES, flow.current)
     }
+
+    // --- tour state (kept open while an action runs) ------------------------
+
+    @Test
+    fun tourStartsShowingAtFirstStep() {
+        val tour = OnboardingTourState()
+        assertFalse(tour.showing)
+        tour.start()
+        assertTrue(tour.showing)
+        assertEquals(OnboardingStep.SPECTRUM_GESTURES, tour.flow.current)
+    }
+
+    @Test
+    fun performingActionKeepsTourShowingAtSameStep() {
+        val tour = OnboardingTourState()
+        tour.start()
+        tour.next()
+        tour.next()
+        assertEquals(OnboardingStep.DEVICE_CHECK, tour.flow.current)
+
+        assertEquals(OnboardingAction.DEVICE_CHECK, tour.performAction())
+        // The tour stays open on the same step so the user can view the result
+        // and then continue or skip.
+        assertTrue(tour.showing)
+        assertEquals(OnboardingStep.DEVICE_CHECK, tour.flow.current)
+        assertEquals(OnboardingAction.DEVICE_CHECK, tour.lastAction)
+    }
+
+    @Test
+    fun guidanceStepsHaveNoActionAndStayShowing() {
+        val tour = OnboardingTourState()
+        tour.start()
+        assertNull(tour.performAction())
+        assertTrue(tour.showing)
+        assertEquals(OnboardingStep.SPECTRUM_GESTURES, tour.flow.current)
+    }
+
+    @Test
+    fun navigationWorksWhileTourIsShowing() {
+        val tour = OnboardingTourState()
+        tour.start()
+        assertTrue(tour.next())
+        assertEquals(OnboardingStep.WATERFALL_SCOPE, tour.flow.current)
+        assertTrue(tour.back())
+        assertEquals(OnboardingStep.SPECTRUM_GESTURES, tour.flow.current)
+        assertTrue(tour.showing)
+    }
+
+    @Test
+    fun finishingClosesTourOnceAndOnlyWhenShowing() {
+        val tour = OnboardingTourState()
+        tour.start()
+        assertTrue(tour.finish())
+        assertFalse(tour.showing)
+        assertFalse(tour.finish())
+        assertNull(tour.performAction())
+        assertFalse(tour.next())
+        assertFalse(tour.back())
+    }
+
+    @Test
+    fun interruptingClosesTourWithoutCompletingIt() {
+        val tour = OnboardingTourState()
+        tour.start()
+        assertEquals(OnboardingAction.CALIBRATION, run {
+            repeat(3) { tour.next() }
+            tour.performAction()
+        })
+        tour.interrupt()
+        assertFalse(tour.showing)
+        assertNull(tour.lastAction)
+        // Reopening starts over at the first step.
+        tour.start()
+        assertTrue(tour.showing)
+        assertEquals(OnboardingStep.SPECTRUM_GESTURES, tour.flow.current)
+    }
+
+    @Test
+    fun actionRequiresTourToBeShowing() {
+        val tour = OnboardingTourState()
+        assertNull(tour.performAction())
+        assertFalse(tour.next())
+        assertFalse(tour.back())
+    }
 }
