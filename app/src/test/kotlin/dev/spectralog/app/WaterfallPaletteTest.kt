@@ -21,18 +21,15 @@ class WaterfallPaletteTest {
             (backgroundColor and 0xFF) / 255f,
         )
         val out = ByteArray(WATERFALL_GL_PALETTE_BYTES)
-        for (row in 0 until 2) {
-            val rowStart = row * 256 * 3
-            out[rowStart] = (background[0] * 255f + 0.5f).toInt().toByte()
-            out[rowStart + 1] = (background[1] * 255f + 0.5f).toInt().toByte()
-            out[rowStart + 2] = (background[2] * 255f + 0.5f).toInt().toByte()
-            for (i in 1 until 256) {
-                val index = if (row == 0) i else waterfallPaletteIndex(i, topDb, bottomDb)
-                val offset = rowStart + i * 3
-                out[offset] = rgb[index * 3].toByte()
-                out[offset + 1] = rgb[index * 3 + 1].toByte()
-                out[offset + 2] = rgb[index * 3 + 2].toByte()
-            }
+        out[0] = (background[0] * 255f + 0.5f).toInt().toByte()
+        out[1] = (background[1] * 255f + 0.5f).toInt().toByte()
+        out[2] = (background[2] * 255f + 0.5f).toInt().toByte()
+        for (i in 1 until 256) {
+            val index = waterfallPaletteIndex(i, topDb, bottomDb)
+            val offset = i * 3
+            out[offset] = rgb[index * 3].toByte()
+            out[offset + 1] = rgb[index * 3 + 1].toByte()
+            out[offset + 2] = rgb[index * 3 + 2].toByte()
         }
         return out
     }
@@ -102,29 +99,29 @@ class WaterfallPaletteTest {
             val background = (channel shl 16) or (channel shl 8) or channel
             fillWaterfallGlPalette(buffer, rgb, background, 0f, -120f)
             val bytes = paletteBytes(buffer)
-            for (row in 0 until 2) {
-                val rowStart = row * 256 * 3
-                assertEquals(channel.toByte(), bytes[rowStart])
-                assertEquals(channel.toByte(), bytes[rowStart + 1])
-                assertEquals(channel.toByte(), bytes[rowStart + 2])
-            }
+            assertEquals(channel.toByte(), bytes[0])
+            assertEquals(channel.toByte(), bytes[1])
+            assertEquals(channel.toByte(), bytes[2])
         }
     }
 
     @Test
-    fun differenceRowIsIndependentOfViewRange() {
+    fun paletteRemapsRawLevelsForViewRange() {
         val buffer = ByteBuffer.allocateDirect(WATERFALL_GL_PALETTE_BYTES)
             .order(ByteOrder.nativeOrder())
         val rgb = IntArray(256 * 3)
         Palettes.fillRgb(Colormap.ROSEUS, rgb)
         fillWaterfallGlPalette(buffer, rgb, 0xFF0B0E14.toInt(), 0f, -120f)
         val first = paletteBytes(buffer)
+        // Raw levels are mapped through the view dB range, not a difference scale.
+        val topIndex = waterfallPaletteIndex(255, 0f, -120f)
+        assertEquals(rgb[topIndex * 3].toByte(), first[255 * 3])
         fillWaterfallGlPalette(buffer, rgb, 0xFF0B0E14.toInt(), -10f, -90f)
         val second = paletteBytes(buffer)
-        assertArrayEquals(first.copyOfRange(0, 768), second.copyOfRange(0, 768))
-        assertFalse(
-            first.copyOfRange(768, 1536).contentEquals(second.copyOfRange(768, 1536)),
-        )
+        assertFalse(first.contentEquals(second))
+        val highIndex = waterfallPaletteIndex(255, -10f, -90f)
+        assertEquals(rgb[highIndex * 3].toByte(), second[255 * 3])
+        assertEquals(WATERFALL_GL_PALETTE_BYTES, 256 * 3)
     }
 
     @Test

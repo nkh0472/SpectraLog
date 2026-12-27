@@ -402,8 +402,6 @@
     <string name="baseline_invalid_processing">已隱藏基線：濾波器、步進、平均或麥克風校正已變更</string>
     <string name="footer_baseline">基線：已顯示目前 − 基線</string>
     <string name="footer_baseline_invalid">基線已失效：取樣率或 FFT 設定已變更</string>
-    <string name="pref_waterfall_subtract_background">瀑布圖減去背景</string>
-    <string name="help_waterfall_subtract_background">估計長時間逐頻格中位數背景，並在瀑布圖中顯示目前值減背景。背景在最初幾影格逐漸預熱。</string>
     <string name="pref_mic_correction">麥克風校正</string>
     <string name="help_mic_correction">將麥克風響應 CSV（frequency_hz, gain_db）套用到顯示的頻譜、峰值與匯出統計。原始錄音保持不變；曲線 SHA-256 會記錄在 SPLG 標頭。</string>
     <string name="action_import_mic_correction">匯入校正 CSV</string>

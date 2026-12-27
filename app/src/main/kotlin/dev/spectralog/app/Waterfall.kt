@@ -12,7 +12,6 @@ import android.opengl.GLSurfaceView
 import android.util.AttributeSet
 import android.view.View
 import dev.spectralog.core.dsp.DisplayMap
-import dev.spectralog.core.dsp.SpectralBackground
 import dev.spectralog.core.dsp.SpectrumFrame
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -36,7 +35,6 @@ interface WaterfallSink {
      * were discarded because the horizontal frequency mapping changed.
      */
     fun setDisplayMap(map: DisplayMap): Boolean
-    fun setBackgroundSubtraction(enabled: Boolean)
     fun pushFrame(frame: SpectrumFrame)
     fun clear()
     fun onHostPause() {}
@@ -47,10 +45,8 @@ private const val WF_WIDTH = 512
 private const val WF_ROWS = 512
 private const val REFERENCE_TOP_DB = 0f
 private const val REFERENCE_BOTTOM_DB = -160f
-private const val DIFF_TOP_DB = 30f
-private const val DIFF_BOTTOM_DB = -30f
 private const val WATERFALL_FREQUENCY_EPSILON_HZ = 0.01f
-internal const val WATERFALL_GL_PALETTE_BYTES = 256 * 2 * 3
+internal const val WATERFALL_GL_PALETTE_BYTES = 256 * 3
 
 /**
  * History bytes store a fixed 0..-160 dB reference scale so changing the
@@ -63,17 +59,6 @@ internal fun waterfallPaletteIndex(byte: Int, topDb: Float, bottomDb: Float): In
     val span = (topDb - bottomDb).coerceAtLeast(1f)
     val t = ((waterfallStoredDb(byte) - bottomDb) / span).coerceIn(0f, 1f)
     return (t * 255f).roundToInt().coerceIn(0, 255)
-}
-
-internal fun waterfallDifferencePaletteIndex(diffDb: Float): Int {
-    val span = (DIFF_TOP_DB - DIFF_BOTTOM_DB).coerceAtLeast(1f)
-    val t = ((diffDb - DIFF_BOTTOM_DB) / span).coerceIn(0f, 1f)
-    return (t * 255f).roundToInt().coerceIn(0, 255)
-}
-
-internal fun waterfallDifferenceStoredByte(diffDb: Float): Byte {
-    val t = ((diffDb - DIFF_BOTTOM_DB) / (DIFF_TOP_DB - DIFF_BOTTOM_DB)).coerceIn(0f, 1f)
-    return ((t * 254f).toInt().coerceIn(0, 254) + 1).toByte()
 }
 
 internal data class WaterfallSnapshot(val shownRows: Int, val visibleRows: Int)
@@ -130,10 +115,9 @@ internal class WaterfallGlPaletteState {
 }
 
 /**
- * Fills [out] with the two-row RGB palette texture used by [WaterfallGlView].
- * Row 0 is the base colormap for background-difference bytes; row 1 is remapped
- * to the view dB range for raw level bytes. Index 0 of both rows is the
- * background colour. Writes absolute positions and leaves the position untouched.
+ * Fills [out] with the 256-entry RGB palette texture used by [WaterfallGlView],
+ * remapped from the stored 0..-160 dB reference to the view dB range. Index 0
+ * is the background colour. Writes absolute positions and leaves the position untouched.
  */
 internal fun fillWaterfallGlPalette(
     out: ByteBuffer,
@@ -145,18 +129,15 @@ internal fun fillWaterfallGlPalette(
     val red = ((backgroundColor shr 16) and 0xFF).toByte()
     val green = ((backgroundColor shr 8) and 0xFF).toByte()
     val blue = (backgroundColor and 0xFF).toByte()
-    for (row in 0 until 2) {
-        val rowStart = row * 256 * 3
-        out.put(rowStart, red)
-        out.put(rowStart + 1, green)
-        out.put(rowStart + 2, blue)
-        for (i in 1 until 256) {
-            val index = if (row == 0) i else waterfallPaletteIndex(i, topDb, bottomDb)
-            val offset = rowStart + i * 3
-            out.put(offset, rgb[index * 3].toByte())
-            out.put(offset + 1, rgb[index * 3 + 1].toByte())
-            out.put(offset + 2, rgb[index * 3 + 2].toByte())
-        }
+    out.put(0, red)
+    out.put(1, green)
+    out.put(2, blue)
+    for (i in 1 until 256) {
+        val index = waterfallPaletteIndex(i, topDb, bottomDb)
+        val offset = i * 3
+        out.put(offset, rgb[index * 3].toByte())
+        out.put(offset + 1, rgb[index * 3 + 1].toByte())
+        out.put(offset + 2, rgb[index * 3 + 2].toByte())
     }
 }
 
@@ -205,12 +186,7 @@ internal class WaterfallHistory {
     private var baseIntervalMs = 25
     private var levels = buildLevels(baseIntervalMs)
     private var referenceMap = DisplayMap(topDb = REFERENCE_TOP_DB, bottomDb = REFERENCE_BOTTOM_DB)
-    private val backgroundEstimator = SpectralBackground(WF_WIDTH)
-    private val observedLevels = FloatArray(WF_WIDTH)
     private val row = ByteArray(WF_WIDTH)
-    private var backgroundCache: FloatArray? = null
-    private var backgroundObservations = 0
-    private var backgroundResetPending = false
 
     private fun buildLevels(baseMs: Int): Array<Level> =
         Array(LEVELS) { index -> Level(baseMs.toLong() shl index) }
@@ -226,9 +202,7 @@ internal class WaterfallHistory {
     /**
      * Updates the mapping. Stored rows encode columns under the old horizontal
      * frequency mapping, so they cannot be reinterpreted under a new one; those
-     * rows are dropped in O(levels) without zeroing the row storage. The
-     * background estimator is reset lazily on the next frame so a continuous
-     * gesture emitting many map updates per frame only clears it once.
+     * rows are dropped in O(levels) without zeroing the row storage.
      *
      * @return true when rows were actually discarded (there was history to
      *   invalidate), false for dB-only updates or an already-empty history.
@@ -246,9 +220,6 @@ internal class WaterfallHistory {
             }
             // Rows stay in the ring buffers but filled = 0 hides them; the next
             // push overwrites the head row before any snapshot can read it.
-            backgroundResetPending = true
-            backgroundCache = null
-            backgroundObservations = 0
             referenceMap = next
             return invalidated
         }
@@ -264,33 +235,17 @@ internal class WaterfallHistory {
             level.currentIdx = -1L
             level.pending.fill(0)
         }
-        backgroundEstimator.reset()
-        backgroundCache = null
-        backgroundObservations = 0
-        backgroundResetPending = false
     }
 
     @Synchronized
     fun push(frame: SpectrumFrame) {
         val map = referenceMap
         if (frame.sampleRate / 2f < map.minHz) return
-        if (backgroundResetPending) {
-            backgroundEstimator.reset()
-            backgroundResetPending = false
-        }
         for (i in 0 until WF_WIDTH) {
-            val rawDb = map.dbForColumn(frame, i, WF_WIDTH)
-            observedLevels[i] = if (rawDb.isFinite()) rawDb else Float.NaN
             val level = map.normalizedLevel(frame, i, WF_WIDTH, REFERENCE_BOTTOM_DB)
             // 0 is reserved for "no data" so gaps stay the background colour
             // while real samples use the full 1..255 range.
             row[i] = ((level * 254f).toInt().coerceIn(0, 254) + 1).toByte()
-        }
-        backgroundEstimator.observe(observedLevels)
-        backgroundObservations++
-        if (backgroundObservations >= BACKGROUND_UPDATE_EVERY) {
-            backgroundCache = backgroundEstimator.backgroundDb()
-            backgroundObservations = 0
         }
         val ts = frame.timestampMs.coerceAtLeast(0L)
         for (level in levels) {
@@ -320,14 +275,6 @@ internal class WaterfallHistory {
                 System.arraycopy(level.pending, 0, level.rows[level.head], 0, WF_WIDTH)
             }
         }
-    }
-
-    @Synchronized
-    fun copyBackground(out: FloatArray): Boolean {
-        val cache = backgroundCache ?: return false
-        val count = minOf(cache.size, out.size)
-        System.arraycopy(cache, 0, out, 0, count)
-        return true
     }
 
     private fun resetLevel(level: Level, idx: Long) {
@@ -375,7 +322,6 @@ internal class WaterfallHistory {
 
     private companion object {
         const val LEVELS = 12
-        const val BACKGROUND_UPDATE_EVERY = 16
     }
 }
 
@@ -401,8 +347,6 @@ class WaterfallCanvasView @JvmOverloads constructor(
     private var paletteDirty = true
     private var colorTopDb = 0f
     private var colorBottomDb = -120f
-    private var subtractBackground = false
-    private val background = FloatArray(WF_WIDTH)
     private val history = WaterfallHistory()
     private val bytes = ByteArray(WF_WIDTH * WF_ROWS)
     private val pixels = IntArray(WF_WIDTH * WF_ROWS)
@@ -439,13 +383,6 @@ class WaterfallCanvasView @JvmOverloads constructor(
         return invalidated
     }
 
-    override fun setBackgroundSubtraction(enabled: Boolean) {
-        if (subtractBackground != enabled) {
-            subtractBackground = enabled
-            invalidate()
-        }
-    }
-
     override fun pushFrame(frame: SpectrumFrame) {
         history.push(frame)
         invalidate()
@@ -471,20 +408,11 @@ class WaterfallCanvasView @JvmOverloads constructor(
             }
             paletteDirty = false
         }
-        val useBackground = subtractBackground && history.copyBackground(background)
         for (row in 0 until shown) {
             val base = row * WF_WIDTH
             for (col in 0 until WF_WIDTH) {
                 val level = bytes[base + col].toInt() and 0xFF
-                pixels[base + col] = when {
-                    level == 0 -> backgroundColor
-                    useBackground && background[col].isFinite() -> palette[
-                        waterfallDifferencePaletteIndex(
-                            waterfallStoredDb(level) - background[col],
-                        )
-                    ]
-                    else -> mappedPalette[level]
-                }
+                pixels[base + col] = if (level == 0) backgroundColor else mappedPalette[level]
             }
         }
         ring.setPixels(pixels, 0, WF_WIDTH, 0, 0, WF_WIDTH, shown)
@@ -542,11 +470,6 @@ class WaterfallGlView @JvmOverloads constructor(
         return invalidated
     }
 
-    override fun setBackgroundSubtraction(enabled: Boolean) {
-        renderer.setBackgroundSubtraction(enabled)
-        requestRender()
-    }
-
     override fun pushFrame(frame: SpectrumFrame) {
         history.push(frame)
         requestRender()
@@ -570,13 +493,9 @@ class WaterfallGlView @JvmOverloads constructor(
         private val paletteTex = IntArray(1)
         private val palette = WaterfallGlPaletteState()
         @Volatile
-        private var subtractBackground = false
-        @Volatile
         var timeSpanSeconds = 30f
         private val data = ByteArray(WF_WIDTH * WF_ROWS)
-        private val displayData = ByteArray(WF_WIDTH * WF_ROWS * 2)
-        private val backgroundLevels = FloatArray(WF_WIDTH)
-        private val direct = ByteBuffer.allocateDirect(WF_WIDTH * WF_ROWS * 2).order(ByteOrder.nativeOrder())
+        private val direct = ByteBuffer.allocateDirect(WF_WIDTH * WF_ROWS).order(ByteOrder.nativeOrder())
         private val paletteBuffer = ByteBuffer.allocateDirect(WATERFALL_GL_PALETTE_BYTES)
             .order(ByteOrder.nativeOrder())
         private val paletteRgb = IntArray(256 * 3)
@@ -590,10 +509,6 @@ class WaterfallGlView @JvmOverloads constructor(
 
         fun setLevelRange(topDb: Float, bottomDb: Float) {
             synchronized(palette) { palette.setLevelRange(topDb, bottomDb) }
-        }
-
-        fun setBackgroundSubtraction(enabled: Boolean) {
-            subtractBackground = enabled
         }
 
         fun setBackground(color: Int) {
@@ -624,8 +539,8 @@ class WaterfallGlView @JvmOverloads constructor(
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, dataTex[0])
             setTextureParams()
             GLES20.glTexImage2D(
-                GLES20.GL_TEXTURE_2D, 0, GLES20.GL_LUMINANCE_ALPHA, WF_WIDTH, WF_ROWS, 0,
-                GLES20.GL_LUMINANCE_ALPHA, GLES20.GL_UNSIGNED_BYTE, null,
+                GLES20.GL_TEXTURE_2D, 0, GLES20.GL_LUMINANCE, WF_WIDTH, WF_ROWS, 0,
+                GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, null,
             )
             GLES20.glGenTextures(1, paletteTex, 0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, paletteTex[0])
@@ -670,47 +585,20 @@ class WaterfallGlView @JvmOverloads constructor(
                 paletteBuffer.position(0)
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, paletteTex[0])
                 GLES20.glTexImage2D(
-                    GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGB, 256, 2, 0,
+                    GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGB, 256, 1, 0,
                     GLES20.GL_RGB, GLES20.GL_UNSIGNED_BYTE, paletteBuffer,
                 )
             }
             val snapshot = history.snapshot(timeSpanSeconds, data)
             val shown = snapshot.shownRows
             if (shown <= 0) return
-            val useBackground = subtractBackground &&
-                history.copyBackground(backgroundLevels)
-            for (row in 0 until shown) {
-                val base = row * WF_WIDTH
-                for (col in 0 until WF_WIDTH) {
-                    val level = data[base + col].toInt() and 0xFF
-                    val out = (base + col) * 2
-                    when {
-                        level == 0 -> {
-                            displayData[out] = 0
-                            displayData[out + 1] = 0
-                        }
-                        useBackground && backgroundLevels[col].isFinite() -> {
-                            displayData[out] = waterfallDifferenceStoredByte(
-                                waterfallStoredDb(level) - backgroundLevels[col],
-                            )
-                            // Alpha 0 selects the base (difference) palette row.
-                            displayData[out + 1] = 0
-                        }
-                        else -> {
-                            displayData[out] = data[base + col]
-                            // Alpha 1 selects the view-mapped palette row.
-                            displayData[out + 1] = 255.toByte()
-                        }
-                    }
-                }
-            }
             direct.clear()
-            direct.put(displayData, 0, shown * WF_WIDTH * 2)
+            direct.put(data, 0, shown * WF_WIDTH)
             direct.position(0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, dataTex[0])
             GLES20.glTexSubImage2D(
                 GLES20.GL_TEXTURE_2D, 0, 0, 0, WF_WIDTH, shown,
-                GLES20.GL_LUMINANCE_ALPHA, GLES20.GL_UNSIGNED_BYTE, direct,
+                GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, direct,
             )
             GLES20.glUseProgram(program)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -786,9 +674,8 @@ class WaterfallGlView @JvmOverloads constructor(
                 uniform sampler2D u_palette;
                 varying vec2 v_uv;
                 void main() {
-                    vec4 sample = texture2D(u_data, v_uv);
-                    float row = sample.a > 0.5 ? 0.75 : 0.25;
-                    vec3 color = texture2D(u_palette, vec2(clamp(sample.r, 0.0, 1.0), row)).rgb;
+                    float level = texture2D(u_data, v_uv).r;
+                    vec3 color = texture2D(u_palette, vec2(clamp(level, 0.0, 1.0), 0.5)).rgb;
                     gl_FragColor = vec4(color, 1.0);
                 }
             """

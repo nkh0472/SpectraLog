@@ -186,7 +186,6 @@ class SettingsActivity : LocalizedActivity() {
         R.string.pref_tuner_readout_confidence to SettingsTierMap.TUNER_READOUT_CONFIDENCE,
         R.string.pref_waterfall_size to SettingsTierMap.WATERFALL_SIZE,
         R.string.pref_waterfall_time to SettingsTierMap.WATERFALL_TIME,
-        R.string.pref_waterfall_subtract_background to SettingsTierMap.WATERFALL_SUBTRACT_BACKGROUND,
         R.string.pref_waterfall_guides to SettingsTierMap.WATERFALL_GUIDES,
         R.string.pref_colormap to SettingsTierMap.COLORMAP,
         R.string.pref_keep_screen_on to SettingsTierMap.KEEP_SCREEN_ON,
@@ -243,7 +242,6 @@ class SettingsActivity : LocalizedActivity() {
         R.string.pref_peak_count to R.string.help_peak_count,
         R.string.pref_waterfall_size to R.string.help_waterfall_size,
         R.string.pref_waterfall_time to R.string.help_waterfall_time,
-        R.string.pref_waterfall_subtract_background to R.string.help_waterfall_subtract_background,
         R.string.pref_colormap to R.string.help_colormap,
         R.string.pref_keep_screen_on to R.string.help_keep_screen_on,
         R.string.pref_save_capture to R.string.help_save_capture,
@@ -718,11 +716,6 @@ class SettingsActivity : LocalizedActivity() {
             fractions.indexOfFirst { kotlin.math.abs(it - cfg.waterfallFraction) < 0.02f }.coerceAtLeast(0),
         ) { index -> update { it.copy(waterfallFraction = fractions[index]) } }
         timeSpanSlider(list, cfg.waterfallTimeSeconds)
-        toggle(
-            list,
-            R.string.pref_waterfall_subtract_background,
-            cfg.waterfallSubtractBackground,
-        ) { v -> update { it.copy(waterfallSubtractBackground = v) } }
         toggle(list, R.string.pref_waterfall_guides, cfg.showWaterfallGuides) { v ->
             update { it.copy(showWaterfallGuides = v) }
         }

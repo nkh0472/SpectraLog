@@ -402,8 +402,6 @@
     <string name="baseline_invalid_processing">기준선 숨김: 필터, 홉, 평균화 또는 마이크 보정이 변경되었습니다</string>
     <string name="footer_baseline">기준선: 현재 − 기준선 표시</string>
     <string name="footer_baseline_invalid">기준선이 유효하지 않습니다. 샘플레이트 또는 FFT 설정이 변경되었습니다</string>
-    <string name="pref_waterfall_subtract_background">워터폴 배경 빼기</string>
-    <string name="help_waterfall_subtract_background">빈별 장기 중앙값 배경을 추정하고 와터폴에 현재 값에서 배경을 뺀 값을 표시합니다. 배경은 처음 몇 프레임에서 준비됩니다.</string>
     <string name="pref_mic_correction">마이크 보정</string>
     <string name="help_mic_correction">마이크 응답 CSV(frequency_hz, gain_db)를 스펙트럼, 피크, 내보낸 통계에 적용합니다. 원본 녹음은 그대로이며 곡선의 SHA-256이 SPLG 헤더에 기록됩니다.</string>
     <string name="action_import_mic_correction">보정 CSV 가져오기</string>

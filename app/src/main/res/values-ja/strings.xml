@@ -402,8 +402,6 @@
     <string name="baseline_invalid_processing">ベースラインを非表示: フィルター、ホップ、平均化、またはマイク補正が変更されました</string>
     <string name="footer_baseline">ベースライン：現在 − ベースラインを表示</string>
     <string name="footer_baseline_invalid">ベースラインは無効です。サンプルレートまたは FFT 設定が変更されました</string>
-    <string name="pref_waterfall_subtract_background">ウォーターフォールの背景を減算</string>
-    <string name="help_waterfall_subtract_background">ビンごとの長期的な中央値バックグラウンドを推定し、ウォーターフォールに現在値からバックグラウンドを引いた値を表示します。バックグラウンドは最初のフレームで温まります。</string>
     <string name="pref_mic_correction">マイク補正</string>
     <string name="help_mic_correction">マイク応答 CSV (frequency_hz, gain_db) をスペクトル、ピーク、書き出し統計に適用します。生の録音は変わらず、カーブの SHA-256 が SPLG ヘッダに記録されます。</string>
     <string name="action_import_mic_correction">補正 CSV をインポート</string>

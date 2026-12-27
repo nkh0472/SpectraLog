@@ -59,7 +59,6 @@ object SettingsTierMap {
     const val TUNER_READOUT_CONFIDENCE = "tuner_readout_confidence"
     const val WATERFALL_SIZE = "waterfall_size"
     const val WATERFALL_TIME = "waterfall_time"
-    const val WATERFALL_SUBTRACT_BACKGROUND = "waterfall_subtract_background"
     const val WATERFALL_GUIDES = "waterfall_guides"
     const val COLORMAP = "colormap"
     const val KEEP_SCREEN_ON = "keep_screen_on"
@@ -122,7 +121,6 @@ object SettingsTierMap {
         TUNER_READOUT_CONFIDENCE to SettingsTier.BASIC,
         WATERFALL_SIZE to SettingsTier.BASIC,
         WATERFALL_TIME to SettingsTier.BASIC,
-        WATERFALL_SUBTRACT_BACKGROUND to SettingsTier.BASIC,
         WATERFALL_GUIDES to SettingsTier.BASIC,
         COLORMAP to SettingsTier.BASIC,
         KEEP_SCREEN_ON to SettingsTier.BASIC,

@@ -402,8 +402,6 @@
     <string name="baseline_invalid_processing">Référence masquée : le filtre, le saut, le moyennage ou la correction du micro a changé</string>
     <string name="footer_baseline">Référence : spectre actuel − référence affiché</string>
     <string name="footer_baseline_invalid">Référence non valide : la fréquence d’échantillonnage ou les réglages FFT ont changé</string>
-    <string name="pref_waterfall_subtract_background">Soustraire le fond du waterfall</string>
-    <string name="help_waterfall_subtract_background">Estime un fond médian par bin à long terme et affiche actuel moins fond dans la cascade. Le fond se stabilise pendant les premières trames.</string>
     <string name="pref_mic_correction">Correction du microphone</string>
     <string name="help_mic_correction">Applique un CSV de réponse micro (frequency_hz, gain_db) au spectre, aux crêtes et aux statistiques exportées. Les enregistrements bruts restent inchangés ; le SHA-256 de la courbe est enregistré dans l’en-tête SPLG.</string>
     <string name="action_import_mic_correction">Importer un CSV de correction</string>

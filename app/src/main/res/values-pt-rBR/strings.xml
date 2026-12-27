@@ -402,8 +402,6 @@
     <string name="baseline_invalid_processing">Linha de base oculta: filtro, salto, média ou correção do microfone alterados</string>
     <string name="footer_baseline">Linha de base: atual − linha de base exibido</string>
     <string name="footer_baseline_invalid">Linha de base inválida: taxa de amostragem ou configurações de FFT alteradas</string>
-    <string name="pref_waterfall_subtract_background">Subtrair fundo do waterfall</string>
-    <string name="help_waterfall_subtract_background">Estima um fundo mediano por bin de longo prazo e mostra atual menos fundo na cascata. O fundo aquece nos primeiros quadros.</string>
     <string name="pref_mic_correction">Correção do microfone</string>
     <string name="help_mic_correction">Aplica um CSV de resposta de microfone (frequency_hz, gain_db) ao espectro, picos e estatísticas exportadas. Gravações brutas permanecem inalteradas; o SHA-256 da curva é registrado no cabeçalho SPLG.</string>
     <string name="action_import_mic_correction">Importar CSV de correção</string>

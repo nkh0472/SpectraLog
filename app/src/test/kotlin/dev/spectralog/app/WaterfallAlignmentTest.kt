@@ -68,18 +68,6 @@ class WaterfallAlignmentTest {
         return best
     }
 
-    private fun peakColumn(values: FloatArray): Int {
-        var best = 0
-        var bestValue = Float.NEGATIVE_INFINITY
-        for (i in values.indices) {
-            if (values[i] > bestValue) {
-                bestValue = values[i]
-                best = i
-            }
-        }
-        return best
-    }
-
     @Test
     fun horizontalMapChangeInvalidatesOldRowsAndReportsLossOnce() {
         val history = WaterfallHistory()
@@ -142,60 +130,25 @@ class WaterfallAlignmentTest {
     }
 
     @Test
-    fun horizontalChangeDiscardsWarmBackgroundAndWarmsUpUnderNewMap() {
+    fun rawLevelsRenderImmediatelyWithoutBackgroundWarmupOrSubtraction() {
         val history = WaterfallHistory()
         history.setDisplayMap(defaultMap)
-        repeat(16) { history.push(toneFrame(it * 25L)) }
-        assertTrue(
-            "background cache should exist after 16 observations",
-            history.copyBackground(FloatArray(width)),
-        )
+        // A single frame is stored and shown with its raw normalized level; there
+        // is no warm-up period and no background is estimated or subtracted.
+        history.push(toneFrame(0L))
+        val first = snapshot(history, 5f)
+        assertEquals(1, first.snapshot.shownRows)
+        val expectedColumn = floor(defaultMap.frequencyToX(toneFrequency()) * width).toInt()
+        assertEquals(expectedColumn, peakColumn(first.bytes))
+        assertEquals(255, first.bytes[expectedColumn].toInt() and 0xFF)
 
-        val newMap = DisplayMap(
-            logScale = false,
-            minHz = 100f,
-            maxHz = 8_000f,
-            topDb = 0f,
-            bottomDb = -120f,
-        )
-        assertTrue(history.setDisplayMap(newMap))
-        assertFalse(
-            "background estimated under the old axis must not be shown",
-            history.copyBackground(FloatArray(width)),
-        )
-        assertEquals(0, snapshot(history).snapshot.shownRows)
-
-        // The estimator reset is applied lazily on the next frame and the
-        // cadence restarts, so a full 16-observation warm-up is required.
-        history.push(toneFrame(10_000L))
-        assertFalse(history.copyBackground(FloatArray(width)))
-        repeat(14) { history.push(toneFrame(10_025L + it * 25L)) }
-        assertFalse(history.copyBackground(FloatArray(width)))
-        history.push(toneFrame(10_375L))
-
-        val background = FloatArray(width)
-        assertTrue(history.copyBackground(background))
-        val expectedColumn = floor(newMap.frequencyToX(toneFrequency()) * width).toInt()
-        assertEquals(
-            "warmed background must place the tone using the new frequency axis",
-            expectedColumn,
-            peakColumn(background),
-        )
-    }
-
-    @Test
-    fun verticalMapChangePreservesWarmBackgroundAndRows() {
-        val history = WaterfallHistory()
-        history.setDisplayMap(defaultMap)
-        repeat(16) { history.push(toneFrame(it * 25L)) }
-        assertTrue(history.copyBackground(FloatArray(width)))
-
-        assertFalse(history.setDisplayMap(defaultMap.copy(topDb = 10f, bottomDb = -80f)))
-        assertTrue(
-            "dB remapping keeps the background estimate",
-            history.copyBackground(FloatArray(width)),
-        )
-        assertEquals(16, snapshot(history).snapshot.shownRows)
+        // Repeating the same level keeps the raw value unchanged across rows.
+        history.push(toneFrame(25L))
+        val second = snapshot(history, 5f)
+        assertEquals(2, second.snapshot.shownRows)
+        assertEquals(expectedColumn, peakColumn(second.bytes))
+        assertEquals(255, second.bytes[expectedColumn].toInt() and 0xFF)
+        assertEquals(255, second.bytes[width + expectedColumn].toInt() and 0xFF)
     }
 
     @Test

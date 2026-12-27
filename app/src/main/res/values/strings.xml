@@ -402,8 +402,6 @@
     <string name="baseline_invalid_processing">Baseline hidden: filter, hop, averaging or microphone correction changed</string>
     <string name="footer_baseline">Baseline: current − baseline shown</string>
     <string name="footer_baseline_invalid">Baseline invalid: sample rate or FFT settings changed</string>
-    <string name="pref_waterfall_subtract_background">Subtract waterfall background</string>
-    <string name="help_waterfall_subtract_background">Estimates a long-term per-bin median background and shows current minus background in the waterfall. Background warms up over the first frames.</string>
     <string name="pref_mic_correction">Microphone correction</string>
     <string name="help_mic_correction">Applies a microphone response CSV (frequency_hz, gain_db) to the displayed spectrum, peaks and exported statistics. Raw recordings stay unchanged; the curve’s SHA-256 is recorded in the SPLG header.</string>
     <string name="action_import_mic_correction">Import correction CSV</string>

@@ -49,7 +49,6 @@ class ConfigSlotTest {
         autoRange = false,
         waterfallFraction = 0.6f,
         waterfallTimeSeconds = 60,
-        waterfallSubtractBackground = true,
         showWaterfallGuides = true,
         colormap = Colormap.PLASMA,
         showScope = true,
@@ -171,6 +170,34 @@ class ConfigSlotTest {
         for (forbidden in listOf("baseline", "fileList", "replayPosition", "capturePath")) {
             assertFalse(encoded.contains(forbidden))
         }
+    }
+
+    @Test
+    fun removedWaterfallBackgroundKeyIsIgnoredAndNeverWritten() {
+        val defaults = AnalysisConfig()
+        // Legacy slots may still contain the removed waterfall background flag;
+        // decoding must ignore it instead of failing or changing any live field.
+        val decoded = ConfigSlotCodec.decodeConfig(
+            "waterfallSubtractBackground=true\n" +
+                "waterfallTimeSeconds=60\n" +
+                "showWaterfallGuides=true\n",
+        )
+        assertEquals(
+            defaults.copy(waterfallTimeSeconds = 60, showWaterfallGuides = true),
+            decoded,
+        )
+        assertEquals(defaults, ConfigSlotCodec.decodeConfig("waterfallSubtractBackground=true\n"))
+        val encoded = ConfigSlotCodec.encodeConfig(fullConfig())
+        assertFalse(encoded.contains("waterfallSubtractBackground"))
+        // A library slot written before the removal still decodes cleanly.
+        val library = ConfigSlotCodec.decodeLibrary(
+            "format=spectralog-config-slots\nversion=1\n" +
+                "slot=${b64("s1")}|${b64("Legacy")}|" +
+                "${b64("waterfallSubtractBackground=true\nwaterfallTimeSeconds=60\n")}\n",
+        )
+        assertEquals(1, library.slots.size)
+        assertEquals(60, library.slots[0].config.waterfallTimeSeconds)
+        assertEquals(AnalysisConfig(waterfallTimeSeconds = 60), library.slots[0].config)
     }
 
     @Test

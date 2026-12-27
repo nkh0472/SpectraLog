@@ -43,7 +43,6 @@ data class AnalysisConfig(
     val autoRange: Boolean = true,
     val waterfallFraction: Float = 0.45f,
     val waterfallTimeSeconds: Int = 30,
-    val waterfallSubtractBackground: Boolean = false,
     val showWaterfallGuides: Boolean = false,
     val colormap: Int = Colormap.ROSEUS,
     val showScope: Boolean = false,
@@ -294,10 +293,6 @@ object AppPrefs {
             autoRange = p.getBoolean("autoRange", defaults.autoRange),
             waterfallFraction = p.getFloat("waterfallFraction", defaults.waterfallFraction),
             waterfallTimeSeconds = p.getInt("waterfallTimeSeconds", defaults.waterfallTimeSeconds),
-            waterfallSubtractBackground = p.getBoolean(
-                "waterfallSubtractBackground",
-                defaults.waterfallSubtractBackground,
-            ),
             showWaterfallGuides = p.getBoolean(
                 "showWaterfallGuides",
                 defaults.showWaterfallGuides,
@@ -414,7 +409,6 @@ object AppPrefs {
             .putBoolean("autoRange", cfg.autoRange)
             .putFloat("waterfallFraction", cfg.waterfallFraction)
             .putInt("waterfallTimeSeconds", cfg.waterfallTimeSeconds)
-            .putBoolean("waterfallSubtractBackground", cfg.waterfallSubtractBackground)
             .putBoolean("showWaterfallGuides", cfg.showWaterfallGuides)
             .putInt("colormap", cfg.colormap)
             .putBoolean("showScope", cfg.showScope)

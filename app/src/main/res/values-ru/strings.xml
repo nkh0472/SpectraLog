@@ -402,8 +402,6 @@
     <string name="baseline_invalid_processing">Базовая линия скрыта: изменены фильтр, шаг, усреднение или коррекция микрофона</string>
     <string name="footer_baseline">Базовая линия: показано текущее − базовая линия</string>
     <string name="footer_baseline_invalid">Базовая линия недействительна: изменены частота дискретизации или настройки БПФ</string>
-    <string name="pref_waterfall_subtract_background">Вычитать фон водопада</string>
-    <string name="help_waterfall_subtract_background">Оценивает долговременный медианный фон по бинам и показывает в водопаде текущее минус фон. Фон прогревается на первых кадрах.</string>
     <string name="pref_mic_correction">Коррекция микрофона</string>
     <string name="help_mic_correction">Применяет CSV частотной характеристики микрофона (frequency_hz, gain_db) к отображаемому спектру, пикам и экспортируемой статистике. Сырые записи не меняются; SHA-256 кривой записывается в заголовок SPLG.</string>
     <string name="action_import_mic_correction">Импорт CSV коррекции</string>

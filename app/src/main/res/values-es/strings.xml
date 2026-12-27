@@ -402,8 +402,6 @@
     <string name="baseline_invalid_processing">Línea base oculta: cambiaron el filtro, el salto, el promedio o la corrección del micrófono</string>
     <string name="footer_baseline">Línea base: se muestra actual − línea base</string>
     <string name="footer_baseline_invalid">Línea base no válida: cambiaron la frecuencia de muestreo o los ajustes de FFT</string>
-    <string name="pref_waterfall_subtract_background">Restar fondo del waterfall</string>
-    <string name="help_waterfall_subtract_background">Estima un fondo de mediana por bin a largo plazo y muestra actual menos fondo en la cascada. El fondo se calienta durante los primeros fotogramas.</string>
     <string name="pref_mic_correction">Corrección de micrófono</string>
     <string name="help_mic_correction">Aplica un CSV de respuesta de micrófono (frequency_hz, gain_db) al espectro, los picos y las estadísticas exportadas. Las grabaciones brutas no cambian; el SHA-256 de la curva se guarda en la cabecera SPLG.</string>
     <string name="action_import_mic_correction">Importar CSV de corrección</string>

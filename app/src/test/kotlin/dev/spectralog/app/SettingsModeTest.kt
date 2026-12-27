@@ -30,7 +30,6 @@ class SettingsModeTest {
         SettingsTierMap.TUNER_READOUT_CONFIDENCE,
         SettingsTierMap.WATERFALL_SIZE,
         SettingsTierMap.WATERFALL_TIME,
-        SettingsTierMap.WATERFALL_SUBTRACT_BACKGROUND,
         SettingsTierMap.WATERFALL_GUIDES,
         SettingsTierMap.COLORMAP,
         SettingsTierMap.KEEP_SCREEN_ON,
@@ -78,7 +77,7 @@ class SettingsModeTest {
     @Test
     fun everyIdHasATierAndListsAreDisjoint() {
         val ids = SettingsTierMap.ids
-        assertEquals(59, ids.size)
+        assertEquals(58, ids.size)
         assertEquals(
             ids,
             (displayIds + advancedIds + basicOnlyIds).toSet(),
@@ -142,6 +141,14 @@ class SettingsModeTest {
     @Test(expected = IllegalArgumentException::class)
     fun unknownSettingIdIsRejected() {
         SettingsTierMap.tierOf("no_such_setting")
+    }
+
+    @Test
+    fun removedWaterfallBackgroundSettingIsGone() {
+        assertFalse(SettingsTierMap.ids.contains("waterfall_subtract_background"))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            SettingsTierMap.tierOf("waterfall_subtract_background")
+        }
     }
 
     @Test

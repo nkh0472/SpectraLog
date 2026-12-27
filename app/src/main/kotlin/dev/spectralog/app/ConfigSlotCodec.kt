@@ -70,7 +70,6 @@ object ConfigSlotCodec {
         put("autoRange", config.autoRange)
         put("waterfallFraction", config.waterfallFraction)
         put("waterfallTimeSeconds", config.waterfallTimeSeconds)
-        put("waterfallSubtractBackground", config.waterfallSubtractBackground)
         put("showWaterfallGuides", config.showWaterfallGuides)
         put("colormap", config.colormap)
         put("showScope", config.showScope)
@@ -206,7 +205,6 @@ object ConfigSlotCodec {
             autoRange = values.boolOr("autoRange", defaults.autoRange),
             waterfallFraction = values.floatOr("waterfallFraction", defaults.waterfallFraction),
             waterfallTimeSeconds = values.intOr("waterfallTimeSeconds", defaults.waterfallTimeSeconds),
-            waterfallSubtractBackground = values.boolOr("waterfallSubtractBackground", defaults.waterfallSubtractBackground),
             showWaterfallGuides = values.boolOr("showWaterfallGuides", defaults.showWaterfallGuides),
             colormap = values.intOr("colormap", defaults.colormap),
             showScope = values.boolOr("showScope", defaults.showScope),

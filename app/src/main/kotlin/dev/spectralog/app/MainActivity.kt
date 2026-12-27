@@ -2360,7 +2360,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         waterfall.colormap = config.colormap
         waterfall.intervalMs = config.intervalMs
         waterfall.timeSpanSeconds = config.waterfallTimeSeconds.toFloat()
-        waterfall.setBackgroundSubtraction(config.waterfallSubtractBackground)
         val updated = viewMap.copy(
             logScale = config.logScale,
             maxHz = viewMap.maxHz.coerceAtMost(limit),

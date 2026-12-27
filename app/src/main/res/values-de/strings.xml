@@ -402,8 +402,6 @@
     <string name="baseline_invalid_processing">Basislinie ausgeblendet: Filter, Hop, Mittelung oder Mikrofonkorrektur geändert</string>
     <string name="footer_baseline">Basislinie: aktuell − Basislinie wird angezeigt</string>
     <string name="footer_baseline_invalid">Basislinie ungültig: Abtastrate oder FFT-Einstellungen geändert</string>
-    <string name="pref_waterfall_subtract_background">Wasserfall-Hintergrund abziehen</string>
-    <string name="help_waterfall_subtract_background">Schätzt einen langsamen Median-Hintergrund pro Bin und zeigt im Wasserfall aktuell minus Hintergrund. Der Hintergrund wärmt über die ersten Frames auf.</string>
     <string name="pref_mic_correction">Mikrofonkorrektur</string>
     <string name="help_mic_correction">Wendet eine Mikrofon-Frequenzgang-CSV (frequency_hz, gain_db) auf Spektrum, Peaks und exportierte Statistiken an. Rohaufnahmen bleiben unverändert; der SHA-256 der Kurve wird im SPLG-Header gespeichert.</string>
     <string name="action_import_mic_correction">Korrektur-CSV importieren</string>
