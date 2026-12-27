@@ -1,0 +1,184 @@
+package dev.spectralog.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OnboardingTest {
+    private class FakeOnboardingStore(private var seen: Boolean = false) : OnboardingStore {
+        var marks = 0
+            private set
+
+        override fun isSeen(): Boolean = seen
+
+        override fun markSeen() {
+            seen = true
+            marks++
+        }
+    }
+
+    // --- step progression ---------------------------------------------------
+
+    @Test
+    fun stepsAreOrderedGesturesThenDeviceThenCalibrationThenModes() {
+        val flow = OnboardingFlow()
+        assertEquals(
+            listOf(
+                OnboardingStep.SPECTRUM_GESTURES,
+                OnboardingStep.WATERFALL_SCOPE,
+                OnboardingStep.DEVICE_CHECK,
+                OnboardingStep.CALIBRATION,
+                OnboardingStep.SETTINGS_MODES,
+            ),
+            flow.steps,
+        )
+        assertEquals(5, flow.total)
+        assertEquals(OnboardingStep.SPECTRUM_GESTURES, flow.current)
+        assertEquals(0, flow.index)
+        assertTrue(flow.isFirst)
+        assertFalse(flow.isLast)
+    }
+
+    @Test
+    fun nextWalksForwardAndStopsAtLastStep() {
+        val flow = OnboardingFlow()
+        for (expected in 1..4) {
+            assertTrue(flow.next())
+            assertEquals(expected, flow.index)
+        }
+        assertEquals(OnboardingStep.SETTINGS_MODES, flow.current)
+        assertTrue(flow.isLast)
+        assertFalse(flow.isFirst)
+        // Advancing past the last step is refused and keeps the last step.
+        assertFalse(flow.next())
+        assertEquals(4, flow.index)
+    }
+
+    @Test
+    fun backWalksBackwardAndStopsAtFirstStep() {
+        val flow = OnboardingFlow()
+        flow.next()
+        flow.next()
+        assertEquals(2, flow.index)
+        assertTrue(flow.back())
+        assertEquals(1, flow.index)
+        assertTrue(flow.back())
+        assertEquals(0, flow.index)
+        assertFalse(flow.back())
+        assertEquals(0, flow.index)
+    }
+
+    @Test
+    fun resetReturnsToFirstStepForReplay() {
+        val flow = OnboardingFlow()
+        repeat(4) { flow.next() }
+        assertTrue(flow.isLast)
+        flow.reset()
+        assertEquals(0, flow.index)
+        assertTrue(flow.isFirst)
+    }
+
+    @Test
+    fun everyActionHasExactlyOneStepAndGuidanceStepsOfferNoAction() {
+        val actionsByStep = OnboardingFlow().steps.associateWith { it.action() }
+        assertEquals(OnboardingAction.entries.toSet(), actionsByStep.values.filterNotNull().toSet())
+        assertEquals(OnboardingAction.entries.size, actionsByStep.values.count { it != null })
+        assertNull(OnboardingStep.SPECTRUM_GESTURES.action())
+        assertNull(OnboardingStep.WATERFALL_SCOPE.action())
+        assertEquals(OnboardingAction.DEVICE_CHECK, OnboardingStep.DEVICE_CHECK.action())
+        assertEquals(OnboardingAction.CALIBRATION, OnboardingStep.CALIBRATION.action())
+        assertEquals(OnboardingAction.SETTINGS_MODES, OnboardingStep.SETTINGS_MODES.action())
+    }
+
+    // --- first-run rules ----------------------------------------------------
+
+    @Test
+    fun newInstallIsPromptedWhenNothingElseIsShowing() {
+        assertTrue(FirstRunOnboarding.shouldPrompt(false, false, false, false, false))
+        assertFalse(FirstRunOnboarding.shouldPrompt(true, false, false, false, false))
+    }
+
+    @Test
+    fun promptDefersInTunerBlackoutDialogsAndPermissionRequests() {
+        assertFalse(FirstRunOnboarding.shouldPrompt(false, tunerMode = true, false, false, false))
+        assertFalse(FirstRunOnboarding.shouldPrompt(false, tunerMode = false, blackoutActive = true, false, false))
+        assertFalse(FirstRunOnboarding.shouldPrompt(false, tunerMode = false, blackoutActive = false, dialogShowing = true, false))
+        assertFalse(FirstRunOnboarding.shouldPrompt(false, tunerMode = false, blackoutActive = false, dialogShowing = false, permissionRequestInFlight = true))
+        // Deferring does not consume the tour.
+        assertTrue(FirstRunOnboarding.shouldPrompt(false, false, false, false, false))
+    }
+
+    @Test
+    fun replayIgnoresSeenButRespectsDisplayGates() {
+        assertTrue(FirstRunOnboarding.canReplay(tunerMode = false, blackoutActive = false, dialogShowing = false, permissionRequestInFlight = false))
+        assertFalse(FirstRunOnboarding.canReplay(tunerMode = true, blackoutActive = false, dialogShowing = false, permissionRequestInFlight = false))
+        assertFalse(FirstRunOnboarding.canReplay(tunerMode = false, blackoutActive = true, dialogShowing = false, permissionRequestInFlight = false))
+        assertFalse(FirstRunOnboarding.canReplay(tunerMode = false, blackoutActive = false, dialogShowing = true, permissionRequestInFlight = false))
+        assertFalse(FirstRunOnboarding.canReplay(tunerMode = false, blackoutActive = false, dialogShowing = false, permissionRequestInFlight = true))
+    }
+
+    // --- legacy preference migration ---------------------------------------
+
+    @Test
+    fun migrationTreatsEitherLegacyAnswerAsSeen() {
+        assertTrue(FirstRunOnboarding.migratedSeen(onboardingSeen = true, legacyGestureGuideSeen = false, legacyCapabilityCheckSeen = false))
+        assertTrue(FirstRunOnboarding.migratedSeen(onboardingSeen = false, legacyGestureGuideSeen = true, legacyCapabilityCheckSeen = false))
+        assertTrue(FirstRunOnboarding.migratedSeen(onboardingSeen = false, legacyGestureGuideSeen = false, legacyCapabilityCheckSeen = true))
+        assertTrue(FirstRunOnboarding.migratedSeen(onboardingSeen = true, legacyGestureGuideSeen = true, legacyCapabilityCheckSeen = true))
+    }
+
+    @Test
+    fun migrationLeavesFreshInstallAndUnansweredLegacyInstallPrompted() {
+        assertFalse(FirstRunOnboarding.migratedSeen(onboardingSeen = false, legacyGestureGuideSeen = false, legacyCapabilityCheckSeen = false))
+    }
+
+    @Test
+    fun seenLegacyInstallIsNotPromptedAgain() {
+        val prompt = FirstRunOnboardingPrompt(FakeOnboardingStore(seen = true))
+        assertFalse(prompt.shouldShow(false, false, false, false))
+        // Replay from Settings is still available for an existing install.
+        assertTrue(prompt.canReplay(false, false, false, false))
+    }
+
+    // --- store-backed prompt ------------------------------------------------
+
+    @Test
+    fun finishingOrSkippingMarksSeenOnceAndStopsPrompting() {
+        val store = FakeOnboardingStore()
+        val prompt = FirstRunOnboardingPrompt(store)
+        assertTrue(prompt.shouldShow(false, false, false, false))
+
+        prompt.complete()
+        assertEquals(1, store.marks)
+        assertTrue(store.isSeen())
+        assertFalse(prompt.shouldShow(false, false, false, false))
+
+        // A new prompt over the same store still remembers the answer, so no
+        // prompt returns on a later resume or activity recreation.
+        assertFalse(FirstRunOnboardingPrompt(store).shouldShow(false, false, false, false))
+    }
+
+    @Test
+    fun replayDoesNotRewriteSeenStateAndCanShowEvenAfterCompletion() {
+        val store = FakeOnboardingStore(seen = true)
+        val prompt = FirstRunOnboardingPrompt(store)
+        assertTrue(prompt.canReplay(false, false, false, false))
+        assertEquals(0, store.marks)
+        assertTrue(store.isSeen())
+    }
+
+    @Test
+    fun deckProgressionNeverIndexesOutsideSteps() {
+        val flow = OnboardingFlow()
+        repeat(20) { flow.next() }
+        assertEquals(flow.total - 1, flow.index)
+        repeat(20) { flow.back() }
+        assertEquals(0, flow.index)
+        // current is always readable at both ends.
+        assertEquals(OnboardingStep.SPECTRUM_GESTURES, flow.current)
+        repeat(4) { flow.next() }
+        assertEquals(OnboardingStep.SETTINGS_MODES, flow.current)
+    }
+}

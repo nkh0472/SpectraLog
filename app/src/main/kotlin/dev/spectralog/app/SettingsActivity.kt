@@ -311,6 +311,13 @@ class SettingsActivity : LocalizedActivity() {
             setPadding(0, dp(8), 0, 0)
         })
         buildModeSwitchRow(list)
+        list.addView(aboutButton(getString(R.string.settings_first_run_tour)) {
+            setResult(
+                RESULT_OK,
+                Intent().putExtra(EXTRA_ACTION, ACTION_FIRST_RUN_TOUR),
+            )
+            finish()
+        })
 
         section(list, R.string.section_language)
         val languageLabels = listOf(getString(R.string.language_system_default)) +
@@ -969,6 +976,7 @@ class SettingsActivity : LocalizedActivity() {
         updateRecordingSummary(refreshStorage = true)
         refreshSlotUi()
         applySettingsMode()
+        maybeOpenRequestedCalibration(savedInstanceState)
     }
 
     override fun onResume() {
@@ -2037,6 +2045,17 @@ class SettingsActivity : LocalizedActivity() {
     }
 
     // --- Guided frequency-response measurement (TODO UX-10) ------------------
+
+    /**
+     * Deep link used by the first-run tour. Rotation recreates this activity and
+     * re-delivers the intent, so only the initial creation may open the wizard.
+     */
+    private fun maybeOpenRequestedCalibration(savedInstanceState: Bundle?) {
+        if (savedInstanceState != null) return
+        val requested = intent.getStringExtra(EXTRA_OPEN_CALIBRATION) ?: return
+        if (requested != CALIBRATION_FREQUENCY_RESPONSE) return
+        openFrequencyResponseWizard()
+    }
 
     private fun openFrequencyResponseWizard() {
         if (AnalysisSession.isActive()) {
@@ -4024,6 +4043,9 @@ class SettingsActivity : LocalizedActivity() {
         const val EXTRA_ACTION = "settings_action"
         const val ACTION_LIVE_CHECK = "live_check"
         const val ACTION_BASELINE = "baseline"
+        const val ACTION_FIRST_RUN_TOUR = "first_run_tour"
+        const val EXTRA_OPEN_CALIBRATION = "settings_open_calibration"
+        const val CALIBRATION_FREQUENCY_RESPONSE = "frequency_response"
         private const val SLIDER_STEPS = 1000
         private const val REQ_MIC_CORRECTION = 301
         private const val REQ_MIC_CORRECTION_WIZARD = 302

@@ -153,6 +153,7 @@ object AppPrefs {
     private const val FILE = "analysis_prefs"
     private const val KEY_GESTURE_GUIDE_SEEN = "gestureGuideSeen"
     private const val KEY_CAPABILITY_CHECK_SEEN = "capabilityCheckSeen"
+    private const val KEY_ONBOARDING_SEEN = "onboardingSeen"
     private const val KEY_TUNER_INSTRUMENT = "tunerInstrument"
     private const val KEY_TUNER_VIOLIN_STRING = "tunerViolinString"
     private const val KEY_TUNER_PRESET = "tunerPreset"
@@ -473,6 +474,28 @@ object AppPrefs {
     fun markCapabilityCheckSeen(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_CAPABILITY_CHECK_SEEN, true)
+            .apply()
+    }
+
+    /**
+     * True once the combined first-run tour was finished, skipped or dismissed.
+     * Installs that already answered either legacy first-run prompt
+     * (`gestureGuideSeen` or `capabilityCheckSeen`) also count as seen so the
+     * upgrade does not show a second tour; see [FirstRunOnboarding.migratedSeen].
+     */
+    fun onboardingSeen(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return FirstRunOnboarding.migratedSeen(
+            onboardingSeen = prefs.getBoolean(KEY_ONBOARDING_SEEN, false),
+            legacyGestureGuideSeen = prefs.getBoolean(KEY_GESTURE_GUIDE_SEEN, false),
+            legacyCapabilityCheckSeen = prefs.getBoolean(KEY_CAPABILITY_CHECK_SEEN, false),
+        )
+    }
+
+    /** Marks the combined first-run tour as handled; legacy keys are left untouched for rollback. */
+    fun markOnboardingSeen(context: Context) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_ONBOARDING_SEEN, true)
             .apply()
     }
 

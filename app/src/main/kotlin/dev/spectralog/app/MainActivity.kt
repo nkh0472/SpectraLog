@@ -188,10 +188,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private var autoPermissionRequested = false
     private var permissionRequestInFlight = false
     private var resumeMonitorAfterReplay = false
-    private var gestureGuideShowing = false
+    private var onboardingShowing = false
+    private var onboardingDialog: AlertDialog? = null
+    private var pendingFirstRunTour = false
     private var pendingLiveCheck = false
     private var pendingBaseline = false
-    private var capabilityPromptShowing = false
     private var liveCheck: LiveDisplayCheck? = null
     private var liveCheckConfig: AnalysisConfig? = null
     private var liveCheckSessionId = 0L
@@ -2256,64 +2257,270 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         onLiveCheckClicked()
     }
 
-    private fun maybeShowFirstRunPrompts() {
-        if (capabilityPromptShowing || gestureGuideShowing) return
-        if (maybeShowCapabilityCheckPrompt()) return
-        maybeShowGestureGuide()
+    private data class OnboardingPage(
+        val kind: OnboardingIllustrationView.Kind,
+        val illustration: Int,
+        val title: Int,
+        val body: Int,
+        val actionLabel: Int? = null,
+        val action: OnboardingAction? = null,
+    )
+
+    private fun onboardingPage(step: OnboardingStep): OnboardingPage = when (step) {
+        OnboardingStep.SPECTRUM_GESTURES -> OnboardingPage(
+            kind = OnboardingIllustrationView.Kind.SPECTRUM,
+            illustration = R.string.onboarding_spectrum_illustration,
+            title = R.string.onboarding_spectrum_title,
+            body = R.string.onboarding_spectrum_body,
+        )
+        OnboardingStep.WATERFALL_SCOPE -> OnboardingPage(
+            kind = OnboardingIllustrationView.Kind.WATERFALL,
+            illustration = R.string.onboarding_waterfall_illustration,
+            title = R.string.onboarding_waterfall_title,
+            body = R.string.onboarding_waterfall_body,
+        )
+        OnboardingStep.DEVICE_CHECK -> OnboardingPage(
+            kind = OnboardingIllustrationView.Kind.DEVICE_CHECK,
+            illustration = R.string.onboarding_device_illustration,
+            title = R.string.onboarding_device_title,
+            body = R.string.onboarding_device_body,
+            actionLabel = R.string.onboarding_device_action,
+            action = step.action(),
+        )
+        OnboardingStep.CALIBRATION -> OnboardingPage(
+            kind = OnboardingIllustrationView.Kind.CALIBRATION,
+            illustration = R.string.onboarding_calibration_illustration,
+            title = R.string.onboarding_calibration_title,
+            body = R.string.onboarding_calibration_body,
+            actionLabel = R.string.onboarding_calibration_action,
+            action = step.action(),
+        )
+        OnboardingStep.SETTINGS_MODES -> OnboardingPage(
+            kind = OnboardingIllustrationView.Kind.MODES,
+            illustration = R.string.onboarding_modes_illustration,
+            title = R.string.onboarding_modes_title,
+            body = R.string.onboarding_modes_body,
+            actionLabel = R.string.onboarding_modes_action,
+            action = step.action(),
+        )
     }
 
-    private fun maybeShowCapabilityCheckPrompt(): Boolean {
-        val prompt = CapabilityFirstRunPrompt(PrefsCapabilityCheckStore(this))
+    private fun maybeShowFirstRunPrompts() {
+        if (onboardingShowing) return
+        val prompt = FirstRunOnboardingPrompt(PrefsOnboardingStore(this))
+        if (pendingFirstRunTour) {
+            // A replay requested from Settings waits for the same display gates as
+            // the automatic first run, then stays pending until they clear.
+            val ready = prompt.canReplay(
+                tunerMode = config.tunerMode,
+                blackoutActive = blackoutActive,
+                dialogShowing = onboardingShowing,
+                permissionRequestInFlight = permissionRequestInFlight,
+            )
+            if (!ready) return
+            pendingFirstRunTour = false
+            showOnboarding()
+            return
+        }
         val shouldShow = prompt.shouldShow(
             tunerMode = config.tunerMode,
             blackoutActive = blackoutActive,
-            dialogShowing = gestureGuideShowing || capabilityPromptShowing,
+            dialogShowing = onboardingShowing,
             permissionRequestInFlight = permissionRequestInFlight,
         )
-        if (!shouldShow) return false
-        capabilityPromptShowing = true
-        var opened = false
-        AlertDialog.Builder(this)
-            .setTitle(R.string.capability_first_run_title)
-            .setMessage(R.string.capability_first_run_message)
-            .setPositiveButton(R.string.capability_first_run_run) { _, _ ->
-                opened = true
-                prompt.runCheck {
-                    startActivity(Intent(this, CapabilityCheckActivity::class.java))
-                }
-            }
-            .setNegativeButton(R.string.capability_first_run_skip) { _, _ ->
-                // Recorded as skipped in the dismiss listener below.
-            }
-            .setOnDismissListener {
-                capabilityPromptShowing = false
-                // Skip, back and outside dismissal all count as answered so the
-                // prompt is not repeated on later launches.
-                if (!opened) {
-                    prompt.dismiss()
-                    maybeShowGestureGuide()
-                }
-            }
-            .show()
-        return true
+        if (!shouldShow) return
+        showOnboarding()
     }
 
-    private fun maybeShowGestureGuide() {
-        if (config.tunerMode) return
-        if (gestureGuideShowing || blackoutActive || AppPrefs.gestureGuideSeen(this)) return
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
-        gestureGuideShowing = true
-        AlertDialog.Builder(this)
-            .setTitle(R.string.gesture_guide_title)
-            .setMessage(R.string.gesture_guide_message)
-            .setPositiveButton(R.string.gesture_guide_ok) { _, _ ->
-                AppPrefs.markGestureGuideSeen(this)
+    private fun showOnboarding() {
+        onboardingShowing = true
+        val flow = OnboardingFlow()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(8))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setView(ScrollView(this).apply { addView(content) })
+            .create()
+        onboardingDialog = dialog
+        dialog.setOnDismissListener {
+            onboardingShowing = false
+            onboardingDialog = null
+            // Finish, Skip, Back and outside dismissal all count as handled so the
+            // tour stays quiet until the user replays it from Settings.
+            FirstRunOnboardingPrompt(PrefsOnboardingStore(this)).complete()
+        }
+        renderOnboardingStep(content, flow, dialog)
+        dialog.show()
+    }
+
+    private fun renderOnboardingStep(
+        content: LinearLayout,
+        flow: OnboardingFlow,
+        dialog: AlertDialog,
+    ) {
+        content.removeAllViews()
+        val page = onboardingPage(flow.current)
+        content.addView(TextView(this).apply {
+            text = getString(R.string.onboarding_step_of, flow.index + 1, flow.total)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        })
+
+        val illustration = OnboardingIllustrationView(this, page.kind)
+        illustration.contentDescription = getString(page.illustration)
+        content.addView(
+            illustration,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(116),
+            ).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(8)
+            },
+        )
+
+        content.addView(TextView(this).apply {
+            text = getString(page.title)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                accessibilityDelegate = object : View.AccessibilityDelegate() {
+                    override fun onInitializeAccessibilityNodeInfo(
+                        host: View,
+                        info: AccessibilityNodeInfo,
+                    ) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        info.isHeading = true
+                    }
+                }
             }
-            .setCancelable(false)
-            .setOnDismissListener {
-                gestureGuideShowing = false
+        })
+        content.addView(TextView(this).apply {
+            text = getString(page.body)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setLineSpacing(0f, 1.2f)
+            setPadding(0, dp(6), 0, dp(12))
+        })
+
+        val action = page.action
+        if (action != null && page.actionLabel != null) {
+            content.addView(
+                onboardingButton(
+                    label = getString(page.actionLabel),
+                    primary = true,
+                ) {
+                    dialog.dismiss()
+                    performOnboardingAction(action)
+                },
+                onboardingButtonParams(bottomMargin = dp(8)),
+            )
+        }
+
+        val nextLabel = if (flow.isLast) R.string.onboarding_finish else R.string.onboarding_next
+        content.addView(
+            onboardingButton(
+                label = getString(nextLabel),
+                primary = action == null,
+            ) {
+                if (flow.isLast) {
+                    dialog.dismiss()
+                } else {
+                    flow.next()
+                    renderOnboardingStep(content, flow, dialog)
+                    announceOnboardingStep(content, flow)
+                }
+            },
+            onboardingButtonParams(bottomMargin = dp(8)),
+        )
+
+        val navRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        if (!flow.isFirst) {
+            navRow.addView(
+                onboardingButton(
+                    label = getString(R.string.onboarding_back),
+                    primary = false,
+                ) {
+                    flow.back()
+                    renderOnboardingStep(content, flow, dialog)
+                    announceOnboardingStep(content, flow)
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(8)
+                },
+            )
+        }
+        val skip = onboardingButton(
+            label = getString(R.string.onboarding_skip),
+            primary = false,
+        ) {
+            dialog.dismiss()
+        }
+        skip.contentDescription = getString(R.string.onboarding_skip_description)
+        navRow.addView(
+            skip,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        content.addView(
+            navRow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+    }
+
+    private fun announceOnboardingStep(content: View, flow: OnboardingFlow) {
+        val title = getString(onboardingPage(flow.current).title)
+        content.announceForAccessibility(
+            getString(R.string.onboarding_step_a11y, flow.index + 1, flow.total, title),
+        )
+    }
+
+    private fun onboardingButton(label: String, primary: Boolean, onClick: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            stateListAnimator = null
+            if (primary) {
+                setTextColor(color(R.color.bg))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(8).toFloat()
+                    setColor(color(R.color.accent))
+                }
+            } else {
+                setTextColor(color(R.color.accent))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(8).toFloat()
+                    setColor(color(R.color.button_bg))
+                    setStroke(dp(1), color(R.color.button_stroke))
+                }
             }
-            .show()
+            setOnClickListener { onClick() }
+        }
+
+    private fun onboardingButtonParams(bottomMargin: Int = 0): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { this.bottomMargin = bottomMargin }
+
+    private fun performOnboardingAction(action: OnboardingAction) {
+        when (action) {
+            OnboardingAction.DEVICE_CHECK ->
+                startActivity(Intent(this, CapabilityCheckActivity::class.java))
+            OnboardingAction.CALIBRATION ->
+                openSettings(openCalibration = SettingsActivity.CALIBRATION_FREQUENCY_RESPONSE)
+            OnboardingAction.SETTINGS_MODES -> openSettings(openCalibration = null)
+        }
     }
 
     private fun applyConfig(state: MainUiState = viewModel.uiState.value) {
@@ -2571,6 +2778,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             when (data?.getStringExtra(SettingsActivity.EXTRA_ACTION)) {
                 SettingsActivity.ACTION_LIVE_CHECK -> pendingLiveCheck = true
                 SettingsActivity.ACTION_BASELINE -> pendingBaseline = true
+                SettingsActivity.ACTION_FIRST_RUN_TOUR -> pendingFirstRunTour = true
             }
             return
         }
@@ -2680,6 +2888,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     override fun onDestroy() {
+        onboardingDialog?.let {
+            it.setOnDismissListener(null)
+            it.dismiss()
+        }
+        onboardingDialog = null
         recordTickHandler.removeCallbacks(recordTick)
         tunerTonePlayer.close()
         if (blackoutActive) exitBlackout()
@@ -3253,7 +3466,15 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun openSettings() {
-        startActivityForResult(Intent(this, SettingsActivity::class.java), REQ_SETTINGS)
+        openSettings(openCalibration = null)
+    }
+
+    private fun openSettings(openCalibration: String?) {
+        val intent = Intent(this, SettingsActivity::class.java)
+        if (openCalibration != null) {
+            intent.putExtra(SettingsActivity.EXTRA_OPEN_CALIBRATION, openCalibration)
+        }
+        startActivityForResult(intent, REQ_SETTINGS)
     }
 
     private fun readingCopyLabels(): ReadingCopyLabels = ReadingCopyLabels(
