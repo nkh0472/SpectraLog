@@ -43,4 +43,38 @@ class MainHeaderLayoutTest {
         assertFalse(fits(available = 720, title = 194, actions = 559, record = 241))
         assertTrue(fits(available = 1080, title = 194, actions = 559, record = 241))
     }
+
+    @Test
+    fun titleMovesToOwnRowWhenRecordControlLeavesTooLittleSpace() {
+        // Normal 320 dp: title still has 163 dp next to the 131 dp record control.
+        assertFalse(
+            MainHeaderLayout.titleNeedsOwnRow(
+                availableWidthPx = 320,
+                toolbarPaddingPx = 20,
+                recordGapPx = 6,
+                recordWidthPx = 131,
+                minTitleWidthPx = 65,
+            ),
+        )
+        // 320 dp at 200%: only 53 dp remain, less than the 122 dp minimum title.
+        assertTrue(
+            MainHeaderLayout.titleNeedsOwnRow(
+                availableWidthPx = 320,
+                toolbarPaddingPx = 20,
+                recordGapPx = 6,
+                recordWidthPx = 241,
+                minTitleWidthPx = 122,
+            ),
+        )
+        // Wider portrait at 200%: 144 dp remain, so auto-size can still fit it.
+        assertFalse(
+            MainHeaderLayout.titleNeedsOwnRow(
+                availableWidthPx = 411,
+                toolbarPaddingPx = 20,
+                recordGapPx = 6,
+                recordWidthPx = 241,
+                minTitleWidthPx = 122,
+            ),
+        )
+    }
 }

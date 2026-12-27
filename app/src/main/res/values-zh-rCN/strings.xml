@@ -886,7 +886,7 @@
     <string name="capability_action_verify_device">请在物理设备上重新运行此检查；模拟器结果不能确定硬件支持。</string>
     <string name="settings_live_check_hint">检查实时显示的帧间隔与刷新率。请先开始监测；此检查不会开始捕获或录音，点按频谱上的紧凑状态即可取消。</string>
     <string name="pref_simple_mode">简洁模式</string>
-    <string name="settings_mode_hint">显示显示类与常用分析设置。关闭后显示全部选项。</string>
+    <string name="settings_mode_hint">显示界面与常用分析设置。关闭后显示全部选项。</string>
     <string name="settings_first_run_tour">重看首次使用导览</string>
     <string name="section_levels">电平与校准</string>
     <string name="section_waterfall">瀑布图</string>

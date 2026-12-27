@@ -313,8 +313,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val title = TextView(this).apply {
             text = getString(R.string.app_name)
             setTextColor(color(R.color.text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, TITLE_MAX_SP.toFloat())
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            isSingleLine = true
+            maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(
+                TITLE_MIN_SP,
+                TITLE_MAX_SP,
+                1,
+                TypedValue.COMPLEX_UNIT_SP,
+            )
         }
         settingsButton = toolButton(R.string.action_settings) {
             openSettings()
@@ -366,37 +374,77 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         // Keep the single-row toolbar only when its measured contents fit at the
         // current font scale and locale; longer translations fall back to the
         // two-row header with a scrollable action row.
+        val titleTypeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        val recordWidth = recordControlRequiredWidth()
+        val headerPadding = dp(12) + dp(8)
         val wideHeader = MainHeaderLayout.fitsSingleRow(
             availableWidthPx = resources.displayMetrics.widthPixels,
-            toolbarPaddingPx = dp(12) + dp(8),
+            toolbarPaddingPx = headerPadding,
             titleWidthPx = measuredTextWidth(
                 getString(R.string.app_name),
-                18f,
-                Typeface.create("sans-serif-medium", Typeface.NORMAL),
+                TITLE_MAX_SP.toFloat(),
+                titleTypeface,
             ),
             actionsWidthPx = actionsRequiredWidth(),
-            recordWidthPx = recordControlRequiredWidth(),
+            recordWidthPx = recordWidth,
             recordGapPx = dp(6),
             slackPx = dp(8),
         )
-        toolbar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        if (wideHeader) {
+        // At narrow widths with a large font scale the record control can leave
+        // too little room for the app name to stay on one readable line. In that
+        // case give the title its own full-width row instead of wrapping it.
+        val titleOwnRow = !wideHeader && MainHeaderLayout.titleNeedsOwnRow(
+            availableWidthPx = resources.displayMetrics.widthPixels,
+            toolbarPaddingPx = headerPadding,
+            recordGapPx = dp(6),
+            recordWidthPx = recordWidth,
+            minTitleWidthPx = measuredTextWidth(
+                getString(R.string.app_name),
+                TITLE_MIN_SP.toFloat(),
+                titleTypeface,
+            ),
+        )
+        if (titleOwnRow) {
+            toolbar.orientation = LinearLayout.VERTICAL
             toolbar.addView(
-                actions,
+                title,
                 LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                 ),
             )
+            toolbar.addView(
+                recordControl,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    marginStart = dp(6)
+                    topMargin = dp(2)
+                    gravity = Gravity.END
+                },
+            )
+            root.addView(toolbar)
+        } else {
+            toolbar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            if (wideHeader) {
+                toolbar.addView(
+                    actions,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ),
+                )
+            }
+            toolbar.addView(
+                recordControl,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { marginStart = dp(6) },
+            )
+            root.addView(toolbar)
         }
-        toolbar.addView(
-            recordControl,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { marginStart = dp(6) },
-        )
-        root.addView(toolbar)
         if (!wideHeader) {
             val actionRow = HorizontalScrollView(this).apply {
                 isHorizontalScrollBarEnabled = false
@@ -3525,6 +3573,18 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun openSettings(openCalibration: String?) {
+        if (openCalibration == SettingsActivity.CALIBRATION_FREQUENCY_RESPONSE &&
+            CalibrationEntry.shouldStopLiveMonitoring(
+                capturing = AnalysisSession.state == AnalysisSession.State.CAPTURING,
+                recording = AnalysisSession.recording,
+                replaying = AnalysisSession.state == AnalysisSession.State.REPLAYING,
+            )
+        ) {
+            // Settings opens before this activity's onStop() can stop plain live
+            // monitoring. Stop it here so the calibration wizard sees an idle
+            // session; recording and playback are left to the wizard's guards.
+            stopEverything()
+        }
         val intent = Intent(this, SettingsActivity::class.java)
         if (openCalibration != null) {
             intent.putExtra(SettingsActivity.EXTRA_OPEN_CALIBRATION, openCalibration)
@@ -5257,6 +5317,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         private const val REQ_FILES = 101
         private const val REQ_SETTINGS = 102
         private const val RECORD_TICK_MS = 250L
+        private const val TITLE_MIN_SP = 12
+        private const val TITLE_MAX_SP = 18
     }
 }
 

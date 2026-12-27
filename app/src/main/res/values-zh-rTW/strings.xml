@@ -886,7 +886,7 @@
     <string name="capability_action_verify_device">請在實體裝置上重新執行此檢查；模擬器結果不能確定硬體支援。</string>
     <string name="settings_live_check_hint">檢查即時顯示的影格間隔與更新率。請先開始監測；此檢查不會開始擷取或錄音，點按頻譜上的精簡狀態即可取消。</string>
     <string name="pref_simple_mode">簡潔模式</string>
-    <string name="settings_mode_hint">顯示顯示類與常用分析設定。關閉後顯示全部選項。</string>
+    <string name="settings_mode_hint">顯示介面與常用分析設定。關閉後顯示全部選項。</string>
     <string name="settings_first_run_tour">重看首次使用導覽</string>
     <string name="section_levels">電平與校準</string>
     <string name="section_waterfall">瀑布圖</string>
