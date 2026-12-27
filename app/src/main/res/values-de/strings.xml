@@ -110,7 +110,6 @@
     <string name="tuner_needle_a11y_low_confidence">Geringe Zuverlässigkeit, Schätzung %1$s, %2$s Cent</string>
     <string name="a11y_selected">Ausgewählt</string>
     <string name="pref_peak_count">Anzahl der Spitzenmarkierungen</string>
-    <string name="pref_waterfall_size">Wasserfallhöhe</string>
     <string name="pref_waterfall_time">Zeitlicher Umfang des Wasserfallverlaufs</string>
     <string name="pref_colormap">Wasserfall-Farbpalette</string>
     <string name="pref_keep_screen_on">Bildschirm eingeschaltet lassen</string>
@@ -258,7 +257,6 @@
     <string name="help_loudness_method">LUFS ist der K-gewichtete, gegatete Rundfunkstandard; RMS ist ein schlichtes ungewichtetes dBFS für schnelle Pegelprüfungen.</string>
     <string name="help_show_scope">Fügt einen Oszilloskopstreifen mit Triggerung, Zeit pro Teilung, automatischem oder manuellem Bereich, Lauf/Halten und zwei ziehbaren Cursorn hinzu. Zeigt Übersteuerung, DC-Offset und Hüllkurvenform gegen zusätzliche Rechenleistung.</string>
     <string name="help_peak_count">Maximale Anzahl an Peak-Beschriftungen; 0 blendet sie aus. Mehr Beschriftungen zeigen mehr Details und können das Diagramm füllen.</string>
-    <string name="help_waterfall_size">Anteil der Anzeige für den Wasserfall. Ziehen des Trenners setzt diesen Wert ebenfalls.</string>
     <string name="help_waterfall_time">Wie viel vergangene Zeit der Wasserfall zeigt (5 s bis 1 h), oder vertikal im Wasserfall ziehen. Die Historie liegt in einer begrenzten 512-Zeilen-Zeitpyramide, daher braucht eine Spannenänderung keinen Reset.</string>
     <string name="help_colormap">Farbzuordnung für den Wasserfall. Roseus und Roseus umgekehrt sind die hellen und dunklen Standards; Viridis, Magma, Inferno und Plasma sind wahrnehmungsgleichförmig; Graustufen sind neutral.</string>
     <string name="help_keep_screen_on">Hält das Gerät wach, solange die App sichtbar ist. Die Aufnahme selbst läuft in einem Vordergrunddienst weiter.</string>
@@ -1023,7 +1021,7 @@
     <string name="stats_show_advanced">Erweiterte Statistik anzeigen</string>
     <string name="stats_advanced_help">Hilfe zur erweiterten Statistik</string>
     <string name="stats_advanced_help_title">Erweiterte Statistik</string>
-    <string name="stats_advanced_help_message">Spalten der exportierten CSV (offline, nach einer Aufnahme):\nschema_version — CSV-Formatversion (1)\nleq_dbfs — äquivalenter Pegel der gesamten Aufnahme\nl10_dbfs / l50_dbfs / l90_dbfs — Pegel, der in 10/50/90 % der Zeit überschritten wird (1-s-RMS-Fenster)\ncrest_db — Spitzenpegel minus Leq\npsd_noise_floor_dbfs_hz — mittlere Rauschboden-Dichte im Band 40 Hz–Nyquist\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — Perzentile des Rauschbodens\nnoise_floor_mad_db — mittlere absolute Abweichung des Rauschbodens\npeak_confidence — Konfidenz der stärksten spektralen Spitze\nharmonicity_score — mittlere harmonische Konfidenz\n\nDas Live-HUD zeigt nur Echtzeit-Äquivalente: Leq, Crest (letzter Spitzenpegel minus Echtzeit-Leq) und L10/L50/L90 aus 1-s-RMS-Proben; — bedeutet noch keine Daten. PSD-/Rauschboden-, Konfidenz- und Harmonizitätswerte werden nur offline berechnet und im HUD nicht erfunden. Das HUD-Leq gilt für die laufende Messsitzung.</string>
+    <string name="stats_advanced_help_message">Spalten der exportierten CSV (offline, nach einer Aufnahme):\nschema_version — CSV-Formatversion (1)\nleq_dbfs — äquivalenter Pegel der gesamten Aufnahme\nl10_dbfs / l50_dbfs / l90_dbfs — Pegel, der in 10/50/90 % der Zeit überschritten wird (1-s-RMS-Fenster)\ncrest_db — Spitzenpegel minus Leq\npsd_noise_floor_dbfs_hz — mittlere Rauschboden-Dichte im Band 40 Hz–Nyquist\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — Perzentile des Rauschbodens\nnoise_floor_mad_db — mittlere absolute Abweichung des Rauschbodens\npeak_confidence — Konfidenz der stärksten spektralen Spitze\nharmonicity_score — mittlere harmonische Konfidenz\n\nDas Live-HUD zeigt nur Echtzeit-Äquivalente: Leq, Crest (höchster Spitzenpegel minus Echtzeit-Leq) und L10/L50/L90 aus 1-s-RMS-Proben; — bedeutet noch keine Daten. PSD-/Rauschboden-, Konfidenz- und Harmonizitätswerte werden nur offline berechnet und im HUD nicht erfunden. Das HUD-Leq gilt für die laufende Messsitzung.</string>
     <string name="hud_row_history">Verlauf</string>
     <string name="hud_row_leq">Leq</string>
     <string name="hud_row_crest">Crest</string>

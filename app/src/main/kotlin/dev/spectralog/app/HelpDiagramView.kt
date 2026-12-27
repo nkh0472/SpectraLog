@@ -25,7 +25,7 @@ internal class HelpDiagramView(
 ) : View(context) {
     enum class Kind {
         WINDOW, LOG_SCALE, MAX_HOLD, SMOOTH, PEAKS, HARMONICS, SCOPE,
-        WATERFALL_SIZE, WATERFALL_TIME, AVERAGING, AUTO_RANGE, FILTER,
+        WATERFALL_TIME, AVERAGING, AUTO_RANGE, FILTER,
     }
 
     private val density = resources.displayMetrics.density
@@ -88,7 +88,6 @@ internal class HelpDiagramView(
             Kind.PEAKS -> drawPeaks(canvas, leftRect, rightRect)
             Kind.HARMONICS -> drawHarmonics(canvas, leftRect, rightRect)
             Kind.SCOPE -> drawScope(canvas, leftRect, rightRect)
-            Kind.WATERFALL_SIZE -> drawWaterfallSize(canvas, leftRect, rightRect)
             Kind.WATERFALL_TIME -> drawWaterfallTime(canvas, leftRect, rightRect)
             Kind.AVERAGING -> drawSmooth(canvas, leftRect, rightRect)
             Kind.AUTO_RANGE -> drawAutoRange(canvas, leftRect, rightRect)
@@ -101,7 +100,6 @@ internal class HelpDiagramView(
         Kind.LOG_SCALE -> "Linear" to "Log"
         Kind.AUTO_RANGE -> context.getString(R.string.diagram_fixed) to
             context.getString(R.string.diagram_auto)
-        Kind.WATERFALL_SIZE -> "30%" to "60%"
         Kind.WATERFALL_TIME -> context.getString(R.string.diagram_short) to
             context.getString(R.string.diagram_long)
         else -> context.getString(R.string.diagram_off) to context.getString(R.string.diagram_on)
@@ -214,26 +212,6 @@ internal class HelpDiagramView(
         drawCurve(canvas, right, wave)
     }
 
-    private fun drawWaterfallSize(canvas: Canvas, left: RectF, right: RectF) {
-        for ((rect, spectrumFraction) in listOf(left to 0.7f, right to 0.4f)) {
-            val split = rect.top + rect.height() * spectrumFraction
-            canvas.drawLine(rect.left, split, rect.right, split, secondaryPaint)
-            // Spectrum trace above, waterfall bands below.
-            drawCurve(
-                canvas,
-                RectF(rect.left, rect.top, rect.right, split),
-                listOf(0.3f, 0.5f, 0.35f, 0.7f, 0.45f, 0.6f, 0.4f, 0.55f, 0.45f),
-            )
-            val rows = 6
-            for (i in 0 until rows) {
-                val y = split + (rect.bottom - split) * (i + 0.5f) / rows
-                val alpha = 60 + (i * 25)
-                fillPaint.color = Color.argb(alpha.coerceAtMost(255), 255, 140, 60)
-                canvas.drawRect(rect.left + 2f * density, y, rect.right - 2f * density, y + 2.5f * density, fillPaint)
-            }
-        }
-    }
-
     private fun drawWaterfallTime(canvas: Canvas, left: RectF, right: RectF) {
         for ((rect, rows) in listOf(left to 16, right to 6)) {
             val yStep = rect.height() / rows
@@ -283,7 +261,6 @@ internal class HelpDiagramView(
                 R.string.help_show_peaks -> Kind.PEAKS
                 R.string.help_show_harmonics -> Kind.HARMONICS
                 R.string.help_show_scope -> Kind.SCOPE
-                R.string.help_waterfall_size -> Kind.WATERFALL_SIZE
                 R.string.help_waterfall_time -> Kind.WATERFALL_TIME
                 R.string.help_spectrum_averaging -> Kind.AVERAGING
                 R.string.help_auto_range -> Kind.AUTO_RANGE

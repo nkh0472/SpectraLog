@@ -110,7 +110,6 @@
     <string name="tuner_needle_a11y_low_confidence">低信賴度，估計 %1$s，%2$s 音分</string>
     <string name="a11y_selected">已選擇</string>
     <string name="pref_peak_count">峰值標記數量</string>
-    <string name="pref_waterfall_size">瀑布圖高度</string>
     <string name="pref_waterfall_time">瀑布圖歷史時間跨度</string>
     <string name="pref_colormap">瀑布圖調色盤</string>
     <string name="pref_keep_screen_on">保持螢幕常亮</string>
@@ -258,7 +257,6 @@
     <string name="help_loudness_method">LUFS 是含 K 加權與門檻的廣播響度標準；RMS 為未加權 dBFS，適合快速電平檢查。</string>
     <string name="help_show_scope">加入示波列，支援觸發、每格時間、自動或手動量程、執行/保持及兩個可拖曳游標。可觀察削波、直流偏置與包絡形狀，代價是額外繪製。</string>
     <string name="help_peak_count">峰值標籤的最大數量；0 表示隱藏。標籤越多細節越多，也可能讓圖面擁擠。</string>
-    <string name="help_waterfall_size">瀑布圖佔用的顯示比例。拖曳分隔條也會設定此值。</string>
     <string name="help_waterfall_time">瀑布圖顯示的過去時間跨度（5 秒至 1 小時），也可在瀑布圖上縱向捏合調整。歷史儲存在最多 512 列的時間金字塔中，變更跨度無需重設。</string>
     <string name="help_colormap">瀑布圖的色彩對應。Roseus 與反序 Roseus 分別是亮/暗預設；Viridis、Magma、Inferno、Plasma 感知均勻；灰階中性。</string>
     <string name="help_keep_screen_on">應用程式可見時保持裝置喚醒。錄音本身於前景服務繼續進行。</string>
@@ -1023,7 +1021,7 @@
     <string name="stats_show_advanced">顯示進階統計</string>
     <string name="stats_advanced_help">進階統計說明</string>
     <string name="stats_advanced_help_title">進階統計</string>
-    <string name="stats_advanced_help_message">匯出的 CSV 欄位（錄音結束後離線產生）：\nschema_version — CSV 格式版本（1）\nleq_dbfs — 整段錄音的等效聲級\nl10_dbfs / l50_dbfs / l90_dbfs — 10/50/90 % 時間超過的聲級（1 秒 RMS 視窗）\ncrest_db — 峰值電平減去 Leq\npsd_noise_floor_dbfs_hz — 40 Hz 至奈奎斯特頻段內雜訊底密度的中位數\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — 雜訊底百分位\nnoise_floor_mad_db — 雜訊底的中位絕對偏差\npeak_confidence — 最強頻譜峰的置信度\nharmonicity_score — 諧波置信度的中位數\n\n即時 HUD 只顯示可即時量測的等價指標：Leq、峰值因數（最新峰值 − 即時 Leq）以及基於 1 秒 RMS 樣本的 L10/L50/L90；— 表示尚無資料。PSD/雜訊底、置信度與諧波度欄位僅離線計算，不會在 HUD 中虛構。HUD 的 Leq 統計目前監測工作階段。</string>
+    <string name="stats_advanced_help_message">匯出的 CSV 欄位（錄音結束後離線產生）：\nschema_version — CSV 格式版本（1）\nleq_dbfs — 整段錄音的等效聲級\nl10_dbfs / l50_dbfs / l90_dbfs — 10/50/90 % 時間超過的聲級（1 秒 RMS 視窗）\ncrest_db — 峰值電平減去 Leq\npsd_noise_floor_dbfs_hz — 40 Hz 至奈奎斯特頻段內雜訊底密度的中位數\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — 雜訊底百分位\nnoise_floor_mad_db — 雜訊底的中位絕對偏差\npeak_confidence — 最強頻譜峰的置信度\nharmonicity_score — 諧波置信度的中位數\n\n即時 HUD 只顯示可即時量測的等價指標：Leq、峰值因數（最大峰值 − 即時 Leq）以及基於 1 秒 RMS 樣本的 L10/L50/L90；— 表示尚無資料。PSD/雜訊底、置信度與諧波度欄位僅離線計算，不會在 HUD 中虛構。HUD 的 Leq 統計目前監測工作階段。</string>
     <string name="hud_row_history">歷史</string>
     <string name="hud_row_leq">Leq</string>
     <string name="hud_row_crest">峰值因數</string>

@@ -1072,6 +1072,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         statsAdvancedRow.addView(advancedLabel)
         statsAdvancedRow.addView(advancedHelp)
         statsAdvancedRow.addView(statsAdvancedSwitch)
+        // The toggle scrolls with the rows. On landscape phones the waterfall
+        // host is short; keeping the toggle outside the scroll area stole a
+        // fixed 48 dp and hid the default Cursor/Other peaks rows.
+        statusTable.addView(
+            statsAdvancedRow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
         statsWindow.addView(
             statsHeader,
             LinearLayout.LayoutParams(
@@ -1081,13 +1091,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         )
         statsWindow.addView(
             statusScroll,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
-        statsWindow.addView(
-            statsAdvancedRow,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -4132,8 +4135,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 value,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, spec.valueWeight),
             )
+            // New data rows go before the advanced-statistics toggle that is
+            // already attached as the last child of the table.
             statusTable.addView(
                 row,
+                hudRowViews.size,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -5780,8 +5786,17 @@ private class MaxHeightScrollView(context: Context) : ScrollView(context) {
     private val density = resources.displayMetrics.density
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val landscape = resources.configuration.orientation ==
-            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        // Activity resources keep the launch orientation when the rotation is
+        // handled in place, so use the display rotation instead of the stale
+        // resources.configuration.orientation.
+        val rotation = display?.rotation
+        val landscape = if (rotation != null) {
+            rotation == android.view.Surface.ROTATION_90 ||
+                rotation == android.view.Surface.ROTATION_270
+        } else {
+            resources.configuration.orientation ==
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        }
         val mode = MeasureSpec.getMode(heightMeasureSpec)
         val available = MeasureSpec.getSize(heightMeasureSpec)
         val cap = MonitorOverlay.maxScrollHeightPx(available, density, landscape)

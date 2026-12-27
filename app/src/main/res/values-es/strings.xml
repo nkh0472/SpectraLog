@@ -110,7 +110,6 @@
     <string name="tuner_needle_a11y_low_confidence">Baja confianza, estimación %1$s, %2$s cents</string>
     <string name="a11y_selected">Seleccionado</string>
     <string name="pref_peak_count">Número de marcadores de picos</string>
-    <string name="pref_waterfall_size">Altura del waterfall</string>
     <string name="pref_waterfall_time">Intervalo temporal del historial de waterfall</string>
     <string name="pref_colormap">Paleta del waterfall</string>
     <string name="pref_keep_screen_on">Mantener pantalla encendida</string>
@@ -258,7 +257,6 @@
     <string name="help_loudness_method">LUFS es el estándar de radiodifusión con ponderación K y puerta; RMS es una lectura simple de dBFS sin ponderación para comprobaciones rápidas de nivel.</string>
     <string name="help_show_scope">Añade una tira de osciloscopio con disparo, tiempo por división, rango automático o manual, ejecutar/mantener y dos cursores arrastrables. Revela recorte, desplazamiento de CC y forma de envolvente a cambio de dibujado extra.</string>
     <string name="help_peak_count">Número máximo de etiquetas de pico; 0 las oculta. Más etiquetas muestran más detalle y pueden saturar el gráfico.</string>
-    <string name="help_waterfall_size">Porción de la pantalla que ocupa la cascada. Arrastrar el divisor también ajusta este valor.</string>
     <string name="help_waterfall_time">Cuánto tiempo pasado muestra la cascada (5 s a 1 h), o pellizca verticalmente en la cascada. El historial se guarda en una pirámide temporal acotada de 512 filas, así que cambiar el intervalo no necesita reinicio.</string>
     <string name="help_colormap">Mapeo de color de la cascada. Roseus y Roseus invertido son los predeterminados claro y oscuro; Viridis, Magma, Inferno y Plasma son perceptualmente uniformes; la escala de grises es neutra.</string>
     <string name="help_keep_screen_on">Mantiene el dispositivo despierto mientras la app está visible. La grabación en sí continúa en un servicio en primer plano.</string>
@@ -1023,7 +1021,7 @@
     <string name="stats_show_advanced">Mostrar estadísticas avanzadas</string>
     <string name="stats_advanced_help">Ayuda de estadísticas avanzadas</string>
     <string name="stats_advanced_help_title">Estadísticas avanzadas</string>
-    <string name="stats_advanced_help_message">Columnas del CSV exportado (sin conexión, tras una grabación):\nschema_version — versión del formato CSV (1)\nleq_dbfs — nivel equivalente de toda la grabación\nl10_dbfs / l50_dbfs / l90_dbfs — niveles superados el 10/50/90 % del tiempo (ventanas RMS de 1 s)\ncrest_db — nivel de pico menos Leq\npsd_noise_floor_dbfs_hz — densidad mediana del piso de ruido en la banda 40 Hz–Nyquist\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — percentiles del piso de ruido\nnoise_floor_mad_db — desviación absoluta mediana del piso de ruido\npeak_confidence — confianza del pico espectral más fuerte\nharmonicity_score — confianza armónica mediana\n\nEl HUD en vivo solo muestra equivalentes en tiempo real: Leq, crest (último pico menos Leq en vivo) y L10/L50/L90 de muestras RMS de 1 s; — significa que aún no hay datos. Las columnas de PSD/piso de ruido, confianza y harmonicidad son solo sin conexión y no se inventan en el HUD. El Leq del HUD cubre la sesión de monitorización actual.</string>
+    <string name="stats_advanced_help_message">Columnas del CSV exportado (sin conexión, tras una grabación):\nschema_version — versión del formato CSV (1)\nleq_dbfs — nivel equivalente de toda la grabación\nl10_dbfs / l50_dbfs / l90_dbfs — niveles superados el 10/50/90 % del tiempo (ventanas RMS de 1 s)\ncrest_db — nivel de pico menos Leq\npsd_noise_floor_dbfs_hz — densidad mediana del piso de ruido en la banda 40 Hz–Nyquist\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — percentiles del piso de ruido\nnoise_floor_mad_db — desviación absoluta mediana del piso de ruido\npeak_confidence — confianza del pico espectral más fuerte\nharmonicity_score — confianza armónica mediana\n\nEl HUD en vivo solo muestra equivalentes en tiempo real: Leq, crest (pico máximo menos Leq en vivo) y L10/L50/L90 de muestras RMS de 1 s; — significa que aún no hay datos. Las columnas de PSD/piso de ruido, confianza y harmonicidad son solo sin conexión y no se inventan en el HUD. El Leq del HUD cubre la sesión de monitorización actual.</string>
     <string name="hud_row_history">Historial</string>
     <string name="hud_row_leq">Leq</string>
     <string name="hud_row_crest">Crest</string>

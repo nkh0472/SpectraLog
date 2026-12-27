@@ -156,7 +156,6 @@
     <string name="tuner_needle_a11y_low_confidence">Low confidence, estimate %1$s, %2$s cents</string>
     <string name="a11y_selected">Selected</string>
     <string name="pref_peak_count">Number of peak markers</string>
-    <string name="pref_waterfall_size">Waterfall height</string>
     <string name="pref_waterfall_time">Waterfall history time span</string>
     <string name="pref_colormap">Waterfall palette</string>
     <string name="pref_keep_screen_on">Keep screen on</string>
@@ -201,7 +200,6 @@
     <string name="help_loudness_method">LUFS is the K-weighted, gated broadcast standard; RMS is a plain unweighted dBFS reading for quick level checks.</string>
     <string name="help_show_scope">Adds an oscilloscope strip with triggering, time per division, automatic or manual range, run/hold and two draggable cursors. Reveals clipping, DC offset and envelope shape at the cost of extra drawing.</string>
     <string name="help_peak_count">Maximum number of peak labels; 0 hides them. More labels show more detail and can crowd the plot.</string>
-    <string name="help_waterfall_size">Share of the display used by the waterfall. Dragging the divider also sets this value.</string>
     <string name="help_waterfall_time">How much past time the waterfall shows (5 s to 1 h), or pinch vertically on the waterfall. History is kept in a bounded 512-row time pyramid, so changing the span needs no reset.</string>
     <string name="help_colormap">Color mapping for the waterfall. Roseus and Roseus reversed are the light and dark defaults; Viridis, Magma, Inferno and Plasma are perceptually uniform; grayscale is neutral.</string>
     <string name="help_keep_screen_on">Keeps the device awake while the app is visible. Recording itself continues in a foreground service.</string>
@@ -1024,7 +1022,7 @@
     <string name="stats_show_advanced">Show advanced statistics</string>
     <string name="stats_advanced_help">Advanced statistics help</string>
     <string name="stats_advanced_help_title">Advanced statistics</string>
-    <string name="stats_advanced_help_message">Exported CSV columns (offline, after a recording):\nschema_version — CSV format version (1)\nleq_dbfs — whole-recording equivalent level\nl10_dbfs / l50_dbfs / l90_dbfs — levels exceeded 10/50/90% of the time (1 s RMS windows)\ncrest_db — peak level minus Leq\npsd_noise_floor_dbfs_hz — median noise-floor density in the 40 Hz–Nyquist band\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — noise-floor percentiles\nnoise_floor_mad_db — noise-floor median absolute deviation\npeak_confidence — strongest spectral peak confidence\nharmonicity_score — median harmonic confidence\n\nLive HUD shows only realtime equivalents: Leq, crest (latest peak minus realtime Leq) and L10/L50/L90 from 1 s RMS samples; — means no data yet. PSD/noise-floor, confidence and harmonicity columns are offline-only and are not fabricated in the HUD. HUD Leq covers the current monitoring session.</string>
+    <string name="stats_advanced_help_message">Exported CSV columns (offline, after a recording):\nschema_version — CSV format version (1)\nleq_dbfs — whole-recording equivalent level\nl10_dbfs / l50_dbfs / l90_dbfs — levels exceeded 10/50/90% of the time (1 s RMS windows)\ncrest_db — peak level minus Leq\npsd_noise_floor_dbfs_hz — median noise-floor density in the 40 Hz–Nyquist band\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — noise-floor percentiles\nnoise_floor_mad_db — noise-floor median absolute deviation\npeak_confidence — strongest spectral peak confidence\nharmonicity_score — median harmonic confidence\n\nLive HUD shows only realtime equivalents: Leq, crest (highest observed peak minus realtime Leq) and L10/L50/L90 from 1 s RMS samples; — means no data yet. PSD/noise-floor, confidence and harmonicity columns are offline-only and are not fabricated in the HUD. HUD Leq covers the current monitoring session.</string>
     <string name="hud_row_history">History</string>
     <string name="hud_row_leq">Leq</string>
     <string name="hud_row_crest">Crest</string>

@@ -110,7 +110,6 @@
     <string name="tuner_needle_a11y_low_confidence">信頼度が低い、推定 %1$s、%2$s セント</string>
     <string name="a11y_selected">選択中</string>
     <string name="pref_peak_count">ピークマーカー数</string>
-    <string name="pref_waterfall_size">ウォーターフォールの高さ</string>
     <string name="pref_waterfall_time">ウォーターフォール履歴の時間幅</string>
     <string name="pref_colormap">ウォーターフォールの配色</string>
     <string name="pref_keep_screen_on">画面を常にオンにする</string>
@@ -258,7 +257,6 @@
     <string name="help_loudness_method">LUFS は K 重み付けとゲーティングを備えた放送標準で、RMS は素早いレベル確認向けの未重み付け dBFS です。</string>
     <string name="help_show_scope">オシロスコープ帯を追加し、トリガー、1 目盛りの時間、自動/手動レンジ、実行/保持、ドラッグ可能な 2 つのカーソルを提供します。クリッピング、DC オフセット、包絡線の形を見られますが描画負荷が増えます。</string>
     <string name="help_peak_count">ピークラベルの最大数です。0 で非表示になります。増やすと詳細が見えますが、プロットが混み合うことがあります。</string>
-    <string name="help_waterfall_size">ウォーターフォールが使う表示領域の割合です。仕切りをドラッグしてもこの値が変わります。</string>
     <string name="help_waterfall_time">ウォーターフォールに表示する過去の時間幅です (5 秒〜1 時間)。縦方向にピンチしても変更できます。履歴は 512 行の上限付き時間ピラミッドに保持されるため、幅を変えてもリセットは不要です。</string>
     <string name="help_colormap">ウォーターフォールの色の対応です。Roseus と Roseus 反転は明暗の既定、Viridis・Magma・Inferno・Plasma は知覚的に均一、グレースケールは中立です。</string>
     <string name="help_keep_screen_on">アプリが表示されている間、端末をスリープさせません。録音自体はフォアグラウンドサービスで継続します。</string>
@@ -1023,7 +1021,7 @@
     <string name="stats_show_advanced">拡張統計を表示</string>
     <string name="stats_advanced_help">拡張統計のヘルプ</string>
     <string name="stats_advanced_help_title">拡張統計</string>
-    <string name="stats_advanced_help_message">エクスポートCSVの列（録音後にオフラインで生成）：\nschema_version — CSV形式のバージョン（1）\nleq_dbfs — 録音全体の等価騒音レベル\nl10_dbfs / l50_dbfs / l90_dbfs — 10/50/90 %の時間で超えるレベル（1秒RMS窓）\ncrest_db — ピークレベルからLeqを引いた値\npsd_noise_floor_dbfs_hz — 40 Hz–ナイキスト帯のノイズフロア密度の中央値\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — ノイズフロアのパーセンタイル\nnoise_floor_mad_db — ノイズフロアの中央絶対偏差\npeak_confidence — 最強スペクトルピークの信頼度\nharmonicity_score — ハーモニック信頼度の中央値\n\nライブHUDにはリアルタイムで得られる等価指標のみを表示します：Leq、クレスト（最新ピーク − リアルタイムLeq）、1秒RMSサンプルからのL10/L50/L90。—はデータ未取得を示します。PSD/ノイズフロア、信頼度、ハーモニシティの列はオフライン専用で、HUDでは値を生成しません。HUDのLeqは現在の監視セッション対象です。</string>
+    <string name="stats_advanced_help_message">エクスポートCSVの列（録音後にオフラインで生成）：\nschema_version — CSV形式のバージョン（1）\nleq_dbfs — 録音全体の等価騒音レベル\nl10_dbfs / l50_dbfs / l90_dbfs — 10/50/90 %の時間で超えるレベル（1秒RMS窓）\ncrest_db — ピークレベルからLeqを引いた値\npsd_noise_floor_dbfs_hz — 40 Hz–ナイキスト帯のノイズフロア密度の中央値\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — ノイズフロアのパーセンタイル\nnoise_floor_mad_db — ノイズフロアの中央絶対偏差\npeak_confidence — 最強スペクトルピークの信頼度\nharmonicity_score — ハーモニック信頼度の中央値\n\nライブHUDにはリアルタイムで得られる等価指標のみを表示します：Leq、クレスト（最大ピーク − リアルタイムLeq）、1秒RMSサンプルからのL10/L50/L90。—はデータ未取得を示します。PSD/ノイズフロア、信頼度、ハーモニシティの列はオフライン専用で、HUDでは値を生成しません。HUDのLeqは現在の監視セッション対象です。</string>
     <string name="hud_row_history">履歴</string>
     <string name="hud_row_leq">Leq</string>
     <string name="hud_row_crest">クレスト</string>

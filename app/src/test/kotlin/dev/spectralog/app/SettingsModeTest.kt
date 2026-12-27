@@ -28,7 +28,6 @@ class SettingsModeTest {
         SettingsTierMap.SHOW_SCOPE,
         SettingsTierMap.SHOW_TUNER,
         SettingsTierMap.TUNER_READOUT_CONFIDENCE,
-        SettingsTierMap.WATERFALL_SIZE,
         SettingsTierMap.WATERFALL_TIME,
         SettingsTierMap.WATERFALL_GUIDES,
         SettingsTierMap.COLORMAP,
@@ -77,7 +76,7 @@ class SettingsModeTest {
     @Test
     fun everyIdHasATierAndListsAreDisjoint() {
         val ids = SettingsTierMap.ids
-        assertEquals(58, ids.size)
+        assertEquals(57, ids.size)
         assertEquals(
             ids,
             (displayIds + advancedIds + basicOnlyIds).toSet(),
@@ -186,5 +185,21 @@ class SettingsModeTest {
         val exponential = AnalysisConfig(spectrumAveraging = SpectrumAveraging.EXPONENTIAL)
         assertFalse(SettingsRules.spectraAverageFramesEnabled(exponential))
         assertTrue(SettingsRules.spectraAverageTauEnabled(exponential))
+    }
+
+    @Test
+    fun pairedSwitchesStackOnlyWhenColumnsWouldBeTooNarrow() {
+        // 411 dp phone at 100 %: two ~183 dp columns remain side by side.
+        assertFalse(SettingsLayout.togglePairStacks(screenWidthPx = 1080, density = 2.625f, fontScale = 1f))
+        // 320 dp phone at 100 %: each column would be ~138 dp, so stack.
+        assertTrue(SettingsLayout.togglePairStacks(screenWidthPx = 1080, density = 3.375f, fontScale = 1f))
+        // 320 dp at 200 %: definitely stacked.
+        assertTrue(SettingsLayout.togglePairStacks(screenWidthPx = 1080, density = 3.375f, fontScale = 2f))
+        // 411 dp at 130 %: ~183 dp column cannot fit 150 sp of label, so stack.
+        assertTrue(SettingsLayout.togglePairStacks(screenWidthPx = 1080, density = 2.625f, fontScale = 1.3f))
+        // 360 dp at 100 %: ~158 dp columns still fit side by side.
+        assertFalse(SettingsLayout.togglePairStacks(screenWidthPx = 1080, density = 3f, fontScale = 1f))
+        // Defensive fallback for unknown sizes.
+        assertTrue(SettingsLayout.togglePairStacks(screenWidthPx = 0, density = 2f, fontScale = 1f))
     }
 }

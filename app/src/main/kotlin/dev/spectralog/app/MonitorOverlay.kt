@@ -168,8 +168,13 @@ internal object MonitorOverlay {
     }
 
     /**
-     * Caps the scrollable rows so the floating panel can never cover the whole
-     * waterfall. [availableHeightPx] is the host's available height.
+     * Caps the scrollable expanded content. [availableHeightPx] is the height
+     * left for the scroll view after the header, as passed by the parent.
+     *
+     * Portrait keeps the 45% share so the panel cannot cover the whole
+     * waterfall. Landscape must use the full remaining height: its waterfall
+     * host is only about 160 dp tall at 1080 px height, so another 45% cut left
+     * room for just three rows and clipped Cursor / Other peaks below the fold.
      */
     fun maxScrollHeightPx(availableHeightPx: Int, density: Float, landscape: Boolean): Int {
         val dpCap = (if (landscape) {
@@ -177,7 +182,7 @@ internal object MonitorOverlay {
         } else {
             MAX_SCROLL_HEIGHT_DP_PORTRAIT
         }) * density
-        val fractionCap = availableHeightPx * MAX_SCROLL_HEIGHT_FRACTION
+        val fractionCap = availableHeightPx * if (landscape) 1f else MAX_SCROLL_HEIGHT_FRACTION
         return maxOf(0, minOf(dpCap, fractionCap).toInt())
     }
 }

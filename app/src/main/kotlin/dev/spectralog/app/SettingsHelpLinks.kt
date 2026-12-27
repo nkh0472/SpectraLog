@@ -71,7 +71,6 @@ object SettingsHelpLinks {
         "show_scope" to usage("48-h-oscilloscope-trigger-and-tuner", "48-h-示波器触发与调音器"),
         "show_tuner" to usage("48-h-oscilloscope-trigger-and-tuner", "48-h-示波器触发与调音器"),
         "tuner_readout_confidence" to usage("48-h-oscilloscope-trigger-and-tuner", "48-h-示波器触发与调音器"),
-        "waterfall_size" to algorithms("6-waterfall-parameters", "6-瀑布图参数"),
         "waterfall_time" to algorithms("6-waterfall-parameters", "6-瀑布图参数"),
         "waterfall_guides" to algorithms("signal-readouts-and-interaction-helpers", "信号读数与交互辅助"),
         "colormap" to algorithms("7-colormaps", "7-色标"),

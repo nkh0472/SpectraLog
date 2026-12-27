@@ -57,7 +57,6 @@ object SettingsTierMap {
     const val SHOW_SCOPE = "show_scope"
     const val SHOW_TUNER = "show_tuner"
     const val TUNER_READOUT_CONFIDENCE = "tuner_readout_confidence"
-    const val WATERFALL_SIZE = "waterfall_size"
     const val WATERFALL_TIME = "waterfall_time"
     const val WATERFALL_GUIDES = "waterfall_guides"
     const val COLORMAP = "colormap"
@@ -119,7 +118,6 @@ object SettingsTierMap {
         SHOW_SCOPE to SettingsTier.BASIC,
         SHOW_TUNER to SettingsTier.BASIC,
         TUNER_READOUT_CONFIDENCE to SettingsTier.BASIC,
-        WATERFALL_SIZE to SettingsTier.BASIC,
         WATERFALL_TIME to SettingsTier.BASIC,
         WATERFALL_GUIDES to SettingsTier.BASIC,
         COLORMAP to SettingsTier.BASIC,
@@ -172,4 +170,26 @@ object SettingsRules {
 
     fun spectraAverageTauEnabled(config: AnalysisConfig): Boolean =
         config.spectrumAveraging == SpectrumAveraging.EXPONENTIAL
+}
+
+/**
+ * Layout decisions for Settings rows that can be derived without Android views.
+ */
+object SettingsLayout {
+    /** Narrowest comfortable column for a paired switch label at 100 % font scale. */
+    const val MIN_PAIR_COLUMN_DP = 150f
+
+    /**
+     * Paired switches (harmonics/waterfall guides) stay side by side when each
+     * label gets enough width at the current font scale. Narrow screens and
+     * large fonts stack the two rows instead of breaking words mid-label.
+     *
+     * The 44 dp budget accounts for the 14 dp list padding on both sides and
+     * the 8 dp gap after each column; see SettingsActivity.togglePair.
+     */
+    fun togglePairStacks(screenWidthPx: Int, density: Float, fontScale: Float): Boolean {
+        if (screenWidthPx <= 0 || density <= 0f) return true
+        val columnDp = (screenWidthPx / density - 44f) / 2f
+        return columnDp < MIN_PAIR_COLUMN_DP * fontScale.coerceAtLeast(1f)
+    }
 }

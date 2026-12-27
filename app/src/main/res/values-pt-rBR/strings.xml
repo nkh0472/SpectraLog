@@ -110,7 +110,6 @@
     <string name="tuner_needle_a11y_low_confidence">Baixa confiança, estimativa %1$s, %2$s cents</string>
     <string name="a11y_selected">Selecionado</string>
     <string name="pref_peak_count">Número de marcadores de picos</string>
-    <string name="pref_waterfall_size">Altura do waterfall</string>
     <string name="pref_waterfall_time">Intervalo de tempo do histórico do waterfall</string>
     <string name="pref_colormap">Paleta do waterfall</string>
     <string name="pref_keep_screen_on">Manter tela ligada</string>
@@ -258,7 +257,6 @@
     <string name="help_loudness_method">LUFS é o padrão de transmissão com ponderação K e gate; RMS é uma leitura simples de dBFS sem ponderação para checagens rápidas de nível.</string>
     <string name="help_show_scope">Adiciona uma faixa de osciloscópio com disparo, tempo por divisão, faixa automática ou manual, executar/manter e dois cursores arrastáveis. Revela clipping, deslocamento DC e forma de envelope com custo extra de desenho.</string>
     <string name="help_peak_count">Número máximo de rótulos de pico; 0 os oculta. Mais rótulos mostram mais detalhes e podem lotar o gráfico.</string>
-    <string name="help_waterfall_size">Parcela da exibição usada pela cascata. Arrastar o divisor também define esse valor.</string>
     <string name="help_waterfall_time">Quanto tempo passado a cascata mostra (5 s a 1 h), ou pinçar verticalmente na cascata. O histórico fica em uma pirâmide temporal limitada de 512 linhas, então mudar a faixa não precisa de reinício.</string>
     <string name="help_colormap">Mapeamento de cor da cascata. Roseus e Roseus invertido são os padrões claro e escuro; Viridis, Magma, Inferno e Plasma são perceptualmente uniformes; escala de cinza é neutra.</string>
     <string name="help_keep_screen_on">Mantém o aparelho ligado enquanto o app está visível. A gravação continua em um serviço em primeiro plano.</string>
@@ -1023,7 +1021,7 @@
     <string name="stats_show_advanced">Mostrar estatísticas avançadas</string>
     <string name="stats_advanced_help">Ajuda das estatísticas avançadas</string>
     <string name="stats_advanced_help_title">Estatísticas avançadas</string>
-    <string name="stats_advanced_help_message">Colunas do CSV exportado (offline, após uma gravação):\nschema_version — versão do formato CSV (1)\nleq_dbfs — nível equivalente de toda a gravação\nl10_dbfs / l50_dbfs / l90_dbfs — níveis excedidos em 10/50/90 % do tempo (janelas RMS de 1 s)\ncrest_db — nível de pico menos Leq\npsd_noise_floor_dbfs_hz — densidade mediana do piso de ruído na banda 40 Hz–Nyquist\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — percentis do piso de ruído\nnoise_floor_mad_db — desvio absoluto mediano do piso de ruído\npeak_confidence — confiança do pico espectral mais forte\nharmonicity_score — confiança harmônica mediana\n\nO HUD ao vivo mostra apenas equivalentes em tempo real: Leq, crest (pico mais recente menos Leq em tempo real) e L10/L50/L90 de amostras RMS de 1 s; — significa sem dados ainda. As colunas de PSD/piso de ruído, confiança e harmonicidade são apenas offline e não são inventadas no HUD. O Leq do HUD cobre a sessão de monitoramento atual.</string>
+    <string name="stats_advanced_help_message">Colunas do CSV exportado (offline, após uma gravação):\nschema_version — versão do formato CSV (1)\nleq_dbfs — nível equivalente de toda a gravação\nl10_dbfs / l50_dbfs / l90_dbfs — níveis excedidos em 10/50/90 % do tempo (janelas RMS de 1 s)\ncrest_db — nível de pico menos Leq\npsd_noise_floor_dbfs_hz — densidade mediana do piso de ruído na banda 40 Hz–Nyquist\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — percentis do piso de ruído\nnoise_floor_mad_db — desvio absoluto mediano do piso de ruído\npeak_confidence — confiança do pico espectral mais forte\nharmonicity_score — confiança harmônica mediana\n\nO HUD ao vivo mostra apenas equivalentes em tempo real: Leq, crest (pico máximo menos Leq em tempo real) e L10/L50/L90 de amostras RMS de 1 s; — significa sem dados ainda. As colunas de PSD/piso de ruído, confiança e harmonicidade são apenas offline e não são inventadas no HUD. O Leq do HUD cobre a sessão de monitoramento atual.</string>
     <string name="hud_row_history">Histórico</string>
     <string name="hud_row_leq">Leq</string>
     <string name="hud_row_crest">Crest</string>

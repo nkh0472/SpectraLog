@@ -110,7 +110,6 @@
     <string name="tuner_needle_a11y_low_confidence">Confiance faible, estimation %1$s, %2$s cents</string>
     <string name="a11y_selected">Sélectionné</string>
     <string name="pref_peak_count">Nombre de marqueurs de crêtes</string>
-    <string name="pref_waterfall_size">Hauteur du waterfall</string>
     <string name="pref_waterfall_time">Durée de l’historique du waterfall</string>
     <string name="pref_colormap">Palette du waterfall</string>
     <string name="pref_keep_screen_on">Garder l’écran allumé</string>
@@ -258,7 +257,6 @@
     <string name="help_loudness_method">LUFS est la norme de diffusion pondérée K avec portillon ; RMS est une lecture dBFS non pondérée pour des vérifications rapides de niveau.</string>
     <string name="help_show_scope">Ajoute une bande d’oscilloscope avec déclenchement, temps par division, plage automatique ou manuelle, marche/arrêt et deux curseurs déplaçables. Révèle l’écrêtage, le décalage DC et la forme d’enveloppe au prix d’un rendu supplémentaire.</string>
     <string name="help_peak_count">Nombre maximal d’étiquettes de crête ; 0 les masque. Plus d’étiquettes montrent plus de détails et peuvent encombrer le tracé.</string>
-    <string name="help_waterfall_size">Part de l’affichage occupée par la cascade. Faire glisser le séparateur définit aussi cette valeur.</string>
     <string name="help_waterfall_time">Durée passée affichée par la cascade (5 s à 1 h), ou pincer verticalement sur la cascade. L’historique est conservé dans une pyramide temporelle bornée de 512 lignes, donc changer la durée ne nécessite aucune réinitialisation.</string>
     <string name="help_colormap">Mappage de couleurs de la cascade. Roseus et Roseus inversé sont les valeurs par défaut claire et sombre ; Viridis, Magma, Inferno et Plasma sont perceptuellement uniformes ; le niveau de gris est neutre.</string>
     <string name="help_keep_screen_on">Garde l’appareil éveillé tant que l’application est visible. L’enregistrement lui-même continue dans un service au premier plan.</string>
@@ -1023,7 +1021,7 @@
     <string name="stats_show_advanced">Afficher les statistiques avancées</string>
     <string name="stats_advanced_help">Aide sur les statistiques avancées</string>
     <string name="stats_advanced_help_title">Statistiques avancées</string>
-    <string name="stats_advanced_help_message">Colonnes du CSV exporté (hors ligne, après un enregistrement) :\nschema_version — version du format CSV (1)\nleq_dbfs — niveau équivalent de l\'enregistrement complet\nl10_dbfs / l50_dbfs / l90_dbfs — niveaux dépassés 10/50/90 % du temps (fenêtres RMS de 1 s)\ncrest_db — niveau de crête moins Leq\npsd_noise_floor_dbfs_hz — densité médiane du bruit de fond sur la bande 40 Hz–Nyquist\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — percentiles du bruit de fond\nnoise_floor_mad_db — écart absolu médian du bruit de fond\npeak_confidence — confiance du pic spectral le plus fort\nharmonicity_score — confiance harmonique médiane\n\nLe HUD en direct n\'affiche que les équivalents temps réel : Leq, crête (dernier pic moins Leq temps réel) et L10/L50/L90 à partir d\'échantillons RMS de 1 s ; — signifie aucune donnée. Les colonnes PSD/bruit de fond, confiance et harmonicité sont hors ligne uniquement et ne sont pas inventées dans le HUD. Le Leq du HUD couvre la session de surveillance en cours.</string>
+    <string name="stats_advanced_help_message">Colonnes du CSV exporté (hors ligne, après un enregistrement) :\nschema_version — version du format CSV (1)\nleq_dbfs — niveau équivalent de l\'enregistrement complet\nl10_dbfs / l50_dbfs / l90_dbfs — niveaux dépassés 10/50/90 % du temps (fenêtres RMS de 1 s)\ncrest_db — niveau de crête moins Leq\npsd_noise_floor_dbfs_hz — densité médiane du bruit de fond sur la bande 40 Hz–Nyquist\nnoise_floor_p10_dbfs / p20 / median / p90_dbfs — percentiles du bruit de fond\nnoise_floor_mad_db — écart absolu médian du bruit de fond\npeak_confidence — confiance du pic spectral le plus fort\nharmonicity_score — confiance harmonique médiane\n\nLe HUD en direct n\'affiche que les équivalents temps réel : Leq, crête (pic maximal moins Leq temps réel) et L10/L50/L90 à partir d\'échantillons RMS de 1 s ; — signifie aucune donnée. Les colonnes PSD/bruit de fond, confiance et harmonicité sont hors ligne uniquement et ne sont pas inventées dans le HUD. Le Leq du HUD couvre la session de surveillance en cours.</string>
     <string name="hud_row_history">Historique</string>
     <string name="hud_row_leq">Leq</string>
     <string name="hud_row_crest">Crête</string>

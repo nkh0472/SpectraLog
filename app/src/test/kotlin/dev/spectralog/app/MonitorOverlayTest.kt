@@ -177,7 +177,7 @@ class MonitorOverlayTest {
         assertEquals(600, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 4000, density = density, landscape = false))
         // Landscape: 240 dp cap = 480 px.
         assertEquals(480, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 4000, density = density, landscape = true))
-        // Short waterfall host: 45% of the available height wins.
+        // Portrait: 45% of the available height wins on a short host.
         assertEquals(360, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 800, density = density, landscape = false))
         // Degenerate host never yields a negative cap.
         assertEquals(0, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 0, density = density, landscape = false))
@@ -185,19 +185,22 @@ class MonitorOverlayTest {
 
     @Test
     fun landscape1080PxHeightNoLongerClipsTheDefaultRows() {
-        // 2400x1080 landscape device at 420 dpi (2.625x): the 45% host share
-        // gives 486 px = 185 dp, comfortably above the old 148 dp hard cap
-        // (388 px) that cut off the Cursor row.
+        // 2400x1080 landscape device at 420 dpi (2.625x): the helper's input
+        // is the full host height in this unit case, so the 240 dp cap wins.
         val height = MonitorOverlay.maxScrollHeightPx(availableHeightPx = 1080, density = 2.625f, landscape = true)
-        assertEquals(486, height)
+        assertEquals(630, height)
         assertTrue(height > 148f * 2.625f)
         assertTrue(height >= 180f * 2.625f)
-        // A taller host keeps growing until the 240 dp hard cap.
+        // A taller host keeps the 240 dp hard cap.
         assertEquals(630, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 2000, density = 2.625f, landscape = true))
         // Portrait keeps its own cap at the same height.
         assertEquals(486, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 1080, density = 2.625f, landscape = false))
-        // A shorter landscape host falls back to the 45% share and still scrolls.
-        assertEquals(405, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 900, density = 2f, landscape = true))
+        // A short landscape host (the real view receives only the space left
+        // after the 48 dp header) uses all of that space so the default rows
+        // fit; the 45% share must not be applied a second time.
+        assertEquals(480, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 600, density = 2f, landscape = true))
+        assertEquals(300, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 300, density = 2f, landscape = true))
+        assertEquals(405, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 900, density = 2f, landscape = false))
     }
 
     @Test

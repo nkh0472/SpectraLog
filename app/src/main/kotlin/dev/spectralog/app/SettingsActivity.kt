@@ -3606,14 +3606,19 @@ class SettingsActivity : LocalizedActivity() {
         rightChecked: Boolean,
         rightOnChange: (Boolean) -> Unit,
     ) {
+        val stacked = SettingsLayout.togglePairStacks(
+            screenWidthPx = resources.displayMetrics.widthPixels,
+            density = resources.displayMetrics.density,
+            fontScale = resources.configuration.fontScale,
+        )
         val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             minimumHeight = dp(48)
         }
         fun addColumn(labelRes: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
             val column = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(4), dp(8), dp(4))
+                setPadding(0, dp(4), if (stacked) 0 else dp(8), dp(4))
             }
             val header = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -3624,7 +3629,7 @@ class SettingsActivity : LocalizedActivity() {
                 text = getString(labelRes)
                 setTextColor(color(R.color.text_primary))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                maxLines = 3
+                maxLines = if (stacked) Int.MAX_VALUE else 3
                 setPadding(0, dp(4), 0, dp(4))
             }
             header.addView(
@@ -3654,7 +3659,14 @@ class SettingsActivity : LocalizedActivity() {
             )
             row.addView(
                 column,
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+                if (stacked) {
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
+                } else {
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                },
             )
             registerTier(tierKeyFor(labelRes), column)
         }
