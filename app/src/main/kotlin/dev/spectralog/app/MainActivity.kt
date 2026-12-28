@@ -2152,6 +2152,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             .show()
     }
 
+    // Divider drags are coordinate-driven; accessibility adjusts height through
+    // the taller/shorter custom actions and DPAD events rather than a click.
+    @SuppressLint("ClickableViewAccessibility")
     private fun wireDivider() {
         var startY = 0f
         var startFraction = config.waterfallFraction

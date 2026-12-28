@@ -2,6 +2,7 @@ package dev.spectralog.app
 
 import dev.spectralog.R
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
@@ -225,6 +226,9 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
         canvas.drawCircle(x, cursorHandleY, cursorHandleRadius, cursorHandlePaint)
     }
 
+    // A raw touch selects its frequency from x; accessibility click centers the
+    // cursor, so coordinate touches intentionally do not invoke performClick.
+    @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {

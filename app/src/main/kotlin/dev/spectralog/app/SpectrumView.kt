@@ -2,6 +2,7 @@ package dev.spectralog.app
 
 import dev.spectralog.R
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -894,6 +895,9 @@ class SpectrumView @JvmOverloads constructor(
         announceAction(context.getString(R.string.a11y_view_range, formatHz(map.minHz), formatHz(map.maxHz)))
     }
 
+    // Raw touches inspect or drag the plot; the click action belongs to
+    // accessibility services and must not reset the view during a touch.
+    @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (rangeSelectMode) {
             when (event.actionMasked) {
