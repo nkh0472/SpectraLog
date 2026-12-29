@@ -1205,4 +1205,11 @@
     <string name="action_collapse_signal_generator">신호 발생기 접기</string>
     <string name="action_expand_signal_generator">신호 발생기 펼치기</string>
     <string name="signal_resize_handle">드래그하여 신호 발생기 패널 크기 조정</string>
+    <string name="tools_loudness_chart_title">기록 (30초, dB / LUFS)</string>
+    <string name="tools_loudness_chart_a11y">음량 측정 기록 그래프입니다. 표시: %1$s</string>
+    <string name="tools_loudness_chart_empty">측정을 시작하면 기록이 표시됩니다.</string>
+    <string name="tools_loudness_l10">L10</string>
+    <string name="tools_loudness_l50">L50</string>
+    <string name="tools_loudness_l90">L90</string>
+    <string name="tools_loudness_lra">LRA 유사</string>
 </resources>

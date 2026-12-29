@@ -1205,4 +1205,11 @@
     <string name="action_collapse_signal_generator">信号発生器を折りたたむ</string>
     <string name="action_expand_signal_generator">信号発生器を展開</string>
     <string name="signal_resize_handle">ドラッグして信号発生器パネルのサイズを調整</string>
+    <string name="tools_loudness_chart_title">履歴（30 秒、dB / LUFS）</string>
+    <string name="tools_loudness_chart_a11y">音量測定の履歴グラフ。表示: %1$s</string>
+    <string name="tools_loudness_chart_empty">メーターを開始すると履歴が描画されます。</string>
+    <string name="tools_loudness_l10">L10</string>
+    <string name="tools_loudness_l50">L50</string>
+    <string name="tools_loudness_l90">L90</string>
+    <string name="tools_loudness_lra">LRA 類似</string>
 </resources>

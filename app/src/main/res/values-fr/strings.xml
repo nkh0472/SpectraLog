@@ -1205,4 +1205,11 @@
     <string name="action_collapse_signal_generator">Réduire le générateur de signaux</string>
     <string name="action_expand_signal_generator">Développer le générateur de signaux</string>
     <string name="signal_resize_handle">Glissez pour redimensionner le panneau du générateur de signaux</string>
+    <string name="tools_loudness_chart_title">Historique (30 s, dB / LUFS)</string>
+    <string name="tools_loudness_chart_a11y">Graphique d\'historique des mesures de sonie. Affiché : %1$s</string>
+    <string name="tools_loudness_chart_empty">Démarrez le mesureur pour tracer un historique.</string>
+    <string name="tools_loudness_l10">L10</string>
+    <string name="tools_loudness_l50">L50</string>
+    <string name="tools_loudness_l90">L90</string>
+    <string name="tools_loudness_lra">Semblable au LRA</string>
 </resources>

@@ -21,4 +21,10 @@
     <color name="waterfall_axis">#995B6B7A</color>
     <color name="ic_launcher_background">#FF111827</color>
     <color name="capability_supported">#FF2E7D32</color>
+    <color name="chart_rms_short_term">#FF92400E</color>
+    <color name="chart_weight_l10">#FFAD1457</color>
+    <color name="chart_weight_l50">#FF6A1B9A</color>
+    <color name="chart_weight_l90">#FF4527A0</color>
+    <color name="chart_weight_crest">#FF37474F</color>
+    <color name="chart_weight_lra">#FF00838F</color>
 </resources>

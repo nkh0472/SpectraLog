@@ -1205,4 +1205,11 @@
     <string name="action_collapse_signal_generator">收合訊號產生器</string>
     <string name="action_expand_signal_generator">展開訊號產生器</string>
     <string name="signal_resize_handle">拖曳以調整訊號產生器面板大小</string>
+    <string name="tools_loudness_chart_title">歷史曲線（30 秒，dB / LUFS）</string>
+    <string name="tools_loudness_chart_a11y">響度測量歷史曲線圖。顯示：%1$s</string>
+    <string name="tools_loudness_chart_empty">啟動測量後將繪製歷史曲線。</string>
+    <string name="tools_loudness_l10">L10</string>
+    <string name="tools_loudness_l50">L50</string>
+    <string name="tools_loudness_l90">L90</string>
+    <string name="tools_loudness_lra">類似 LRA</string>
 </resources>

@@ -1205,4 +1205,11 @@
     <string name="action_collapse_signal_generator">Свернуть генератор сигналов</string>
     <string name="action_expand_signal_generator">Развернуть генератор сигналов</string>
     <string name="signal_resize_handle">Потяните, чтобы изменить размер панели генератора сигналов</string>
+    <string name="tools_loudness_chart_title">История (30 с, дБ / LUFS)</string>
+    <string name="tools_loudness_chart_a11y">График истории измерений громкости. Показано: %1$s</string>
+    <string name="tools_loudness_chart_empty">Запустите измеритель, чтобы построить историю.</string>
+    <string name="tools_loudness_l10">L10</string>
+    <string name="tools_loudness_l50">L50</string>
+    <string name="tools_loudness_l90">L90</string>
+    <string name="tools_loudness_lra">Аналог LRA</string>
 </resources>

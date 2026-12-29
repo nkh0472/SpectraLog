@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -44,6 +45,7 @@ class LoudnessMeterActivity : LocalizedActivity() {
     private lateinit var optionsGrid: LinearLayout
     private lateinit var metricsGrid: LinearLayout
     private lateinit var weightingButton: Button
+    private lateinit var chartView: LoudnessChartView
 
     private lateinit var config: AnalysisConfig
     private lateinit var prefs: SharedPreferences
@@ -58,10 +60,59 @@ class LoudnessMeterActivity : LocalizedActivity() {
         val value: (LoudnessSnapshot) -> String,
     )
 
+    private class ChartSeries(
+        val group: OptionGroup,
+        val labelRes: Int,
+        val colorRes: Int,
+        val style: LoudnessChartView.LineStyle,
+        val value: (LoudnessSnapshot) -> Float,
+    )
+
     private val optionState = LinkedHashMap<OptionGroup, Boolean>()
     private val optionSwitches = HashMap<OptionGroup, Switch>()
     private val metricCells = ArrayList<MetricCell>()
     private val renderedCells = ArrayList<Pair<MetricCell, TextView>>()
+    private val chartSeries = listOf(
+        ChartSeries(OptionGroup.LUFS, R.string.tools_loudness_integrated, R.color.accent, LoudnessChartView.LineStyle.SOLID) {
+            it.integratedLufs
+        },
+        ChartSeries(OptionGroup.LUFS, R.string.tools_loudness_momentary, R.color.inspect, LoudnessChartView.LineStyle.DASHED) {
+            it.momentaryLufs
+        },
+        ChartSeries(OptionGroup.LUFS, R.string.tools_loudness_short_term, R.color.baseline, LoudnessChartView.LineStyle.DOTTED) {
+            it.shortTermLufs
+        },
+        ChartSeries(OptionGroup.RMS, R.string.tools_loudness_integrated_rms, R.color.trace, LoudnessChartView.LineStyle.SOLID) {
+            it.rmsIntegratedDb
+        },
+        ChartSeries(OptionGroup.RMS, R.string.tools_loudness_rms_momentary, R.color.peak, LoudnessChartView.LineStyle.DASHED) {
+            it.rmsMomentaryDb
+        },
+        ChartSeries(OptionGroup.RMS, R.string.tools_loudness_rms_short_term, R.color.chart_rms_short_term, LoudnessChartView.LineStyle.DOTTED) {
+            it.rmsShortTermDb
+        },
+        ChartSeries(OptionGroup.TRUE_PEAK, R.string.tools_loudness_true_peak, R.color.record_red, LoudnessChartView.LineStyle.SOLID) {
+            it.truePeakDb
+        },
+        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_weighted_leq, R.color.harmonic, LoudnessChartView.LineStyle.SOLID) {
+            it.weighting?.leqDb ?: Float.NaN
+        },
+        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_l10, R.color.chart_weight_l10, LoudnessChartView.LineStyle.DASHED) {
+            it.weighting?.l10Db ?: Float.NaN
+        },
+        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_l50, R.color.chart_weight_l50, LoudnessChartView.LineStyle.DASH_DOT) {
+            it.weighting?.l50Db ?: Float.NaN
+        },
+        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_l90, R.color.chart_weight_l90, LoudnessChartView.LineStyle.DOTTED) {
+            it.weighting?.l90Db ?: Float.NaN
+        },
+        ChartSeries(OptionGroup.WEIGHTING, R.string.hud_row_crest, R.color.chart_weight_crest, LoudnessChartView.LineStyle.DASHED) {
+            it.weighting?.crestDb ?: Float.NaN
+        },
+        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_lra, R.color.chart_weight_lra, LoudnessChartView.LineStyle.DOTTED) {
+            it.weighting?.lraLikeDb ?: Float.NaN
+        },
+    )
 
     private var backCallback: OnBackInvokedCallback? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -70,11 +121,14 @@ class LoudnessMeterActivity : LocalizedActivity() {
     private var worker: Thread? = null
     @Volatile
     private var running = false
+    private var measurementStartMs = 0L
 
     private val updateRunnable = object : Runnable {
         override fun run() {
             if (!running) return
-            showSnapshot(session.snapshot())
+            val snapshot = session.snapshot()
+            showSnapshot(snapshot)
+            recordHistory(snapshot)
             mainHandler.postDelayed(this, UPDATE_INTERVAL_MS)
         }
     }
@@ -252,6 +306,17 @@ class LoudnessMeterActivity : LocalizedActivity() {
         rebuildMetrics()
         refreshWeightingButton()
 
+        column.addView(sectionTitle(R.string.tools_loudness_chart_title))
+        chartView = LoudnessChartView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(250),
+            )
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+        column.addView(chartView)
+        refreshChart()
+
         column.addView(TextView(this).apply {
             text = getString(R.string.tools_loudness_not_certified)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
@@ -426,6 +491,39 @@ class LoudnessMeterActivity : LocalizedActivity() {
         if (::statusView.isInitialized && renderedCells.isNotEmpty() && !running) {
             clearValues()
         }
+        if (::chartView.isInitialized) refreshChart()
+    }
+
+    /** Mirrors the visible option groups in the overlay chart and its description. */
+    private fun refreshChart() {
+        val visible = chartSeries.mapIndexedNotNull { index, entry ->
+            if (optionState[entry.group] != true) {
+                null
+            } else {
+                LoudnessChartView.Series(
+                    label = getString(entry.labelRes),
+                    color = color(entry.colorRes),
+                    style = entry.style,
+                    valueIndex = index,
+                )
+            }
+        }
+        chartView.setSeries(visible)
+        chartView.contentDescription = if (visible.isEmpty()) {
+            getString(R.string.tools_loudness_chart_title)
+        } else {
+            getString(
+                R.string.tools_loudness_chart_a11y,
+                visible.joinToString(", ") { it.label },
+            )
+        }
+    }
+
+    private fun recordHistory(snapshot: LoudnessSnapshot) {
+        if (!::chartView.isInitialized) return
+        val elapsedSec = (SystemClock.elapsedRealtime() - measurementStartMs) / 1000f
+        val values = FloatArray(chartSeries.size) { chartSeries[it].value(snapshot) }
+        chartView.appendSample(elapsedSec, values)
     }
 
     private fun cycleWeighting() {
@@ -434,6 +532,7 @@ class LoudnessMeterActivity : LocalizedActivity() {
         prefs.edit().putString(KEY_WEIGHTING, weighting.name).apply()
         session.setWeighting(weighting)
         clearValues()
+        if (::chartView.isInitialized) chartView.reset()
         refreshWeightingButton()
     }
 
@@ -543,6 +642,8 @@ class LoudnessMeterActivity : LocalizedActivity() {
         }
         session.reset()
         clearValues()
+        if (::chartView.isInitialized) chartView.reset()
+        measurementStartMs = SystemClock.elapsedRealtime()
         recorder = record
         running = true
         statusView.setTextColor(color(R.color.accent))
