@@ -18,6 +18,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -111,9 +112,20 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         }
         val column = LinearLayout(context).apply {
             orientation = VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(16))
+            // Compact vertical rhythm: the floating panel must not need most of
+            // the screen, and a smaller height turns into scrolling, not clipping.
+            setPadding(dp(12), dp(6), dp(12), dp(36))
         }
-        panelScroll.addView(column)
+        // WRAP_CONTENT matters: a MATCH_PARENT child (FrameLayout's default)
+        // would be re-measured to the viewport height when the panel wraps, so
+        // the content could not scroll once the panel is shrunk.
+        panelScroll.addView(
+            column,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
         addView(panelScroll)
 
         column.addView(fieldLabel(R.string.tools_signal_frequency_label))
@@ -150,7 +162,7 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         column.addView(harmonicSeek, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { topMargin = dp(4) })
+        ).apply { topMargin = dp(2) })
         column.addView(hintText(R.string.tools_signal_harmonics_hint))
 
         column.addView(fieldLabel(R.string.tools_signal_decay_label))
@@ -180,14 +192,14 @@ class SignalGeneratorPanel @JvmOverloads constructor(
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
-            minimumHeight = dp(48)
+            minimumHeight = dp(40)
             stateListAnimator = null
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(dp(12), dp(6), dp(12), dp(6))
             setOnClickListener { togglePlayback() }
             layoutParams = LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(16) }
+            ).apply { topMargin = dp(8) }
         }
         column.addView(playButton)
 
@@ -198,9 +210,9 @@ class SignalGeneratorPanel @JvmOverloads constructor(
                 minWidth = 0
                 minimumWidth = 0
                 minHeight = 0
-                minimumHeight = dp(44)
+                minimumHeight = dp(40)
                 stateListAnimator = null
-                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setPadding(dp(12), dp(6), dp(12), dp(6))
                 setOnClickListener {
                     listeningPaused = !listeningPaused
                     onListeningToggle?.invoke(listeningPaused)
@@ -208,7 +220,7 @@ class SignalGeneratorPanel @JvmOverloads constructor(
                 layoutParams = LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(8) }
+                ).apply { topMargin = dp(6) }
             }
             listeningButton = listening
             column.addView(listening)
@@ -216,7 +228,7 @@ class SignalGeneratorPanel @JvmOverloads constructor(
 
         statusView = TextView(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setPadding(0, dp(10), 0, 0)
+            setPadding(0, dp(6), 0, 0)
         }
         column.addView(statusView)
 
@@ -224,14 +236,14 @@ class SignalGeneratorPanel @JvmOverloads constructor(
             text = getString(R.string.tools_signal_speaker_hint)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(color(R.color.text_secondary))
-            setPadding(0, dp(10), 0, 0)
+            setPadding(0, dp(6), 0, 0)
         })
 
         column.addView(TextView(context).apply {
             text = getString(R.string.tools_signal_help)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(color(R.color.text_secondary))
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(6), 0, 0)
         })
 
         onInputChanged(frequencyInput) { restartIfPlaying() }
@@ -240,7 +252,7 @@ class SignalGeneratorPanel @JvmOverloads constructor(
     private fun harmonicCountLabel(): LinearLayout = LinearLayout(context).apply {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(0, dp(14), 0, 0)
+        setPadding(0, dp(8), 0, 0)
         addView(TextView(context).apply {
             text = getString(R.string.tools_signal_harmonics_label)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -260,8 +272,8 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         isChecked = checked
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         setTextColor(color(R.color.text_primary))
-        minHeight = dp(48)
-        minimumHeight = dp(48)
+        minHeight = dp(40)
+        minimumHeight = dp(40)
         isFocusable = true
         setOnCheckedChangeListener { _, _ ->
             if (updating) return@setOnCheckedChangeListener
@@ -290,7 +302,7 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         text = getString(labelRes)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         setTextColor(color(R.color.text_primary))
-        setPadding(0, dp(14), 0, 0)
+        setPadding(0, dp(8), 0, 0)
     }
 
     private fun hintText(labelRes: Int): TextView = TextView(context).apply {
@@ -309,7 +321,7 @@ class SignalGeneratorPanel @JvmOverloads constructor(
             imeOptions = EditorInfo.IME_ACTION_DONE
             setTextColor(color(R.color.text_primary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            setPadding(dp(4), dp(10), dp(4), dp(10))
+            setPadding(dp(4), dp(6), dp(4), dp(6))
             layoutParams = LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -330,9 +342,9 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         gravity = Gravity.CENTER_VERTICAL
         isClickable = true
         isFocusable = true
-        minHeight = dp(48)
-        minimumHeight = dp(48)
-        setPadding(dp(12), dp(10), dp(12), dp(10))
+        minHeight = dp(40)
+        minimumHeight = dp(40)
+        setPadding(dp(12), dp(6), dp(12), dp(6))
         background = controlBackground(filled = false)
         layoutParams = LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -634,6 +646,14 @@ class SignalGeneratorPanel @JvmOverloads constructor(
     val visibleContentHeightPx: Int
         get() = if (::panelScroll.isInitialized) panelScroll.height else 0
 
+    /** Full scrollable content height in pixels, used to cap the drag target. */
+    val contentHeightPx: Int
+        get() = if (::panelScroll.isInitialized) {
+            panelScroll.getChildAt(0)?.height ?: 0
+        } else {
+            0
+        }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun color(res: Int): Int = UiTheme.color(context, res)
@@ -668,8 +688,11 @@ private class SignalPanelScrollView(context: Context) : ScrollView(context) {
             return
         }
         val mode = MeasureSpec.getMode(heightMeasureSpec)
-        val size = MeasureSpec.getSize(heightMeasureSpec)
-        val limit = if (mode == MeasureSpec.UNSPECIFIED) maxHeightPx else minOf(maxHeightPx, size)
+        val limit = SignalWindowSizing.scrollHeightLimitPx(
+            capPx = maxHeightPx,
+            availablePx = MeasureSpec.getSize(heightMeasureSpec),
+            bounded = mode != MeasureSpec.UNSPECIFIED,
+        )
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
     }
 }

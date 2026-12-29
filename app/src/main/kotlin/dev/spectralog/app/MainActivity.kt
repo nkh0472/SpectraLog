@@ -192,6 +192,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var scopeCursorButton: Button
     private var signalGeneratorOverlay: LinearLayout? = null
     private var signalGeneratorPanel: SignalGeneratorPanel? = null
+    private var signalGeneratorPanelHost: FrameLayout? = null
     private var signalGeneratorHeader: LinearLayout? = null
     private var signalGeneratorTitle: TextView? = null
     private var signalGeneratorResizeHandle: TextView? = null
@@ -1418,6 +1419,14 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             ),
         )
         setContentView(rootContainer)
+        // Rotation and other window size changes are handled in place (the
+        // activity declares configChanges), so re-clamp the floating signal
+        // window here instead of relying on a recreate.
+        rootContainer.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if ((right - left) != (oldRight - oldLeft) || (bottom - top) != (oldBottom - oldTop)) {
+                reclampSignalGeneratorOverlay()
+            }
+        }
         UiTheme.applySystemBars(this, root)
         wireViews()
     }
@@ -2885,24 +2894,20 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         val screenWidth = resources.displayMetrics.widthPixels
         val screenHeight = resources.displayMetrics.heightPixels
-        val sideMargin = dp(SIGNAL_SIDE_MARGIN_DP)
-        val topMarginPx = dp(SIGNAL_TOP_MARGIN_DP)
-        val minWidth = dp(MIN_SIGNAL_WIDTH_DP)
-        val maxWidth = (screenWidth - sideMargin * 2).coerceAtLeast(minWidth)
-        val storedWidth = AppPrefs.signalWindowWidthDp(this)
-        signalGeneratorWidthPx = if (storedWidth > 0) {
-            dp(storedWidth).coerceIn(minWidth, maxWidth)
-        } else {
-            maxWidth
-        }
-        val headerHeight = dp(SIGNAL_HEADER_DP)
-        val maxHeight = signalGeneratorMaxHeightPx(screenHeight, headerHeight)
-        val storedHeight = AppPrefs.signalWindowHeightDp(this)
-        signalGeneratorHeightCapPx = if (storedHeight > 0) {
-            dp(storedHeight).coerceIn(dp(MIN_SIGNAL_HEIGHT_DP), maxHeight)
-        } else {
-            maxHeight
-        }
+        val density = resources.displayMetrics.density
+        val sideMargin = SignalWindowSizing.px(SignalWindowSizing.SIDE_MARGIN_DP, density)
+        val topMarginPx = SignalWindowSizing.px(SignalWindowSizing.TOP_MARGIN_DP, density)
+        signalGeneratorWidthPx = SignalWindowSizing.initialWidthPx(
+            AppPrefs.signalWindowWidthDp(this),
+            screenWidth,
+            density,
+        )
+        signalGeneratorHeightCapPx = SignalWindowSizing.initialHeightCapPx(
+            AppPrefs.signalWindowHeightDp(this),
+            screenHeight,
+            density,
+        )
+        val headerHeight = SignalWindowSizing.px(SignalWindowSizing.HEADER_DP, density)
         signalGeneratorCollapsed = false
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2958,12 +2963,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         header.addView(
-            resizeHandle,
-            LinearLayout.LayoutParams(dp(32), headerHeight),
-        )
-        header.addView(
             collapseButton,
-            LinearLayout.LayoutParams(dp(48), headerHeight),
+            LinearLayout.LayoutParams(dp(44), headerHeight),
         )
         header.addView(
             closeButton,
@@ -2974,6 +2975,34 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             onListeningToggle = { paused -> setGeneratorListeningPaused(paused) }
             setMaxVisibleHeightPx(signalGeneratorHeightCapPx)
         }
+        // The drag handle sits on the bottom-right corner of the panel, so the
+        // top-left of the window stays put and dragging up/down shortens or
+        // grows the window height while the handle follows the finger. Putting
+        // it in the top header (the old place) meant only left/right drags did
+        // anything useful, because the top edge is pinned below the status bar.
+        val handleSize = SignalWindowSizing.px(SignalWindowSizing.HANDLE_DP, density)
+        val panelHost = FrameLayout(this).apply {
+            clipChildren = false
+            clipToPadding = false
+        }
+        panelHost.addView(
+            panel,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        panelHost.addView(
+            resizeHandle,
+            FrameLayout.LayoutParams(
+                handleSize,
+                handleSize,
+                Gravity.BOTTOM or Gravity.END,
+            ).apply {
+                marginEnd = dp(2)
+                bottomMargin = dp(2)
+            },
+        )
         // Wrapped height shrinks the panel to its controls instead of
         // reserving a fixed share of the screen with blank space.
         container.addView(
@@ -2984,7 +3013,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             ),
         )
         container.addView(
-            panel,
+            panelHost,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -3003,6 +3032,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         )
         signalGeneratorOverlay = container
         signalGeneratorPanel = panel
+        signalGeneratorPanelHost = panelHost
         signalGeneratorHeader = header
         signalGeneratorTitle = title
         signalGeneratorResizeHandle = resizeHandle
@@ -3016,6 +3046,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val container = signalGeneratorOverlay
         signalGeneratorCollapsed = false
         signalGeneratorPanel = null
+        signalGeneratorPanelHost = null
         signalGeneratorOverlay = null
         signalGeneratorHeader = null
         signalGeneratorTitle = null
@@ -3035,10 +3066,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         setColor(color(R.color.panel))
         setStroke(dp(1), color(R.color.button_stroke))
     }
-
-    private fun signalGeneratorMaxHeightPx(screenHeight: Int, headerHeight: Int): Int = (
-        screenHeight - dp(SIGNAL_TOP_MARGIN_DP) - headerHeight - dp(SIGNAL_BOTTOM_MARGIN_DP)
-    ).coerceAtLeast(dp(MIN_SIGNAL_HEIGHT_DP))
 
     private fun handleSignalGeneratorResizeTouch(view: View, event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -3073,26 +3100,57 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun resizeSignalGeneratorOverlay(widthPx: Int, heightPx: Int) {
-        val container = signalGeneratorOverlay ?: return
-        val screenWidth = resources.displayMetrics.widthPixels
-        val screenHeight = resources.displayMetrics.heightPixels
-        val minWidth = dp(MIN_SIGNAL_WIDTH_DP)
-        val maxWidth = (screenWidth - dp(SIGNAL_SIDE_MARGIN_DP) * 2).coerceAtLeast(minWidth)
-        val minHeight = dp(MIN_SIGNAL_HEIGHT_DP)
-        val maxHeight = signalGeneratorMaxHeightPx(
-            screenHeight,
-            dp(SIGNAL_HEADER_DP),
+        if (signalGeneratorOverlay == null) return
+        val metrics = resources.displayMetrics
+        // The dragged size is remembered as requested; the applied size is
+        // re-clamped against the current screen/content by applySignalGeneratorSize.
+        signalGeneratorWidthPx = SignalWindowSizing.clampWidthPx(
+            widthPx,
+            metrics.widthPixels,
+            metrics.density,
         )
-        val width = widthPx.coerceIn(minWidth, maxWidth)
-        val height = heightPx.coerceIn(minHeight, maxHeight)
-        signalGeneratorWidthPx = width
-        signalGeneratorHeightCapPx = height
+        signalGeneratorHeightCapPx = SignalWindowSizing.clampPanelHeightPx(
+            heightPx = heightPx,
+            screenHeightPx = metrics.heightPixels,
+            density = metrics.density,
+            contentHeightPx = signalGeneratorPanel?.contentHeightPx ?: 0,
+        )
+        applySignalGeneratorSize()
+    }
+
+    /**
+     * Applies the remembered window size, clamped to the current screen and to
+     * the panel content height. Only the applied size is adjusted here so a
+     * temporary size change (keyboard, rotation) does not overwrite the size the
+     * user chose.
+     */
+    private fun applySignalGeneratorSize() {
+        val container = signalGeneratorOverlay ?: return
+        val metrics = resources.displayMetrics
+        val width = SignalWindowSizing.clampWidthPx(
+            signalGeneratorWidthPx,
+            metrics.widthPixels,
+            metrics.density,
+        )
+        val height = SignalWindowSizing.clampPanelHeightPx(
+            heightPx = signalGeneratorHeightCapPx,
+            screenHeightPx = metrics.heightPixels,
+            density = metrics.density,
+            contentHeightPx = signalGeneratorPanel?.contentHeightPx ?: 0,
+        )
         val params = container.layoutParams
-        if (params.width != width) {
+        // Collapsed means "one button": the stored width must not expand it.
+        if (!signalGeneratorCollapsed && params.width != width) {
             params.width = width
             container.layoutParams = params
         }
         signalGeneratorPanel?.setMaxVisibleHeightPx(height)
+    }
+
+    /** Re-clamps the floating panel after a rotation or window size change. */
+    private fun reclampSignalGeneratorOverlay() {
+        if (signalGeneratorOverlay == null) return
+        applySignalGeneratorSize()
     }
 
     private fun persistSignalGeneratorSize() {
@@ -3100,8 +3158,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (signalGeneratorWidthPx <= 0 || signalGeneratorHeightCapPx <= 0) return
         AppPrefs.storeSignalWindowSizeDp(
             this,
-            (signalGeneratorWidthPx / density).roundToInt(),
-            (signalGeneratorHeightCapPx / density).roundToInt(),
+            SignalWindowSizing.toDp(signalGeneratorWidthPx, density),
+            SignalWindowSizing.toDp(signalGeneratorHeightCapPx, density),
         )
     }
 
@@ -3117,6 +3175,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val container = signalGeneratorOverlay ?: return
         val collapsed = signalGeneratorCollapsed
         signalGeneratorPanel?.visibility = if (collapsed) View.GONE else View.VISIBLE
+        signalGeneratorPanelHost?.visibility = if (collapsed) View.GONE else View.VISIBLE
         signalGeneratorResizeHandle?.visibility = if (collapsed) View.GONE else View.VISIBLE
         signalGeneratorCloseButton?.visibility = if (collapsed) View.GONE else View.VISIBLE
         signalGeneratorTitle?.visibility = if (collapsed) View.GONE else View.VISIBLE
@@ -7173,12 +7232,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         private const val TITLE_MAX_SP = 18
         private const val KEY_STATS_COLLAPSED = "stats_window_collapsed"
         private const val KEY_PENDING_CURVE_CSV = "pending_curve_csv"
-        private const val MIN_SIGNAL_WIDTH_DP = 240
-        private const val MIN_SIGNAL_HEIGHT_DP = 120
-        private const val SIGNAL_TOP_MARGIN_DP = 56
-        private const val SIGNAL_SIDE_MARGIN_DP = 10
-        private const val SIGNAL_BOTTOM_MARGIN_DP = 24
-        private const val SIGNAL_HEADER_DP = 48
     }
 }
 
