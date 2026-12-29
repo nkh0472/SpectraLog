@@ -1217,4 +1217,5 @@
     <string name="filter_summary_notches">ノッチ %1$d 個 · %2$s〜%3$s · Q %4$s</string>
     <string name="filter_response_details">%1$s · ピーク %2$s（%3$s）</string>
     <string name="filter_help_current">現在: %1$s — %2$s</string>
+    <string name="action_export_splg">SPLG をエクスポート</string>
 </resources>

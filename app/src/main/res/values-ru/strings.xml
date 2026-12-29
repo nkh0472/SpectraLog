@@ -1217,4 +1217,5 @@
     <string name="filter_summary_notches">%1$d режекторов · %2$s–%3$s · Q %4$s</string>
     <string name="filter_response_details">%1$s · пик %2$s на %3$s</string>
     <string name="filter_help_current">Текущий: %1$s — %2$s</string>
+    <string name="action_export_splg">Экспорт SPLG</string>
 </resources>

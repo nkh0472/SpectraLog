@@ -1217,4 +1217,5 @@
     <string name="filter_summary_notches">%1$d 个陷波 · %2$s–%3$s · Q %4$s</string>
     <string name="filter_response_details">%1$s · 峰值 %2$s（%3$s）</string>
     <string name="filter_help_current">当前：%1$s — %2$s</string>
+    <string name="action_export_splg">导出 SPLG</string>
 </resources>

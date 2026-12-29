@@ -621,7 +621,9 @@ class FilesActivity : LocalizedActivity() {
             FileRowAction.PREVIEW -> plain(getString(R.string.action_preview)) {
                 previewCsv(file)
             }
-            FileRowAction.EXPORT -> guarded(if (ext == "splg") "SPLG" else getString(R.string.action_export)) {
+            FileRowAction.EXPORT -> guarded(
+                getString(if (ext == "splg") R.string.action_export_splg else R.string.action_export),
+            ) {
                 launchExportPicker(
                     file = file,
                     identity = identity,

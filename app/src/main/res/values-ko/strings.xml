@@ -1217,4 +1217,5 @@
     <string name="filter_summary_notches">노치 %1$d개 · %2$s~%3$s · Q %4$s</string>
     <string name="filter_response_details">%1$s · 피크 %2$s @ %3$s</string>
     <string name="filter_help_current">현재: %1$s — %2$s</string>
+    <string name="action_export_splg">SPLG 내보내기</string>
 </resources>
