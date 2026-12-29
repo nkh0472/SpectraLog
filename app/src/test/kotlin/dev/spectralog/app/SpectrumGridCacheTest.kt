@@ -235,7 +235,7 @@ class SpectrumGridCacheTest {
         val minGap = 8f * density
         for (freq in centers) {
             val x = map.frequencyToX(freq).coerceIn(0f, 1f) * w
-            val label = SpectrumAxisFormat.axisHz(freq)
+            val label = SpectrumAxisFormat.thirdOctaveHz(freq)
             val tw = measure(label)
             val lx = (x + 2f * density).coerceAtMost((w - tw - 2f * density).coerceAtLeast(2f * density))
             if (lx >= lastRight + minGap) {
@@ -251,10 +251,68 @@ class SpectrumGridCacheTest {
         for (i in expectedLabelXs.indices) assertEquals(expectedLabelXs[i], cache.axisLabelXs[i], 0f)
         assertNoOverlap(cache, density)
 
+        // On a wide plot every label fits and shows the exact IEC nominal value.
+        val wide = SpectrumGridCache()
+        wide.measureText = measure
+        wide.update(map, 4000, h, density, 10f, 3f, AnalysisMode.THIRD_OCTAVE)
+        val wideLabels = wide.axisLabelTexts.filter { it.isNotEmpty() }
+        assertEquals(centers.size, wideLabels.size)
+        assertTrue("31.5 Hz" in wideLabels)
+        assertTrue("3.15k" in wideLabels)
+        assertTrue("6.3k" in wideLabels)
+        assertTrue("12.5k" in wideLabels)
+        assertNoOverlap(wide, density)
+
         // The FFT grid keeps its original tick set and behavior.
         cache.update(map, w, h, density, 10f, 3f, AnalysisMode.FFT)
         assertEquals(16, cache.verticalXs.size)
         assertEquals("20 Hz", cache.axisLabelTexts.first())
+    }
+
+    @Test
+    fun thirdOctaveAxisLabelsPreserveIecNominalValues() {
+        val expected = listOf(
+            20f to "20 Hz",
+            25f to "25 Hz",
+            31.5f to "31.5 Hz",
+            40f to "40 Hz",
+            50f to "50 Hz",
+            63f to "63 Hz",
+            80f to "80 Hz",
+            100f to "100 Hz",
+            125f to "125 Hz",
+            160f to "160 Hz",
+            200f to "200 Hz",
+            250f to "250 Hz",
+            315f to "315 Hz",
+            400f to "400 Hz",
+            500f to "500 Hz",
+            630f to "630 Hz",
+            800f to "800 Hz",
+            1000f to "1k",
+            1250f to "1.25k",
+            1600f to "1.6k",
+            2000f to "2k",
+            2500f to "2.5k",
+            3150f to "3.15k",
+            4000f to "4k",
+            5000f to "5k",
+            6300f to "6.3k",
+            8000f to "8k",
+            10000f to "10k",
+            12500f to "12.5k",
+            16000f to "16k",
+            20000f to "20k",
+        )
+        assertEquals(ThirdOctave.NOMINAL_CENTERS_HZ.size, expected.size)
+        for (i in expected.indices) {
+            assertEquals(ThirdOctave.NOMINAL_CENTERS_HZ[i], expected[i].first, 0f)
+            assertEquals(expected[i].second, SpectrumAxisFormat.thirdOctaveHz(expected[i].first))
+        }
+        // The generic formatter used by FFT labels keeps its old rounding.
+        assertEquals("31 Hz", SpectrumAxisFormat.axisHz(31.5f))
+        assertEquals("3k", SpectrumAxisFormat.axisHz(3150f))
+        assertEquals("6k", SpectrumAxisFormat.axisHz(6300f))
     }
 
     @Test

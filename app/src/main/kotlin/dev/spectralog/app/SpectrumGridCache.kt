@@ -18,6 +18,29 @@ internal object SpectrumAxisFormat {
             "${hz.toInt()} Hz"
         }
 
+    /**
+     * IEC nominal third-octave centre frequency, kept exact: integer values
+     * print without decimals (20 Hz, 1k, 2.5k) and fractional values keep up to
+     * three decimals with trailing zeros trimmed (31.5 Hz, 3.15k, 12.5k).
+     */
+    fun thirdOctaveHz(hz: Float): String {
+        val sb = StringBuilder(10)
+        val kilo = hz >= 1000f
+        val value = if (kilo) hz / 1000f else hz
+        val start = sb.length
+        FixedNumberText.append(sb, value, 3)
+        var end = sb.length
+        while (end > start && sb[end - 1] == '0') end--
+        if (end > start && sb[end - 1] == '.') end--
+        sb.setLength(end)
+        if (kilo) {
+            sb.append('k')
+        } else {
+            sb.append(" Hz")
+        }
+        return sb.toString()
+    }
+
     fun db(db: Float): String {
         val sb = StringBuilder(8)
         FixedNumberText.append(sb, db, 0)
@@ -249,7 +272,7 @@ internal class SpectrumGridCache {
                 AxisTick(freq.toFloat(), SpectrumAxisFormat.axisHz(freq.toFloat()))
             }
             AnalysisMode.THIRD_OCTAVE -> ThirdOctave.NOMINAL_CENTERS_HZ.map { freq ->
-                AxisTick(freq, SpectrumAxisFormat.axisHz(freq))
+                AxisTick(freq, SpectrumAxisFormat.thirdOctaveHz(freq))
             }
             AnalysisMode.CQT -> cqtNoteTicks(a4ReferenceHz)
         }
