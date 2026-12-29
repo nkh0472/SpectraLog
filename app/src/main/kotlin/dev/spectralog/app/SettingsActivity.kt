@@ -1093,17 +1093,15 @@ class SettingsActivity : LocalizedActivity() {
             }
         val minHz = BiquadSpec.MIN_FREQUENCY_HZ
         val maxHz = filterMaxFrequency(config.sampleRate)
-        val peakText = if (preview.peakGainDb.isFinite()) {
-            String.format(Locale.US, "%+.1f dB", preview.peakGainDb)
-        } else {
-            "—"
-        }
-        val text = getString(
-            R.string.filter_response_metrics,
-            peakText,
-            AccessibilitySteps.formatFrequency(preview.peakGainFrequencyHz),
-            AccessibilitySteps.formatFrequency(minHz),
-            AccessibilitySteps.formatFrequency(maxHz),
+        val text = FilterSummary.describe(
+            this,
+            config.filter,
+            config.customFilterSpec(),
+            config.sampleRate,
+            preview.peakGainDb,
+            preview.peakGainFrequencyHz,
+            minHz,
+            maxHz,
         )
         filterMetrics?.text = text
         val label = UiLabels.filter(this, config.filter)
@@ -1208,17 +1206,15 @@ class SettingsActivity : LocalizedActivity() {
             if (!freq.isFinite() || !q.isFinite()) return
             val sanitized = BiquadSpec(type, freq, q).sanitized(sampleRate)
             previewView.setFilter(FilterPreset.CUSTOM, sanitized, sampleRate)
-            val peakText = if (previewView.peakGainDb.isFinite()) {
-                String.format(Locale.US, "%+.1f dB", previewView.peakGainDb)
-            } else {
-                "—"
-            }
-            val text = getString(
-                R.string.filter_response_metrics,
-                peakText,
-                AccessibilitySteps.formatFrequency(previewView.peakGainFrequencyHz),
-                AccessibilitySteps.formatFrequency(minHz),
-                AccessibilitySteps.formatFrequency(maxHz),
+            val text = FilterSummary.describe(
+                this@SettingsActivity,
+                FilterPreset.CUSTOM,
+                sanitized,
+                sampleRate,
+                previewView.peakGainDb,
+                previewView.peakGainFrequencyHz,
+                minHz,
+                maxHz,
             )
             previewMetrics.text = text
             val label = UiLabels.filter(this, FilterPreset.CUSTOM)
@@ -4427,6 +4423,26 @@ class SettingsActivity : LocalizedActivity() {
         isFocusable = true
         setOnClickListener {
             val diagram = HelpDiagramView.forHelp(this@SettingsActivity, helpRes)
+            var filterSummary: String? = null
+            if (diagram != null && helpRes == R.string.help_filter) {
+                val config = cfg
+                val label = UiLabels.filter(this@SettingsActivity, config.filter)
+                diagram.setFilter(config.filter, config.customFilterSpec(), config.sampleRate, label)
+                val minHz = BiquadSpec.MIN_FREQUENCY_HZ
+                val maxHz = filterMaxFrequency(config.sampleRate)
+                filterSummary = getString(
+                    R.string.filter_help_current,
+                    label,
+                    FilterSummary.describe(
+                        this@SettingsActivity,
+                        config.filter,
+                        config.customFilterSpec(),
+                        config.sampleRate,
+                        minHz,
+                        maxHz,
+                    ),
+                )
+            }
             val builder = AlertDialog.Builder(this@SettingsActivity).setTitle(titleRes)
             if (diagram == null) {
                 builder.setMessage(helpRes)
@@ -4447,6 +4463,14 @@ class SettingsActivity : LocalizedActivity() {
                         dp(116),
                     ).apply { topMargin = dp(10) },
                 )
+                if (filterSummary != null) {
+                    content.addView(TextView(this@SettingsActivity).apply {
+                        text = filterSummary
+                        setTextColor(color(R.color.text_secondary))
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                        setPadding(0, dp(6), 0, 0)
+                    })
+                }
                 val scroll = ScrollView(this@SettingsActivity).apply {
                     addView(content)
                 }

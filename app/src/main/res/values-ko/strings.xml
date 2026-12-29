@@ -1212,4 +1212,9 @@
     <string name="tools_loudness_l50">L50</string>
     <string name="tools_loudness_l90">L90</string>
     <string name="tools_loudness_lra">LRA 유사</string>
+    <string name="filter_summary_none">필터 없음 — %1$s~%2$s에서 0 dB</string>
+    <string name="filter_summary_section">%1$s %2$s · Q %3$s</string>
+    <string name="filter_summary_notches">노치 %1$d개 · %2$s~%3$s · Q %4$s</string>
+    <string name="filter_response_details">%1$s · 피크 %2$s @ %3$s</string>
+    <string name="filter_help_current">현재: %1$s — %2$s</string>
 </resources>

@@ -154,6 +154,13 @@ class FilterChain(private val filters: List<SignalFilter>) : SignalFilter {
     val isEmpty: Boolean get() = filters.isEmpty()
     val count: Int get() = filters.size
 
+    /**
+     * The biquad sections in processing order. Exposed read-only so UI can
+     * describe the filter that is actually applied (type, cutoff, Q) instead
+     * of a hard-coded summary.
+     */
+    val sections: List<BiquadFilter> get() = filters.filterIsInstance<BiquadFilter>()
+
     override fun process(x: Float): Float {
         var v = x
         for (filter in filters) v = filter.process(v)

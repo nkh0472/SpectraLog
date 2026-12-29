@@ -209,4 +209,24 @@ class SignalFilterTest {
         assertEquals(1, clamped.count)
         assertTrue(clamped.magnitudeResponseDb(20f).isFinite())
     }
+
+    @Test
+    fun sectionsExposeTheAppliedFilterParameters() {
+        val rate = 48000
+        val speech = FilterPreset.SPEECH_BAND.create(rate)
+        assertEquals(
+            listOf(BiquadFilter.Type.HIGH_PASS, BiquadFilter.Type.LOW_PASS),
+            speech.sections.map { it.type },
+        )
+        assertEquals(300f, speech.sections[0].frequencyHz)
+        assertEquals(3400f, speech.sections[1].frequencyHz)
+        val mains = FilterPreset.MAINS_50.create(rate)
+        assertEquals(8, mains.sections.size)
+        assertEquals(50f, mains.sections.first().frequencyHz)
+        assertEquals(400f, mains.sections.last().frequencyHz)
+        assertTrue(mains.sections.all { it.type == BiquadFilter.Type.NOTCH && it.q == 25f })
+        assertTrue(FilterPreset.NONE.create(rate).sections.isEmpty())
+        // A low-pass above Nyquist is dropped, so the summary must not claim it exists.
+        assertTrue(FilterPreset.LOW_PASS_12K.create(16000).sections.isEmpty())
+    }
 }

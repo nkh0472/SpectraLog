@@ -1213,4 +1213,9 @@
     <string name="tools_loudness_l50">L50</string>
     <string name="tools_loudness_l90">L90</string>
     <string name="tools_loudness_lra">LRA-like</string>
+    <string name="filter_summary_none">No filter — 0 dB across %1$s–%2$s</string>
+    <string name="filter_summary_section">%1$s %2$s · Q %3$s</string>
+    <string name="filter_summary_notches">%1$d notches · %2$s–%3$s · Q %4$s</string>
+    <string name="filter_response_details">%1$s · peak %2$s at %3$s</string>
+    <string name="filter_help_current">Current: %1$s — %2$s</string>
 </resources>

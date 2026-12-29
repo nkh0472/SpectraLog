@@ -1212,4 +1212,9 @@
     <string name="tools_loudness_l50">L50</string>
     <string name="tools_loudness_l90">L90</string>
     <string name="tools_loudness_lra">Semblable au LRA</string>
+    <string name="filter_summary_none">Aucun filtre — 0 dB de %1$s à %2$s</string>
+    <string name="filter_summary_section">%1$s %2$s · Q %3$s</string>
+    <string name="filter_summary_notches">%1$d encoches · %2$s–%3$s · Q %4$s</string>
+    <string name="filter_response_details">%1$s · pic %2$s à %3$s</string>
+    <string name="filter_help_current">Actuel : %1$s — %2$s</string>
 </resources>

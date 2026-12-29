@@ -10,8 +10,16 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.util.TypedValue
 import android.view.View
+import dev.spectralog.core.dsp.BiquadSpec
+import dev.spectralog.core.dsp.FilterChain
+import dev.spectralog.core.dsp.FilterPreset
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.log10
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -57,10 +65,65 @@ internal class HelpDiagramView(
         textSize = 10f * resources.displayMetrics.scaledDensity
     }
     private val path = Path()
+    private var filterLabel: String? = null
+    private var filterChain: FilterChain? = null
+    private val filterSamplesDb = FloatArray(FILTER_SAMPLE_COUNT)
+    private var filterMinDb = -1f
+    private var filterMaxDb = 1f
 
     init {
         contentDescription = context.getString(R.string.settings_help_note)
         setPadding(0, 0, 0, 0)
+        if (kind == Kind.FILTER) {
+            filterChain = FilterPreset.NONE.create(DEFAULT_SAMPLE_RATE)
+            filterLabel = context.getString(R.string.filter_none)
+            computeFilterCurve(DEFAULT_SAMPLE_RATE)
+        }
+    }
+
+    /**
+     * Draws the magnitude response of the filter that is currently active.
+     * Called by the settings help dialog so the FILTER diagram matches the
+     * selected preset, the editable custom biquad and the sample rate.
+     */
+    fun setFilter(preset: FilterPreset, custom: BiquadSpec?, sampleRate: Int, label: String) {
+        if (kind != Kind.FILTER) return
+        val safeRate = if (sampleRate > 0) sampleRate else DEFAULT_SAMPLE_RATE
+        filterChain = preset.create(safeRate, custom)
+        filterLabel = label
+        computeFilterCurve(safeRate)
+        contentDescription = "${context.getString(R.string.filter_response_a11y)} — $label"
+        invalidate()
+    }
+
+    private fun computeFilterCurve(sampleRate: Int) {
+        val chain = filterChain ?: return
+        val minHz = BiquadSpec.MIN_FREQUENCY_HZ
+        val maxHz = max(minHz, sampleRate * BiquadSpec.MAX_FREQUENCY_RATIO)
+        val logMin = log10(minHz.toDouble())
+        val logSpan = max(0.0001, log10(maxHz.toDouble()) - logMin)
+        var lo = Float.POSITIVE_INFINITY
+        var hi = Float.NEGATIVE_INFINITY
+        for (i in 0 until FILTER_SAMPLE_COUNT) {
+            val fraction = i.toFloat() / (FILTER_SAMPLE_COUNT - 1)
+            val hz = 10.0.pow(logMin + fraction * logSpan).toFloat()
+            val response = chain.magnitudeResponseDb(hz)
+            val db = if (response.isFinite()) response else FILTER_MIN_DB
+            filterSamplesDb[i] = db.coerceIn(FILTER_MIN_DB, FILTER_MAX_DB)
+            if (db < lo) lo = db
+            if (db > hi) hi = db
+        }
+        lo = min(lo, 0f)
+        hi = max(hi, 0f)
+        if (hi - lo < FILTER_MIN_SPAN_DB) {
+            val mid = (lo + hi) / 2f
+            lo = mid - FILTER_MIN_SPAN_DB / 2f
+            hi = mid + FILTER_MIN_SPAN_DB / 2f
+        }
+        val padding = (hi - lo) * 0.08f
+        filterMinDb = lo - padding
+        filterMaxDb = hi + padding
+        if (filterMaxDb - filterMinDb < 0.001f) filterMaxDb = filterMinDb + 1f
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -70,6 +133,10 @@ internal class HelpDiagramView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (kind == Kind.FILTER) {
+            drawFilterResponse(canvas)
+            return
+        }
         val gap = 10f * density
         val panelWidth = (width - gap) / 2f
         val top = 22f * density
@@ -91,7 +158,7 @@ internal class HelpDiagramView(
             Kind.WATERFALL_TIME -> drawWaterfallTime(canvas, leftRect, rightRect)
             Kind.AVERAGING -> drawSmooth(canvas, leftRect, rightRect)
             Kind.AUTO_RANGE -> drawAutoRange(canvas, leftRect, rightRect)
-            Kind.FILTER -> drawFilter(canvas, leftRect, rightRect)
+            Kind.FILTER -> Unit
         }
     }
 
@@ -236,14 +303,40 @@ internal class HelpDiagramView(
         drawCurve(canvas, right, values)
     }
 
-    private fun drawFilter(canvas: Canvas, left: RectF, right: RectF) {
-        // Left: unfiltered flat response. Right: a low-pass-style analysis filter.
-        drawCurve(canvas, left, List(13) { 0.85f })
-        drawCurve(
-            canvas,
-            right,
-            listOf(0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.82f, 0.72f, 0.5f, 0.28f, 0.12f, 0.06f, 0.04f),
-        )
+    private fun drawFilterResponse(canvas: Canvas) {
+        val top = 18f * density
+        val bottom = height - 6f * density
+        val left = 2f * density
+        val right = width - 2f * density
+        val rect = RectF(left, top, right, bottom)
+        val radius = 5f * density
+        canvas.drawRoundRect(rect, radius, radius, panelPaint)
+        drawGrid(canvas, rect)
+        val label = filterLabel ?: context.getString(R.string.filter_none)
+        drawCentered(canvas, label, width / 2f, top - 6f * density)
+        val span = max(0.001f, filterMaxDb - filterMinDb)
+        val zeroY = rect.bottom - rect.height() * ((0f - filterMinDb) / span)
+        if (zeroY in rect.top..rect.bottom) {
+            canvas.drawLine(rect.left, zeroY, rect.right, zeroY, gridPaint)
+        }
+        path.rewind()
+        for (i in 0 until FILTER_SAMPLE_COUNT) {
+            val x = rect.left + rect.width() * i / (FILTER_SAMPLE_COUNT - 1)
+            val fraction = ((filterSamplesDb[i] - filterMinDb) / span).coerceIn(0f, 1f)
+            val y = rect.bottom - rect.height() * fraction
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        tracePaint.color = context.getColor(R.color.accent)
+        canvas.drawPath(path, tracePaint)
+        val topLabel = formatDb(filterMaxDb)
+        val bottomLabel = formatDb(filterMinDb)
+        canvas.drawText(topLabel, rect.left + 3f * density, rect.top + 10f * density, titlePaint)
+        canvas.drawText(bottomLabel, rect.left + 3f * density, rect.bottom - 3f * density, titlePaint)
+    }
+
+    private fun formatDb(db: Float): String {
+        val text = String.format(Locale.US, "%+.0f dB", db)
+        return if (text == "+0 dB") "0 dB" else text
     }
 
     private fun drawCentered(canvas: Canvas, text: String, cx: Float, baseline: Float) {
@@ -252,6 +345,12 @@ internal class HelpDiagramView(
     }
 
     companion object {
+        private const val FILTER_SAMPLE_COUNT = 160
+        private const val FILTER_MIN_DB = -72f
+        private const val FILTER_MAX_DB = 30f
+        private const val FILTER_MIN_SPAN_DB = 12f
+        private const val DEFAULT_SAMPLE_RATE = 48000
+
         fun forHelp(context: Context, helpRes: Int): HelpDiagramView? {
             val kind = when (helpRes) {
                 R.string.help_window -> Kind.WINDOW
