@@ -336,6 +336,40 @@ class SignalToneGeneratorTest {
         assertEquals("half square even-only must be DC only", 1, steady.size)
     }
 
+    @Test
+    fun halfSineOddSelectionKeepsOnlyTheFundamental() {
+        // Half sine has no odd harmonics above k=1 (1.7.1 convention): the odd
+        // checkbox still selects the fundamental, while k=3, 5, ... stay silent.
+        val odd = ShortArray(4096)
+        SignalToneGenerator(
+            440f,
+            SignalWaveform.HALF_SINE,
+            harmonicCount = 9,
+            decay = HarmonicDecay.NONE,
+            distribution = HarmonicDistribution.ODD,
+        ).render(odd, 0, odd.size)
+        val base = toneComponent(odd, 440f)
+        val third = toneComponent(odd, 1320f)
+        val fifth = toneComponent(odd, 2200f)
+        assertTrue("base $base", base > 1000)
+        assertTrue("third $third base $base", third < 0.05 * base)
+        assertTrue("fifth $fifth base $base", fifth < 0.05 * base)
+
+        // Even-only half sine drops the fundamental as documented.
+        val even = ShortArray(4096)
+        SignalToneGenerator(
+            440f,
+            SignalWaveform.HALF_SINE,
+            harmonicCount = 9,
+            decay = HarmonicDecay.NONE,
+            distribution = HarmonicDistribution.EVEN,
+        ).render(even, 0, even.size)
+        val evenBase = toneComponent(even, 440f)
+        val evenSecond = toneComponent(even, 880f)
+        assertTrue("evenBase $evenBase evenSecond $evenSecond", evenBase < 0.05 * evenSecond)
+        assertTrue("evenSecond $evenSecond", evenSecond > 1000)
+    }
+
     /** Amplitude of one frequency component in [samples] (after the attack ramp). */
     private fun toneComponent(samples: ShortArray, frequencyHz: Float): Double {
         val start = SignalToneGenerator.attackSamples(rate).toInt()

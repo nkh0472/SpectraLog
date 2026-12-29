@@ -62,6 +62,8 @@ class SignalGeneratorPanel @JvmOverloads constructor(
 
     private var waveform = SignalWaveform.SINE
     private var decay = HarmonicDecay.LINEAR
+    private var oddWanted = true
+    private var evenWanted = true
 
     /** True while monitoring is paused from the overlay toggle. */
     var listeningPaused: Boolean = false
@@ -177,11 +179,11 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         oddCheck = harmonicCheck(
             labelRes = R.string.tools_signal_odd_harmonics,
             checked = true,
-        )
+        ) { oddWanted = it }
         evenCheck = harmonicCheck(
             labelRes = R.string.tools_signal_even_harmonics,
             checked = true,
-        )
+        ) { evenWanted = it }
         distributionRow.addView(oddCheck, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         distributionRow.addView(evenCheck, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         column.addView(distributionRow)
@@ -267,7 +269,11 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         addView(harmonicValue)
     }
 
-    private fun harmonicCheck(labelRes: Int, checked: Boolean): CheckBox = CheckBox(context).apply {
+    private fun harmonicCheck(
+        labelRes: Int,
+        checked: Boolean,
+        onUserChange: (Boolean) -> Unit,
+    ): CheckBox = CheckBox(context).apply {
         text = getString(labelRes)
         isChecked = checked
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -275,8 +281,9 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         minHeight = dp(40)
         minimumHeight = dp(40)
         isFocusable = true
-        setOnCheckedChangeListener { _, _ ->
+        setOnCheckedChangeListener { _, isChecked ->
             if (updating) return@setOnCheckedChangeListener
+            onUserChange(isChecked)
             restartIfPlaying()
         }
         layoutParams = LayoutParams(
@@ -378,12 +385,8 @@ class SignalGeneratorPanel @JvmOverloads constructor(
             SignalToneGenerator.DEFAULT_HARMONIC_COUNT
         }
 
-    private fun currentDistribution(): HarmonicDistribution = when {
-        oddCheck.isChecked && evenCheck.isChecked -> HarmonicDistribution.ALL
-        oddCheck.isChecked -> HarmonicDistribution.ODD
-        evenCheck.isChecked -> HarmonicDistribution.EVEN
-        else -> HarmonicDistribution.NONE
-    }
+    private fun currentDistribution(): HarmonicDistribution =
+        HarmonicSelectionRules.distribution(oddCheck.isChecked, evenCheck.isChecked)
 
     private fun updateOptionFields() {
         if (!::waveformField.isInitialized) return
@@ -395,21 +398,22 @@ class SignalGeneratorPanel @JvmOverloads constructor(
             val count = harmonicCount()
             harmonicValue.text = count.toString()
             val harmonicsActive = count > 1
-            val evenSupported = SignalToneGenerator.supportsEvenHarmonics(waveform)
-            if (!evenSupported) {
-                // Odd-only waveforms keep at least the odd harmonics selected,
-                // so switching from an even-only selection never goes silent.
-                evenCheck.isChecked = false
-                oddCheck.isChecked = true
-            }
+            val selection = HarmonicSelectionRules.state(
+                oddWanted = oddWanted,
+                evenWanted = evenWanted,
+                evenSupported = SignalToneGenerator.supportsEvenHarmonics(waveform),
+                harmonicsActive = harmonicsActive,
+            )
 
             decayField.isEnabled = harmonicsActive
             decayField.alpha = if (harmonicsActive) 1f else DISABLED_ALPHA
             decayField.isClickable = harmonicsActive
-            oddCheck.isEnabled = harmonicsActive
-            oddCheck.alpha = if (harmonicsActive) 1f else DISABLED_ALPHA
-            evenCheck.isEnabled = harmonicsActive && evenSupported
-            evenCheck.alpha = if (harmonicsActive && evenSupported) 1f else DISABLED_ALPHA
+            oddCheck.isChecked = selection.oddChecked
+            oddCheck.isEnabled = selection.oddEnabled
+            oddCheck.alpha = if (selection.oddEnabled) 1f else DISABLED_ALPHA
+            evenCheck.isChecked = selection.evenChecked
+            evenCheck.isEnabled = selection.evenEnabled
+            evenCheck.alpha = if (selection.evenEnabled) 1f else DISABLED_ALPHA
         } finally {
             updating = false
         }
@@ -581,6 +585,8 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         outState.putInt(KEY_DECAY, decay.ordinal)
         outState.putBoolean(KEY_ODD, oddCheck.isChecked)
         outState.putBoolean(KEY_EVEN, evenCheck.isChecked)
+        outState.putBoolean(KEY_ODD_WANTED, oddWanted)
+        outState.putBoolean(KEY_EVEN_WANTED, evenWanted)
     }
 
     fun restoreState(state: Bundle) {
@@ -601,26 +607,41 @@ class SignalGeneratorPanel @JvmOverloads constructor(
                 )
             waveform = SignalWaveform.values().getOrElse(state.getInt(KEY_WAVEFORM, 0)) { SignalWaveform.SINE }
             decay = HarmonicDecay.values().getOrElse(state.getInt(KEY_DECAY, 0)) { HarmonicDecay.LINEAR }
+            val restoredOdd: Boolean
+            val restoredEven: Boolean
             if (state.containsKey(KEY_ODD) || state.containsKey(KEY_EVEN)) {
-                oddCheck.isChecked = state.getBoolean(KEY_ODD, true)
-                evenCheck.isChecked = state.getBoolean(KEY_EVEN, true)
+                restoredOdd = state.getBoolean(KEY_ODD, true)
+                restoredEven = state.getBoolean(KEY_EVEN, true)
             } else {
                 // Older state: 0 = all, 1 = odd only, 2 = even only.
                 when (state.getInt(KEY_DISTRIBUTION, 0)) {
                     1 -> {
-                        oddCheck.isChecked = true
-                        evenCheck.isChecked = false
+                        restoredOdd = true
+                        restoredEven = false
                     }
                     2 -> {
-                        oddCheck.isChecked = false
-                        evenCheck.isChecked = true
+                        restoredOdd = false
+                        restoredEven = true
                     }
                     else -> {
-                        oddCheck.isChecked = true
-                        evenCheck.isChecked = true
+                        restoredOdd = true
+                        restoredEven = true
                     }
                 }
             }
+            oddCheck.isChecked = restoredOdd
+            evenCheck.isChecked = restoredEven
+            // A saved wish survives a rotation while an unsupported waveform is
+            // selected; older state only knew the effective checkbox values, so
+            // an unchecked unsupported-even checkbox falls back to the default
+            // wish instead of becoming a permanent "off".
+            val legacyEvenWanted = if (SignalToneGenerator.supportsEvenHarmonics(waveform)) {
+                restoredEven
+            } else {
+                true
+            }
+            oddWanted = state.getBoolean(KEY_ODD_WANTED, restoredOdd)
+            evenWanted = state.getBoolean(KEY_EVEN_WANTED, legacyEvenWanted)
         } finally {
             updating = false
         }
@@ -669,6 +690,8 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         const val KEY_DISTRIBUTION = "signal_distribution"
         const val KEY_ODD = "signal_odd_harmonics"
         const val KEY_EVEN = "signal_even_harmonics"
+        private const val KEY_ODD_WANTED = "signal_odd_harmonics_wanted"
+        private const val KEY_EVEN_WANTED = "signal_even_harmonics_wanted"
         private const val DISABLED_ALPHA = 0.38f
     }
 }
