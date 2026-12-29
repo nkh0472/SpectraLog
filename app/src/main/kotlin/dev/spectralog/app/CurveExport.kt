@@ -33,10 +33,31 @@ internal object CurveExport {
             ".csv"
 
     /**
+     * Converts a frame's monotonic timestamp (`SystemClock.elapsedRealtime`) to
+     * a wall-clock epoch timestamp. The frame timestamp is not an epoch value;
+     * anchoring it to the wall clock and the monotonic clock sampled at export
+     * time keeps the CSV header in the same local wall-clock time as
+     * `exported_at` instead of formatting uptime as if it were 1970.
+     */
+    fun wallClockTimestampMs(
+        frameTimestampMs: Long,
+        exportedAtMs: Long,
+        exportedAtElapsedMs: Long,
+    ): Long = exportedAtMs - (exportedAtElapsedMs - frameTimestampMs)
+
+    /**
      * Builds a CSV with a metadata header (readable export/frame timestamps) and
      * one row per spectrum column: frequency, current trace, max hold.
+     *
+     * [curves] carries the frame's monotonic timestamp; [exportedAtElapsedMs]
+     * is the matching monotonic clock reading for [exportedAtMs].
      */
-    fun csv(curves: DisplayedCurves, exportedAtMs: Long, newline: String = "\n"): String {
+    fun csv(
+        curves: DisplayedCurves,
+        exportedAtMs: Long,
+        exportedAtElapsedMs: Long,
+        newline: String = "\n",
+    ): String {
         val columns = minOf(
             curves.frequenciesHz.size,
             curves.currentDb.size,
@@ -46,7 +67,12 @@ internal object CurveExport {
         text.append("# SpectraLog spectrum curves").append(newline)
         text.append("# exported_at: ").append(timestamp(exportedAtMs)).append(newline)
         if (curves.frameTimestampMs > 0L) {
-            text.append("# frame_time: ").append(timestamp(curves.frameTimestampMs)).append(newline)
+            val frameWallClockMs = wallClockTimestampMs(
+                frameTimestampMs = curves.frameTimestampMs,
+                exportedAtMs = exportedAtMs,
+                exportedAtElapsedMs = exportedAtElapsedMs,
+            )
+            text.append("# frame_time: ").append(timestamp(frameWallClockMs)).append(newline)
         }
         text.append("# current_curve: ")
             .append(if (curves.smoothCurve) "smoothed trace" else "trace")

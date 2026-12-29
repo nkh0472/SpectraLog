@@ -5342,7 +5342,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             return
         }
         val now = System.currentTimeMillis()
-        pendingCurveCsv = CurveExport.csv(curves, exportedAtMs = now)
+        val nowElapsed = SystemClock.elapsedRealtime()
+        pendingCurveCsv = CurveExport.csv(
+            curves,
+            exportedAtMs = now,
+            exportedAtElapsedMs = nowElapsed,
+        )
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("text/csv")
