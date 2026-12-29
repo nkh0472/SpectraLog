@@ -1,6 +1,7 @@
 package dev.spectralog.app
 
 import dev.spectralog.core.dsp.AnalysisMode
+import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.WindowFunction
 
 /**
@@ -12,6 +13,7 @@ enum class QuickParamField {
     ANALYSIS_MODE,
     FFT_SIZE,
     WINDOW,
+    CQT_BINS_PER_OCTAVE,
     INTERVAL,
     WATERFALL_TIME,
     FILTER,
@@ -79,6 +81,8 @@ object QuickParams {
 
     val WINDOWS: List<WindowFunction> = WindowFunction.entries
 
+    val CQT_BPO_OPTIONS: List<Int> = ConstantQ.SUPPORTED_BINS_PER_OCTAVE
+
     val ANALYSIS_MODES: List<AnalysisMode> = AnalysisMode.entries
 
     fun availability(session: SlotSession): QuickParamsAvailability = when (session) {
@@ -87,18 +91,35 @@ object QuickParams {
         SlotSession.IDLE, SlotSession.MONITORING -> QuickParamsAvailability(true, null)
     }
 
-    /** Mirrors the Settings tier map so both entry points hide the same items. */
-    fun visibleFields(mode: SettingsMode): List<QuickParamField> = QuickParamField.entries.filter { field ->
+    /**
+     * Mirrors the Settings tier map and analysis-mode availability so both
+     * entry points hide the same items. FFT-only rows disappear in band modes
+     * and bins-per-octave only appears in Constant-Q mode.
+     */
+    fun visibleFields(
+        mode: SettingsMode,
+        analysisMode: AnalysisMode = AnalysisMode.FFT,
+    ): List<QuickParamField> = QuickParamField.entries.filter { field ->
         when (field) {
-            QuickParamField.ANALYSIS_MODE -> SettingsTierMap.isVisible(SettingsTierMap.ANALYSIS_MODE, mode)
-            QuickParamField.FFT_SIZE -> SettingsTierMap.isVisible(SettingsTierMap.FFT_SIZE, mode)
-            QuickParamField.WINDOW -> SettingsTierMap.isVisible(SettingsTierMap.WINDOW, mode)
-            QuickParamField.INTERVAL -> SettingsTierMap.isVisible(SettingsTierMap.INTERVAL, mode)
+            QuickParamField.ANALYSIS_MODE ->
+                SettingsAvailability.isVisible(SettingsTierMap.ANALYSIS_MODE, mode, analysisMode)
+            QuickParamField.FFT_SIZE ->
+                SettingsAvailability.isVisible(SettingsTierMap.FFT_SIZE, mode, analysisMode)
+            QuickParamField.WINDOW ->
+                SettingsAvailability.isVisible(SettingsTierMap.WINDOW, mode, analysisMode)
+            QuickParamField.CQT_BINS_PER_OCTAVE -> SettingsAvailability.isVisible(
+                SettingsTierMap.CQT_BINS_PER_OCTAVE,
+                mode,
+                analysisMode,
+            )
+            QuickParamField.INTERVAL ->
+                SettingsAvailability.isVisible(SettingsTierMap.INTERVAL, mode, analysisMode)
             QuickParamField.WATERFALL_TIME ->
-                SettingsTierMap.isVisible(SettingsTierMap.WATERFALL_TIME, mode)
-            QuickParamField.FILTER -> SettingsTierMap.isVisible(SettingsTierMap.FILTER, mode)
+                SettingsAvailability.isVisible(SettingsTierMap.WATERFALL_TIME, mode, analysisMode)
+            QuickParamField.FILTER ->
+                SettingsAvailability.isVisible(SettingsTierMap.FILTER, mode, analysisMode)
             QuickParamField.KEEP_SCREEN_ON ->
-                SettingsTierMap.isVisible(SettingsTierMap.KEEP_SCREEN_ON, mode)
+                SettingsAvailability.isVisible(SettingsTierMap.KEEP_SCREEN_ON, mode, analysisMode)
             // Immediate actions have no Settings tier of their own; they are
             // always available from the quick-parameter panel.
             QuickParamField.CLEAR_MAX_HOLD, QuickParamField.BASELINE -> true
@@ -109,6 +130,9 @@ object QuickParams {
         if (before.analysisMode != after.analysisMode) add(QuickParamField.ANALYSIS_MODE)
         if (before.fftSize != after.fftSize) add(QuickParamField.FFT_SIZE)
         if (before.window != after.window) add(QuickParamField.WINDOW)
+        if (before.cqtBinsPerOctave != after.cqtBinsPerOctave) {
+            add(QuickParamField.CQT_BINS_PER_OCTAVE)
+        }
         if (before.intervalMs != after.intervalMs) add(QuickParamField.INTERVAL)
         if (before.waterfallTimeSeconds != after.waterfallTimeSeconds) {
             add(QuickParamField.WATERFALL_TIME)
@@ -120,7 +144,9 @@ object QuickParams {
     fun retention(before: AnalysisConfig, after: AnalysisConfig): QuickParamsRetention {
         val modeChanged = before.analysisMode != after.analysisMode
         val frequencyRangeAffecting = before.sampleRate != after.sampleRate
-        val statInputsChanged = before.fftSize != after.fftSize || before.window != after.window
+        val statInputsChanged = before.fftSize != after.fftSize ||
+            before.window != after.window ||
+            before.cqtBinsPerOctave != after.cqtBinsPerOctave
         val filterChanged = before.filter != after.filter
         if (modeChanged || frequencyRangeAffecting) {
             // Existing Settings/onResume restart semantics for a mode or
@@ -162,6 +188,7 @@ object QuickParams {
         val onlyQuick = before.copy(
             fftSize = after.fftSize,
             window = after.window,
+            cqtBinsPerOctave = after.cqtBinsPerOctave,
             intervalMs = after.intervalMs,
             filter = after.filter,
             keepScreenOn = after.keepScreenOn,

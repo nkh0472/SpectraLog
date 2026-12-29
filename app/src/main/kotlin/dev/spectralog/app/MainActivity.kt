@@ -5913,6 +5913,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             QuickParamField.ANALYSIS_MODE -> R.string.pref_analysis_mode
             QuickParamField.FFT_SIZE -> R.string.pref_fft_size
             QuickParamField.WINDOW -> R.string.pref_window
+        QuickParamField.CQT_BINS_PER_OCTAVE -> R.string.pref_cqt_bins_per_octave
         QuickParamField.INTERVAL -> R.string.pref_interval
         QuickParamField.WATERFALL_TIME -> R.string.pref_waterfall_time
         QuickParamField.FILTER -> R.string.pref_filter
@@ -5926,6 +5927,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         QuickParamField.ANALYSIS_MODE -> UiLabels.analysisMode(this, config.analysisMode)
         QuickParamField.FFT_SIZE -> config.fftSize.toString()
         QuickParamField.WINDOW -> UiLabels.window(this, config.window)
+        QuickParamField.CQT_BINS_PER_OCTAVE -> config.cqtBinsPerOctave.toString()
         QuickParamField.INTERVAL -> "${config.intervalMs} ms"
         QuickParamField.WATERFALL_TIME -> formatTimeSpan(config.waterfallTimeSeconds)
         QuickParamField.FILTER -> UiLabels.filter(this, config.filter)
@@ -5944,7 +5946,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     )
 
     private fun openQuickParamsDialog() {
-        val fields = QuickParams.visibleFields(AppPrefs.storedSettingsMode(this))
+        val fields = QuickParams.visibleFields(AppPrefs.storedSettingsMode(this), config.analysisMode)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(2), dp(14), dp(2))
@@ -5964,6 +5966,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         content.addView(hint)
         content.addView(status)
         val dropdowns = LinkedHashMap<QuickParamField, TextView>()
+        val rows = LinkedHashMap<QuickParamField, View>()
         var waterfallSlider: SeekBar? = null
         var waterfallValue: TextView? = null
         lateinit var refresh: () -> Unit
@@ -5971,6 +5974,15 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             val availability = QuickParams.availability(quickParamsSession())
             status.text = if (availability.enabled) "" else quickParamsBlockMessage(availability.block)
             status.visibility = if (availability.enabled) View.GONE else View.VISIBLE
+            // Analysis-mode changes can add or remove rows (FFT size, window,
+            // bins per octave). Hide/show them immediately, matching Settings.
+            val visible = QuickParams.visibleFields(
+                AppPrefs.storedSettingsMode(this),
+                config.analysisMode,
+            ).toSet()
+            rows.forEach { (field, row) ->
+                row.visibility = if (field in visible) View.VISIBLE else View.GONE
+            }
             dropdowns.forEach { (field, control) ->
                 val label = quickParamLabel(field)
                 val value = quickParamValueLabel(field)
@@ -6019,6 +6031,15 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             }
         }
         fields.forEach { field ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            rows[field] = row
+            content.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
             if (field == QuickParamField.CLEAR_MAX_HOLD || field == QuickParamField.BASELINE) {
                 val action = TextView(this).apply {
                     text = quickParamLabel(field)
@@ -6043,7 +6064,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                         }
                     }
                 }
-                content.addView(
+                row.addView(
                     action,
                     LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -6067,7 +6088,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                         }
                     }
                 }
-                content.addView(
+                row.addView(
                     toggle,
                     LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -6087,7 +6108,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 )
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            content.addView(label)
+            row.addView(label)
             if (field == QuickParamField.WATERFALL_TIME) {
                 val value = TextView(this).apply {
                     setTextColor(color(R.color.text_secondary))
@@ -6111,14 +6132,14 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                         },
                     )
                 }
-                content.addView(
+                row.addView(
                     value,
                     LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                     ),
                 )
-                content.addView(
+                row.addView(
                     slider,
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)),
                 )
@@ -6140,7 +6161,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                     isFocusable = true
                     setOnClickListener { openQuickParamsChoice(field, refresh) }
                 }
-                content.addView(
+                row.addView(
                     control,
                     LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -6187,6 +6208,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 options = values.map { UiLabels.window(this, it) }
                 currentIndex = values.indexOf(current.window).coerceAtLeast(0)
                 updatedFor = { index -> current.copy(window = values[index]) }
+            }
+            QuickParamField.CQT_BINS_PER_OCTAVE -> {
+                val values = QuickParams.CQT_BPO_OPTIONS
+                options = values.map { it.toString() }
+                currentIndex = values.indexOf(current.cqtBinsPerOctave).coerceAtLeast(0)
+                updatedFor = { index -> current.copy(cqtBinsPerOctave = values[index]) }
             }
             QuickParamField.INTERVAL -> {
                 val values = QuickParams.INTERVALS_MS

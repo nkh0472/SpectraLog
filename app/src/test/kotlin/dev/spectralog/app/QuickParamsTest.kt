@@ -93,6 +93,58 @@ class QuickParamsTest {
     }
 
     @Test
+    fun visibleFieldsFollowAnalysisModeAvailability() {
+        val bandSimple = listOf(
+            QuickParamField.ANALYSIS_MODE,
+            QuickParamField.INTERVAL,
+            QuickParamField.WATERFALL_TIME,
+            QuickParamField.KEEP_SCREEN_ON,
+            QuickParamField.CLEAR_MAX_HOLD,
+            QuickParamField.BASELINE,
+        )
+        val bandProfessional = listOf(
+            QuickParamField.ANALYSIS_MODE,
+            QuickParamField.INTERVAL,
+            QuickParamField.WATERFALL_TIME,
+            QuickParamField.FILTER,
+            QuickParamField.KEEP_SCREEN_ON,
+            QuickParamField.CLEAR_MAX_HOLD,
+            QuickParamField.BASELINE,
+        )
+        // FFT-only rows disappear in band modes; bins per octave is CQT-only
+        // and ADVANCED, so it is hidden in Simple mode even for CQT.
+        assertEquals(
+            bandSimple,
+            QuickParams.visibleFields(SettingsMode.SIMPLE, AnalysisMode.THIRD_OCTAVE),
+        )
+        assertEquals(
+            bandProfessional,
+            QuickParams.visibleFields(SettingsMode.PROFESSIONAL, AnalysisMode.THIRD_OCTAVE),
+        )
+        assertEquals(
+            bandSimple,
+            QuickParams.visibleFields(SettingsMode.SIMPLE, AnalysisMode.CQT),
+        )
+        val cqtProfessional = QuickParams.visibleFields(SettingsMode.PROFESSIONAL, AnalysisMode.CQT)
+        assertTrue(cqtProfessional.contains(QuickParamField.CQT_BINS_PER_OCTAVE))
+        assertFalse(cqtProfessional.contains(QuickParamField.FFT_SIZE))
+        assertFalse(cqtProfessional.contains(QuickParamField.WINDOW))
+        // CQT-only rows are absent from FFT mode at every tier.
+        assertFalse(
+            QuickParams.visibleFields(SettingsMode.PROFESSIONAL, AnalysisMode.FFT)
+                .contains(QuickParamField.CQT_BINS_PER_OCTAVE),
+        )
+        // The default analysis mode keeps the existing FFT panel.
+        assertEquals(
+            QuickParams.visibleFields(SettingsMode.PROFESSIONAL, AnalysisMode.FFT),
+            QuickParams.visibleFields(SettingsMode.PROFESSIONAL),
+        )
+        // The options mirror the Settings screen and include the current value.
+        assertEquals(listOf(12, 24, 48), QuickParams.CQT_BPO_OPTIONS)
+        assertTrue(QuickParams.CQT_BPO_OPTIONS.contains(base.cqtBinsPerOctave))
+    }
+
+    @Test
     fun noChangeIsNoOp() {
         val decision = QuickParams.decide(SlotSession.MONITORING, base, base.copy())
         assertEquals(QuickParamsOutcome.NO_CHANGE, decision.outcome)
@@ -134,6 +186,10 @@ class QuickParamsTest {
                 ),
             ),
         )
+        assertEquals(
+            setOf(QuickParamField.CQT_BINS_PER_OCTAVE),
+            QuickParams.changedFields(base, base.copy(cqtBinsPerOctave = 48)),
+        )
     }
 
     @Test
@@ -165,6 +221,22 @@ class QuickParamsTest {
         // Interval does not change the dB meaning of frames, so auto-range
         // statistics stay valid.
         assertFalse(decision.retention.resetAutoRangeStats)
+    }
+
+    @Test
+    fun cqtBinsPerOctaveChangeRebuildsAutoRangeStats() {
+        val before = base.copy(analysisMode = AnalysisMode.CQT)
+        val updated = before.copy(cqtBinsPerOctave = 48)
+        val decision = QuickParams.decide(SlotSession.MONITORING, before, updated)
+        assertEquals(QuickParamsOutcome.APPLY_AND_RESTART_MONITORING, decision.outcome)
+        assertTrue(decision.retention.keepFrequencyView)
+        assertTrue(decision.retention.keepDisplayDbRange)
+        assertTrue(decision.retention.keepAutoRangeDisplayRange)
+        assertTrue(decision.retention.keepWaterfallHistory)
+        assertTrue(decision.retention.resetAutoRangeStats)
+        assertFalse(decision.retention.clearWaterfallHistory)
+        assertFalse(decision.retention.resetAutoRangeRange)
+        assertFalse(decision.retention.clampMaxFrequencyToLimit)
     }
 
     @Test
@@ -295,6 +367,14 @@ class QuickParamsTest {
         if (window != null) {
             assertTrue(window.resetAutoRangeStats)
             assertFalse(window.clearWaterfallHistory)
+        }
+
+        val cqtBpo = QuickParams.quickOnlyRetention(base, base.copy(cqtBinsPerOctave = 48))
+        assertTrue(cqtBpo != null)
+        if (cqtBpo != null) {
+            assertTrue(cqtBpo.resetAutoRangeStats)
+            assertTrue(cqtBpo.keepWaterfallHistory)
+            assertFalse(cqtBpo.clearWaterfallHistory)
         }
 
         val interval = QuickParams.quickOnlyRetention(base, base.copy(intervalMs = 50))
