@@ -211,6 +211,7 @@ object AppPrefs {
     private const val KEY_STATS_WINDOW_HEIGHT_DP = "statsWindowHeightDp"
     private const val KEY_SIGNAL_WINDOW_WIDTH_DP = "signalWindowWidthDp"
     private const val KEY_SIGNAL_WINDOW_HEIGHT_DP = "signalWindowHeightDp"
+    private const val KEY_MAX_FRAME_RATE_HZ = "maxFrameRateHz"
 
     fun capturesDir(context: Context): File {
         val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
@@ -740,6 +741,22 @@ object AppPrefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putInt(KEY_SIGNAL_WINDOW_WIDTH_DP, widthDp)
             .putInt(KEY_SIGNAL_WINDOW_HEIGHT_DP, heightDp)
+            .apply()
+    }
+
+    /**
+     * Main-screen draw cap selected in the device check, in fps; 0 = unlimited
+     * (follow the display). Stored outside [AnalysisConfig] because it is a
+     * pure display preference: it must not clear the waterfall or alter slots.
+     */
+    fun maxFrameRateHz(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(KEY_MAX_FRAME_RATE_HZ, 0)
+            .coerceAtLeast(0)
+
+    fun storeMaxFrameRateHz(context: Context, hz: Int) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_MAX_FRAME_RATE_HZ, hz.coerceAtLeast(0))
             .apply()
     }
 

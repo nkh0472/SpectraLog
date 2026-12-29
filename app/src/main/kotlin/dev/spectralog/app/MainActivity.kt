@@ -256,6 +256,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private val displayFrameCallback = Choreographer.FrameCallback { drainDisplayFrame() }
     private val scopeFrames = DisplayFrameCoalescer<FloatArray>()
     private val scopeFrameCallback = Choreographer.FrameCallback { drainScopeFrame() }
+    /** Main-screen draw cap from the device check; 0 = follow the display. */
+    private var frameRateCapHz = 0
+    private var lastDisplayDrainNs = 0L
+    private var lastScopeDrainNs = 0L
     private var baseline: BaselineSnapshot? = null
     private var baselineWarnSignature: String? = null
     private var timeGestureActive = false
@@ -302,6 +306,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         config = AppPrefs.load(this)
+        frameRateCapHz = AppPrefs.maxFrameRateHz(this)
         tunerPreset = AppPrefs.tunerPreset(this)
         tunerTarget = tunerPreset.target(AppPrefs.tunerTargetNote(this))
         slotLibrary = ConfigSlotStore.load(this)
@@ -3486,6 +3491,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val newConfig = AppPrefs.load(this)
         if (oldConfig != null && oldConfig != newConfig) perfWarningDismissed = false
         config = newConfig
+        frameRateCapHz = AppPrefs.maxFrameRateHz(this)
         slotLibrary = ConfigSlotStore.load(this)
         ReplayCache.trim(this, newConfig.cacheFileLimit)
         if (newConfig.tunerMode && AnalysisSession.state == AnalysisSession.State.REPLAYING) {
@@ -4683,6 +4689,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
      * frame is deferred to the display cadence.
      */
     private fun drainDisplayFrame() {
+        if (!allowFrameDrain(display = true)) return
         val display = displayFrames.take() ?: return
         if (!pauseAllowsFrames()) return
         if (renderingSuspended) return
@@ -4726,9 +4733,33 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun drainScopeFrame() {
+        if (!allowFrameDrain(display = false)) return
         val samples = scopeFrames.take() ?: return
         if (!pauseAllowsFrames() || renderingSuspended || config.tunerMode || !config.showScope) return
         scope.setSamples(samples)
+    }
+
+    /**
+     * Applies the user-selected maximum frame rate to the coalesced
+     * spectrum/waterfall and scope drains. When a frame has to wait, the
+     * callback is re-posted so the pending value is drawn on the next vblank
+     * instead of being dropped. Unlimited (0) leaves the display cadence alone.
+     */
+    private fun allowFrameDrain(display: Boolean): Boolean {
+        val intervalNs = FrameRateCap.minIntervalNanos(frameRateCapHz)
+        if (intervalNs <= 0L) return true
+        val pending = if (display) displayFrames.hasPendingValue else scopeFrames.hasPendingValue
+        if (!pending) return true
+        val now = SystemClock.elapsedRealtimeNanos()
+        val last = if (display) lastDisplayDrainNs else lastScopeDrainNs
+        if (now - last < intervalNs) {
+            Choreographer.getInstance().postFrameCallback(
+                if (display) displayFrameCallback else scopeFrameCallback,
+            )
+            return false
+        }
+        if (display) lastDisplayDrainNs = now else lastScopeDrainNs = now
+        return true
     }
 
     private fun clearPendingDisplayFrames() {
@@ -5044,6 +5075,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             analysisMode = config.analysisMode,
             recording = AnalysisSession.recording,
             displayHz = displayHz,
+            appDrawCapHz = if (frameRateCapHz > 0) frameRateCapHz.toFloat() else null,
             sampleRate = config.sampleRate,
             intervalMs = config.intervalMs,
             fftSize = config.fftSize,

@@ -1218,4 +1218,12 @@
     <string name="filter_response_details">%1$s · 피크 %2$s @ %3$s</string>
     <string name="filter_help_current">현재: %1$s — %2$s</string>
     <string name="action_export_splg">SPLG 내보내기</string>
+    <string name="capability_frame_rate_title">최대 프레임 속도</string>
+    <string name="capability_frame_rate_note">메인 화면의 다시 그리기 빈도를 제한합니다. 슬라이더의 앞 3/4 구간은 15 fps~%1$d fps이며, 맨 오른쪽은 무제한입니다.</string>
+    <string name="capability_frame_rate_value_fps">%1$d fps</string>
+    <string name="capability_frame_rate_unlimited">무제한</string>
+    <string name="capability_frame_rate_a11y">최대 프레임 속도: %1$s</string>
+    <string name="capability_frame_rate_scale_min">15 fps</string>
+    <string name="capability_frame_rate_expanded">설정 표시됨</string>
+    <string name="capability_frame_rate_collapsed">설정 숨김</string>
 </resources>

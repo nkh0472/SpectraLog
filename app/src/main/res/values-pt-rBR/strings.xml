@@ -1218,4 +1218,12 @@
     <string name="filter_response_details">%1$s · pico %2$s em %3$s</string>
     <string name="filter_help_current">Atual: %1$s — %2$s</string>
     <string name="action_export_splg">Exportar SPLG</string>
+    <string name="capability_frame_rate_title">Taxa de quadros máxima</string>
+    <string name="capability_frame_rate_note">Limita a frequência com que a tela principal é redesenhada. Os primeiros três quartos do controle vão de 15 fps a %1$d fps; a extremidade direita é ilimitada.</string>
+    <string name="capability_frame_rate_value_fps">%1$d fps</string>
+    <string name="capability_frame_rate_unlimited">Ilimitado</string>
+    <string name="capability_frame_rate_a11y">Taxa de quadros máxima: %1$s</string>
+    <string name="capability_frame_rate_scale_min">15 fps</string>
+    <string name="capability_frame_rate_expanded">Configurações visíveis</string>
+    <string name="capability_frame_rate_collapsed">Configurações ocultas</string>
 </resources>

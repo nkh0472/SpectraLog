@@ -5,9 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Bundle
 import android.util.TypedValue
+import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -15,6 +17,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import dev.spectralog.R
@@ -40,6 +43,14 @@ class CapabilityCheckActivity : LocalizedActivity() {
     private var probeThread: Thread? = null
     private val benchmark = BenchmarkRunner(this)
     private lateinit var text: AndroidCapabilityStrings
+    private var maxFrameRateDetails: LinearLayout? = null
+    private var maxFrameRateToggle: LinearLayout? = null
+    private var maxFrameRateChevron: TextView? = null
+    private var maxFrameRateValue: TextView? = null
+    private var maxFrameRateSeek: SeekBar? = null
+    private var maxFrameRateMaxFps = FrameRateCap.FALLBACK_MAX_FPS
+    private var maxFrameRateUpdating = false
+    private var maxFrameRateExpanded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -214,8 +225,168 @@ class CapabilityCheckActivity : LocalizedActivity() {
             ).apply { topMargin = dp(6) }
         })
 
+        list.addView(buildMaxFrameRateSection())
+
         setContentView(root)
         UiTheme.applySystemBars(this, root)
+    }
+
+    /**
+     * Display-rate cap control. Kept collapsed so the page stays a submenu-like
+     * list; the value is read from and stored to [AppPrefs].
+     */
+    private fun buildMaxFrameRateSection(): View {
+        maxFrameRateMaxFps = deviceMaxFrameRateHz()
+        val section = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(18), 0, 0)
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48)
+            isClickable = true
+            isFocusable = true
+        }
+        header.addView(TextView(this).apply {
+            text = getString(R.string.capability_frame_rate_title)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val valueView = TextView(this).apply {
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(dp(8), 0, dp(6), 0)
+        }
+        header.addView(valueView)
+        val chevronView = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        }
+        header.addView(chevronView)
+        section.addView(header)
+        maxFrameRateToggle = header
+        maxFrameRateValue = valueView
+        maxFrameRateChevron = chevronView
+
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        details.addView(TextView(this).apply {
+            text = getString(R.string.capability_frame_rate_note, maxFrameRateMaxFps)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        })
+        val seek = SeekBar(this).apply {
+            max = FrameRateCap.PROGRESS_MAX
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+        details.addView(seek, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+        val scale = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        scale.addView(TextView(this).apply {
+            text = getString(R.string.capability_frame_rate_scale_min)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        scale.addView(TextView(this).apply {
+            text = getString(R.string.capability_frame_rate_unlimited)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        })
+        details.addView(scale)
+        section.addView(details)
+        maxFrameRateDetails = details
+        maxFrameRateSeek = seek
+
+        val stored = AppPrefs.maxFrameRateHz(this)
+        val progress = FrameRateCap.progressForStored(stored, maxFrameRateMaxFps)
+        maxFrameRateUpdating = true
+        seek.progress = progress
+        maxFrameRateUpdating = false
+        val normalized = FrameRateCap.capForProgress(progress, maxFrameRateMaxFps)
+        if (normalized != stored) AppPrefs.storeMaxFrameRateHz(this, normalized)
+        applyMaxFrameRateValue(normalized)
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progressValue: Int, fromUser: Boolean) {
+                if (!fromUser || maxFrameRateUpdating) return
+                if (progressValue > FrameRateCap.LIMITED_MAX_PROGRESS &&
+                    progressValue < FrameRateCap.PROGRESS_MAX
+                ) {
+                    // Snap across the unlimited zone so the right end is clean.
+                    maxFrameRateUpdating = true
+                    bar?.progress = FrameRateCap.PROGRESS_MAX
+                    maxFrameRateUpdating = false
+                }
+                val cap = FrameRateCap.capForProgress(
+                    bar?.progress ?: FrameRateCap.PROGRESS_MAX,
+                    maxFrameRateMaxFps,
+                )
+                AppPrefs.storeMaxFrameRateHz(this@CapabilityCheckActivity, cap)
+                applyMaxFrameRateValue(cap)
+            }
+
+            override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+
+            override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+        })
+        header.setOnClickListener { setMaxFrameRateExpanded(!maxFrameRateExpanded) }
+        setMaxFrameRateExpanded(false)
+        return section
+    }
+
+    private fun setMaxFrameRateExpanded(expanded: Boolean) {
+        maxFrameRateExpanded = expanded
+        maxFrameRateDetails?.visibility = if (expanded) View.VISIBLE else View.GONE
+        maxFrameRateChevron?.text = if (expanded) "▾" else "▸"
+        updateMaxFrameRateToggleLabel()
+    }
+
+    private fun applyMaxFrameRateValue(hz: Int) {
+        val label = frameRateLabel(hz)
+        maxFrameRateValue?.text = label
+        maxFrameRateSeek?.contentDescription = getString(R.string.capability_frame_rate_a11y, label)
+        updateMaxFrameRateToggleLabel()
+    }
+
+    private fun updateMaxFrameRateToggleLabel() {
+        val label = frameRateLabel(currentMaxFrameRate())
+        val state = getString(
+            if (maxFrameRateExpanded) R.string.capability_frame_rate_expanded
+            else R.string.capability_frame_rate_collapsed,
+        )
+        maxFrameRateToggle?.contentDescription = getString(
+            R.string.capability_frame_rate_a11y,
+            label,
+        ) + ". " + state
+    }
+
+    private fun currentMaxFrameRate(): Int = AppPrefs.maxFrameRateHz(this)
+
+    private fun frameRateLabel(hz: Int): String =
+        if (hz <= 0) {
+            getString(R.string.capability_frame_rate_unlimited)
+        } else {
+            getString(R.string.capability_frame_rate_value_fps, hz)
+        }
+
+    private fun deviceMaxFrameRateHz(): Int {
+        val display = runCatching {
+            getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+        }.getOrNull()
+        val current = display?.let { runCatching { it.refreshRate }.getOrNull() }
+        val modes = display?.let {
+            runCatching { it.supportedModes.map { mode -> mode.refreshRate } }
+                .getOrDefault(emptyList())
+        } ?: emptyList()
+        return FrameRateCap.deviceMaxFps(current, modes)
     }
 
     private fun actionButton(labelRes: Int, onClick: () -> Unit): Button = Button(this).apply {

@@ -1218,4 +1218,12 @@
     <string name="filter_response_details">%1$s · pic %2$s à %3$s</string>
     <string name="filter_help_current">Actuel : %1$s — %2$s</string>
     <string name="action_export_splg">Exporter en SPLG</string>
+    <string name="capability_frame_rate_title">Fréquence d\'images maximale</string>
+    <string name="capability_frame_rate_note">Limite la fréquence de redessin de l\'écran principal. Les trois premiers quarts du curseur vont de 15 fps à %1$d fps ; l\'extrémité droite est illimitée.</string>
+    <string name="capability_frame_rate_value_fps">%1$d fps</string>
+    <string name="capability_frame_rate_unlimited">Illimité</string>
+    <string name="capability_frame_rate_a11y">Fréquence d\'images maximale : %1$s</string>
+    <string name="capability_frame_rate_scale_min">15 fps</string>
+    <string name="capability_frame_rate_expanded">Réglages affichés</string>
+    <string name="capability_frame_rate_collapsed">Réglages masqués</string>
 </resources>

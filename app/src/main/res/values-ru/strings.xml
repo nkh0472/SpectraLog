@@ -1218,4 +1218,12 @@
     <string name="filter_response_details">%1$s · пик %2$s на %3$s</string>
     <string name="filter_help_current">Текущий: %1$s — %2$s</string>
     <string name="action_export_splg">Экспорт SPLG</string>
+    <string name="capability_frame_rate_title">Максимальная частота кадров</string>
+    <string name="capability_frame_rate_note">Ограничивает частоту перерисовки главного экрана. Первые три четверти ползунка охватывают 15–%1$d кадр/с; правый край — без ограничений.</string>
+    <string name="capability_frame_rate_value_fps">%1$d кадр/с</string>
+    <string name="capability_frame_rate_unlimited">Без ограничений</string>
+    <string name="capability_frame_rate_a11y">Максимальная частота кадров: %1$s</string>
+    <string name="capability_frame_rate_scale_min">15 кадр/с</string>
+    <string name="capability_frame_rate_expanded">Настройки показаны</string>
+    <string name="capability_frame_rate_collapsed">Настройки скрыты</string>
 </resources>

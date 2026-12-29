@@ -1218,4 +1218,12 @@
     <string name="filter_response_details">%1$s · 峰值 %2$s（%3$s）</string>
     <string name="filter_help_current">当前：%1$s — %2$s</string>
     <string name="action_export_splg">导出 SPLG</string>
+    <string name="capability_frame_rate_title">最大帧率</string>
+    <string name="capability_frame_rate_note">限制主界面的重绘频率。拖拽条前 3/4 覆盖 15 fps 至 %1$d fps，最右侧为不限制。</string>
+    <string name="capability_frame_rate_value_fps">%1$d fps</string>
+    <string name="capability_frame_rate_unlimited">不限制</string>
+    <string name="capability_frame_rate_a11y">最大帧率：%1$s</string>
+    <string name="capability_frame_rate_scale_min">15 fps</string>
+    <string name="capability_frame_rate_expanded">设置已展开</string>
+    <string name="capability_frame_rate_collapsed">设置已收起</string>
 </resources>

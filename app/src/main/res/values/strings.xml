@@ -1219,4 +1219,12 @@
     <string name="filter_response_details">%1$s · peak %2$s at %3$s</string>
     <string name="filter_help_current">Current: %1$s — %2$s</string>
     <string name="action_export_splg">Export SPLG</string>
+    <string name="capability_frame_rate_title">Max frame rate</string>
+    <string name="capability_frame_rate_note">Limits how often the main screen redraws. The first three quarters of the slider cover 15 fps to %1$d fps; the right end is unlimited.</string>
+    <string name="capability_frame_rate_value_fps">%1$d fps</string>
+    <string name="capability_frame_rate_unlimited">Unlimited</string>
+    <string name="capability_frame_rate_a11y">Max frame rate: %1$s</string>
+    <string name="capability_frame_rate_scale_min">15 fps</string>
+    <string name="capability_frame_rate_expanded">Settings shown</string>
+    <string name="capability_frame_rate_collapsed">Settings hidden</string>
 </resources>

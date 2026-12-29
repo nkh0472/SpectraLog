@@ -1218,4 +1218,12 @@
     <string name="filter_response_details">%1$s · pico %2$s en %3$s</string>
     <string name="filter_help_current">Actual: %1$s — %2$s</string>
     <string name="action_export_splg">Exportar SPLG</string>
+    <string name="capability_frame_rate_title">Frecuencia de fotogramas máxima</string>
+    <string name="capability_frame_rate_note">Limita la frecuencia con la que se redibuja la pantalla principal. Los primeros tres cuartos del control cubren de 15 fps a %1$d fps; el extremo derecho es ilimitado.</string>
+    <string name="capability_frame_rate_value_fps">%1$d fps</string>
+    <string name="capability_frame_rate_unlimited">Ilimitado</string>
+    <string name="capability_frame_rate_a11y">Frecuencia de fotogramas máxima: %1$s</string>
+    <string name="capability_frame_rate_scale_min">15 fps</string>
+    <string name="capability_frame_rate_expanded">Ajustes visibles</string>
+    <string name="capability_frame_rate_collapsed">Ajustes ocultos</string>
 </resources>

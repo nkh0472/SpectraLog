@@ -1218,4 +1218,12 @@
     <string name="filter_response_details">%1$s · ピーク %2$s（%3$s）</string>
     <string name="filter_help_current">現在: %1$s — %2$s</string>
     <string name="action_export_splg">SPLG をエクスポート</string>
+    <string name="capability_frame_rate_title">最大フレームレート</string>
+    <string name="capability_frame_rate_note">メイン画面の再描画頻度を制限します。スライダーの最初の 3/4 は 15 fps～%1$d fps、右端は無制限です。</string>
+    <string name="capability_frame_rate_value_fps">%1$d fps</string>
+    <string name="capability_frame_rate_unlimited">無制限</string>
+    <string name="capability_frame_rate_a11y">最大フレームレート: %1$s</string>
+    <string name="capability_frame_rate_scale_min">15 fps</string>
+    <string name="capability_frame_rate_expanded">設定を表示中</string>
+    <string name="capability_frame_rate_collapsed">設定を非表示</string>
 </resources>

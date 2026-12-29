@@ -1218,4 +1218,12 @@
     <string name="filter_response_details">%1$s · Spitze %2$s bei %3$s</string>
     <string name="filter_help_current">Aktuell: %1$s — %2$s</string>
     <string name="action_export_splg">SPLG exportieren</string>
+    <string name="capability_frame_rate_title">Maximale Bildrate</string>
+    <string name="capability_frame_rate_note">Begrenzt, wie oft der Hauptbildschirm neu gezeichnet wird. Die ersten drei Viertel des Reglers decken 15 fps bis %1$d fps ab; ganz rechts gilt unbegrenzt.</string>
+    <string name="capability_frame_rate_value_fps">%1$d fps</string>
+    <string name="capability_frame_rate_unlimited">Unbegrenzt</string>
+    <string name="capability_frame_rate_a11y">Maximale Bildrate: %1$s</string>
+    <string name="capability_frame_rate_scale_min">15 fps</string>
+    <string name="capability_frame_rate_expanded">Einstellungen sichtbar</string>
+    <string name="capability_frame_rate_collapsed">Einstellungen ausgeblendet</string>
 </resources>
