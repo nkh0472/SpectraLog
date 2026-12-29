@@ -22,23 +22,46 @@ class OnboardingTest {
     // --- step progression ---------------------------------------------------
 
     @Test
-    fun stepsAreOrderedGesturesThenDeviceThenCalibrationThenModes() {
+    fun simpleModeStartsWithModeChoiceAndOmitsCalibration() {
         val flow = OnboardingFlow()
         assertEquals(
             listOf(
+                OnboardingStep.MODE_CHOICE,
                 OnboardingStep.SPECTRUM_GESTURES,
                 OnboardingStep.WATERFALL_SCOPE,
-                OnboardingStep.DEVICE_CHECK,
-                OnboardingStep.CALIBRATION,
+                OnboardingStep.TOOLS,
                 OnboardingStep.SETTINGS_MODES,
             ),
             flow.steps,
         )
         assertEquals(5, flow.total)
-        assertEquals(OnboardingStep.SPECTRUM_GESTURES, flow.current)
+        assertEquals(OnboardingStep.MODE_CHOICE, flow.current)
         assertEquals(0, flow.index)
         assertTrue(flow.isFirst)
         assertFalse(flow.isLast)
+        assertFalse(flow.steps.contains(OnboardingStep.CALIBRATION))
+    }
+
+    @Test
+    fun professionalModeAddsCalibrationStep() {
+        val flow = OnboardingFlow(professional = true)
+        assertEquals(OnboardingStep.entries.toList(), flow.steps)
+        assertEquals(6, flow.total)
+        assertEquals(OnboardingStep.CALIBRATION, flow.steps[4])
+    }
+
+    @Test
+    fun choosingModeUpdatesStepsAndClampsIndex() {
+        val flow = OnboardingFlow(professional = true)
+        repeat(4) { flow.next() }
+        assertEquals(OnboardingStep.CALIBRATION, flow.current)
+        flow.setProfessional(false)
+        assertEquals(4, flow.steps.lastIndex)
+        assertEquals(OnboardingStep.SETTINGS_MODES, flow.current)
+        flow.reset()
+        flow.setProfessional(true)
+        assertEquals(OnboardingStep.entries.toList(), flow.steps)
+        assertEquals(OnboardingStep.MODE_CHOICE, flow.current)
     }
 
     @Test
@@ -82,12 +105,13 @@ class OnboardingTest {
 
     @Test
     fun everyActionHasExactlyOneStepAndGuidanceStepsOfferNoAction() {
-        val actionsByStep = OnboardingFlow().steps.associateWith { it.action() }
+        val actionsByStep = OnboardingFlow(professional = true).steps.associateWith { it.action() }
         assertEquals(OnboardingAction.entries.toSet(), actionsByStep.values.filterNotNull().toSet())
         assertEquals(OnboardingAction.entries.size, actionsByStep.values.count { it != null })
         assertNull(OnboardingStep.SPECTRUM_GESTURES.action())
         assertNull(OnboardingStep.WATERFALL_SCOPE.action())
-        assertEquals(OnboardingAction.DEVICE_CHECK, OnboardingStep.DEVICE_CHECK.action())
+        assertNull(OnboardingStep.MODE_CHOICE.action())
+        assertNull(OnboardingStep.TOOLS.action())
         assertEquals(OnboardingAction.CALIBRATION, OnboardingStep.CALIBRATION.action())
         assertEquals(OnboardingAction.SETTINGS_MODES, OnboardingStep.SETTINGS_MODES.action())
     }
@@ -177,7 +201,7 @@ class OnboardingTest {
         repeat(20) { flow.back() }
         assertEquals(0, flow.index)
         // current is always readable at both ends.
-        assertEquals(OnboardingStep.SPECTRUM_GESTURES, flow.current)
+        assertEquals(OnboardingStep.MODE_CHOICE, flow.current)
         repeat(4) { flow.next() }
         assertEquals(OnboardingStep.SETTINGS_MODES, flow.current)
     }
@@ -190,23 +214,22 @@ class OnboardingTest {
         assertFalse(tour.showing)
         tour.start()
         assertTrue(tour.showing)
-        assertEquals(OnboardingStep.SPECTRUM_GESTURES, tour.flow.current)
+        assertEquals(OnboardingStep.MODE_CHOICE, tour.flow.current)
     }
 
     @Test
     fun performingActionKeepsTourShowingAtSameStep() {
         val tour = OnboardingTourState()
-        tour.start()
-        tour.next()
-        tour.next()
-        assertEquals(OnboardingStep.DEVICE_CHECK, tour.flow.current)
+        tour.start(professional = true)
+        repeat(4) { tour.next() }
+        assertEquals(OnboardingStep.CALIBRATION, tour.flow.current)
 
-        assertEquals(OnboardingAction.DEVICE_CHECK, tour.performAction())
+        assertEquals(OnboardingAction.CALIBRATION, tour.performAction())
         // The tour stays open on the same step so the user can view the result
         // and then continue or skip.
         assertTrue(tour.showing)
-        assertEquals(OnboardingStep.DEVICE_CHECK, tour.flow.current)
-        assertEquals(OnboardingAction.DEVICE_CHECK, tour.lastAction)
+        assertEquals(OnboardingStep.CALIBRATION, tour.flow.current)
+        assertEquals(OnboardingAction.CALIBRATION, tour.lastAction)
     }
 
     @Test
@@ -215,7 +238,7 @@ class OnboardingTest {
         tour.start()
         assertNull(tour.performAction())
         assertTrue(tour.showing)
-        assertEquals(OnboardingStep.SPECTRUM_GESTURES, tour.flow.current)
+        assertEquals(OnboardingStep.MODE_CHOICE, tour.flow.current)
     }
 
     @Test
@@ -223,9 +246,9 @@ class OnboardingTest {
         val tour = OnboardingTourState()
         tour.start()
         assertTrue(tour.next())
-        assertEquals(OnboardingStep.WATERFALL_SCOPE, tour.flow.current)
-        assertTrue(tour.back())
         assertEquals(OnboardingStep.SPECTRUM_GESTURES, tour.flow.current)
+        assertTrue(tour.back())
+        assertEquals(OnboardingStep.MODE_CHOICE, tour.flow.current)
         assertTrue(tour.showing)
     }
 
@@ -244,9 +267,9 @@ class OnboardingTest {
     @Test
     fun interruptingClosesTourWithoutCompletingIt() {
         val tour = OnboardingTourState()
-        tour.start()
+        tour.start(professional = true)
         assertEquals(OnboardingAction.CALIBRATION, run {
-            repeat(3) { tour.next() }
+            repeat(4) { tour.next() }
             tour.performAction()
         })
         tour.interrupt()
@@ -255,7 +278,7 @@ class OnboardingTest {
         // Reopening starts over at the first step.
         tour.start()
         assertTrue(tour.showing)
-        assertEquals(OnboardingStep.SPECTRUM_GESTURES, tour.flow.current)
+        assertEquals(OnboardingStep.MODE_CHOICE, tour.flow.current)
     }
 
     @Test
@@ -264,5 +287,19 @@ class OnboardingTest {
         assertNull(tour.performAction())
         assertFalse(tour.next())
         assertFalse(tour.back())
+    }
+
+    @Test
+    fun chooseModeOnlyAppliesWhileTourIsShowing() {
+        val tour = OnboardingTourState()
+        tour.chooseMode(professional = true)
+        assertFalse(tour.flow.professional)
+        tour.start(professional = false)
+        tour.chooseMode(professional = true)
+        assertTrue(tour.flow.professional)
+        assertEquals(6, tour.flow.total)
+        tour.chooseMode(professional = false)
+        assertFalse(tour.flow.professional)
+        assertEquals(5, tour.flow.total)
     }
 }

@@ -29,6 +29,8 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
     var onTimeSpanStep: ((longer: Boolean) -> Unit)? = null
     var onFrequencySelect: ((frequencyHz: Float) -> Unit)? = null
     var onInteractionChange: ((interacting: Boolean) -> Unit)? = null
+    /** Called when a box dragged in range-select mode is finished. */
+    var onRangeSelectionEdited: ((minHz: Float, maxHz: Float, minDb: Float, maxDb: Float) -> Unit)? = null
     /** Spoken history span set by the host; included in the node's state description. */
     var timeSpanText: String? = null
     /** Spoken waterfall-height percentage set by the host. */
@@ -51,6 +53,33 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
             field = value
             invalidate()
         }
+    /** When true, single-finger drags draw a frequency/level selection box. */
+    var rangeSelectMode: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!value) clearSelection()
+            invalidate()
+        }
+    private var selectionStartX = Float.NaN
+    private var selectionEndX = Float.NaN
+    private var selectionStartY = Float.NaN
+    private var selectionEndY = Float.NaN
+    private var selectionStartHz = Float.NaN
+    private var selectionEndHz = Float.NaN
+    private var selectionStartDb = Float.NaN
+    private var selectionEndDb = Float.NaN
+    private var selectionRect = FloatArray(4)
+    private val selectionFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.accent)
+        alpha = 50
+        style = Paint.Style.FILL
+    }
+    private val selectionEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.accent)
+        strokeWidth = 1.5f * resources.displayMetrics.density
+        style = Paint.Style.STROKE
+    }
     private var multiTouch = false
     private var singleTouch = false
     private var interacting = false
@@ -208,6 +237,7 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
                 canvas.drawLine(x, 0f, x, height.toFloat(), guidePaint)
             }
         }
+        drawSelection(canvas, map)
         val frequency = cursorFrequencyHz ?: return
         if (!frequency.isFinite() || frequency < map.minHz || frequency > map.maxHz) return
         val x = map.frequencyToX(frequency).coerceIn(0f, 1f) * width
@@ -226,10 +256,62 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
         canvas.drawCircle(x, cursorHandleY, cursorHandleRadius, cursorHandlePaint)
     }
 
+    /** Mirrors a selection made on the spectrum so the waterfall shows the same box. */
+    fun setSelection(
+        rangeHz: ClosedFloatingPointRange<Float>?,
+        rangeDb: ClosedFloatingPointRange<Float>? = null,
+    ) {
+        if (rangeHz == null) {
+            clearSelection()
+            invalidate()
+            return
+        }
+        selectionStartHz = rangeHz.start
+        selectionEndHz = rangeHz.endInclusive
+        val db = rangeDb?.takeIf { it.endInclusive - it.start > 0f }
+        selectionStartDb = db?.start ?: Float.NaN
+        selectionEndDb = db?.endInclusive ?: Float.NaN
+        selectionStartY = Float.NaN
+        selectionEndY = Float.NaN
+        invalidate()
+    }
+
+    private fun clearSelection() {
+        selectionStartX = Float.NaN
+        selectionEndX = Float.NaN
+        selectionStartY = Float.NaN
+        selectionEndY = Float.NaN
+        selectionStartHz = Float.NaN
+        selectionEndHz = Float.NaN
+        selectionStartDb = Float.NaN
+        selectionEndDb = Float.NaN
+    }
+
+    private fun drawSelection(canvas: Canvas, map: DisplayMap) {
+        if (!selectionStartHz.isFinite() || !selectionEndHz.isFinite()) return
+        val x1 = map.frequencyToX(selectionStartHz).coerceIn(0f, 1f) * width
+        val x2 = map.frequencyToX(selectionEndHz).coerceIn(0f, 1f) * width
+        val left = minOf(x1, x2)
+        val right = maxOf(x1, x2)
+        val hasDb = selectionStartDb.isFinite() && selectionEndDb.isFinite()
+        val top = if (hasDb) map.dbToY(maxOf(selectionStartDb, selectionEndDb)) * height else 0f
+        val bottom = if (hasDb) map.dbToY(minOf(selectionStartDb, selectionEndDb)) * height else height.toFloat()
+        selectionRect[0] = left
+        selectionRect[1] = top
+        selectionRect[2] = right
+        selectionRect[3] = bottom
+        canvas.drawRect(left, top, right, bottom, selectionFillPaint)
+        canvas.drawRect(left, top, right, bottom, selectionEdgePaint)
+    }
+
     // A raw touch selects its frequency from x; accessibility click centers the
     // cursor, so coordinate touches intentionally do not invoke performClick.
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (rangeSelectMode) {
+            handleRangeSelectionTouch(event)
+            return true
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 multiTouch = false
@@ -296,6 +378,69 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
             }
         }
         return true
+    }
+
+    private fun handleRangeSelectionTouch(event: MotionEvent) {
+        val map = displayMap ?: return
+        if (width <= 0 || height <= 0) return
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val x = event.x.coerceIn(0f, width.toFloat())
+                val y = event.y.coerceIn(0f, height.toFloat())
+                selectionStartX = x
+                selectionEndX = x
+                selectionStartY = y
+                selectionEndY = y
+                selectionStartHz = map.xToFrequency((x / width).coerceIn(0f, 1f))
+                selectionEndHz = selectionStartHz
+                selectionStartDb = map.yToDb((y / height).coerceIn(0f, 1f))
+                selectionEndDb = selectionStartDb
+                parent?.requestDisallowInterceptTouchEvent(true)
+                invalidate()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val x = event.x.coerceIn(0f, width.toFloat())
+                val y = event.y.coerceIn(0f, height.toFloat())
+                selectionEndX = x
+                selectionEndY = y
+                selectionEndHz = map.xToFrequency((x / width).coerceIn(0f, 1f))
+                selectionEndDb = map.yToDb((y / height).coerceIn(0f, 1f))
+                invalidate()
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                val minHz = minOf(selectionStartHz, selectionEndHz)
+                val maxHz = maxOf(selectionStartHz, selectionEndHz)
+                if (event.actionMasked != MotionEvent.ACTION_UP ||
+                    !minHz.isFinite() || !maxHz.isFinite() ||
+                    maxHz <= minHz || abs(selectionEndX - selectionStartX) < 8f * density
+                ) {
+                    clearSelection()
+                    invalidate()
+                    return
+                }
+                val topDb = maxOf(selectionStartDb, selectionEndDb)
+                val bottomDb = minOf(selectionStartDb, selectionEndDb)
+                val dbSelected = topDb.isFinite() && bottomDb.isFinite() &&
+                    abs(selectionEndY - selectionStartY) >= 8f * density
+                // Keep only the vertical span that was actually dragged; a mostly
+                // horizontal drag selects the full amplitude axis.
+                if (!dbSelected) {
+                    selectionStartDb = Float.NaN
+                    selectionEndDb = Float.NaN
+                } else {
+                    selectionStartDb = bottomDb
+                    selectionEndDb = topDb
+                }
+                invalidate()
+                onRangeSelectionEdited?.invoke(
+                    minHz,
+                    maxHz,
+                    if (dbSelected) bottomDb else Float.NaN,
+                    if (dbSelected) topDb else Float.NaN,
+                )
+            }
+        }
     }
 
     private fun selectAt(x: Float) {

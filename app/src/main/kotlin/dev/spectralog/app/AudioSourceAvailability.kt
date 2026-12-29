@@ -54,6 +54,50 @@ object AudioSourceAvailability {
     }
 }
 
+/**
+ * Persists what a capability probe run proved unusable (audio sources and
+ * input routes) and moves the saved configuration off any disabled choice.
+ */
+fun applyCapabilityAvailability(context: android.content.Context, result: CapabilityProbeResult) {
+    val unavailableSources = AudioSourceAvailability.persistedUnavailable(
+        result = result,
+        previous = AppPrefs.unavailableSources(context),
+    )
+    AppPrefs.storeUnavailableSources(context, unavailableSources)
+    val unavailableInputs = InputDeviceAvailability.persistedUnavailable(
+        result = result,
+        previous = AppPrefs.unavailableInputDevices(context),
+    )
+    AppPrefs.storeUnavailableInputDevices(context, unavailableInputs)
+
+    val cfg = AppPrefs.load(context)
+    val effectiveSource = AudioSourceAvailability.effectiveSource(
+        configured = cfg.source,
+        all = AppPrefs.sourceOptions,
+        unavailable = unavailableSources,
+    )
+    val devices = InputDevices.discover(context)
+    val effectiveDevice = InputDeviceAvailability.effectiveDeviceId(
+        configured = cfg.inputDeviceId,
+        devices = devices,
+        unavailable = unavailableInputs,
+    )
+    if (effectiveSource != cfg.source || effectiveDevice != cfg.inputDeviceId) {
+        AppPrefs.save(
+            context,
+            cfg.copy(
+                source = effectiveSource,
+                inputDeviceId = effectiveDevice,
+                inputDeviceName = if (effectiveDevice == cfg.inputDeviceId) {
+                    cfg.inputDeviceName
+                } else {
+                    ""
+                },
+            ),
+        )
+    }
+}
+
 /** Why opening or starting the capture input failed, in user-actionable terms. */
 enum class AudioInputFailureReason {
     PERMISSION_DENIED,

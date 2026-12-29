@@ -2,7 +2,7 @@
 
 English | [简体中文](zh-CN/USAGE.md)
 
-[Recording](#before-recording) · [Troubleshooting](#troubleshooting-by-observation) · [Settings](#3-recommended-starting-settings) · [Workflows](#4-step-by-step-workflows) · [Interpretation](#5-interpretation-pitfalls)
+[Recording](#1-before-recording) · [Troubleshooting](#2-troubleshooting-by-observation) · [Settings](#6-recommended-starting-settings) · [Workflows](#7-step-by-step-workflows) · [Interpretation](#8-interpretation-pitfalls)
 
 SpectraLog analyses audio from the phone's microphone, a built-in test signal or an imported
 recording. This guide shows which mode to use for a measurement goal, sensible starting
@@ -10,7 +10,7 @@ settings, step-by-step workflows for the main tasks, and the pitfalls that chang
 numbers should be read. Definitions and implementation details are in
 [ALGORITHMS.md](ALGORITHMS.md) and [FORMAT.md](FORMAT.md).
 
-## Before recording
+## 1. Before recording
 
 | Output required | Settings and consequences |
 | --- | --- |
@@ -20,7 +20,7 @@ numbers should be read. Definitions and implementation details are in
 
 At 48 kHz, mono PCM16 requires 96,000 bytes/s or 345.6 MB/h before headers. Eight hours is 2.765 GB of payload. Deflate size depends on the signal and can increase slightly. Allow space for the active file, temporary copies, exports and system needs. With 10-minute segments and a retention count of 6, opening segment 7 removes segment 1 and its matching CSV. Only five **complete** segments plus the active one may remain. Use zero retention count to disable this deletion.
 
-## Troubleshooting by observation
+## 2. Troubleshooting by observation
 
 | Observation | Check in order |
 | --- | --- |
@@ -31,7 +31,7 @@ At 48 kHz, mono PCM16 requires 96,000 bytes/s or 345.6 MB/h before headers. Eigh
 
 For expected levels and controlled comparisons see [Measurement checks](https://github.com/nkh0472/SpectraLog/blob/main/docs/VALIDATION.md).
 
-## Interpreting the current benchmark
+## 3. Interpreting the current benchmark
 
 The settings test runs eight fixed synthetic workloads at the selected sample rate. Match mode, FFT size and interval before comparing rows. Your complete configuration may have no matching row. A 6% result at a 25 ms effective interval means the measured work averaged about 1.5 ms per hop. It does not establish total CPU usage or predict the number of frames drawn.
 
@@ -42,9 +42,9 @@ The settings test runs eight fixed synthetic workloads at the selected sample ra
 | High live load only during recording | Compare a short saved trial with monitoring under identical conditions. Live timing includes synchronous writes. Check storage and rotation before reducing resolution. |
 | High FFT cost even without recording | Try 25 → 30 ms if this increases the effective hop. At 48 kHz and 4096 samples, bin spacing stays 11.72 Hz while nominal update rate drops from 40 to 33.3/s. A shorter FFT changes resolution. |
 
-The status table normally refreshes at most about five times per second during continuous analysis. Readout cadence alone cannot establish animation or capture performance. **Check live display** in Settings → Device check returns to the analyzer and measures the running session without starting capture; a compact tappable status over the spectrum cancels a running check; after changing one option, a later check compares the two results and can restore the previous value after confirmation. See the [current performance check](https://github.com/nkh0472/SpectraLog/blob/main/docs/TODO.md#current-settings-performance-check).
+The status table normally refreshes at most about five times per second during continuous analysis. Readout cadence alone cannot establish animation or capture performance. **Check live display** in Settings → Device check returns to the analyzer and measures the running session without starting capture; a compact tappable status over the spectrum cancels a running check; after changing one option, a later check compares the two results and can restore the previous value after confirmation. See the [current performance check](https://github.com/nkh0472/SpectraLog/blob/main/docs/TODO.md#5-current-settings-performance-check).
 
-## 1. Scope, safety and accuracy
+## 4. Scope, safety and accuracy
 
 - SpectraLog uses the **Android microphone input only** (or a local file during replay). It has
   no connection for voltage probes, RF antennas or a direct calibrated measurement-microphone
@@ -77,7 +77,7 @@ The status table normally refreshes at most about five times per second during c
 All analysis and files stay on the device. The app has no network permission. Recording starts
 only when you tap the red record control; monitoring does not write files.
 
-## 2. Quick selection: goal → analysis, display, recording
+## 5. Quick selection: goal → analysis, display, recording
 
 Start from the defaults (48 kHz, FFT, 4096, von Hann, 25 ms, automatic dB range) and change one
 thing at a time. Items marked **†** are **not exposed in the app UI** or CSV; the matching code
@@ -96,7 +96,7 @@ exists only in the DSP core.
 | Speech/music loudness and true peak | Enable **Loudness meter**, choose LUFS or RMS. True peak is shown with the loudness meter. Both use the unfiltered input, so FFT display settings do not change them | Save SPLG capture (unfiltered audio); CSV does not contain loudness or true peak |
 | Waveform / oscilloscope inspection | Enable **Oscilloscope strip**; Scope settings set time/div, vertical range, trigger level and rising/falling slope; Run/Hold and Cursors | Recording is unaffected; the scope uses the filtered analysis input |
 
-## 3. Recommended starting settings
+## 6. Recommended starting settings
 
 App defaults: 48 kHz, FFT mode, 4096, von Hann, 25 ms, Subtract DC on, `Source` = system default,
 Signal filter None, Spectrum averaging Off, Logarithmic frequency axis on, Auto dB range on,
@@ -114,17 +114,17 @@ apply immediately. "Save SPLG capture" and "Save CSV statistics" apply to the ne
 
 **Configuration slots.** Settings can save the current setup as a named local slot and later apply, rename or delete slots (with confirmation). A slot stores the full analysis, display, recording, triggering and calibration configuration (including the microphone-correction curve), but not baselines, the active session, file list, replay position or capture files. The active slot name and an unsaved-changes marker appear in Settings and, outside live monitoring, in the status table. Applying while monitoring restarts capture if any worker setting changed; applying is blocked while recording or file replay is active. The section always shows the **Save as new slot…** action, and applying a calibration wizard immediately refreshes its visible controls. **Restore defaults** asks for confirmation, is blocked while recording or file replay is active, and otherwise resets the configuration to the app defaults and clears the active slot.
 
-**First-run tour.** On first launch (and from **Replay first-run tour** at the top of Settings), a skippable five-step tour covers spectrum gestures, the waterfall/oscilloscope and recording control, the Device check, the guided frequency-response calibration wizard, and Simple/Professional settings. Closing or skipping it marks it as seen; it does not return on its own, while the Settings entry replays it on demand. Existing installs that already saw an earlier gesture or capability prompt do not receive the combined tour automatically. The tour waits while the tuner, full-screen blackout, another dialog or a permission request is active. Its Device check and calibration steps open those flows on demand and do not request recording permission or change settings. The calibration step stops plain live monitoring before opening the wizard; recording and file replay remain guarded.
+**First-run tour.** On first launch the app runs the Device check automatically before the tour and shows a compact summary dialog with counts of supported, unsupported and other results instead of a full-screen page; **Continue** starts the tour and **Details** opens the full Device check. The tour opens on a mode page with two directly tappable **Simple** and **Professional** cards. Simple mode (the default) shows five steps — mode, spectrum gestures, waterfall/oscilloscope and the recording control, tools overview and settings modes — and omits microphone calibration; Professional mode shows six steps and adds the guided frequency-response calibration wizard, and choosing Professional on the first page opens the detailed Device check. The last page shows only **Finish** (no Skip), earlier pages can still be skipped, and closing, finishing or skipping marks the tour as seen; **Replay first-run tour** at the top of Settings replays it on demand. The tour waits while the tuner, full-screen blackout, another dialog or a permission request is active. The calibration step stops plain live monitoring before opening the wizard; recording and file replay remain guarded.
 
-**Device check.** The Device check opened from the tour or the Device check entry in Settings runs the capability check on demand. It tests microphone permission, each offered audio-source preset and sample rate (8, 16, 44.1, 48 and 96 kHz) with real `AudioRecord` initialization, native PFFFT availability, the storage destination and free space, notification permission, screen wake and display refresh information. Each row shows status, evidence and a next action, clearly separating unsupported, denied, unverified and emulator-only results; it links to validation guidance, can be re-run or retried, and never changes settings, starts recording or creates capture files.
+**Device check.** The check runs automatically before the first-run tour and on demand from Settings. It tests microphone permission, each offered audio-source preset and sample rate (8, 16, 44.1, 48 and 96 kHz) with real `AudioRecord` initialization, every reported input device route (1.5 s timeout per route), native PFFFT availability, the storage destination and free space, notification permission, screen wake and display refresh information. Unsupported and denied rows are listed first; supported rows are shown in green and unsupported rows in red, and every row shows status, evidence and a next action. Audio-source presets and input devices that fail or time out are disabled automatically: a saved input falls back to System default, and the Settings pickers hide disabled entries with a note, while the results remain visible for review. It links to validation guidance, can be re-run or retried, and never starts recording or creates capture files.
 
 **App language.** Settings → Language selects **System default** or one of ten explicit languages (English, Deutsch, Español, Français, 日本語, 한국어, Português (Brasil), Русский, 简体中文, 繁體中文). The change applies immediately to the whole UI and dialogs; on Android 13+ it stays in sync with the system per-app language picker, and on Android 8–12 the choice is stored in the app. **System default** follows the device language.
 
-**Settings modes.** Settings opens in **Simple** mode (the default) with display and common analysis controls; **Professional** adds input source, input device and channel, sample rate, test signal, DC removal, filters, spectrum averaging, baselines, triggered/segmented recording, record-only, capture encoding, replay cache, benchmark and device/live checks. Switch modes at the top of Settings; the choice is remembered. Sections fold to keep the page short, and each short **?** hint describes its control; the Language section shows its hint inline.
+**Settings modes.** **Professional** mode is off by default, so Settings opens with the **Simple** interface and its display and common analysis controls; turning Professional on adds input source, input device and channel, sample rate, test signal, DC removal, filters, spectrum averaging, baselines, triggered/segmented recording, record-only, capture encoding, replay cache, benchmark and device/live checks. The **About SpectraLog v…** button with the current version sits at the very top of Settings; the tuner's show-readout and confidence switches live in the tuner panel, the oscilloscope is toggled from Tools, and the baseline action lives in Quick parameters. Switch Professional on or off at the top of Settings; the choice is remembered. Sections fold to keep the page short, and each short **?** hint describes its control; the Language section shows its hint inline.
 
-**Learning centre.** Settings → About → Learning centre opens an offline library of five bundled project documents: README, USAGE, ALGORITHMS, ARCHITECTURE and FORMAT (plus the `LICENSE`/`NOTICE` files). The library also has an **Online repository** card that opens the repository in the browser, where VALIDATION, DEVELOPMENT and TODO remain available. The library lists each bundled document with a localized title and description; the reader renders headings, paragraphs, bullet and numbered lists, tables, fenced code blocks, blockquotes, horizontal rules, images and links. The **Contents** button lists the current document's headings and jumps to the chosen anchor; Back returns to the previous document, and each document keeps its scroll position. Document links, anchors, images and the `LICENSE`/`NOTICE` files open inside the app; `http`/`https` links open in the system browser; unresolved links show a short notice. The library shows the Chinese documents when the app language is 简体中文 or 繁體中文 and the English documents otherwise, falling back to English when a localized file is missing; a link to a named file opens that file's language copy. Tables of up to three columns display as equal-width cells in a rounded card that keeps every cell in a row the same height; wider tables become label/value lines. The **?** short help dialogs keep their brief hint and add **Learn more**, which opens the matching chapter for that control, falling back to the top of this Usage guide when no specific chapter is mapped. Reading the bundled documents works offline and uses no network permission; the online repository card opens the browser.
+**Learning centre.** Tools → Learning centre opens an offline library of five bundled project documents: README, USAGE, ALGORITHMS, ARCHITECTURE and FORMAT (plus the `LICENSE`/`NOTICE` files). The library also has an **Online repository** card that opens the repository in the browser, where VALIDATION, DEVELOPMENT and TODO remain available. The library lists each bundled document with a localized title and description; the reader renders headings, paragraphs, bullet and numbered lists, tables, fenced code blocks, blockquotes, horizontal rules, images and links. The **Contents** button lists the current document's headings and jumps to the chosen anchor; Back returns to the previous document, and each document keeps its scroll position. Document links, anchors, images and the `LICENSE`/`NOTICE` files open inside the app; `http`/`https` links open in the system browser; unresolved links show a short notice. The library shows the Chinese documents when the app language is 简体中文 or 繁體中文 and the English documents otherwise, falling back to English when a localized file is missing; a link to a named file opens that file's language copy. Tables of up to three columns display as equal-width cells in a rounded card that keeps every cell in a row the same height; wider tables become label/value lines. The **?** short help dialogs keep their brief hint and add **Learn more**, which opens the matching chapter for that control, falling back to the top of this Usage guide when no specific chapter is mapped. Reading the bundled documents works offline and uses no network permission; the online repository card opens the browser.
 
-### 3.1 Analysis and display
+### 6.1 Analysis and display
 
 | Scenario | Analysis mode, FFT size, window | Sample rate, interval, averaging | dB range and display | Why |
 |---|---|---|---|---|
@@ -173,11 +173,11 @@ In Settings, only the control matching the averaging mode is enabled (frame coun
 
 **Input device and channel.** Android does not expose individual built-in microphones as separately selectable devices. Where the platform reports more than one input route, Professional settings offer an **Input device** list (System default plus reported routes); a route is requested for `AudioRecord`, but Android may choose another, so capture status and SPLG metadata report the requested route, the observed route and whether it was confirmed or fell back to the system default. The **Input channel** list offers Mono/Left/Right when the selected route or any reported route supports stereo capture, or when a saved non-mono channel needs a fallback note; Left and Right select logical stereo channels that are de-interleaved into the existing mono analysis and recording path, and are not selectors for physical microphones. If a preference is unavailable, capture falls back to mono and/or the system default and reports that fallback. Defaults remain System default route and Mono.
 
-**Quick parameters on the main screen.** The compact **≡** button in the main header/actions row, after the record control and before Settings, Files and Tools, opens **Quick parameters** when the normal spectrum controls are shown; the header keeps the title and actions on one row only when their measured widths fit; otherwise the title stays on one line in its own row, while the action row spans the width and scrolls horizontally. All header actions and the record control share the same compact text size and visual height, with 48 dp touch targets. It is hidden in tuner mode and the record-only layout. The dialog offers Analysis mode, FFT size, Window and Interval as labelled dropdown rows (the same choices as Settings, in both Simple and Professional modes) and a **Waterfall history time span** slider (5–3600 s); the dialog scrolls when needed. During recording or file replay the values are disabled and a message explains why; applying a value saves it immediately, restarts live capture when required, and confirms the change. When the analysis mode and frequency range stay unchanged and only FFT size, window or interval changes, the current frequency range/zoom/pan, manual or automatic dB range and waterfall history are retained: Auto dB range keeps its current displayed range while collecting five fresh frames after an FFT-size or window change, and an interval change keeps the history rows and rebases their time buckets to the new interval. Changing only the waterfall time span keeps the history and updates the HUD History row. Changing analysis mode or frequency range keeps the existing reset and clear rules. The same retention applies when those fields are changed from Settings and nothing else changes; other changes keep the existing invalidation behavior. Every value control has a 48 dp target, a label/value description and a selected state, and status changes are announced.
+**Quick parameters on the main screen.** The compact **≡** button in the main actions row, after the record control and before Settings, Files and Tools, opens **Quick parameters** when the normal spectrum controls are shown. The main title bar is gone; the app title is drawn as a faint watermark at the bottom of the spectrum (same size as the old title), so the actions row sits at the top of the screen. It is hidden in tuner mode and the record-only layout. The dialog uses compact rows (36 dp controls with 12 sp labels, smaller than the old dialog) and offers Analysis mode, FFT size, Window, Interval and **Filter** as labelled dropdown rows (the same choices as Settings, in both Simple and Professional modes), a **Waterfall history time span** slider (5–3600 s), a **Keep screen on** switch, a **Clear max hold** button and a **Baseline** button that opens the save/clear menu; the dialog scrolls when needed. **Clear max hold** clears only the max-hold trace and keeps the frequency and dB view. During recording or file replay the measurement values are disabled and a message explains why; applying a value saves it immediately, restarts live capture when required, and confirms the change. When the analysis mode and frequency range stay unchanged and only FFT size, window or interval changes, the current frequency range/zoom/pan, manual or automatic dB range and waterfall history are retained: Auto dB range keeps its current displayed range while collecting five fresh frames after an FFT-size or window change, and an interval change keeps the history rows and rebases their time buckets to the new interval. Changing only the waterfall time span keeps the history and updates the HUD History row. Changing the filter clears the waterfall history and restarts the auto dB statistics. Changing analysis mode or frequency range keeps the existing reset and clear rules. The same retention applies when those fields are changed from Settings and nothing else changes; other changes keep the existing invalidation behavior. Every value control has a label/value description and a selected state, and status changes are announced.
 
-**Floating stats window and monitoring controls.** The status table lives in a collapsible, semi-transparent window docked over the bottom-right of the waterfall, leaving the waterfall its full height. Tapping the header or its chevron collapses the window to a compact translucent 48 dp button that hides the data rows and the pause/play control; tapping it again expands the window, and the collapsed state is restored across configuration changes. At the normal font size the window is 260 dp wide, expands with larger font scales and stays within the screen edges. The expanded window starts with a **History** row for the waterfall time span. The header also carries the **Pause monitoring** pause/play icon during live monitoring; the icon is hidden while recording. The **Show advanced statistics** switch adds live Leq, crest factor (highest observed peak minus realtime Leq) and L10/L50/L90 levels over completed 1-second RMS windows; these are approximate realtime equivalents, and **—** is shown until data is available. The switch is stored independently of configuration slots and does not clear the waterfall; its **?** button explains the live metrics and the columns of the offline extended-statistics export. Resuming after Pause monitoring, or stopping and restarting a recording with unchanged capture settings, keeps the waterfall history; only settings that change what the history means clear it.
+**Floating stats window and monitoring controls.** The status table lives in a collapsible, semi-transparent window docked over the bottom-right of the waterfall, leaving the waterfall its full height. Tapping the header or its chevron collapses the window to a compact translucent 48 dp button that hides the data rows and the pause/play control; tapping it again expands the window, and the collapsed state is restored across configuration changes. At the normal font size the window is 260 dp wide, expands with larger font scales and stays within the screen edges. The expanded window starts with a **History** row for the waterfall time span. The header also carries the **Pause monitoring** pause/play icon during live monitoring; the icon is hidden while recording. The **Show advanced statistics** switch adds live Leq, crest factor (highest observed peak minus realtime Leq) and L10/L50/L90 levels over completed 1-second RMS windows; these are approximate realtime equivalents, and **—** is shown until data is available. The switch is stored independently of configuration slots and does not clear the waterfall; its **?** button explains the live metrics and the columns of the offline extended-statistics export. Drag the **◢** handle at the start of the header to resize the window (dragging left or up makes it larger); the width and expanded height are remembered across launches. Resuming after Pause monitoring, or stopping and restarting a recording with unchanged capture settings, keeps the waterfall history; only settings that change what the history means clear it.
 
-### 3.2 Recording
+### 6.2 Recording
 
 | Use | Recording settings | Why / notes |
 |---|---|---|
@@ -188,8 +188,7 @@ In Settings, only the control matching the averaging mode is enabled (frame coun
 | Extended statistics | Extended statistics export on (adds a Files action) | Nothing runs in the background; analysis runs only when you export and uses the current FFT size/window/DC removal and mic correction |
 | Baseline comparison | Save SPLG + CSV on for both states | The baseline overlay is not written to files; captures let you revisit the comparison with other settings |
 
-dB range: Auto dB range follows the visible noise floor and strongest peak after a 1 s
-warm-up (30–120 dB span, bottom never below −120 dBFS). It uses the p20 of finite in-window bins as each frame's floor, ignores bins resting on the analyzer's −135 dB clamp, and median-aggregates the last five frames so a single spike or noisy frame does not jump the scale; the strongest bin gets 6 dB of headroom. While the frequency range stays unchanged, the fitted top never falls below the highest top already fitted (it is not pinned to 0 dBFS before the first fit); resetting the statistics or changing the frequency range clears this high-water mark.
+dB range: Auto dB range follows the visible noise floor and strongest peak (30–120 dB span, bottom never below −120 dBFS). Each frame's floor is the p20 of finite in-window bins, ignores bins resting on the analyzer's −135 dB clamp, and is smoothed by the lower median of the last five frames, so a single noisy frame does not jump the scale. The bottom is the 90th percentile of those floor samples over the first 10 seconds and then locks, so the colour scale stays steady while the strongest bin keeps 6 dB of headroom. While the frequency range stays unchanged, the fitted top never falls below the highest top already fitted; resetting the statistics or changing the frequency range restarts the 10-second floor estimate and clears this high-water mark.
 Changing the frequency range clears the statistics. A vertical two-finger pinch suspends automatic tracking, and a
 double-tap resets the view and re-enables it. For comparisons, turn Auto off (defaults to
 0 to −120 dBFS) and use the same top and bottom for every run.
@@ -202,9 +201,9 @@ SPLG capture, loudness or true peak. Notches and band filters ring, shift phase 
 content at their centre frequency. Use them only to see something else, and compare against None
 before drawing conclusions.
 
-## 4. Step-by-step workflows
+## 7. Step-by-step workflows
 
-### 4.1 (a) Basic live spectrum, peaks and harmonics
+### 7.1 (a) Basic live spectrum, peaks and harmonics
 
 1. Open SpectraLog and grant the microphone permission; on Android 13+ allow notifications so the
    recording notification can be shown. Live analysis starts automatically. The red record control at the left of the main header's action row
@@ -212,7 +211,7 @@ before drawing conclusions.
 2. Settings → Audio input: choose `Source`. Prefer the source that behaves consistently on your
    device (often `UNPROCESSED`); avoid `VOICE_COMMUNICATION` or `CAMCORDER` for measurement
    unless you have checked them. Turn **Built-in test signal** off when measuring real audio.
-   If Professional settings show **Input device** or **Input channel**, select those as well; see 3.1 for what Android can and cannot expose.
+   If Professional settings show **Input device** or **Input channel**, select those as well; see 6.1 for what Android can and cannot expose.
 3. Settings → Transform: Analysis mode FFT, FFT size 4096, Window function von Hann, Transform
    interval 25 ms, Subtract DC on, Signal filter None, Spectrum averaging Off (or Exponential
    500 ms).
@@ -221,11 +220,9 @@ before drawing conclusions.
    6–8, Harmonic markers at inspected frequency on.
 5. Return to the analyzer (Back). Touch the spectrum with one finger: the status table shows the
    inspected frequency and level (`RMS … dBFS · Peak … dBFS · … Hz: … dB`) plus any loudness and
-   weighting lines that are enabled. The divider shows the strongest visible peak's frequency above
-   and its level below; additional peaks are listed in the status table relative to that peak. The
-   translucent box-select button at the upper right starts box selection: drag a frequency region,
-   then press it again to zoom that region into the display range. The beta **Snap to recent peaks** option moves the one-finger
-   inspection to a nearby detected peak within about 10 dp when enabled. When a current reading is shown, **long-press the spectrum** to copy the selected frequency, level, unit and analysis mode from one frame (cursor or nearest interpolated peak, absolute or baseline difference, with a chooser when several apply); it is refused without a valid current frame and copies no path or history. After selecting a spectrum range, a compact **Band power** floating button appears at the lower-right of the spectrum; pressing it confirms the chosen range, effective bin-cell edges and included bin count, then reports the RMS-equivalent level in dBFS; only interior bins are used, and no file, setting or recording is changed. The button is hidden when no valid selection exists.
+   weighting lines that are enabled. The divider shows the strongest visible peak's frequency and level on the left and the current cursor's frequency and level on the right; additional peaks are listed in the status table relative to the strongest peak. The
+   translucent box-select button at the upper right starts box selection: drag a rectangle over frequency and dB (amplitude), or drag in the waterfall to use its history as a reference; both views share the selection. Press it again to zoom that region into the display range. After a selection, or after the first zoom after startup, a short toast reminds you that double-tap resets the range. The beta **Snap to recent peaks** option moves the one-finger
+   inspection to a nearby detected peak within about 10 dp when enabled. When a current reading is shown, **long-press the spectrum** to copy the selected frequency, level, unit and analysis mode from one frame (cursor or nearest interpolated peak, absolute or baseline difference, with a chooser when several apply); it is refused without a valid current frame and copies no path or history. After selecting a spectrum range, a compact **Band power** floating button appears at the lower-right of the spectrum; pressing it immediately reports the chosen range, effective bin-cell edges, included bin count and the RMS-equivalent level in dBFS (no confirmation dialog); only interior bins are used, and no file, setting or recording is changed. The button is hidden when no valid selection exists.
 6. Read peak markers: they mark the strongest spectrum peaks in the visible range, and their
    frequency is interpolated between bins. The level is the peak bin's dB, not corrected for
    scalloping. Switch to Flat top when the level matters more than the frequency.
@@ -238,14 +235,14 @@ before drawing conclusions.
    and the middle clear; the spectrum's peak/harmonic markers are suppressed during that interaction.
 8. Two fingers on the spectrum zoom or pan the frequency axis (horizontal) or the dB axis
    (vertical). Double-tap resets both axes and clears max hold. Long-press copies the current
-   reading; save or clear a baseline from Settings → Transform → **Baseline** (see 4.3).
+   reading; save or clear a baseline from **Quick parameters → Baseline** (see 7.3).
 9. Turn Max hold off and wait for a fresh trace before judging the noise floor; the trace has
    been rising statistically while it was on. If you want hold peaks to fade, enable **Decay max
    hold** in Settings → Display and set a rate in dB/s; decay is display-only.
 10. Check the "?" help beside any setting, and the window preview (coherent gain and ENBW), when
     you change the window or FFT size.
 
-### 4.2 (b) Record and export SPLG, CSV, extended statistics and session ZIP
+### 7.2 (b) Record and export SPLG, CSV, extended statistics and session ZIP
 
 1. Settings → Recording: enable **Save SPLG capture for replay** and/or **Save CSV statistics**
    (independent options). If both are off, starting a recording is refused with "Enable at least one
@@ -290,13 +287,13 @@ before drawing conclusions.
 9. Exported files are copies outside the app's list. Deleting a Files entry does not delete an
    export you already saved.
 
-### 4.3 (c) Compare before/after with the baseline
+### 7.3 (c) Compare before/after with the baseline
 
-1. Set up the analysis as in 3.1: for example FFT 4096–8192, von Hann, Power average 8 or
+1. Set up the analysis as in 6.1: for example FFT 4096–8192, von Hann, Power average 8 or
    Exponential 500 ms, Max hold off, Signal filter None, and a fixed dB range.
-2. Open Settings → Transform → **Baseline** and choose **Save current spectrum as baseline**
+2. Open **Quick parameters → Baseline** and choose **Save current spectrum as baseline**
    (the same menu has **Clear baseline** and **Cancel**).
-   A short hint under the button explains that it stores the current spectrum as a comparison reference.
+   The baseline entry left Settings → Transform and now lives in Quick parameters (see 6.1).
 3. Change the condition you are testing (for example, load, location, covers or a changed
    component). Keep the analysis mode and actual sample rate unchanged, and keep the filter, effective hop, averaging and microphone correction the same. For FFT, also keep FFT size, window and Subtract DC; for band modes, keep the mode, rate and centre sequence (inactive FFT settings do not matter). Replay uses the file's actual rate.
 4. The status table shows "Baseline: current − baseline shown" and the app overlays the difference
@@ -311,7 +308,7 @@ before drawing conclusions.
    SPLG or CSV. For comparisons across sessions, record both states as SPLG and compare the CSV
    or extended statistics.
 
-### 4.4 (d) Triggered recording with pre-roll and post-roll
+### 7.4 (d) Triggered recording with pre-roll and post-roll
 
 **Preview the threshold before recording.** While monitoring (not recording or replaying) and with trigger saving enabled, press the compact **Preview trigger** floating button at the lower-left of the spectrum. The app collects 10 seconds of raw hops and compares each hop's unfiltered RMS dBFS with the current threshold using the same comparison as the recorder. Results report the hops observed, how many reached the threshold and their percentage, the background (below-threshold) dBFS range, whether any hop crossed, the effective hop duration and the hypothetical pre-roll/post-roll segments and audio the current settings would have included. These are hop and preview statistics, never saved events or files. Preview creates no files, changes no settings, stops automatically and is cancelled by leaving monitoring, starting recording, replaying, tuning, changing settings or activating the black screen. If background and intended event levels overlap, the result notes that a single level threshold cannot reliably separate them.
 
@@ -333,7 +330,7 @@ before drawing conclusions.
 6. The app does not use spectral-flux or crest-based event detection for this; that detector is
    core-only and not exposed in the UI.
 
-### 4.5 (e) Rolling segments and retention
+### 7.5 (e) Rolling segments and retention
 
 1. Settings → Recording: set **Segment duration (seconds)** (0 = off; up to 86400) and/or
    **Segment size (MB)** (0 = off; up to 65535), plus **Segments to keep** (0 = keep all; up to
@@ -352,7 +349,7 @@ before drawing conclusions.
 6. Retention applies only to segments in the app's captures folder; files you exported elsewhere
    are not touched.
 
-### 4.6 (f) Edit the microphone correction and export corrected statistics
+### 7.6 (f) Edit the microphone correction and export corrected statistics
 
 1. Prepare a UTF-8 CSV with `frequency_hz, gain_db` (header optional), comma or semicolon
    separated. Blank lines and lines beginning with `#` are skipped; a UTF-8 BOM is allowed.
@@ -385,7 +382,7 @@ before drawing conclusions.
    text, not who produced it or whether it is correct.
 7. **Frequency response wizard** in Settings → Levels & calibration measures relative response with an external calibrated microphone placed next to the phone. Confirm the equipment and placement, then enter reference dB readings one displayed band at a time with **Previous**/**Next**, or load a reference CSV that covers every band centre (values are not extrapolated). The wizard plays built-in per-band tones and records a short noise window; it checks level, clipping, headroom, SNR, stability and frame count, then shows the measured response, generated correction and CSV SHA-256. Applying enables correction with that curve after one confirmation; cancelling or leaving keeps the previous curve. The phone records one mono input, so the external microphone is the reference rather than a second app channel; the result describes relative response across the supported 1/3-octave centres (250–8000 Hz for 8, 16, 44.1 or 48 kHz; 4 kHz is rejected), not absolute sensitivity or a calibration certificate. Use the SPL offset for absolute level. The wizard asks for microphone permission and is refused while recording, playback, a test signal or tuner mode is active.
 
-### 4.7 (g) Use the approximate dB SPL offset safely
+### 7.7 (g) Use the approximate dB SPL offset safely
 
 1. Settings → Levels & calibration: turn **Approx. dB SPL (uncalibrated)** on and set **Calibration offset
    (dB)** (−200 to 200, default 0). The status table then shows an approximate SPL line with the
@@ -405,9 +402,9 @@ before drawing conclusions.
    decisions. Use a calibrated sound level meter for those.
 6. Alternatively, **SPL offset wizard** in the same section measures a calibrator (94 or 114 dB SPL) or external-meter reference for about 3 s, checks weighting, duration, headroom, clipping, noise and stability, shows the measured level and computed offset, and saves only after confirmation; cancel keeps the previous offset. Both wizards are refused while recording, playback, test signal or tuner mode is active.
 
-### 4.8 (h) Oscilloscope, trigger and tuner
+### 7.8 (h) Oscilloscope, trigger and tuner
 
-1. Settings → Display: turn **Oscilloscope strip (time domain)** on. The strip appears between
+1. **Tools → Oscilloscope** turns the strip on or off (the switch left Settings). The strip appears between
    the spectrum and waterfall with **Scope settings**, **Hold**/**Run** and **Cursors** buttons.
    It adds drawing cost; turn it off if an overload warning appears.
 2. **Scope settings**: Time per division (0.2, 0.5, 1, 2, 5 or 10 ms, limited by the sample
@@ -445,9 +442,9 @@ before drawing conclusions.
    active. Turning it off restores the normal UI and analysis unchanged.
 8. **Black screen** while recording hides the display and system bars; the first use per device
    may show a one-time full-screen confirmation, and a tap wakes the display while capture
-   continues.
+   continues. While recording, a **Stop rendering** button also sits next to **Black screen**: it pauses spectrum, waterfall and scope drawing while capture keeps recording, and turns into **Resume rendering**. When a performance warning appears during recording it adds **Stop rendering** and recommends pausing the display.
 
-### 4.9 (i) Replay and import WAV/RF64 or compressed audio
+### 7.9 (i) Replay and import WAV/RF64 or compressed audio
 
 1. Open **Files** and press **Import**. Choose SPLG, WAV/RF64, or a compressed file in a format
    offered by the system picker (for example MP3, M4A, AAC, FLAC, Ogg, Opus, WebM). WAV/RF64
@@ -475,18 +472,18 @@ before drawing conclusions.
    a separate decoded cache entry (1, 2, 4 or 8 files). Android may evict cache entries.
    Clearing this cache does not remove the imported SPLG.
 
-### 4.10 (j) Keyboard and accessibility alternatives
+### 7.10 (j) Keyboard and accessibility alternatives
 
-The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown keys) and exposes custom accessibility actions to step the inspected frequency, zoom frequency, reset the view, copy the current reading, save or clear the baseline, and select, zoom or cancel a range selection. The waterfall overlay exposes inspected-frequency steps, longer or shorter history and a center-click cursor action; the scope exposes cursor A and B steps and reset; the waterfall divider exposes height steps. Primary gesture and selection targets are 48 dp; compact secondary toolbar, spectrum-overlay and Files buttons are intentionally denser; state is conveyed by text or a check mark as well as colour. Accessibility announcements occur only for user actions and state transitions.
+The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown keys) and exposes custom accessibility actions to step the inspected frequency, zoom frequency, reset the view, copy the current reading, save or clear the baseline, and select, zoom or cancel a range selection. The waterfall overlay exposes inspected-frequency steps, longer or shorter history and a center-click cursor action; the scope exposes cursor A and B steps and reset; the waterfall divider exposes height steps. Primary gesture and selection targets are 48 dp; compact secondary toolbar, spectrum-overlay and Files buttons are intentionally denser, and Quick parameters uses compact 36 dp controls with smaller labels; state is conveyed by text or a check mark as well as colour. Accessibility announcements occur only for user actions and state transitions.
 
-### 4.11 (k) Tools: signal generator and loudness meter
+### 7.11 (k) Tools: signal generator and loudness meter
 
-1. **Tools** in the main header opens **Tuner** (described in 4.8), **Signal generator** and **Loudness meter**.
-2. **Signal generator** plays a test tone through the speaker: choose frequency (20 Hz–20 kHz, capped at 0.45× the 48 kHz sample rate), waveform (sine, triangle, sawtooth, half-sine, square or half-square), harmonic count (1–64), harmonic decay (flat, 1/k, 1/k² or 0.5^(k−1)) and distribution (all, odd or even). Harmonics above 20 kHz or 0.45× the sample rate are omitted. Output is normalised below full scale; the help text notes that half-sine and half-square are unipolar and contain a DC offset, so they may sound quieter or be affected by the speaker, and a pure sine with even-only distribution is silent. Changing a field while playing restarts the tone; an invalid frequency or harmonic count stops playback and shows an error. **Play**/**Stop** control the tone, and leaving the screen stops it. The tone is an output and is not recorded by the app; lower the media volume and avoid feedback paths for a clean test.
-3. **Loudness meter** uses the phone microphone and the same ITU-R BS.1770 meter as the monitor; grant microphone permission when asked. It shows integrated loudness, momentary loudness (400 ms), short-term loudness (3 s), true peak (4× oversampling) and integrated RMS. Values are relative to full scale, and the screen labels the meter as not a certified sound level meter. Opening the meter stops live capture (if recording is active, it is stopped with a message) so the microphone is released; leaving the screen stops measurement and returning to the main screen resumes live monitoring. **Start**/**Stop** control measurement. Momentary and short-term rows show **—** until enough audio has accumulated.
+1. **Tools** opens **Tuner** (described in 7.8), **Oscilloscope** (toggles the strip; the switch left Settings), **Signal generator**, **Loudness meter** and **Learning centre** (the offline document library moved here from Settings → About).
+2. **Signal generator** opens a floating panel over the main screen with the same controls as the standalone screen: frequency (20 Hz–20 kHz, capped at 0.45× the 48 kHz sample rate), waveform (sine, triangle, sawtooth, half-sine, square or half-square), harmonic count (1–64), harmonic decay (flat, 1/k, 1/k² or 0.5^(k−1)) and distribution (all, odd or even). Harmonics above 20 kHz or 0.45× the sample rate are omitted. Output is normalised below full scale; half-sine and half-square are unipolar and contain a DC offset, and a pure sine with even-only distribution is silent. Changing a field while playing restarts the tone; an invalid frequency or harmonic count stops playback and shows an error. The panel also has a **Pause listening** button that pauses live monitoring while the tone plays and resumes it when turned off or when the panel closes. **Play**/**Stop** control the tone, and leaving the screen stops it. The tone is an output and is not recorded by the app.
+3. **Loudness meter** uses the phone microphone and the same ITU-R BS.1770 meter as the monitor; grant microphone permission when asked. It has switches for **LUFS**, **RMS**, **True peak**, **Weighted levels** (with an A/C/Z selector) and **SPL offset**, and shows only the metrics whose switch is on, in two columns on one page: integrated, momentary (400 ms) and short-term (3 s) loudness, RMS integrated/momentary/short-term, true peak (4× oversampling), weighted Leq, L10/L50/L90, crest factor, LRA-like range and the SPL offset row. Values are relative to full scale and the screen labels the meter as not a certified sound level meter. Opening the meter stops live capture (if recording is active, it is stopped with a message) so the microphone is released; leaving the screen stops measurement and returning to the main screen resumes live monitoring. **Start**/**Stop** control measurement; rows show **—** until enough audio has accumulated.
 4. The reference tone, signal generator and loudness meter use the phone's single audio path; loudness readings depend on the microphone, input gain and acoustic setup, so do not treat them as calibrated SPL without an SPL offset and a calibrated reference.
 
-## 5. Interpretation pitfalls
+## 8. Interpretation pitfalls
 
 - **Leakage and scalloping.** A tone that is not on a bin centre leaks into neighbouring bins
   and its peak level drops (scalloping). Von Hann's main lobe is about 4 bins null-to-null
@@ -510,8 +507,7 @@ The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown key
   averaging is different: it changes the displayed spectrum, peaks, CSV and waterfall rows,
   but not the SPLG audio. Band modes have their own smoothing.
 - **Auto range vs manual range.** Auto dB range follows the visible p20 noise floor and strongest peak
-  over the last five frames after a 1 s warm-up (30–120 dB span, floor-clamped bins excluded), resets when the frequency range changes, and
-  clamps the bottom to −120 dBFS or higher. Within an unchanged frequency range the top never falls below its highest previously fitted value; resetting the statistics or changing the frequency range clears this high-water mark. It changes the view, not the data. Any manual vertical gesture
+  (30–120 dB span, floor-clamped bins excluded) and clamps the bottom to −120 dBFS or higher. The floor is smoothed by the lower median of the last five frames, and the bottom is the 90th percentile of those samples over the first 10 seconds before locking, so steady noise no longer makes the colour scale jump; resetting the statistics or changing the frequency range restarts that estimate. Within an unchanged frequency range the top never falls below its highest previously fitted value; resetting the statistics or changing the frequency range clears this high-water mark. It changes the view, not the data. Any manual vertical gesture
   suspends it; double-tap re-enables it and resets the frequency view. Auto range on different
   frames can make two screenshots look different even when the data is similar; use a fixed
   range for comparisons.
@@ -562,7 +558,7 @@ The spectrum view accepts focus and hardware keys (arrow and PageUp/PageDown key
   frequency and 50 % FFT overlap. Fields can be empty when no complete FFT frame or confident
   pitch frame qualifies; it is not the same as the per-second CSV and is not updated over time.
 
-## 6. Related documents
+## 9. Related documents
 
 - [README](../README.md) — features, installation and quick start.
 - [ALGORITHMS.md](ALGORITHMS.md) — signal path, windows, loudness, weighting, peaks, trigger and

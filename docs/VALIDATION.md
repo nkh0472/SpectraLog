@@ -14,7 +14,7 @@ Keep the original file. Record app version, device/OS, source and route, actual 
 | Known mono WAV imported twice | Decode, repeatability and sensitivity to changed settings | Live capture timing and Android input processing |
 | Microphone at a fixed position | Relative change for that device and route | Absolute SPL, other devices and other positions |
 
-### Check A · Peak, RMS and leakage
+### 1.1 Check A · Peak, RMS and leakage
 
 Use the built-in signal at 48 kHz, FFT 4096, von Hann, 25 ms. Disable averaging, smoothing, correction, filtering and max hold. Read the current peak after the first full frame. Compare a normal recording with replay of the same SPLG.
 
@@ -25,7 +25,7 @@ Use the built-in signal at 48 kHz, FFT 4096, von Hann, 25 ms. Disable averaging,
 
 [Generator regression test](../core/src/test/kotlin/dev/spectralog/core/signal/TestSignalSpectrumTest.kt) documents the automated case. Its tolerances apply to that fixture only. The live generator uses floats, while a saved capture passes through PCM16 quantization.
 
-### Check B · Noise density and averaging
+### 1.2 Check B · Noise density and averaging
 
 Replay the same stationary broadband mono noise. Use a common interior band well away from DC and Nyquist, no correction or filters and the same window. Compare 4096 and 8192 samples over equal durations. Use several intervals and report dispersion. Avoid repeating a short noise loop, which introduces a line spectrum.
 

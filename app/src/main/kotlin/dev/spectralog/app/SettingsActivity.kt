@@ -144,6 +144,7 @@ class SettingsActivity : LocalizedActivity() {
     private var activeSectionStart = 0
     private var settingsMode = SettingsMode.SIMPLE
     private var inputDevices: List<InputDeviceInfo> = emptyList()
+    private var unavailableDevices: Set<Int> = emptySet()
     private var inputDeviceSpinner: TextView? = null
     private var inputChannelSpinner: TextView? = null
     private var inputChannelNote: TextView? = null
@@ -311,6 +312,11 @@ class SettingsActivity : LocalizedActivity() {
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
+        list.addView(
+            aboutButton(getString(R.string.about_button_version, BuildConfig.VERSION_NAME)) {
+                showAboutDialog()
+            },
+        )
         list.addView(TextView(this).apply {
             text = getString(R.string.settings_help_note)
             setTextColor(color(R.color.text_secondary))
@@ -419,7 +425,23 @@ class SettingsActivity : LocalizedActivity() {
                 text = getString(R.string.source_unavailable_note, disabled.joinToString(", "))
             }
         }
-        inputDevices = InputDevices.discover(this)
+        unavailableDevices = AppPrefs.unavailableInputDevices(this)
+        val discoveredDevices = InputDevices.discover(this)
+        if (cfg.inputDeviceId != InputSelection.SYSTEM_DEFAULT_ID &&
+            cfg.inputDeviceId in unavailableDevices
+        ) {
+            update { it.copy(inputDeviceId = InputSelection.SYSTEM_DEFAULT_ID, inputDeviceName = "") }
+        }
+        inputDevices = InputDeviceAvailability.selectableDevices(discoveredDevices, unavailableDevices)
+        if (unavailableDevices.isNotEmpty()) {
+            val disabled = discoveredDevices
+                .filter { it.id in unavailableDevices }
+                .map { it.label }
+                .ifEmpty { unavailableDevices.map { "#$it" } }
+            inputNote(list, SettingsTierMap.INPUT_DEVICE).apply {
+                text = getString(R.string.input_unavailable_note, disabled.joinToString(", "))
+            }
+        }
         if (InputSelection.hasRoutes(inputDevices)) {
             inputDeviceSpinner = dynamicSpinner(
                 parent = list,
@@ -428,7 +450,10 @@ class SettingsActivity : LocalizedActivity() {
             ) { _ ->
                 // Re-discover when opening the chooser so routes connected
                 // after this screen was created appear without a restart.
-                inputDevices = InputDevices.discover(this)
+                inputDevices = InputDeviceAvailability.selectableDevices(
+                    InputDevices.discover(this),
+                    unavailableDevices,
+                )
                 val options = buildList {
                     add(getString(R.string.input_system_default))
                     addAll(inputDevices.map { it.label })
@@ -626,40 +651,6 @@ class SettingsActivity : LocalizedActivity() {
             averageTaus.indexOf(cfg.spectrumAverageTauMs).coerceAtLeast(0),
         ) { index -> update { it.copy(spectrumAverageTauMs = averageTaus[index]) } }
         applyAveragingMode()
-        val baselineButton = Button(this).apply {
-            text = getString(R.string.action_baseline)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener {
-                setResult(RESULT_OK, Intent().putExtra(EXTRA_ACTION, ACTION_BASELINE))
-                finish()
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(6) }
-        }
-        list.addView(baselineButton)
-        val baselineHintView = TextView(this).apply {
-            text = getString(R.string.settings_baseline_hint)
-            setTextColor(color(R.color.text_secondary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setPadding(0, dp(6), 0, 0)
-        }
-        list.addView(baselineHintView)
-        registerTier(SettingsTierMap.BASELINE, baselineButton, baselineHintView)
 
         section(list, R.string.section_display, expanded = true)
         toggle(list, R.string.pref_log_scale, cfg.logScale) { v -> update { it.copy(logScale = v) } }
@@ -691,8 +682,16 @@ class SettingsActivity : LocalizedActivity() {
         toggle(list, R.string.pref_smooth_curve, cfg.smoothCurve) { v ->
             update { it.copy(smoothCurve = v) }
         }
-        toggle(list, R.string.pref_show_peaks, cfg.showPeaks) { v -> update { it.copy(showPeaks = v) } }
-        togglePair(
+        var markerSwitches: Pair<Switch, Switch>? = null
+        fun applyMarkerControls() {
+            setToggleEnabled(markerSwitches?.first, cfg.showPeaks)
+            setToggleEnabled(markerSwitches?.second, cfg.showPeaks)
+        }
+        toggle(list, R.string.pref_show_peaks, cfg.showPeaks) { v ->
+            update { it.copy(showPeaks = v) }
+            applyMarkerControls()
+        }
+        markerSwitches = togglePair(
             list,
             R.string.pref_show_harmonics,
             cfg.showHarmonics,
@@ -701,6 +700,7 @@ class SettingsActivity : LocalizedActivity() {
             cfg.showWaterfallGuides,
             { v -> update { it.copy(showWaterfallGuides = v) } },
         )
+        applyMarkerControls()
         val peakCounts = listOf(0, 2, 4, 6, 8, 10, 12)
         spinner(
             list,
@@ -711,15 +711,6 @@ class SettingsActivity : LocalizedActivity() {
         toggle(list, R.string.pref_snap_to_peak, cfg.snapToPeak) { v ->
             update { it.copy(snapToPeak = v) }
         }
-        toggle(list, R.string.pref_show_scope, cfg.showScope) { v -> update { it.copy(showScope = v) } }
-        toggle(list, R.string.pref_show_tuner, cfg.showTuner) { v -> update { it.copy(showTuner = v) } }
-        toggle(list, R.string.pref_tuner_readout_confidence, cfg.tunerReadoutConfidence) { v ->
-            update { it.copy(tunerReadoutConfidence = v) }
-        }
-        toggle(list, R.string.pref_keep_screen_on, cfg.keepScreenOn) { v ->
-            update { it.copy(keepScreenOn = v) }
-        }
-
         section(list, R.string.section_levels)
         toggle(list, R.string.pref_show_loudness, cfg.showLoudness) { v ->
             update { it.copy(showLoudness = v) }
@@ -1017,37 +1008,6 @@ class SettingsActivity : LocalizedActivity() {
         }
         list.addView(liveCheckButton)
         registerTier(SettingsTierMap.LIVE_CHECK, liveCheckHintView, liveCheckButton)
-
-        section(list, R.string.about_title, expanded = true)
-        list.addView(Button(this).apply {
-            text = getString(R.string.about_button)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener {
-                showAboutDialog()
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        })
-        list.addView(
-            aboutButton(getString(R.string.learning_center_title)) {
-                openLearningCenter(null)
-            },
-        )
 
         finishSection()
         setContentView(root)
@@ -3929,7 +3889,7 @@ class SettingsActivity : LocalizedActivity() {
             minimumHeight = dp(44)
         }
         val label = TextView(this).apply {
-            text = getString(R.string.pref_simple_mode)
+            text = getString(R.string.pref_professional_mode)
             setTextColor(color(R.color.text_primary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(0, dp(8), 0, dp(8))
@@ -3939,11 +3899,11 @@ class SettingsActivity : LocalizedActivity() {
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         val switch = Switch(this).apply {
-            contentDescription = getString(R.string.pref_simple_mode)
-            isChecked = settingsMode == SettingsMode.SIMPLE
+            contentDescription = getString(R.string.pref_professional_mode)
+            isChecked = settingsMode == SettingsMode.PROFESSIONAL
             setOnCheckedChangeListener { _, checked ->
                 if (loading || syncingSettingControls) return@setOnCheckedChangeListener
-                applySettingsModeChoice(if (checked) SettingsMode.SIMPLE else SettingsMode.PROFESSIONAL)
+                applySettingsModeChoice(if (checked) SettingsMode.PROFESSIONAL else SettingsMode.SIMPLE)
             }
         }
         label.setOnClickListener { if (switch.isEnabled) switch.toggle() }
@@ -4269,7 +4229,7 @@ class SettingsActivity : LocalizedActivity() {
         rightLabelRes: Int,
         rightChecked: Boolean,
         rightOnChange: (Boolean) -> Unit,
-    ) {
+    ): Pair<Switch, Switch> {
         val stacked = SettingsLayout.togglePairStacks(
             screenWidthPx = resources.displayMetrics.widthPixels,
             density = resources.displayMetrics.density,
@@ -4279,7 +4239,7 @@ class SettingsActivity : LocalizedActivity() {
             orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             minimumHeight = dp(48)
         }
-        fun addColumn(labelRes: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+        fun addColumn(labelRes: Int, checked: Boolean, onChange: (Boolean) -> Unit): Switch {
             val column = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, dp(4), if (stacked) 0 else dp(8), dp(4))
@@ -4333,9 +4293,10 @@ class SettingsActivity : LocalizedActivity() {
                 },
             )
             registerTier(tierKeyFor(labelRes), column)
+            return switch
         }
-        addColumn(leftLabelRes, leftChecked, leftOnChange)
-        addColumn(rightLabelRes, rightChecked, rightOnChange)
+        val leftSwitch = addColumn(leftLabelRes, leftChecked, leftOnChange)
+        val rightSwitch = addColumn(rightLabelRes, rightChecked, rightOnChange)
         parent.addView(
             row,
             LinearLayout.LayoutParams(
@@ -4343,6 +4304,7 @@ class SettingsActivity : LocalizedActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
+        return leftSwitch to rightSwitch
     }
 
     private fun toggle(

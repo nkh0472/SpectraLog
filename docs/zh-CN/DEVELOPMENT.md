@@ -2,11 +2,11 @@
 
 简体中文 | [English](../DEVELOPMENT.md)
 
-[性能规程](#复现交互与性能问题) · [工具链](#1-工具链) · [命令](#2-常用命令) · [测试](#6-测试) · [常见问题](#10-常见问题)
+[性能规程](#1-复现交互与性能问题) · [工具链](#2-工具链) · [命令](#3-常用命令) · [测试](#7-测试) · [常见问题](#11-常见问题)
 
 面向本地开发与 CI 维护者：工具链需求、常用命令、环境变量、镜像开关和发布签名配置。历史发布验证记录对应 **v1.4.4**（2026-12-25）；`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过（273 个核心测试、61 个应用测试）。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次手势引导、LeakCanary 与 Android 13+ 应用内语言选择；API 37.2 的 release 构建会注册前台内存预算。签名的 v1.4.4 release APK 已在本地与 GitHub 上验证（包名 `dev.spectralog`、版本 1.4.4、versionCode 104040、APK Signature Scheme v2/v3/v3.1/v3.2）；上次模拟器验证之后新增的功能尚未在设备上手动验证。早期 v1.3.0 的 v3.1/v3.2 混合签名 APK 也已在本地验证，并在 API 37 模拟器上从 K0 基线覆盖升级后启动成功。GitHub Actions 的 “Test core” 任务（run 51777340321）与 `v1.4.4` 标签的 release 任务（run 51777367603）均已成功。详见 [README](../../README.zh-CN.md)；尚未实现或尚未验证的工作见 [TODO.md](TODO.md)。
 
-## 复现交互与性能问题
+## 1. 复现交互与性能问题
 
 上方为历史发布记录。新测量应关联具体提交和设备。[工作计划](TODO.md) 使用下列规程。采用合成输入或获授权的样本，公开跟踪记录前检查并移除敏感的文件名、路径和音频。
 
@@ -16,7 +16,7 @@
 4. **报告慢帧。** 各轮分别记录输入就绪后工作耗时的 p50/p95/p99、有效跳步、错过绘制截止时间的帧数、每秒交付帧数、分配速率、预热后内存趋势、校验通过的 PCM 时长与异常。60 Hz 帧周期为 16.67 ms，120 Hz 为 8.33 ms，均与分析跳步独立。比较三轮摘要的中位数并保留异常轮次。差异落在轮次波动范围内时暂不下结论。
 5. **核对包体。** 使用 [APK Analyzer](https://developer.android.com/tools/apkanalyzer) 的 `apkanalyzer apk file-size <apk>` 和 `apkanalyzer apk compare <before.apk> <after.apk>`。报告签名通用包字节数，并按 DEX、各 ABI 原生库、资源和资产拆分差值。实际对照应使用相同条件重新构建的父提交。
 
-| 修改类型 | 除第 6 节对应测试外的最低验证材料 |
+| 修改类型 | 除第 7 节对应测试外的最低验证材料 |
 | --- | --- |
 | 显示或手势 | 屏幕尺寸、字号、主题、语言、改前改后操作、TalkBack 焦点顺序、复位与取消。核对 [Android View 无障碍指南](https://developer.android.com/guide/topics/ui/accessibility/views/apps-views)中的 48 dp 触控目标等要求。 |
 | 录音或导出 | 输入长度、输出帧数、严格校验、配套 CSV 边界、停止重启与失败路径。对[系统文档提供方](https://developer.android.com/training/data-storage/shared/documents-files)测试取消与授权失效。 |
@@ -24,7 +24,7 @@
 
 仅修改文档时检查相对链接和锚点、双语对应页、表格与变更差异。历史测试结果注明所属版本。
 
-## 1. 工具链
+## 2. 工具链
 
 | 项目 | 版本 / 说明 |
 | --- | --- |
@@ -41,7 +41,7 @@
 
 AGP 9.x 要求 JDK 17 或更高；如果本地 `JAVA_HOME` 指向旧 JDK，构建会在配置阶段失败。CI 与本地使用的 JDK 版本可以不同，但都应 ≥ 17。
 
-### Android SDK 组件
+### 2.1 Android SDK 组件
 
 用 `sdkmanager` 安装（新版 `cmdline-tools` 使用斜杠路径，旧版需要分号）：
 
@@ -51,7 +51,7 @@ sdkmanager --install "platforms/android-37.2" "build-tools/37.0.0" "ndk/30.0.162
 
 `platforms/android-37.2`、Build-Tools 37.0.0、NDK 与 CMake 是 CI 中显式安装的组件；AGP 还会按需使用 platform-tools。新版 `cmdline-tools` 使用斜杠分隔的包路径，工作流会从 SDK 包列表中检测旧版分号写法并自动转换。
 
-### `local.properties`
+### 2.2 `local.properties`
 
 `local.properties` 已被 `.gitignore` 忽略，不要提交。内容示例（Windows 路径需转义反斜杠与冒号）：
 
@@ -61,7 +61,7 @@ sdk.dir=C\:\\Users\\you\\AppData\\Local\\Android\\Sdk
 
 未设置 `ANDROID_HOME` / `ANDROID_SDK_ROOT` 且没有 `local.properties` 时，Gradle 会报找不到 Android SDK。
 
-### Android CLI（可选）
+### 2.3 Android CLI（可选）
 
 Google 的 `android` CLI 是 `adb` 的可选补充；Gradle 构建和 CI 都不依赖它。常用命令：
 
@@ -76,14 +76,14 @@ android docs search "AudioRecord"
 
 `android analyze` 首次使用需要下载优化包；profiler 命令需要连接的设备，且可能仅支持特定 API 级别。对应的 agent 技能名为 `android-cli`。
 
-### 本地构建步骤
+### 2.4 本地构建步骤
 
 1. 安装 JDK 17 或更高版本并设置 `JAVA_HOME`。
 2. 用 Android Studio 或 `sdkmanager` 安装上文列出的 Android SDK 组件。
 3. 在仓库根目录创建 `local.properties`（已被 Git 忽略，见上文），用 `sdk.dir` 指向 SDK。
-4. 在仓库根目录运行 `./gradlew :core:test :app:testDebugUnitTest` 与 `./gradlew :app:assembleDebug`（其他命令见第 2 节）。
+4. 在仓库根目录运行 `./gradlew :core:test :app:testDebugUnitTest` 与 `./gradlew :app:assembleDebug`（其他命令见第 3 节）。
 
-## 2. 常用命令
+## 3. 常用命令
 
 在仓库根目录执行（Windows 用 `gradlew.bat` 替代 `./gradlew`）：
 
@@ -111,12 +111,12 @@ android docs search "AudioRecord"
 
 `:core` 测试输出配置为只打印 `failed` / `skipped` 事件，失败时带完整异常栈。
 
-## 3. Gradle Wrapper 与镜像
+## 4. Gradle Wrapper 与镜像
 
 - `gradle/wrapper/gradle-wrapper.properties` 中的 `distributionUrl` 指向腾讯镜像的 Gradle 9.9.4，并带有 `distributionSha256Sum`（`b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b`）与 `networkTimeout=60000`。校验值固定，因此下载源被替换时仍会验证同一分发包。
 - GitHub Actions 在 runner 内把 `distributionUrl` 的 `mirrors.cloud.tencent.com/gradle` 替换为 `services.gradle.org/distributions`（见 `.github/workflows/android.yml`），以减少海外 runner 访问国内镜像的不确定性；本地开发不改写，直接使用镜像。如需在本地使用官方源，手动修改 `distributionUrl` 即可，注意保持 `distributionSha256Sum` 一致。
 
-### 依赖仓库镜像（`-PuseChinaMirrors=true`）
+### 4.1 依赖仓库镜像（`-PuseChinaMirrors=true`）
 
 `settings.gradle.kts` 读取 Gradle 属性 `useChinaMirrors`（默认 `false`）：
 
@@ -137,11 +137,11 @@ android docs search "AudioRecord"
 - `RepositoriesMode.FAIL_ON_PROJECT_REPOS`：任何子模块都不能自己声明仓库；新增依赖时请加到 `gradle/libs.versions.toml` 并在模块中使用 `libs.*`。
 - CI 不开启中国镜像（不传该属性），使用官方仓库。
 
-## 4. 依赖与环境变量
+## 5. 依赖与环境变量
 
 依赖版本集中在 `gradle/libs.versions.toml`：`agp 9.5.3`、`kotlin 2.4.21`、`jtransforms 3.1`、`leakcanary 2.14`、`junit 4.13.2`、`coroutines 1.11.0`、`activity 1.13.1`、`lifecycle 2.11.1` 与 `insights-lint 0.1.5`。`:core` 依赖 `com.github.wendykierp:JTransforms:3.1`（会传递引入 Apache Commons Math 3.5 与 JLargeArrays 1.5）与测试依赖 JUnit 4。`:app` 使用 JUnit 4 运行 JVM 测试，在 debug 构建中使用 `debugImplementation(libs.leakcanary.android)` 做泄漏检测，并引入协程、`activity-ktx`/`lifecycle-viewmodel-ktx`/`lifecycle-runtime-ktx` 及 `lintChecks(libs.play.policy.insights.lint)`。insights-lint 的 `LoginCredentials` 检测器在 0.1.5 中于模块分析阶段调用 `Context.getMainProject()`，在 AGP 9.5.3 下会崩溃，而且应用没有登录功能，因此 `app/build.gradle.kts` 禁用了该检测器；其余政策检查保持启用。
 
-### 4.1 release 签名环境变量
+### 5.1 release 签名环境变量
 
 `app/build.gradle.kts` 从环境变量读取 release 签名信息，或在本地构建时读取仓库根目录下被忽略的 `keystore.properties`。对每个值，环境变量优先于对应属性：
 
@@ -159,7 +159,7 @@ android docs search "AudioRecord"
 - 四个值可以混用环境变量和 `keystore.properties`；环境变量会覆盖对应的属性。
 - debug 构建的 `applicationIdSuffix` 为 `.debug`、`versionNameSuffix` 为 `-debug`。debug 签名的 APK 仅供本地开发，任何调试 APK 都不发布；debug 签名的 APK 无法直接覆盖升级到 release 签名（请先卸载，必要时先导出采集文件）。
 - `versionName` 与 `versionCode` 在配置阶段从 git tag 推导（通过 `providers.exec` 调用 `git describe`，兼容配置缓存）：精确匹配 `vX.Y.Z` tag 时 `versionName = X.Y.Z`、`versionCode = major*100000 + minor*1000 + patch*10`；tag 之后的提交为 `<tag>-dev.<distance>+g<sha7>`，版本码为 `base + min(distance, 9)`（1–9 预留给未打 tag 的构建，下一个补丁 tag 增加 10）；没有任何可达 tag 时为 `0.0.0-dev` / `1`。CI 会检出完整历史与 tag（`fetch-depth: 0`）。本地如需覆盖，同时传入 `-PspectralogVersionName=...` 与 `-PspectralogVersionCode=...`（例如在缺少 `.git` 的导出目录中）。
-- AGP 的 release 签名配置用现有 K0 密钥启用 APK Signature Scheme v2 与 v3。`:app:signReleaseV31V32`（4.1.1 节）生成 `app-release-v31-v32.apk`：K0 负责 v2/v3，C1 负责 v3.1，C2 + PQC1 负责 v3.2。
+- AGP 的 release 签名配置用现有 K0 密钥启用 APK Signature Scheme v2 与 v3。`:app:signReleaseV31V32`（5.1.1 节）生成 `app-release-v31-v32.apk`：K0 负责 v2/v3，C1 负责 v3.1，C2 + PQC1 负责 v3.2。
 - `defaultConfig` 中的 `ndk.abiFilters` 为 `arm64-v8a`、`armeabi-v7a` 与 `x86_64` 构建原生库，debug 与 release 各生成一个 universal APK：`app-debug.apk` / `app-release.apk`（没有 release 签名配置时为 `app-release-unsigned.apk`）；可选的混合签名任务另外写出 `app-release-v31-v32.apk`。不再配置 ABI 拆分，因此没有按 ABI 拆分的 APK 产物。`armeabi-v7a` 构建使用 NDK 默认的 NEON 目标，不做 VFPv4 运行时 dispatch。不要再同时配置 `splits.abi`；它与 `ndk.abiFilters` 冲突。
 - `compileSdk = 37` 配合 `compileSdkMinor = 2` 面向 Android 17 QPR2，`buildToolsVersion = "37.0.0"` 固定构建所用的 Build-Tools。`defaultConfig.resourceConfigurations` 列出应用的十个语言区域，`androidResources.generateLocaleConfig = true`（配合包含 `unqualifiedResLocale=en` 的 `app/src/main/res/resources.properties`）生成 Android 13+ 的 `locales_config.xml`。debug 构建通过 `debugImplementation` 引入 LeakCanary 2.14；应用 JVM 测试使用 JUnit 4。
 - 仅 release 使用的 `app/src/release/AndroidManifest.xml` 声明 `<memory-budget>` 限制：前台 / 可感知 / 后台分别为 256 / 192 / 128 MiB。`SpectraLogApplication` 只在非 debug 构建安装 `MemoryBudgetCompat`；它检查 API 37.2（`Build.VERSION.SDK_INT_FULL >= CINNAMON_BUN_2`），在主线程 Looper 注册包级超预算监听，并在收到通知时于后台线程清理回放缓存。debug 构建不声明也不注册内存预算。
@@ -176,7 +176,7 @@ $env:SPECTRALOG_KEY_PASSWORD = '...'
 
 （bash 用 `export SPECTRALOG_KEYSTORE=...`。也可以创建仓库根目录的 `keystore.properties`，包含 `storeFile`、`storePassword`、`keyAlias` 与 `keyPassword`；该文件已被 gitignore，`*.jks`、`*.keystore`、`*.p12`、`*.b64` 同样被忽略。不要把真实密钥/密码写进受版本控制的仓库文件。）
 
-#### 4.1.1 v3.1 与 v3.2 混合 release 签名（Android 17+）
+#### 5.1.1 v3.1 与 v3.2 混合 release 签名（Android 17+）
 
 APK Signature Scheme v3.1（API 33+）通过 lineage 轮换到新的经典签名密钥。v3.2（Android 17 / API 37+）在此基础上增加经典密钥与 ML-DSA（PQC）密钥的混合签名对。AGP 9.5.3 无法直接输出这两种方案，因此 `:app:signReleaseV31V32` 会对 AGP 已用 K0 签名的输出再运行 Build-Tools 37.0.0 的 `apksigner`。原始 K0 继续作为 API 32 及以下版本的 v2/v3 签名者以及所有既有 release 的升级路径。新增密钥不要复用于其他角色。
 
@@ -223,7 +223,7 @@ hybridBundleDir=C:/keys/spectralog-hybrid-bundle
 
 已发布的 v1.4.4 release APK：包名 `dev.spectralog`、versionCode 104040、versionName 1.4.4、minSdk 26、targetSdk 36，为单个 universal APK（`SpectraLog-v1.4.4.apk`，963,440 字节），已以 APK Signature Scheme v2、v3、v3.1 与 v3.2 验证；v1.1.0 与 v1.2.0 曾按 ABI 拆分发布，旧的 v1.0.0 单 APK 仅使用 v2，v1.2.1 是首个 universal 版本。K0 release 签名证书 SHA-256：`c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`。维护者本地的 release 密钥以 PKCS12 keystore 形式保存在仓库之外（别名 `spectralog`，RSA 4096），仓库内只有被忽略的 `keystore.properties` 指向它。
 
-### 4.2 GitHub Actions secrets
+### 5.2 GitHub Actions secrets
 
 仓库 Settings → Secrets and variables → Actions 中配置：
 
@@ -258,7 +258,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 
 密钥包 zip 及其 Base64 同样属于签名 secret，不要提交；现有 gitignore 已覆盖 `*.b64`。
 
-## 5. CI 工作流（`.github/workflows/android.yml`）
+## 6. CI 工作流（`.github/workflows/android.yml`）
 
 触发条件：任意分支 push、`v*` 标签 push、pull_request、`workflow_dispatch`。并发组为 `${{ github.workflow }}-${{ github.ref }}`，pull_request 运行会取消同组旧运行。
 
@@ -276,7 +276,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 - `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease`（通过 `SPECTRALOG_*` 环境变量或 `keystore.properties` 签名；完全无签名配置时未签名）、`:app:signReleaseV31V32` 与 `:app:lintDebug`（0 errors）已在本地验证通过。“Test core” 任务已在 GitHub Actions 上通过（run 51777340321）；release 任务已在 `v1.4.4` 标签上端到端通过（run 51777367603），发布了经 `apksigner` 验证（v2、v3、v3.1 与 v3.2）的单个签名 universal APK。v1.4.4 发布（2026-12-25）仅包含 `SpectraLog-v1.4.4.apk`（963,440 字节）；`LICENSE` 与 `NOTICE` 已随应用打包。较早的 v1.4.0 发布曾将二者作为发布资源。非 prerelease。
 - 剩余的未实现与未验证工作见 [TODO.md](TODO.md)。
 
-## 6. 测试
+## 7. 测试
 
 ```bash
 ./gradlew :core:test :app:testDebugUnitTest
@@ -431,7 +431,7 @@ A3 单谱线漂移试验已有 JVM 覆盖：40/20/10 dB SNR 静止单音、5–2
 
 调试 APK 已在模拟器上验证（麦克风权限与自动监看、测试信号采集、录制控件、SPLG 与 CSV 输出分离、回放、WAV 与压缩音频导入、响度、真峰值显示、频谱平均、显示平滑、仅采集模式、黑屏遮罩、示波器、首次手势引导、LeakCanary 与应用内语言切换）。上次验证之后新增的功能（自适应范围、基线、计权、SPL 偏移、麦克风校正、触发/分段录制、归档导出、实时显示检查、共享性能建议、会话状态/通知/输出报告、瀑布图频率轴历史失效、活动输出文件保护、初始化音源身份/回退、录制容量估算、可恢复文件导入导出、基线来源兼容性、成对实时实测、采集分析元数据与只读对比、按需完整性检查、保存恢复副本、键盘/TalkBack 无障碍替代操作、异步文件列表加载与行复用、仅录制分析优化、瀑布图调色板缓冲复用、EGL 上下文重建与原始电平瀑布调色板、复制读数选择器/剪贴板、文件分析回放暂停/继续、监听 HUD/录制控件/暂停监听、紧凑标题栏/悬浮统计窗/图标暂停控件、确认后的频段功率、配置槽位、校准向导、引导式频响校准、输入路由/声道选择、通用调音器预设/参考音播放/读数置信度选项、显示帧合并、主界面快捷调参与视图保留、组合式首次引导、移入标题操作行的快捷参数按钮、自适应标题布局与峰值标签避让）尚未在设备上手动验证。随后一次 API 37.2 模拟器验证覆盖了调音器模式、触发阈值预检、硬件能力检查（仅模拟器分类）、SAF 文档选择器导入/导出流程、上下文次级监看控件（长按复制读数、仅选区显示的频段功率、触发启用时显示的预检悬浮控件、设置中的实时显示与基线入口）以及紧凑的 Files 操作按钮；该次验证发现的 CSV/向导应用后校准开关未同步、Files 操作行过窄与提示重叠问题已修复。再一次 API 37.2 模拟器验证覆盖了调音器指针仪表（G#1 偏低与 B5 偏高读数及清晰度）、小提琴目标（自动 E5 与手动 G3）及选择持久化，以及 API 30+ 全屏黑屏（隐藏系统栏、首次进入出现一次性系统确认、单击唤醒并继续采集）；调音器居中音准指针（缺少 987.77 Hz 信号源）、API 26–29 旧版沉浸路径、TalkBack 指针朗读与非英语调音器字符串仍待验证。应用内语言选择器与简单/专业设置布局尚未在设备上验证，瀑布图两侧细线渲染仍待验证。签名的 release APK 已在本地独立验证（较早版本为 v2/v3 签名；v1.3.0、v1.4.0、v1.4.1 与 v1.4.4 为 v2、v3、v3.1 与 v3.2，K0 证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`）；v1.1.0 的 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1、v1.3.0、v1.4.0、v1.4.1、v1.4.3 与 v1.4.4 universal release APK 已在本地验证，并已在 API 37 模拟器上安装以进行界面与性能检查；真实麦克风输入与 `armeabi-v7a` 的运行时行为仍未验证。v3.1/v3.2 混合开发版 APK（从 K0 基线覆盖升级为混合 APK）已在 API 37 模拟器上安装并启动，并会注册 256 MiB 前台内存预算。`:core` 有 328 个测试、`:app` 有 973 个 JVM 测试，全部通过。`:app:lintDebug` 通过且 0 errors，`:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 均在本地通过。CI 在 push/PR/手动触发时运行 `:core:test`、`:app:testDebugUnitTest` 与 `:app:lintDebug`，不发布调试 APK。一次短时 API 37 模拟器 UX 验证覆盖了明暗主题主界面与设置、320 dp/200% 字号标题布局、录制、暂停监听、调音器预设/参考音、学习中心、首次引导重播、中英文语言切换与文件回放；`767cdc2` 之后还验证了首次引导校准入口、中文简单模式说明与自适应标题行。TalkBack 遍历、全部十种语言、真机输入/声道与声学校准路径仍待验证。
 
-## 7. 架构概览
+## 8. 架构概览
 
 ```
 ┌──────────────────────────── :app (Android) ────────────────────────────┐
@@ -457,22 +457,22 @@ A3 单谱线漂移试验已有 JVM 覆盖：40/20/10 dB SNR 静止单音、5–2
 - 学习中心（离线文档）：`LearningCenterActivity`（平台 View，`LocalizedActivity`）通过 `MarkdownParser`/`MarkdownInline` 与 `LearningDocs` 列出并渲染五份打包文档（README、USAGE、ALGORITHMS、ARCHITECTURE、FORMAT），并提供**在线仓库**卡片，用于仅保留在仓库中的 VALIDATION、DEVELOPMENT 与 TODO；`SettingsHelpLinks` 为**查看章节**动作把设置 id 映射到文档锚点。`SyncLearningDocsTask`（`app/build.gradle.kts` 中的 `syncLearningDocs`）在每次构建时把仓库中的 `README.md`、`README.zh-CN.md`、`LICENSE`、`NOTICE`、`docs/**/*.md`（排除 VALIDATION、DEVELOPMENT、TODO 的中英文六份文件）与 `docs/images/**` 复制到生成资源 `learning/` 下，并通过 `androidComponents.onVariants` 注册；生成的副本只保留在构建目录中。
 - 采集、服务生命周期、线程模型与渲染管线细节见 [ARCHITECTURE.md](ARCHITECTURE.md)；算法细节见 [ALGORITHMS.md](ALGORITHMS.md)。
 
-## 8. 文件格式与数据
+## 9. 文件格式与数据
 
 - **SPLG v1**：小端的只追加采集容器。32 字节文件头（`"SPLG"`、版本、编码、采样率、声道数、位深、每块帧数、起始时间、CRC32）+ 若干数据块（`"BLK1"`、payload 长度、帧数、flags、块时间戳、payload CRC32）+ 正常关闭时写入的 12 字节结束标记（`"END1"` + 总帧数）。payload 为 PCM16 原始字节；在 `PCM16_DEFLATE` 模式下若 zlib（RFC 1950）压缩能严格缩小体积，则该块改用压缩 payload（否则仍写原始 payload）。完整字段偏移与恢复规则见 [FORMAT.md](FORMAT.md)。
 - **WAV / RF64**：导出为 PCM16 单声道 WAV；数据或 RIFF 长度超过4 GiB（`0xffffffff`）时写 RF64（含 `ds64` 块）。导入支持 PCM 8/16/24/32 位与 32 位 float、1–8 声道，多声道取均值下混为单声道 PCM16。
 - **统计 CSV**：UTF-8，表头为 `timestamp_ms,rms_dbfs,peak_dbfs,noise_floor_dbfs,peak_hz,peak_db`，数值使用 `Locale.US` 格式化并逐行 flush。
 - 字段级格式、CRC32、编码与崩溃恢复详见 [FORMAT.md](FORMAT.md)。
 
-## 9. 文档与许可证约定
+## 10. 文档与许可证约定
 
 - 文档：`README.md`（默认英文，顶部含指向本中文版的链接）、`README.zh-CN.md`（简体中文）、`docs/ARCHITECTURE.md`、`docs/ALGORITHMS.md`、`docs/FORMAT.md`、`docs/DEVELOPMENT.md`（默认英文）、`docs/TODO.md`；中文版位于 `docs/zh-CN/`（`ARCHITECTURE.md`、`ALGORITHMS.md`、`FORMAT.md`、`DEVELOPMENT.md`、`TODO.md`）。
-- 架构与模块概览：见第 7 节与 [ARCHITECTURE.md](ARCHITECTURE.md)。
+- 架构与模块概览：见第 8 节与 [ARCHITECTURE.md](ARCHITECTURE.md)。
 - 许可证：原项目代码采用 MIT + NO CLAUDE License（MITNC-1.0，`LICENSE`，版权 “nkh0472”，2026；SPDX 自定义标识符 `LicenseRef-MITNC-1.0`）；第三方组件保留各自许可证并归入 `NOTICE`。新增第三方代码或依赖时，请同时更新 `NOTICE`，并把许可证原文放在对应目录（如 `vendor/pffft/LICENSE.txt`）。
 - 色图：可用配色为 Viridis、Magma、Inferno、Plasma、Roseus、Roseus（reversed）、Grayscale；默认深色主题使用 Roseus，浅色主题使用 Roseus（reversed）。色图数据表位于 `app/src/main/kotlin/dev/spectralog/app/ColormapData.kt`，配色入口为 `Palettes`；第三方色图的许可（mpl-colormaps 为 CC0，Roseus 为 MIT，Copyright (c) 2021 Myungchul Keum）记录在 `NOTICE`，新增或替换色图数据时请同步维护。
 - 描述功能时请区分已实现的功能与 [TODO.md](TODO.md) 中列出的事项，不要把待办事项写成现有能力。
 
-## 10. 常见问题
+## 11. 常见问题
 
 | 现象 | 排查方向 |
 | --- | --- |
@@ -480,8 +480,8 @@ A3 单谱线漂移试验已有 JVM 覆盖：40/20/10 dB SNR 静止单音、5–2
 | 依赖解析失败（国内网络） | 加 `-PuseChinaMirrors=true`；首次启用后需重新解析依赖 |
 | `SDK location not found` | 设置 `ANDROID_HOME` 或创建 `local.properties` |
 | 找不到平台 37.2 / Build-Tools 37.0.0 / NDK / CMake | 用 `sdkmanager --install "platforms/android-37.2" "build-tools/37.0.0" "ndk/30.0.16248370" "cmake/4.4.5"` 安装（旧版工具用分号），并确认 `ANDROID_HOME` 指向同一 SDK |
-| tag 构建在 “Validate release signing secrets” 步骤失败 | 按第 4.2 节配置全部 5 个 secret；Base64 必须是单行；混合密钥包必须是根目录包含 `hybrid-signing.properties` 的 zip |
-| `:app:signReleaseV31V32` 提示混合密钥包目录不存在 | 设置 `SPECTRALOG_HYBRID_BUNDLE_DIR`，或在被忽略的根目录 `keystore.properties` 中添加 `hybridBundleDir=...`（见 4.1.1 节） |
+| tag 构建在 “Validate release signing secrets” 步骤失败 | 按第 5.2 节配置全部 5 个 secret；Base64 必须是单行；混合密钥包必须是根目录包含 `hybrid-signing.properties` 的 zip |
+| `:app:signReleaseV31V32` 提示混合密钥包目录不存在 | 设置 `SPECTRALOG_HYBRID_BUNDLE_DIR`，或在被忽略的根目录 `keystore.properties` 中添加 `hybridBundleDir=...`（见 5.1.1 节） |
 | `:app:signReleaseV31V32` 提示找不到 apksigner | 安装 Android SDK Build-Tools 37.0.0，并设置 `ANDROID_HOME`、`ANDROID_SDK_ROOT` 或 `local.properties` 的 `sdk.dir` |
 | 运行 `:app:assembleRelease` 报 `Incomplete release signing configuration` | 四个签名值必须全部提供且 keystore 文件存在；请提供四个 `SPECTRALOG_*` 环境变量或完整的 `keystore.properties` |
 | release APK 未签名 | 当完全没有签名配置时属预期行为；release 构建没有 debug 密钥回退。提供全部四个签名值（或 `keystore.properties`）即可签名 |

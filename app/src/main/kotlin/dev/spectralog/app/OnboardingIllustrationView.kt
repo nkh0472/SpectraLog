@@ -30,7 +30,7 @@ internal class OnboardingIllustrationView(
     context: Context,
     private val kind: Kind,
 ) : View(context) {
-    enum class Kind { SPECTRUM, WATERFALL, DEVICE_CHECK, CALIBRATION, MODES }
+    enum class Kind { SPECTRUM, WATERFALL, DEVICE_CHECK, CALIBRATION, MODES, TOOLS }
 
     private val density = resources.displayMetrics.density
     private val panelColor = context.getColor(R.color.panel)
@@ -159,7 +159,101 @@ internal class OnboardingIllustrationView(
             Kind.DEVICE_CHECK -> drawDeviceCheck(canvas)
             Kind.CALIBRATION -> drawCalibration(canvas)
             Kind.MODES -> drawModes(canvas)
+            Kind.TOOLS -> drawTools(canvas)
         }
+    }
+
+    // ---- built-in tool kinds ----------------------------------------------
+
+    private fun drawTools(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val gap = dp(8f)
+        val margin = dp(4f)
+        val cols = 3
+        val rows = 2
+        val cardWidth = (w - margin * 2f - gap * (cols - 1)) / cols
+        val cardHeight = (h - margin * 2f - gap * (rows - 1)) / rows
+        val tools = 5
+        for (i in 0 until tools) {
+            val col = i % cols
+            val row = i / cols
+            val left = margin + col * (cardWidth + gap)
+            val top = margin + row * (cardHeight + gap)
+            rect.set(left, top, left + cardWidth, top + cardHeight)
+            drawModeCardFrame(canvas, rect)
+            val cx = rect.centerX()
+            val cy = rect.centerY()
+            val icon = dp(9f)
+            when (i) {
+                0 -> drawTunerIcon(canvas, cx, cy, icon)
+                1 -> drawWaveIcon(canvas, cx, cy, icon)
+                2 -> drawWaveIcon(canvas, cx, cy, icon, accentPaint)
+                3 -> drawLoudnessIcon(canvas, cx, cy, icon)
+                else -> drawBookIcon(canvas, cx, cy, icon)
+            }
+        }
+    }
+
+    private fun drawModeCardFrame(canvas: Canvas, card: RectF) {
+        fillPaint.color = panelColor
+        canvas.drawRoundRect(card, dp(7f), dp(7f), fillPaint)
+        val saved = borderPaint.strokeWidth
+        borderPaint.strokeWidth = 1.2f * density
+        canvas.drawRoundRect(card, dp(7f), dp(7f), borderPaint)
+        borderPaint.strokeWidth = saved
+    }
+
+    private fun drawTunerIcon(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        val oval = RectF(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawArc(oval, 200f, 140f, false, accentPaint)
+        val angle = Math.toRadians(-70.0)
+        canvas.drawLine(
+            cx,
+            cy + r * 0.4f,
+            cx + (r * 0.8f * cos(angle)).toFloat(),
+            cy + r * 0.4f + (r * 0.8f * sin(angle)).toFloat(),
+            accentPaint,
+        )
+    }
+
+    private fun drawWaveIcon(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        r: Float,
+        paint: Paint = tracePaint,
+    ) {
+        path.reset()
+        val steps = 24
+        for (i in 0..steps) {
+            val t = i / steps.toFloat()
+            val x = cx - r + 2f * r * t
+            val y = cy - r * 0.6f * sin(t * 2f * PI.toFloat() * 1.5f)
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        canvas.drawPath(path, paint)
+    }
+
+    private fun drawLoudnessIcon(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        val width = r * 0.28f
+        val heights = floatArrayOf(0.45f, 0.95f, 0.7f, 0.3f)
+        for (i in heights.indices) {
+            val left = cx - r * 0.75f + i * (width + r * 0.16f)
+            rectB.set(left, cy + r * 0.6f - r * 1.2f * heights[i], left + width, cy + r * 0.6f)
+            fillPaint.color = if (i == 1) accentColor else secondaryColor
+            canvas.drawRoundRect(rectB, dp(1.5f), dp(1.5f), fillPaint)
+        }
+    }
+
+    private fun drawBookIcon(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        rectB.set(cx - r, cy - r * 0.7f, cx - r * 0.05f, cy + r * 0.7f)
+        canvas.drawRoundRect(rectB, dp(2f), dp(2f), borderPaint)
+        rectB.set(cx + r * 0.05f, cy - r * 0.7f, cx + r, cy + r * 0.7f)
+        canvas.drawRoundRect(rectB, dp(2f), dp(2f), borderPaint)
+        val y = cy - r * 0.25f
+        canvas.drawLine(cx - r * 0.8f, y, cx - r * 0.25f, y, accentPaint)
+        canvas.drawLine(cx + r * 0.25f, y, cx + r * 0.8f, y, accentPaint)
     }
 
     // ---- spectrum gestures -------------------------------------------------

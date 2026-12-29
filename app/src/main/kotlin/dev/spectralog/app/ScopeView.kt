@@ -54,6 +54,11 @@ class ScopeView @JvmOverloads constructor(
         12f,
         resources.displayMetrics,
     )
+    private val cursorLabelSize = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_SP,
+        15f,
+        resources.displayMetrics,
+    )
     private val bgPaint = Paint().apply { color = context.getColor(R.color.waterfall_bg) }
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.grid)
@@ -101,8 +106,8 @@ class ScopeView @JvmOverloads constructor(
     }
     private val cursorLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.accent)
-        textSize = textSize
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textSize = cursorLabelSize
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         isSubpixelText = true
     }
     private val path = Path()
@@ -404,10 +409,10 @@ class ScopeView @JvmOverloads constructor(
             val bx = cursorB * widthF
             canvas.drawLine(ax, 0f, ax, heightF, cursorPaint)
             canvas.drawLine(bx, 0f, bx, heightF, cursorPaint)
-            val labelY = top + readoutSize + 4f * density
-            canvas.drawText("A", ax + 3f * density, labelY, cursorLabelPaint)
-            canvas.drawText("B", bx + 3f * density, labelY, cursorLabelPaint)
-            canvas.drawText(cursorReadout, left, top + readoutSize + 4f * density, labelPaint)
+            val labelY = top + maxOf(readoutSize, cursorLabelSize) + 6f * density
+            canvas.drawText("A", ax + 4f * density, labelY, cursorLabelPaint)
+            canvas.drawText("B", bx + 4f * density, labelY, cursorLabelPaint)
+            canvas.drawText(cursorReadout, left, labelY, readoutPaint)
         }
         val bottom = heightF - 5f * density
         canvas.drawText(timeLabel, left, bottom, labelPaint)

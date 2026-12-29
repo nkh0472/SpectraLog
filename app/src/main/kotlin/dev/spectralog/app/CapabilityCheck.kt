@@ -37,6 +37,7 @@ sealed interface CapabilitySubject {
     data object MicrophonePermission : CapabilitySubject
     data class AudioSource(val preset: AudioSourcePreset) : CapabilitySubject
     data class SampleRate(val hz: Int) : CapabilitySubject
+    data class InputDevice(val deviceId: Int, val label: String) : CapabilitySubject
     data object NativeFft : CapabilitySubject
     data object Storage : CapabilitySubject
     data object Notifications : CapabilitySubject
@@ -77,6 +78,26 @@ sealed interface RateProbeOutcome {
     data object NotTested : RateProbeOutcome
 }
 
+/**
+ * What the input-device probe observed for one selectable capture route.
+ *
+ * Routes that fail or do not answer within the probe timeout are disabled so
+ * the user can never pick them again and hang capture on this device.
+ */
+sealed interface InputProbeOutcome {
+    /** Initialized through the requested route; the handle was released. */
+    data object Initialized : InputProbeOutcome
+
+    /** The route rejected initialization or could not be preferred. */
+    data class Failed(val detail: String?) : InputProbeOutcome
+
+    /** The route did not answer within the probe timeout and was disabled. */
+    data object TimedOut : InputProbeOutcome
+
+    /** Not attempted, for example because RECORD_AUDIO is not granted. */
+    data object NotTested : InputProbeOutcome
+}
+
 /** Native PFFFT library availability and setup result. */
 sealed interface NativeFftOutcome {
     data object Available : NativeFftOutcome
@@ -109,6 +130,8 @@ data class SourceProbe(val preset: AudioSourcePreset, val outcome: SourceProbeOu
 
 data class RateProbe(val hz: Int, val outcome: RateProbeOutcome)
 
+data class InputProbe(val deviceId: Int, val label: String, val outcome: InputProbeOutcome)
+
 /** Raw outcome of one capability probe run. */
 data class CapabilityProbeResult(
     val isEmulator: Boolean,
@@ -120,6 +143,7 @@ data class CapabilityProbeResult(
     val notifications: NotificationProbeOutcome,
     val keepScreenOn: Boolean,
     val display: DisplayProbeOutcome,
+    val inputs: List<InputProbe> = emptyList(),
 )
 
 /** Evidence shown for a row; wording is selected by the UI text layer. */
@@ -131,6 +155,9 @@ sealed interface CapabilityEvidence {
     data class SourceFailed(val detail: String?) : CapabilityEvidence
     data class RateInitialized(val hz: Int) : CapabilityEvidence
     data class RateRejected(val hz: Int, val detail: String?) : CapabilityEvidence
+    data class InputInitialized(val hz: Int) : CapabilityEvidence
+    data class InputFailed(val label: String, val detail: String?) : CapabilityEvidence
+    data class InputTimedOut(val label: String) : CapabilityEvidence
     data object NativeAvailable : CapabilityEvidence
     data class NativeUnavailable(val detail: String?) : CapabilityEvidence
     data class NativeSetupFailed(val detail: String?) : CapabilityEvidence
@@ -192,12 +219,55 @@ object CapabilityCheckEvaluator {
         rows += permissionRow(result)
         for (probe in result.sources) rows += sourceRow(result, probe)
         for (probe in result.rates) rows += rateRow(result, probe)
+        for (probe in result.inputs) rows += inputRow(result, probe)
         rows += nativeRow(result.nativeFft)
         rows += storageRow(result.storage)
         rows += notificationRow(result.notifications)
         rows += screenWakeRow(result.keepScreenOn)
         rows += displayRow(result)
         return CapabilityReport(rows)
+    }
+
+    /** Probe rate shared by the per-route input probe. */
+    const val INPUT_PROBE_RATE_HZ: Int = SOURCE_PROBE_RATE_HZ
+
+    private fun inputRow(result: CapabilityProbeResult, probe: InputProbe): CapabilityRow {
+        val subject = CapabilitySubject.InputDevice(probe.deviceId, probe.label)
+        if (!result.microphonePermissionGranted) {
+            return CapabilityRow(
+                subject = subject,
+                status = CapabilityStatus.DENIED,
+                evidence = CapabilityEvidence.PermissionDenied,
+                action = CapabilityAction.GRANT_MICROPHONE_PERMISSION,
+            )
+        }
+        val row = when (probe.outcome) {
+            InputProbeOutcome.Initialized -> CapabilityRow(
+                subject = subject,
+                status = CapabilityStatus.SUPPORTED,
+                evidence = CapabilityEvidence.InputInitialized(INPUT_PROBE_RATE_HZ),
+                action = CapabilityAction.NONE,
+            )
+            is InputProbeOutcome.Failed -> CapabilityRow(
+                subject = subject,
+                status = CapabilityStatus.UNSUPPORTED,
+                evidence = CapabilityEvidence.InputFailed(probe.label, probe.outcome.detail),
+                action = CapabilityAction.NONE,
+            )
+            InputProbeOutcome.TimedOut -> CapabilityRow(
+                subject = subject,
+                status = CapabilityStatus.UNSUPPORTED,
+                evidence = CapabilityEvidence.InputTimedOut(probe.label),
+                action = CapabilityAction.NONE,
+            )
+            InputProbeOutcome.NotTested -> CapabilityRow(
+                subject = subject,
+                status = CapabilityStatus.UNVERIFIED,
+                evidence = CapabilityEvidence.ProbeFailed(null),
+                action = CapabilityAction.RE_RUN,
+            )
+        }
+        return emulatorOnlyIfNeeded(result.isEmulator, row, row.status == CapabilityStatus.UNVERIFIED)
     }
 
     private fun permissionRow(result: CapabilityProbeResult): CapabilityRow =
@@ -447,6 +517,38 @@ object CapabilityCheckEvaluator {
     /** Builds an outcome list for every offered rate; used by probes and tests. */
     fun rateProbes(outcomeFor: (Int) -> RateProbeOutcome): List<RateProbe> =
         SAMPLE_RATES.map { RateProbe(it, outcomeFor(it)) }
+
+    /** Builds an outcome list for the discovered input routes. */
+    fun inputProbes(
+        devices: List<InputDeviceInfo>,
+        outcomeFor: (InputDeviceInfo) -> InputProbeOutcome,
+    ): List<InputProbe> = devices.map { InputProbe(it.id, it.label, outcomeFor(it)) }
+}
+
+/**
+ * Display ordering for the capability report: items that need attention come
+ * first so unsupported inputs are not buried below working ones.
+ */
+object CapabilityDisplay {
+    private val PRIORITY = listOf(
+        CapabilityStatus.UNSUPPORTED,
+        CapabilityStatus.DENIED,
+        CapabilityStatus.EMULATOR_ONLY,
+        CapabilityStatus.UNVERIFIED,
+        CapabilityStatus.FALLBACK,
+        CapabilityStatus.NOT_APPLICABLE,
+        CapabilityStatus.SUPPORTED,
+    )
+
+    fun order(rows: List<CapabilityRow>): List<CapabilityRow> =
+        rows.sortedBy { PRIORITY.indexOf(it.status).let { i -> if (i < 0) PRIORITY.size else i } }
+
+    /** True for statuses that indicate something is not working as requested. */
+    fun isUnsupported(status: CapabilityStatus): Boolean =
+        status == CapabilityStatus.UNSUPPORTED || status == CapabilityStatus.DENIED
+
+    /** True for statuses that indicate the capability works on this device. */
+    fun isSupported(status: CapabilityStatus): Boolean = status == CapabilityStatus.SUPPORTED
 }
 
 /** Heuristic emulator detection kept pure for JVM tests. */

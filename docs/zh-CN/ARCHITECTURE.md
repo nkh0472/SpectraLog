@@ -2,12 +2,12 @@
 
 简体中文 | [English](../ARCHITECTURE.md)
 
-[数据流](#运行边界) · [模块](#1-模块划分) · [验证](#5-测试与验证策略) · [限制](#6-已知限制与未决事项)
+[数据流](#1-运行边界) · [模块](#2-模块划分) · [验证](#6-测试与验证策略) · [限制](#7-已知限制与未决事项)
 
 > 本文档描述 SpectraLog 的模块划分、核心 DSP 管线与应用层结构。  
 > **状态说明**：`:core` 模块已实现，328 个 JUnit 4 单元测试（`:core:test`）通过；`:app:testDebugUnitTest`（973 个应用测试）、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32` 当前均在本地通过。调试 APK 已在模拟器上验证采集、回放、导入、响度/真峰值、频谱平均、示波器、首次启动手势引导、LeakCanary 与 Android 13+ 应用内语言选择；API 37.2 的 release 构建会注册前台内存预算。签名的 v1.4.4 release APK 已在本地与 GitHub 上验证（包名 `dev.spectralog`、版本 1.4.4、versionCode 104040、APK Signature Scheme v2/v3/v3.1/v3.2；SHA-256 `FC382C0AD303478389FECB8EAB4522EAC0FBFE967282DABADAF9924C6C1E4002`）。v1.4.4 已于 2026-12-25 发布（签名的 universal APK，963,440 字节，`LICENSE` 与 `NOTICE` 已随应用打包）。GitHub Actions 的 “Test core” 任务（run 51777340321）与 `v1.4.4` 标签的 release 任务（run 51777367603）均已成功；CI 不发布调试 APK。随后一次 API 37.2 模拟器验证覆盖了调音器模式、触发阈值预检、硬件能力检查（仅模拟器分类）、SAF 选择器流程、上下文次级监看控件（长按复制读数、仅选区显示的频段功率、触发启用时显示的预检悬浮控件、设置中的实时显示与基线入口）、紧凑 Files 操作按钮、调音器指针仪表与小提琴目标以及 API 30+ 全屏黑屏；应用内语言选择器、校准向导（含引导式频响测量）、简单/专业设置布局、监听 HUD/录制控件/暂停监听、紧凑标题栏与悬浮统计窗、输入路由/逻辑声道选择、更新后的自动 dB 范围统计、通用调音器预设/参考音播放/可选读数置信度、主界面快捷调参与视图保留、组合式首次引导及下方列出的其余功能（含瀑布图两侧细线渲染）尚未在设备上手动验证。调音器居中音准指针（缺少 987.77 Hz 信号源）、API 26–29 旧版沉浸路径、TalkBack 指针朗读与调音器翻译字符串也仍待验证。尚未实现或尚未验证的工作以明确清单记录在 [TODO.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/TODO.md)。
 
-## 运行边界
+## 1. 运行边界
 
 可从 [AnalysisSession](../../app/src/main/kotlin/dev/spectralog/app/AnalysisSession.kt) 的 `runCapture` 或 `runReplay` 追踪数据。下表描述数据依赖，同一工作线程上的实际调用顺序执行。
 
@@ -19,14 +19,14 @@
 | 显示 | 待交付的最新帧 → 主线程 → 频谱和瀑布历史 → Canvas 或 GL | 未交付的帧可能被覆盖。观察者仍可能读取已发布数组时禁止复用。仅凭缺帧无法判断 PCM 是否丢失。 |
 | 离线 | 已保存的 PCM → 按当前设置回放，或独立计算扩展统计 | 文件头记录采集上下文。更换设置后结果可能变化，详见[格式约定](FORMAT.md)。 |
 
-### 时钟、内存与生命周期
+### 1.1 时钟、内存与生命周期
 
 - 48 kHz、4096 点、请求间隔 100 ms 时，跳步上限为 4096 样本，即 85.33 ms。工作线程按**有效**跳步评估耗时，界面另按屏幕刷新周期评估。回放节奏、CSV 日历时间和 PCM 时长使用不同时间依据。
 - [Waterfall](../../app/src/main/kotlin/dev/spectralog/app/Waterfall.kt) 的历史行载荷为 `12 × 512 × 512` 字节，即 3 MiB，另有对象、暂存区与纹理开销。开启示波器后，按每秒发布 40 次、每次复制 8192 个浮点数计算，仅数组载荷的分配速率约为 1.25 MiB/s。
 - 停止、重启或切换输入时，先检查取消与旧线程退出，再检查监听器绑定和待交付数据。音高回调检查会话代次，频谱帧与状态通知需分别核查。避免在绘制回调执行存储操作，界面解绑时应保持正在进行的录音。
 - Android 对[麦克风前台服务](https://developer.android.com/develop/background-work/services/fgs/service-types)有启动限制。权限、可见状态下启动和已有录制熄屏后持续运行需要分别验证。
 
-## 1. 模块划分
+## 2. 模块划分
 
 仓库是一个 Gradle 多模块工程（`settings.gradle.kts` 中 `include(":app", ":core")`），只包含两个模块：
 
@@ -37,7 +37,7 @@
 
 `:app` 对 `:core` 只有单向依赖；`:core` 通过 `FftEngine` 接口与 `DisplayMap` 等纯函数为两个平台（JVM 测试与 Android 运行时）提供相同行为。
 
-### 1.1 `:core` 源码布局
+### 2.1 `:core` 源码布局
 
 ```
 core/src/main/kotlin/dev/spectralog/core/
@@ -77,11 +77,11 @@ core/src/main/kotlin/dev/spectralog/core/
 
 测试位于 `core/src/test/kotlin/dev/spectralog/core/`（`dsp/SpectrumAnalyzerTest.kt`、`dsp/SpectrumAveragerTest.kt`、`dsp/BandSpectrumAnalyzerTest.kt`、`dsp/PeakConfidenceTest.kt`、`dsp/SpectralNoiseFloorTest.kt`、`dsp/BandPowerIntegratorTest.kt`、`dsp/RobustNoiseFloorTest.kt`、`dsp/PitchDetectorTest.kt`、`dsp/TunerPitchAnalyzerTest.kt`、`dsp/AcousticWeightingTest.kt`、`dsp/EnvelopeSpectrumTest.kt`、`dsp/HarmonicFamilyDetectorTest.kt`、`dsp/PeakTrackerTest.kt`、`dsp/PeakDriftTrialTest.kt`、`dsp/EventDetectorTest.kt`、`dsp/MicCorrectionTest.kt`、`dsp/LoudnessMeterTest.kt`、`dsp/TruePeakTest.kt`、`dsp/ScopeMathTest.kt`、`dsp/SignalFilterTest.kt`、`signal/TestSignalSpectrumTest.kt`、`format/ContainerTest.kt`、`format/SplgStrictTest.kt`、`format/WavRobustTest.kt`、`format/SplgMetadataTest.kt`、`format/SplgAnalysisComparisonTest.kt`、`format/SessionArchiveTest.kt`、`format/ExtendedStatsCsvTest.kt`），使用 JUnit 4。应用 JVM 测试位于 `app/src/test/kotlin/dev/spectralog/app/`（`ScopeFormatTest.kt`、`SpectrumViewTransformTest.kt`、`SessionUiStateStoreTest.kt`、`WorkerStopWaiterTest.kt`、`AutoDbRangeTest.kt`、`GestureAxisLockTest.kt`、`TunerReadoutFormatterTest.kt`、`TunerToneTest.kt`、`ArchiveScreenshotNamesTest.kt`、`TriggeredCaptureGateTest.kt`、`SegmentRotationTest.kt`、`TunerModeStateTest.kt`、`PcmHopReaderTest.kt`、`BenchmarkTest.kt`、`ReplayPacingTest.kt`、`LiveDisplayCheckTest.kt`、`SessionReportingTest.kt`、`WaterfallAlignmentTest.kt`、`WaterfallPaletteTest.kt`、`OnboardingTest.kt`、`PerformanceActionTest.kt`、`ActiveFilePolicyTest.kt`、`AudioSourceIdentityTest.kt`、`StorageEstimateTest.kt`、`FileOperationsTest.kt`、`ReplayCacheTest.kt`、`PairedTrialTest.kt`、`CaptureMetadataTest.kt`、`IntegrityCheckTest.kt`、`RecoveryOperationsTest.kt`、`AccessibilityStepsTest.kt`、`FileListLoaderTest.kt`、`RecordOnlyAnalysisTest.kt`、`RecordOnlyDataEquivalenceTest.kt`、`ReadingCopyTest.kt`、`ReplayPauseTest.kt`、`BandPowerReadingTest.kt`、`ConfigSlotTest.kt`、`SafUrisTest.kt`、`TriggerPreviewTest.kt`、`CapabilityCheckTest.kt`、`CalibrationWizardTest.kt`、`FrequencyResponseWizardTest.kt`、`DisplayFrameCoalescerTest.kt`、`WaterfallCursorGeometryTest.kt`、`DisplayDefaultsTest.kt`、`TunerNeedleMathTest.kt`、`TunerTargetsTest.kt`、`AppLanguageTest.kt`）。
 
-## 2. DSP 管线（`:core`，已实现）
+## 3. DSP 管线（`:core`，已实现）
 
 算法细节见 [ALGORITHMS.md](ALGORITHMS.md)。
 
-### 2.1 分析流程
+### 3.1 分析流程
 
 ```
 归一化 PCM (FloatArray, [-1, 1])
@@ -103,7 +103,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
         └──► SpectrumStatistics.noiseFloorDb
 ```
 
-### 2.2 `WindowFunction`
+### 3.2 `WindowFunction`
 
 `core/src/main/kotlin/dev/spectralog/core/dsp/WindowFunction.kt` 中的枚举包含 9 种窗，系数对称、使用 `N-1` 作为分母（`x = 2π·index/(N-1)`）：
 
@@ -113,7 +113,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - `coherentSum(size)`：窗系数之和，用于幅度校准中的相干增益补偿。
 - `size <= 1` 时返回 1；越界索引返回 0。
 
-### 2.3 `FftEngine` 与打包输出
+### 3.3 `FftEngine` 与打包输出
 
 `FftEngine` 定义 `val size: Int` 与 `fun forward(windowed: FloatArray): FloatArray`。
 
@@ -127,7 +127,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 
 这样 JVM 引擎（`JTransformsFft`）与原生引擎（PFFFT，已在 `:app` 中实现）可以互换，无需额外重排。`JTransformsFft` 要求 `size` 为不小于 8 的 2 的幂，内部使用 `org.jtransforms.fft.FloatFFT_1D`，对输入副本做 `realForward`。
 
-### 2.4 `SpectrumAnalyzer` 与 `SpectrumFrame`
+### 3.4 `SpectrumAnalyzer` 与 `SpectrumFrame`
 
 - 构造参数：`sampleRate`、`fftSize`、`window = VON_HANN`、`subtractDc = true`、`floorDb = -140f`、可选 `fftEngine`（传入 null 时使用 `JTransformsFft(fftSize)`）。
 - 输入必须是长度等于 `fftSize` 的归一化样本（`[-1, 1]`）。
@@ -136,7 +136,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - **非均匀频带帧**（`analysisMode = THIRD_OCTAVE` 或 `CQT`）的 `fftSize = 0`，并携带与 `binsDb` 等长的递增 `binFrequenciesHz` 数组；`binWidthHz` 返回 0，`binForFrequency` 查找最近的频带中心，`frequencyOfBin` 返回中心频率，`binsForRange` 选择请求范围内的中心。均匀 FFT 帧保持原有 bin 映射。`DisplayMap.dbForColumn`、`PeakDetector` 与 `SpectrumStatistics` 使用这些辅助方法，因此同一套渲染/峰值逻辑同时适用两种帧；频带帧跳过抛物线峰值细化并直接返回频带中心。
 - 由于幅度低于底噪下限时会被钳位，`binsDb` 中的值不会低于 `floorDb`。
 
-### 2.5 `DisplayMap`
+### 3.5 `DisplayMap`
 
 屏幕坐标约定：`x` 从 0（左）到 1（右），`y` 从 0（上）到 1（下）。
 
@@ -145,26 +145,26 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - dB 轴：`y = (topDb - db)/(topDb - bottomDb)`，反向为 `yToDb`。
 - `dbForColumn(frame, column, columns)`：把第 `column` 列的屏幕区间映射为频率区间，取覆盖 bin 的**最大** dB 值（降采样，避免窄峰丢失）；`normalizedLevel` 再把该值归一化到 0..1，用于瀑布图着色。
 
-### 2.6 峰值与底噪
+### 3.6 峰值与底噪
 
 - `PeakDetector.findPeaks`：在 `[minHz, maxHz]` 内寻找同时满足 `v > db[b-1]` 与 `v >= db[b+1]`、且不低于 `minDb`（默认整帧最小值）的局部峰，按 dB 降序，最多 `maxPeaks = 8` 个。
 - `refineFrequency`：对峰值 bin 使用相邻三 bin 的对数幅度（dB）做抛物线插值，偏移量限制在 ±0.5 bin。
 - `harmonicFrequencies`：由基频生成 2×…N× 谐波频率，最多 `maxCount = 8` 个且不超过 `maxHz`。
 - `SpectrumStatistics.noiseFloorDb`：取 `[minHz（默认 40 Hz）, maxHz（默认 Nyquist）]` 内各 bin 的 20 百分位。
 
-这些对象不持有 Android 依赖，界面层若需要平滑/保持（peak hold）等显示策略，应在应用层实现；分析仪级的帧平均由 `SpectrumAverager`（§2.12）完成。
+这些对象不持有 Android 依赖，界面层若需要平滑/保持（peak hold）等显示策略，应在应用层实现；分析仪级的帧平均由 `SpectrumAverager`（§3.12）完成。
 
-### 2.7 `LevelStats`
+### 3.7 `LevelStats`
 
 - 累计平方和、绝对值峰值与样本计数，`addNormalized` 接收 `[-1, 1]` 的 float，`addPcm16` 接收 16 位 PCM（除以 32768）。
 - `takeSnapshot(reset = true)` 返回 `LevelSnapshot(rmsDb, peakDb, sampleCount)`；RMS 为 `20·log10(sqrt(mean(v²)))`，峰值同样转换为 dBFS，零值/极低值钳位到 -160 dB。
 - 设计为每秒调用一次 `takeSnapshot()` 并把结果写入统计 CSV。
 
-### 2.8 `TestSignalGenerator`
+### 3.8 `TestSignalGenerator`
 
 确定性测试信号：基频（默认 1000 Hz）幅度 0.25 的正弦，叠加极小的 2/3 次谐波与 xorshift 噪声（约 -84 dB/样本，按源码常量）。用于无真实麦克风的测试与演示。
 
-### 2.9 `LoudnessMeter`
+### 3.9 `LoudnessMeter`
 
 - 对 1–8 声道归一化样本计算 ITU-R BS.1770-4 响度：`LoudnessMeter(sampleRate, channelWeights)` 为每个声道接收一个非负有限权重（默认单声道 `[1.0]`；立体声 `[1.0, 1.0]`；5.1 常用 `[1.0, 1.0, 1.0, 0.0, 1.41, 1.41]`）。K 加权 = 每声道的高架滤波器（f0 ≈ 1681.97 Hz，+4.0 dB，Q ≈ 0.707）后接 RLB 高通（f0 ≈ 38.14 Hz，Q ≈ 0.500），系数按实际采样率用 atan 形式计算。
 - `add(samples, count)` 仅接受单声道输入；`addInterleaved(samples, frames)` 接受交错多声道帧（声道顺序与 `channelWeights` 一致）。
@@ -174,26 +174,26 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - 真峰值由 `TruePeakDetector`（internal）逐声道跟踪：通过固定的 48 抽头加窗 sinc 滤波器（每相位 12 抽头，Kaiser β = 8.6）做 4 倍过采样，并计及原始样本幅度。快照保留自上次复位以来各声道的最大值，没有样本或峰值为零时返回 NaN。
 - K 加权在 1 kHz 附近设计为约 0 dB，因此满幅度 1 kHz 单声道正弦读数约为 0 LUFS、约 0 dBFS RMS。响度计计量输入给它的信号；应用向它提供分析滤波器之前的未滤波单声道输入。
 
-### 2.10 `SignalFilter` / `FilterPreset`
+### 3.10 `SignalFilter` / `FilterPreset`
 
 - `SignalFilter` 接口：`process(x: Float): Float`、`process(buffer: FloatArray, offset: Int = 0, length: Int = buffer.size)`、`reset()`。
 - `BiquadFilter` 实现低通、高通、带通与陷波（转置直接 II 型），频率与 Q 可配置（Q 默认 0.70710678）。
 - `FilterChain` 依次执行一组滤波器；`FilterPreset.create(sampleRate)` 构建所选滤波器链，截止频率钳位到 Nyquist 以下（`sampleRate * 0.49f`）。
 - 滤波器仅作用于分析路径（FFT、电平统计、示波器）；响度、真峰值与写入 SPLG 采集的 PCM 使用未滤波输入。
 
-### 2.11 频带分析模式（1/3 倍频程与 Constant-Q）
+### 3.11 频带分析模式（1/3 倍频程与 Constant-Q）
 
 - `BandSpectrumAnalyzer`（`core/src/main/kotlin/dev/spectralog/core/dsp/BandSpectrumAnalyzer.kt`）是流式频带分析器：每个频带运行一个 RBJ 带通 `BiquadFilter`（带通，中心频率 `f`，品质因数 `Q`），在一个跳步内累加输出平方，再用 `alpha = 1 − exp(−hopSeconds / max(0.02, Q/(π f)))` 平滑平均功率（首个跳步直接以平均功率初始化），最后按 `20·log10(sqrt(2·power))` 转为 dBFS 并钳位到 `floorDb`。正好位于频带中心的满幅度正弦读 0 dBFS。
 - **1/3 倍频程**（`ThirdOctave`）：20 Hz–20 kHz 的 31 个 IEC 风格标称中心（`NOMINAL_CENTERS_HZ`），由 `centerFrequencies(sampleRate)` 限制在 `min(20000 Hz, 0.45·sampleRate)` 以内；`Q = 1/(2^(1/6) − 2^(−1/6))` ≈ 4.32。48 kHz 默认有 31 个频带，覆盖 20 Hz–20 kHz。
 - **Constant-Q**（`ConstantQ`）：从 20 Hz 起每倍频程 24 个几何间隔频带（`BINS_PER_OCTAVE = 24`），`Q = 1/(2^(1/24) − 1)` ≈ 34.1；48 kHz 下在 `0.45·sampleRate` 以下共有 240 个频带。低频分辨率更细。
 - 频带帧使用 `fftSize = 0` 与 `binFrequenciesHz = centres`；FFT 大小、窗函数与去直流不适用于它们，但变换间隔（跳步）、可选输入滤波、峰值检测、显示映射与瀑布图仍然适用。仅采集模式下工作线程仍用 FFT 路径生成每秒 CSV 行。改变 `AnalysisConfig.analysisMode` 会重启当前采集。
 
-### 2.12 `SpectrumAverager`
+### 3.12 `SpectrumAverager`
 
 - `SpectrumAveraging` 包含 `NONE`、`POWER_AVERAGE` 与 `EXPONENTIAL`；`SpectrumAverager(mode, frames = 8, timeConstantMs = 500f)` 在线性功率域变换 `SpectrumFrame` 并转换回 dBFS。元数据（采样率、FFT 大小、时间戳、非均匀频率、分析模式）保持不变。
 - `POWER_AVERAGE` 对最近 `frames` 帧保留滑动算术平均（应用中可选 2–32 帧）。`EXPONENTIAL` 使用基于时间的指数移动平均，`alpha = 1 − exp(−dt / timeConstantMs)`，并从第一帧重新开始。`NONE`（以及 `POWER_AVERAGE` 且仅一帧）返回原始帧；bin 数量变化时状态复位。功率在转换为 dB 前钳位到 1e-30。
 
-## 3. 格式层（`:core`，已实现）
+## 4. 格式层（`:core`，已实现）
 
 字段级定义见 [FORMAT.md](FORMAT.md)，这里只列 API 与职责：
 
@@ -208,17 +208,17 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 | `SessionArchive` | `write(request, out)` 校验 SPLG 后写出确定性本地 ZIP，包含 SPLG、可选实时/扩展 CSV、Markdown 报告与有界可选截图；不访问网络。 |
 | `SplgAnalysisComparison` | `compare(recorded, current)` 供文件对话框比较录制时与当前分析字段，省略不适用字段并保留未知值；只读。 |
 
-## 4. 应用层结构（`:app`）
+## 5. 应用层结构（`:app`）
 
 > 下面按当前开发树中 `app/src` 的实现描述应用层。应用层已有清单、资源（含英语及 9 种翻译的 `values-*` 字符串资源）、应用内语言元数据与界面实现；`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过，调试 APK 已在模拟器上验证可用，签名的 universal release APK 已作为 v1.4.4 发布。
 
-### 4.1 音频采集与前台服务
+### 5.1 音频采集与前台服务
 
 - 采集源：`AudioRecord`（麦克风，PCM 16 位，`READ_BLOCKING`），在独立线程读取到分析管线。`AudioSourceResolver` 先尝试配置的预设，仅在初始化或打开/检查失败时回退到 `DEFAULT`；`start()` 失败是最终结果。`CaptureSourceIdentity.Device` 记录请求与实际初始化的预设，`AnalysisSession` 据此生成状态行（`Preset: <label>`）和 SPLG `audio_source` 元数据；预设只是请求，不代表物理麦克风身份或已施加的处理。`CaptureInputResolver` 按配置的音源预设、逻辑声道（`MONO`、`LEFT` 或 `RIGHT`）与输入路由生成有序尝试列表：先在当前预设内尝试请求的声道与路由，再退回单声道与系统路由，最后才回退 `DEFAULT`；只有初始化或检查失败会继续尝试，`start()` 失败是最终结果。`InputSelection` 列出平台报告的输入路由（非零 `AudioDeviceInfo` id），仅当所选路由或任一报告的路由支持立体声采集时才提供 Left/Right；不支持的偏好回退到单声道与系统默认。路由通过 `AudioRecord.setPreferredDevice` 请求，并用 `getRoutedDevice` 观察实际路由；采集身份记录请求与实际初始化的预设、路由和声道，以及回退和确认状态。Android 不向应用逐只提供内置物理麦克风，也不公开立体声声道与物理麦克风的映射，因此 Left/Right 选择由 `StereoChannelReader` 解交错送入单声道分析路径的逻辑立体声声道。
 - 熄屏/后台采集由**前台服务** `CaptureService` 承载（带常驻通知），避免应用退到后台后被系统挂起；通知渠道与权限（`RECORD_AUDIO`、Android 13+ 的 `POST_NOTIFICATIONS` 等）由应用层处理。
 - 若设备不支持目标采样率或采集失败，`AnalysisSession` 会把状态切到 `ERROR` 并上报错误信息。
 
-### 4.2 分析管线与回放
+### 5.2 分析管线与回放
 
 - 实时路径：未滤波输入 → `LoudnessMeter`（响度、RMS、真峰值）→ 采集落盘；另一路先做可选分析滤波，再更新 `LevelStats` 与环形缓冲区 → `SpectrumAnalyzer.analyze` / `BandSpectrumAnalyzer.analyze` → 可选 `SpectrumAverager` → 可选频响校正 → `SpectrumFrame` → 界面频谱与瀑布图、峰值检测和到期的 CSV 行（`StatsCsvWriter`）。当 `analysisMode` 为 `THIRD_OCTAVE` 或 `CQT` 时，滤波后的跳步交给 `BandSpectrumAnalyzer`；仅采集且保存 CSV 时仍用 FFT 路径并把稀疏帧送入平均器；仅保存 SPLG 的仅采集模式不做频谱分析。
 - 可选的 `FilterPreset` 链（`SignalFilter`）仅作用于分析路径（FFT、电平统计、示波器）；响度、真峰值与 SPLG 采集使用未滤波输入。
@@ -237,7 +237,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - 成对实时实测：一次实时显示检查完成后，仅在内存中保留该次结果。只有恰好更改一个选项（有效跳步、FFT 大小，或一个已启用的显示层：示波器、最大保持、响度、谐波或峰值），且输入、分析、路由、显示与录制条件一致时，后续检查才会与上次结果比较；否则展示为独立结果。成对对话框显示改前与改后的更新率、最长间隔、超时次数与分辨率或更新节奏变化，复用共享性能建议，并可在确认后恢复上一个取值。设备上的对话框、恢复或重启流程与翻译字符串仍待验证。
 - 性能建议：`PerformanceAction` 在实时显示检查与持续过载警告之间共用一条基于观察证据的建议。可见目标为 `min(1 / 有效跳步, 屏幕刷新率, 应用显式绘制上限)`；刷新率未知时只报告观测值，不按猜测的刷新率评分。判断顺序：测量不完整则复测；有慢写入证据的超时则比较相同设置下的监听与用户自行开始的录制；无慢写入证据的超时则对 FFT 尝试下一个能增大有效跳步的受支持间隔（保持频点间距），对频带尝试另一种模式；生成率偏低时检查采样率、读取次数、生成器节奏与观测窗口；交付不足时检查待交付帧替换/主线程工作，或关闭一个已启用的显示层；更新不规则时关闭一个已启用显示层复测；稳定则保留当前设置。试探性阈值：工作线程压力为至少 5% 的跳步超时或连续 3 次超时；可见更新低于目标的 80%，或最大间隔超过 `max(150 ms, 3 个可见更新周期)`；生成接近目标为 80%；慢写入为写入 p95 ≥ 跳步的 25% 或最大值超过 1 个跳步；持续警告需连续两个异常窗口才显示、连续两个正常窗口才恢复，并保留用户关闭操作。检查与警告不会自动改变采集、采样、保存文件或偏好；只在已启用时建议关闭可选显示层，未测环节保持明确。
 
-### 4.3 视图与渲染
+### 5.3 视图与渲染
 
 - 仅在平台 View 上实现（无 Compose / AppCompat）。
 - 会话 UI 状态：`MainViewModel`（作用域属于 `MainActivity` 的 `AndroidViewModel`）是会话派生 UI 状态的单一来源。它在 `init` 中注册 `AnalysisSession` 观察者（在 `onCleared` 中移除），并通过 `StateFlow` 发布 `MainUiState(sessionState, isRecording, statusMessage, replayPaused)`；`isRecording` 是“有效录制中”标志（`sessionState == CAPTURING && AnalysisSession.recording`），因此在回放、空闲或错误状态下保持为 false，即使原始录制标志在工作线程结束后仍为 true；`replayPaused` 仅在文件分析回放暂停时为 true。每次观察者回调与显式 `syncSession()` 都读取 `AnalysisSession.state` / `recording` / `statusMessage` 的当前值，而不信任回调参数，因此队列中的旧回调不会把 UI 状态回退。`MainActivity` 继承 `ComponentActivity`，通过 `lifecycleScope` 与 `repeatOnLifecycle(STARTED)` 收集该 Flow，并据此渲染录制控件、黑屏按钮、仅采集布局、悬浮统计窗与性能警告；`onStatus` 仅保留一次性副作用（会话不再活动时清除瞬态电平/检查数据，回放结束后恢复实时监看）。配置仍由 Activity 持有（`AnalysisConfig` / `AppPrefs`），因此配置手势既不会发布 UI 状态，也不会额外触发 `applyConfig()`。纯状态推导与 StateFlow 存储位于 `SessionUiStateStore`，由 JVM 测试覆盖。状态与输出报告位于 `SessionReporting` 与 `SessionStatusUi`：`SessionStatusModel` 推导会话阶段、通知类型、音频权限规则、回放仅作分析的标注与校验结果；`CaptureOutputPlan.of(config, recording)` 镜像采集工作线程的输出计划（调音器模式从不录制，触发模式抑制 CSV 且要求 SPLG，仅录制并启用 CSV 时使用稀疏 FFT 抽样，保留数量包含当前段）。`SessionStatusUi` 把这些结果映射为资源文本及 `Outputs:` 汇总，供主界面、设置与前台通知共用；采集工作线程只发布离散的触发门控转换（ARMED、WRITING_EVENT、OFF），不逐跳轮询。
@@ -262,14 +262,14 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - 黑屏按钮：`MainActivity.enterBlackout()` 仅在录制中且非调音器模式时可用。它显示全屏纯黑遮罩，把 `screenBrightness` 设为 0 并保持 `FLAG_KEEP_SCREEN_ON`，同时隐藏状态栏与导航栏：API 30+ 使用 `WindowInsetsController.hide(WindowInsets.Type.systemBars())`、`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE` 并清除浅色栏外观；API < 30 使用旧版沉浸标志。保存并设置刘海模式（API 28+ `SHORT_EDGES`；API 30+ `ALWAYS`）；黑屏期间重新获得焦点会再次隐藏系统栏。点击遮罩、按返回键、暂停、停止、`onDestroy` 或进入调音器模式都会退出并恢复亮度、刘海模式与系统栏；除非会话本身停止，采集继续进行。每台设备首次进入可能出现一次性系统“全屏显示”确认：第一次点击会关闭该提示而不唤醒，随后点击才会唤醒。黑屏仍不是屏幕锁。
 - 调色板定义集中在 `ColormapData`（256 级 RGB 表）与 `Palettes`（配色索引与共用入口），供两条渲染路径共用。可用配色：Viridis、Magma、Inferno、Plasma、Roseus、Roseus（reversed）、Grayscale；**默认深色主题使用 Roseus，浅色主题使用 Roseus（reversed）**。Viridis、Magma、Inferno、Plasma 来自 mpl-colormaps（CC0，Nathaniel J. Smith、Stefan van der Walt，Viridis 另含 Eric Firing）；Roseus 为 MIT，Copyright (c) 2021 Myungchul Keum；许可详情见 `NOTICE`。 GL 渲染线程在锁下快照调色板输入，复用线程私有的 768 字节直接调色板缓冲与可复用 `IntArray(768)` RGB 缓存，仅当配色或 dB 范围实际变化时重传；EGL 上下文重建时失效并重新上传。瀑布历史推入复用 512 字节行暂存，Canvas 仅在真实调色板输入变化时重映射；`waveformRing.copyOf` 保持不变。
 
-### 4.4 原生 FFT
+### 5.4 原生 FFT
 
-- 内置 **PFFFT v1.3.2**（`vendor/pffft`，见 `NOTICE` 与其 `LICENSE.txt`），通过 JNI 暴露与 `FftEngine` 等价的接口（打包输出布局见 2.3）。
+- 内置 **PFFFT v1.3.2**（`vendor/pffft`，见 `NOTICE` 与其 `LICENSE.txt`），通过 JNI 暴露与 `FftEngine` 等价的接口（打包输出布局见 3.3）。
 - 构建：CMake 4.4.5 / NDK 30.0.16248370，ABI 为 `arm64-v8a`、`armeabi-v7a` 与 `x86_64`（`app/build.gradle.kts` 的 `ndk.abiFilters`，打包为单个 universal APK），C++ 静态 STL（`-DANDROID_STL=c++_static`），优化参数：`app/build.gradle.kts` 的 `cppFlags` 传入 `-O3 -ffast-math`，`app/src/main/cpp/CMakeLists.txt` 亦对目标设置 `-O3`。
 - 原生库源码位于 `app/src/main/cpp/`：`CMakeLists.txt` 构建 `spectralog_fft` 共享库（`pffft_jni.c` + `vendor/pffft/src/pffft.c`、`pffft_common.c`），由 `app/build.gradle.kts` 中的 `externalNativeBuild.cmake` 指向；Kotlin 侧为 `fft/NativeFft`（实现 `FftEngine`、`AutoCloseable`）与 `fft/PffftNative`。
 - 运行时若原生库加载失败或引擎尺寸不支持，回退到 `JTransformsFft`，保证 JVM 测试与设备行为一致。
 
-### 4.5 SAF 导入导出
+### 5.5 SAF 导入导出
 
 - 导入 / 回放：通过 `FilesActivity` 的 SAF 选择器选取文件；`Imports.importDocument` 把文件复制到采集目录（文件名经清理并保证唯一）后交给回放。回放输入：SPLG、WAV / RF64（`WavCodec.import`），以及 MP3 / M4A / AAC / FLAC（`AudioDecode` 经 `MediaExtractor` + `MediaCodec` 解码）；WAV 与解码输入先转为单声道 PCM16 SPLG，转换得到的输入会经过 `ReplayCache`。
 - 导出：在“文件”中可对 CSV 条目打开只读滚动预览对话框（最多前 200 行或约 120,000 个字符，并提示截断）。把 SPLG 捕获经 `WavCodec.export` 导出为 WAV、直接把 SPLG 文件复制到用户选择的位置、通过 `SessionArchive` 导出会话 ZIP（可带 CSV 伴随文件、Markdown 报告及在“文件”导出对话框中选择的可选截图），或在设置启用扩展统计后通过 `ExtendedStatsCsv` 导出扩展统计 CSV；每秒实时 CSV 保持不变，扩展分析只在用户显式导出时执行。
@@ -282,14 +282,14 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - 异步文件列表：`FilesActivity` 在独立守护执行器上加载采集目录，并通过 `ListView`/`BaseAdapter` 复用行视图；目录扫描、扩展名过滤、元数据与身份读取及按最新优先排序都在后台完成。单调请求令牌会拒绝已取消或已被取代的结果，回调更新列表前也会检查生命周期与令牌状态。行与操作保留捕获到的 `File` 与 `FileIdentity`（绝不依赖列表位置），活动文件保护保持有效，并通过行键与视图键尽力恢复键盘/无障碍焦点。设备上的滚动、TalkBack 焦点与滚动后删除仍待验证。
 - 设置项（音源、采样率、测试信号、分析模式、FFT 大小、窗函数、间隔、去直流、滤波器预设或自定义滤波（类型、频率、Q）、频谱平均模式/帧数/时间常数、对数/线性轴、最大保持、峰值、谐波、响度方法、显示响度、调音器读数、示波器、峰值数量、瀑布图时间跨度、配色、保持屏幕常亮、触发式录制（阈值、预卷、后卷）、分段采集（时长、大小、保留数量）、仅采集、SPLG 编码、回放缓存数量）由 `AppPrefs` 持久化，`SettingsActivity` 提供界面；设置界面还显示窗函数与配色预览以及窗函数指标（相干增益、ENBW）。设置界面默认以简单模式打开；调音器模式从主界面的工具对话框进入。录制设置显示存储参考：单声道 PCM16 载荷的十进制 MB（每十分钟与每小时）、实际保存卷的可用空间（外部应用文件或内部回退），并说明 Deflate、触发/仅 CSV/无输出、保留策略、MiB 分段上限与块级超量，以及可用空间仅供参考；估算在进入页面或相关设置变化时刷新，且从不触发删除。
 
-### 4.6 构建配置
+### 5.6 构建配置
 
 - `app/build.gradle.kts`：`compileSdk 37.2`（`compileSdk = 37` 加 `compileSdkMinor = 2`）、Build-Tools `37.0.0`、`targetSdk 36`、`minSdk 26`、JVM target 17；debug 构建带 `applicationIdSuffix = ".debug"` 与 `versionNameSuffix = "-debug"`，并包含 LeakCanary 2.14；release 开启 R8 压缩与资源收缩（`isMinifyEnabled = true`、`isShrinkResources = true`）。应用内语言支持由 `resourceConfigurations` 与 `app/src/main/res/resources.properties` 经 `generateLocaleConfig` 生成。release 构建带有 `<memory-budget>` 清单（前台/可感知/后台为 256/192/128 MiB），`SpectraLogApplication` 通过 `MemoryBudgetCompat` 注册超预算监听；debug 构建不带预算，也不注册。release 签名读取四个 `SPECTRALOG_KEYSTORE*` 环境变量或仓库根目录被忽略的 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`）；完全无签名配置时 release APK 未签名（不回退 debug 签名），配置不完整或无效会使构建失败。`:app:signReleaseV31V32` 使用 Build-Tools 37.0.0 的 `apksigner` 对 K0 输出追加 APK Signature Scheme v3.1（C1 lineage）与 v3.2（C2 + ML-DSA PQC1 混合 lineage）签名，写出 `app-release-v31-v32.apk`；它通过 `SPECTRALOG_HYBRID_BUNDLE_DIR` 或 `keystore.properties` 的 `hybridBundleDir` 指向混合密钥包。详情见 [DEVELOPMENT.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/DEVELOPMENT.md)。
 - `syncLearningDocs`（`app/build.gradle.kts` 中的 `SyncLearningDocsTask`）在每次构建时把仓库中的 `README.md`、`README.zh-CN.md`、`LICENSE`、`NOTICE`、`docs/**/*.md` 与 `docs/images/**` 镜像到生成资源目录 `learning/` 下（保留仓库路径），并通过 `androidComponents.onVariants` 注册为生成 assets 来源，因此每次构建都会打包最新文档，仓库中不提交生成的副本。
 - AGP 9.5.3、Gradle 9.9.4、Kotlin 2.4.21；`:app` 使用 AGP 内置 Kotlin，`:core` 使用 `kotlin.jvm` 插件。
 - 全局 Gradle 配置：`org.gradle.caching=true`、`org.gradle.configuration-cache=true`、`android.useAndroidX=true`、`android.nonTransitiveRClass=true`、`kotlin.code.style=official`。
 
-## 5. 测试与验证策略
+## 6. 测试与验证策略
 
 - JVM 侧：`:core:test`（328 个测试）覆盖窗函数/分析仪校准、频谱功率/指数平均、1/3 倍频程与 Constant-Q 频带校准（含非均匀帧的映射、峰值与底噪）、显示映射、峰值与峰值置信度、电平统计、滤波、响度计量与真峰值（含间采样峰值与多声道权重）、A/C/Z 计权统计、包络调制谱、谐波族候选、峰值跟踪、事件检测、麦克风修正曲线、示波器触发选择/测量/时间基准、SPLG 往返与损坏恢复以及标志/严格校验/修复和可选元数据（含源文件信息）、WAV/RF64 导入导出以及 GUID 校验、严格截断与 LIST/INFO、确定性会话归档 ZIP/报告、CSV 输出（含带版本扩展统计 CSV）、YIN 音高检测、轻量调音器音高分析（参数范围、抽取、5–10 Hz 周期、阈值分级）与测试信号频谱。`:app:testDebugUnitTest`（973 个测试）覆盖首次引导流程、提示门控与旧标记迁移（`OnboardingTest`，21 个测试）、设置层级与默认值（`SettingsModeTest`、`ConfigSlotTest`）、输入路由/声道选择与立体声解交错（`InputSelectionTest`、`CaptureInputResolverTest`、`StereoChannelReaderTest`）、引导式频响校准与数学（`FrequencyResponseWizardTest`，45 个测试）、监听 HUD 行可见性、录制计时与暂停状态（`MonitorHudTest`，25 个测试）、示波器数值格式化、频谱变换数学（含极端双指缩放与无效缩放参数边界）、会话 UI 状态/StateFlow 更新、会话阶段/通知/输出计划报告、非阻塞工作线程等待、部分 AudioRecord 读取补齐、自适应 dB 范围、单轴手势锁定、调音器读数格式化、调音器模式状态/可见性与选项独立性、归档截图文件命名、触发式录制预卷/后卷门控时序、分段采集轮转/保留；`WaterfallAlignmentTest` 覆盖横轴映射变化、垂直参数保留历史、空历史、Log/线性切换、双击复位与手势取消，以及新行与光标列一致。 `WaterfallPaletteTest` 覆盖单行 256 项 RGB 调色板表等价性、可复用 GL 调色板缓冲与 RGB 缓存、仅在实际配色或 dB 范围变化时标脏、上下文重建重传与历史行暂存复用。`PcmHopReaderTest` 覆盖有序部分/零/负数 AudioRecord 读取与整跳累积；`BenchmarkTest` 覆盖基准设置快照、用例去重与顺序、有效时长、标注和取消。`SegmentRotationTest` 覆盖分段边界写入顺序、仅保留一段以及下一段打开失败。`ReplayPacingTest` 覆盖绝对样本时钟回放截止时间、假时钟下的处理延迟与取消、44.1 kHz 舍入、尾部不足一跳以及独立的抖动/节奏误差指标。`LiveDisplayCheckTest` 覆盖启动条件、阶段时长与首个有效帧超时、预热与迟到样本排除、重复绘制去重、窗口首尾间隔、处理 p95/超时、写入计时、固定缓冲截断、失效与重启。`SessionReportingTest` 覆盖派生的会话阶段、通知、输出计划、校验、权限处理、触发转换与熄屏配置保持；`SessionUiStateStoreTest` 覆盖 StateFlow、回放暂停状态与触发阶段默认值。`PerformanceActionTest` 覆盖可见目标上限与刷新率未知处理、阈值边界、判断顺序、FFT 间隔选择、绘制间隔跟踪、警告滞回与共享证据映射。`ActiveFilePolicyTest` 覆盖规范化文件身份、活动输出集合、缺失/过期/替换文件与操作拦截顺序；`SegmentRotationTest` 另覆盖轮转期间活动 SPLG/CSV 的发布。`LearningCenterTest`（17 个测试）覆盖确定性标题锚点（CJK、重复标题、标点与围栏中的 `#` 行）、Markdown 块级/行内解析（列表、代码跨度内含竖线的表格、引用、分隔线、围栏代码、换行、内联图片标签与 HTML 标签的安全处理）、文档目录与语言回退、相对/站内/外部/不安全链接解析、`LICENSE`/`NOTICE` 处理、真实文档的全部链接可解析、全部 57 个设置 id 对应有效的中英文锚点，以及十个语言目录的 `learning_*` 字符串键集合一致。
 - 核心单谱线漂移试验：`PeakDriftTrialTest`（7 个测试）在种子固定合成信号（48 kHz/4096 点 von Hann/1024 样本跳步，200–4000 Hz 前 8 个峰值）上记录静止单音与扫频的频率/斜率误差、交叉峰身份、短时缺口失锁/重捕、样本时间驱动的漂移、关联耗时与噪声抖动；试验仅保留结论，不添加常开跟踪器或界面——慢速交叉后 `PeakTracker` 会无提示跟随另一分支而非结束跟踪，且瀑布图与现有峰值已足以告知用户。
@@ -323,7 +323,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 - 应用仅采集分析：`RecordOnlyAnalysisTest`（3 个测试）覆盖仅 SPLG 时无操作、CSV 模式滤波/分析仪推进，以及与完整分析参考的 CSV/PCM 等价性；`RecordOnlyDataEquivalenceTest`（3 个测试）覆盖原始/Deflate、触发与分段的解码 PCM/时间戳/元数据等价及无 CSV 工作的轮转。端到端 AudioRecord 采集、全部滤波/平均组合与设备性能仍待验证。
 - 设备侧：调试 APK 已在模拟器上验证麦克风/测试信号采集、回放、WAV 与压缩音频导入、响度、真峰值、频谱平均、示波器、首次启动手势引导、LeakCanary、应用内语言选择、仅记录模式、黑屏遮罩、性能基准与过载警告（包括人为高负载场景）；后续新增功能（自适应范围、基线、计权、SPL 偏移、麦克风校正、触发/分段录制、归档导出、实时显示检查、共享性能建议、会话状态/通知/输出报告、瀑布图频率轴历史失效、活动输出文件保护、初始化音源身份/回退、录制容量估算、可恢复文件导入导出、基线来源兼容性、成对实时实测比较、采集分析元数据与只读对比、按需完整性检查、保存恢复副本、键盘/TalkBack 无障碍替代操作、异步文件列表加载与行复用、仅录制分析优化、瀑布图调色板缓冲复用、EGL 上下文重建与原始电平瀑布调色板、复制读数选择器/剪贴板、文件分析回放暂停/继续、确认后的频段功率、配置槽位、校准向导、引导式频响校准、通用调音器预设/参考音播放/读数置信度选项、显示帧合并、组合式首次引导）尚未在设备上手动验证，v1.4.1 的自适应范围、瀑布图背景、可关闭警告与选择器滚动修复已在模拟器上做了初步检查。随后一次 API 37.2 模拟器验证覆盖了调音器模式、触发阈值预检、硬件能力检查（仅模拟器分类）、SAF 文档选择器导入/导出流程、上下文次级监看控件（长按复制读数、仅选区显示的频段功率、触发启用时显示的预检悬浮控件、设置中的实时显示与基线入口）以及紧凑的 Files 操作按钮；该次验证发现的 CSV/向导应用后校准开关未同步、Files 操作行过窄与提示重叠问题已修复。再一次 API 37.2 模拟器验证覆盖了调音器指针仪表（G#1 偏低与 B5 偏高读数及清晰度）、小提琴目标（自动 E5 与手动 G3）及选择持久化，以及 API 30+ 全屏黑屏（隐藏系统栏、首次进入出现一次性系统确认、单击唤醒并继续采集）；调音器居中音准指针（缺少 987.77 Hz 信号源）、API 26–29 旧版沉浸路径、TalkBack 指针朗读与非英语调音器字符串仍待验证。应用内语言选择器、主界面快捷调参/视图保留尚未在设备上验证，瀑布图两侧细线渲染仍待验证。签名的 release APK 已在本地独立验证（较早版本为 v2/v3 签名；v1.3.0、v1.4.0、v1.4.1 与 v1.4.4 为 v2、v3、v3.1 与 v3.2，K0 证书 SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`），其中 v1.1.0 x86_64 拆分 APK 已安装在 Android 15 / API 37 模拟器上，启动与实时监看正常。v1.2.1、v1.3.0、v1.4.0、v1.4.1、v1.4.3 与 v1.4.4 universal release APK 已在本地验证，并已在 API 37 模拟器上安装以进行界面与性能检查；v3.1/v3.2 混合开发版 APK 已从 K0 release 覆盖安装并在 API 37 模拟器上启动；`armeabi-v7a` 运行时行为仍未验证。已验证的构建检查为 `:core:test`、`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:lintDebug`（0 errors）、`:app:assembleRelease` 与 `:app:signReleaseV31V32`；CI 在 push/PR/手动触发时运行 `:core:test`、`:app:testDebugUnitTest` 与 `:app:lintDebug`，不发布调试 APK（GitHub Actions artifacts 数量为 0）。
 
-## 6. 已知限制与未决事项
+## 7. 已知限制与未决事项
 
 尚未实现或尚未验证的工作以明确清单记录在 [TODO.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/TODO.md)。
 

@@ -60,7 +60,87 @@ class AndroidCapabilityProbes(private val context: Context) : CapabilityProbeSou
             notifications = probeNotifications(),
             keepScreenOn = keepScreenOn,
             display = probeDisplay(),
+            inputs = probeInputs(hasMic),
         )
+    }
+
+    /**
+     * Probes every selectable input route in a worker thread with a hard
+     * timeout. Some Android audio HALs block indefinitely inside
+     * `AudioRecord.setPreferredDevice` or initialization; a route that does
+     * not answer in time is reported as timed out and then disabled by the
+     * caller so the user can never select it again.
+     */
+    private fun probeInputs(hasMic: Boolean): List<InputProbe> {
+        val devices = InputDevices.discover(context)
+        val audio = InputDevices.audioDevices(context).associateBy { it.id }
+        return CapabilityCheckEvaluator.inputProbes(devices) { device ->
+            if (!hasMic) {
+                InputProbeOutcome.NotTested
+            } else {
+                val info = audio[device.id]
+                if (info == null) {
+                    InputProbeOutcome.Failed("input device ${device.id} is unavailable")
+                } else {
+                    withInputTimeout {
+                        probeInputDevice(info)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun withInputTimeout(
+        block: () -> InputProbeOutcome,
+    ): InputProbeOutcome {
+        val outcome = java.util.concurrent.atomic.AtomicReference<InputProbeOutcome>(
+            InputProbeOutcome.TimedOut,
+        )
+        val finished = java.util.concurrent.CountDownLatch(1)
+        val worker = Thread({
+            outcome.set(
+                runCatching { block() }.getOrElse { error ->
+                    InputProbeOutcome.Failed(error.message ?: error.javaClass.simpleName)
+                },
+            )
+            finished.countDown()
+        }, "input-device-probe").apply {
+            isDaemon = true
+            start()
+        }
+        return if (finished.await(INPUT_PROBE_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            outcome.get()
+        } else {
+            InputProbeOutcome.TimedOut
+        }
+    }
+
+    private fun probeInputDevice(device: android.media.AudioDeviceInfo): InputProbeOutcome {
+        var record: AudioRecord? = null
+        return try {
+            val rec = createRecord(
+                MediaRecorder.AudioSource.DEFAULT,
+                CapabilityCheckEvaluator.INPUT_PROBE_RATE_HZ,
+            )
+            record = rec
+            val accepted = runCatching { rec.setPreferredDevice(device) }.getOrDefault(false)
+            if (!accepted) {
+                InputProbeOutcome.Failed("preferred input route was rejected")
+            } else if (rec.state != AudioRecord.STATE_INITIALIZED) {
+                InputProbeOutcome.Failed("AudioRecord state ${rec.state}")
+            } else {
+                InputProbeOutcome.Initialized
+            }
+        } catch (t: Throwable) {
+            InputProbeOutcome.Failed(t.message ?: t.javaClass.simpleName)
+        } finally {
+            runCatching { record?.release() }
+        }
+    }
+
+    private companion object {
+        /** A route that blocks this long is treated as unusable. */
+        const val INPUT_PROBE_TIMEOUT_MS = 1500L
     }
 
     private fun hasPermission(permission: String): Boolean =

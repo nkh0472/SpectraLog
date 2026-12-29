@@ -651,4 +651,150 @@ class CapabilityCheckTest {
         CapabilityFirstRunPrompt(store).shouldShow(false, false, false, false)
         assertEquals(0, store.marks)
     }
+
+    @Test
+    fun inputProbesReportSupportedFailedTimedOutAndDenied() {
+        val inputs = listOf(
+            InputProbe(3, "USB mic", InputProbeOutcome.Initialized),
+            InputProbe(5, "Bluetooth mic", InputProbeOutcome.TimedOut),
+            InputProbe(7, "Broken mic", InputProbeOutcome.Failed("route rejected")),
+        )
+        val report = CapabilityCheckEvaluator.evaluate(base().copy(inputs = inputs))
+        val supported = report.row(CapabilitySubject.InputDevice(3, "USB mic"))
+        assertEquals(CapabilityStatus.SUPPORTED, supported.status)
+        assertEquals(
+            CapabilityEvidence.InputInitialized(CapabilityCheckEvaluator.INPUT_PROBE_RATE_HZ),
+            supported.evidence,
+        )
+        assertEquals(CapabilityAction.NONE, supported.action)
+        val timedOut = report.row(CapabilitySubject.InputDevice(5, "Bluetooth mic"))
+        assertEquals(CapabilityStatus.UNSUPPORTED, timedOut.status)
+        assertEquals(CapabilityEvidence.InputTimedOut("Bluetooth mic"), timedOut.evidence)
+        val failed = report.row(CapabilitySubject.InputDevice(7, "Broken mic"))
+        assertEquals(CapabilityStatus.UNSUPPORTED, failed.status)
+        assertEquals(CapabilityEvidence.InputFailed("Broken mic", "route rejected"), failed.evidence)
+
+        val denied = CapabilityCheckEvaluator.evaluate(
+            base(microphonePermissionGranted = false).copy(inputs = inputs),
+        )
+        val deniedRow = denied.row(CapabilitySubject.InputDevice(3, "USB mic"))
+        assertEquals(CapabilityStatus.DENIED, deniedRow.status)
+        assertEquals(CapabilityEvidence.PermissionDenied, deniedRow.evidence)
+        assertEquals(CapabilityAction.GRANT_MICROPHONE_PERMISSION, deniedRow.action)
+    }
+
+    @Test
+    fun emulatorMarksInitializedInputsEmulatorOnly() {
+        val report = CapabilityCheckEvaluator.evaluate(
+            base(isEmulator = true).copy(
+                inputs = listOf(InputProbe(3, "EMU mic", InputProbeOutcome.Initialized)),
+            ),
+        )
+        val row = report.row(CapabilitySubject.InputDevice(3, "EMU mic"))
+        assertEquals(CapabilityStatus.EMULATOR_ONLY, row.status)
+        assertEquals(CapabilityAction.VERIFY_ON_PHYSICAL_DEVICE, row.action)
+    }
+
+    @Test
+    fun displayOrderPutsUnsupportedRowsFirstAndKeepsRelativeOrder() {
+        val rows = listOf(
+            CapabilityRow(
+                CapabilitySubject.Notifications,
+                CapabilityStatus.SUPPORTED,
+                CapabilityEvidence.NotificationGranted,
+                CapabilityAction.NONE,
+            ),
+            CapabilityRow(
+                CapabilitySubject.SampleRate(96000),
+                CapabilityStatus.UNVERIFIED,
+                CapabilityEvidence.ProbeFailed(null),
+                CapabilityAction.RE_RUN,
+            ),
+            CapabilityRow(
+                CapabilitySubject.Storage,
+                CapabilityStatus.FALLBACK,
+                CapabilityEvidence.StorageReady("x", 1L),
+                CapabilityAction.NONE,
+            ),
+            CapabilityRow(
+                CapabilitySubject.NativeFft,
+                CapabilityStatus.UNSUPPORTED,
+                CapabilityEvidence.NativeUnavailable(null),
+                CapabilityAction.NONE,
+            ),
+            CapabilityRow(
+                CapabilitySubject.MicrophonePermission,
+                CapabilityStatus.DENIED,
+                CapabilityEvidence.PermissionDenied,
+                CapabilityAction.GRANT_MICROPHONE_PERMISSION,
+            ),
+            CapabilityRow(
+                CapabilitySubject.Display,
+                CapabilityStatus.EMULATOR_ONLY,
+                CapabilityEvidence.DisplayRefresh(60f, emptyList()),
+                CapabilityAction.VERIFY_ON_PHYSICAL_DEVICE,
+            ),
+        )
+        val ordered = CapabilityDisplay.order(rows)
+        assertEquals(
+            listOf(
+                CapabilityStatus.UNSUPPORTED,
+                CapabilityStatus.DENIED,
+                CapabilityStatus.EMULATOR_ONLY,
+                CapabilityStatus.UNVERIFIED,
+                CapabilityStatus.FALLBACK,
+                CapabilityStatus.SUPPORTED,
+            ),
+            ordered.map { it.status },
+        )
+        assertEquals(rows.size, ordered.size)
+        assertEquals(rows.toSet(), ordered.toSet())
+    }
+
+    @Test
+    fun unsupportedInputDevicesArePersistedAndRemovedFromSelection() {
+        val inputs = listOf(
+            InputProbe(3, "USB mic", InputProbeOutcome.Initialized),
+            InputProbe(5, "Bluetooth mic", InputProbeOutcome.TimedOut),
+            InputProbe(7, "Broken mic", InputProbeOutcome.Failed("route rejected")),
+            InputProbe(9, "Skipped mic", InputProbeOutcome.NotTested),
+        )
+        val result = base().copy(inputs = inputs)
+        assertEquals(setOf(5, 7), InputDeviceAvailability.unavailableIds(result))
+        assertEquals(
+            setOf(5, 7),
+            InputDeviceAvailability.persistedUnavailable(result, setOf(11)),
+        )
+        assertEquals(
+            setOf(11),
+            InputDeviceAvailability.persistedUnavailable(
+                result.copy(microphonePermissionGranted = false),
+                setOf(11),
+            ),
+        )
+        val devices = listOf(
+            InputDeviceInfo(3, "USB mic", 2),
+            InputDeviceInfo(5, "Bluetooth mic", 1),
+            InputDeviceInfo(7, "Broken mic", 2),
+            InputDeviceInfo(11, "Skipped mic", 1),
+        )
+        val unavailable = setOf(5, 7)
+        assertEquals(
+            listOf(3, 11),
+            InputDeviceAvailability.selectableDevices(devices, unavailable).map { it.id },
+        )
+        assertEquals(
+            InputSelection.SYSTEM_DEFAULT_ID,
+            InputDeviceAvailability.effectiveDeviceId(5, devices, unavailable),
+        )
+        assertEquals(3, InputDeviceAvailability.effectiveDeviceId(3, devices, unavailable))
+        assertEquals(
+            InputSelection.SYSTEM_DEFAULT_ID,
+            InputDeviceAvailability.effectiveDeviceId(99, devices, unavailable),
+        )
+        assertEquals(
+            InputSelection.SYSTEM_DEFAULT_ID,
+            InputDeviceAvailability.effectiveDeviceId(0, devices, unavailable),
+        )
+    }
 }

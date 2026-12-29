@@ -2,6 +2,8 @@ package dev.spectralog.app
 
 import dev.spectralog.core.dsp.LoudnessMeter
 import dev.spectralog.core.dsp.LoudnessSnapshot
+import dev.spectralog.core.dsp.AcousticWeighting
+import dev.spectralog.core.dsp.WeightingMeter
 
 /**
  * Thread-safe bridge between 16-bit PCM microphone blocks and the core
@@ -9,9 +11,14 @@ import dev.spectralog.core.dsp.LoudnessSnapshot
  * path does not allocate per block. The UI thread reads [snapshot] while the
  * capture thread calls [addPcm16]; both are synchronized on the session.
  */
-class LoudnessSession(sampleRate: Int = DEFAULT_SAMPLE_RATE) {
+class LoudnessSession(
+    sampleRate: Int = DEFAULT_SAMPLE_RATE,
+    weighting: AcousticWeighting = AcousticWeighting.A,
+) {
 
+    private val sampleRate = sampleRate
     private val meter = LoudnessMeter(sampleRate)
+    private var weightingMeter = WeightingMeter(sampleRate, weighting)
     private var scratch = FloatArray(0)
 
     var totalSamples: Long = 0L
@@ -20,8 +27,21 @@ class LoudnessSession(sampleRate: Int = DEFAULT_SAMPLE_RATE) {
     @Synchronized
     fun reset() {
         meter.reset()
+        weightingMeter.reset()
         totalSamples = 0L
     }
+
+    @Synchronized
+    fun setWeighting(weighting: AcousticWeighting) {
+        if (weightingMeterWeighting == weighting) return
+        weightingMeterWeighting = weighting
+        weightingMeter = WeightingMeter(sampleRate, weighting)
+    }
+
+    private var weightingMeterWeighting: AcousticWeighting = weighting
+
+    @Synchronized
+    fun currentWeighting(): AcousticWeighting = weightingMeterWeighting
 
     /**
      * Adds [count] samples from [pcm] (clamped to the array bounds) converted as
@@ -37,12 +57,14 @@ class LoudnessSession(sampleRate: Int = DEFAULT_SAMPLE_RATE) {
             scratch[i] = pcm[i] / PCM16_SCALE
         }
         meter.add(scratch, n)
+        weightingMeter.add(scratch, n)
         totalSamples += n
         return n
     }
 
     @Synchronized
-    fun snapshot(): LoudnessSnapshot = meter.snapshot()
+    fun snapshot(): LoudnessSnapshot =
+        meter.snapshot().copy(weighting = weightingMeter.snapshot())
 
     companion object {
         const val DEFAULT_SAMPLE_RATE = 48000

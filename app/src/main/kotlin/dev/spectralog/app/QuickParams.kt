@@ -3,8 +3,22 @@ package dev.spectralog.app
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.WindowFunction
 
-/** Analysis parameters that can be adjusted from the main screen (TODO UX-5). */
-enum class QuickParamField { ANALYSIS_MODE, FFT_SIZE, WINDOW, INTERVAL, WATERFALL_TIME }
+/**
+ * Parameters and actions available from the main screen's quick-parameter
+ * panel. [CLEAR_MAX_HOLD] and [BASELINE] are immediate actions; the rest map
+ * to an [AnalysisConfig] field.
+ */
+enum class QuickParamField {
+    ANALYSIS_MODE,
+    FFT_SIZE,
+    WINDOW,
+    INTERVAL,
+    WATERFALL_TIME,
+    FILTER,
+    KEEP_SCREEN_ON,
+    CLEAR_MAX_HOLD,
+    BASELINE,
+}
 
 /** Reason the quick-parameter panel refuses a change, mirroring [SlotSwitchPolicy]. */
 enum class QuickParamsBlock { RECORDING, REPLAYING }
@@ -73,16 +87,22 @@ object QuickParams {
         SlotSession.IDLE, SlotSession.MONITORING -> QuickParamsAvailability(true, null)
     }
 
-    /** Mirrors the Settings tier map: all quick parameters are BASIC in both modes. */
+    /** Mirrors the Settings tier map so both entry points hide the same items. */
     fun visibleFields(mode: SettingsMode): List<QuickParamField> = QuickParamField.entries.filter { field ->
-        val id = when (field) {
-            QuickParamField.ANALYSIS_MODE -> SettingsTierMap.ANALYSIS_MODE
-            QuickParamField.FFT_SIZE -> SettingsTierMap.FFT_SIZE
-            QuickParamField.WINDOW -> SettingsTierMap.WINDOW
-            QuickParamField.INTERVAL -> SettingsTierMap.INTERVAL
-            QuickParamField.WATERFALL_TIME -> SettingsTierMap.WATERFALL_TIME
+        when (field) {
+            QuickParamField.ANALYSIS_MODE -> SettingsTierMap.isVisible(SettingsTierMap.ANALYSIS_MODE, mode)
+            QuickParamField.FFT_SIZE -> SettingsTierMap.isVisible(SettingsTierMap.FFT_SIZE, mode)
+            QuickParamField.WINDOW -> SettingsTierMap.isVisible(SettingsTierMap.WINDOW, mode)
+            QuickParamField.INTERVAL -> SettingsTierMap.isVisible(SettingsTierMap.INTERVAL, mode)
+            QuickParamField.WATERFALL_TIME ->
+                SettingsTierMap.isVisible(SettingsTierMap.WATERFALL_TIME, mode)
+            QuickParamField.FILTER -> SettingsTierMap.isVisible(SettingsTierMap.FILTER, mode)
+            QuickParamField.KEEP_SCREEN_ON ->
+                SettingsTierMap.isVisible(SettingsTierMap.KEEP_SCREEN_ON, mode)
+            // Immediate actions have no Settings tier of their own; they are
+            // always available from the quick-parameter panel.
+            QuickParamField.CLEAR_MAX_HOLD, QuickParamField.BASELINE -> true
         }
-        SettingsTierMap.isVisible(id, mode)
     }
 
     fun changedFields(before: AnalysisConfig, after: AnalysisConfig): Set<QuickParamField> = buildSet {
@@ -93,12 +113,15 @@ object QuickParams {
         if (before.waterfallTimeSeconds != after.waterfallTimeSeconds) {
             add(QuickParamField.WATERFALL_TIME)
         }
+        if (before.filter != after.filter) add(QuickParamField.FILTER)
+        if (before.keepScreenOn != after.keepScreenOn) add(QuickParamField.KEEP_SCREEN_ON)
     }
 
     fun retention(before: AnalysisConfig, after: AnalysisConfig): QuickParamsRetention {
         val modeChanged = before.analysisMode != after.analysisMode
         val frequencyRangeAffecting = before.sampleRate != after.sampleRate
         val statInputsChanged = before.fftSize != after.fftSize || before.window != after.window
+        val filterChanged = before.filter != after.filter
         if (modeChanged || frequencyRangeAffecting) {
             // Existing Settings/onResume restart semantics for a mode or
             // frequency-range change: the waterfall can no longer be
@@ -120,11 +143,11 @@ object QuickParams {
             keepFrequencyView = true,
             keepDisplayDbRange = true,
             keepAutoRangeDisplayRange = true,
-            keepWaterfallHistory = true,
-            resetAutoRangeStats = statInputsChanged,
+            keepWaterfallHistory = !filterChanged,
+            resetAutoRangeStats = statInputsChanged || filterChanged,
             resetAutoRangeRange = false,
             clampMaxFrequencyToLimit = false,
-            clearWaterfallHistory = false,
+            clearWaterfallHistory = filterChanged,
         )
     }
 
@@ -140,6 +163,8 @@ object QuickParams {
             fftSize = after.fftSize,
             window = after.window,
             intervalMs = after.intervalMs,
+            filter = after.filter,
+            keepScreenOn = after.keepScreenOn,
         ) == after
         return if (onlyQuick) retention(before, after) else null
     }

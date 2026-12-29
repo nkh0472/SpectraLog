@@ -10,7 +10,7 @@ SpectraLog turns microphone audio into a live spectrum and a scrolling waterfall
 
 Implementation reference for developers: [WindowFunction.kt](../core/src/main/kotlin/dev/spectralog/core/dsp/WindowFunction.kt), [SpectrumAnalyzer.kt](../core/src/main/kotlin/dev/spectralog/core/dsp/SpectrumAnalyzer.kt), [PeakDetector.kt](../core/src/main/kotlin/dev/spectralog/core/dsp/PeakDetector.kt), [SignalFilter.kt](../core/src/main/kotlin/dev/spectralog/core/dsp/SignalFilter.kt), [DisplayMap.kt](../core/src/main/kotlin/dev/spectralog/core/dsp/DisplayMap.kt), [Waterfall.kt](../app/src/main/kotlin/dev/spectralog/app/Waterfall.kt), [AnalysisSession.kt](../app/src/main/kotlin/dev/spectralog/app/AnalysisSession.kt).
 
-### Interpreting differences between estimates
+### 0.1 Interpreting differences between estimates
 
 [Measurement checks](https://github.com/nkh0472/SpectraLog/blob/main/docs/VALIDATION.md) gives controlled inputs, predicted readings and reference methods. Use the following distinctions before comparing estimates.
 
@@ -19,7 +19,7 @@ Implementation reference for developers: [WindowFunction.kt](../core/src/main/ko
 - **Power averaging.** Equal-duration observations of −20 and −40 dBFS yield `10 log10((0.01 + 0.0001)/2) ≈ −22.97 dBFS` under power averaging. The arithmetic mean of the dB values is −30 dBFS. Neither operation on a CSV spectral peak reconstructs broadband Leq, since the winning frequency can change from frame to frame.
 - **Difference plots.** A +6 dB change corresponds to about twice the amplitude or four times the power at the same reference. Subtracting levels gives a ratio. It does not isolate a source. Independent stationary powers can be subtracted in linear units only under assumptions such as a stable background, uncorrelated signals and a positive residual. For a 1 dB total increase the residual is only `10^0.1 − 1 ≈ 0.259` times background power, so small baseline drift has a large effect.
 
-### Signal model and normalization conventions
+### 0.2 Signal model and normalization conventions
 
 The analysis starts from real, discrete-time samples `x[n]` at rate `fs`, grouped into frames of `N` samples. With the window `w[n]` applied first, the app computes the DFT
 
@@ -59,7 +59,7 @@ All nine windows are symmetric (coefficient denominator `N − 1`). The table ro
 | Blackman–Harris | 8.0 | −92.0 | −0.8 | −8.9 | 2.00 | **Low-level spurs near strong tones**, THD-style viewing, quiet whine. Wide main lobe merges close tones. |
 | Flat-top | ≈10 | ≈−90 | −0.01 | −13.3 | 3.77 | **Amplitude calibration**: accurate tone level regardless of where the tone falls between bins. Worst frequency resolution. |
 
-### What the columns mean
+### 1.1 What the columns mean
 
 - **Main lobe (null-to-null):** width of the central peak in FFT bins. This is a single-tone width, not a universal two-tone separation threshold. In Hz, multiply by `fs / N` (for Hann, 4 bins = 46.9 Hz at 4096 points / 48 kHz).
 - **Highest sidelobe:** leakage floor from a single strong tone far from the peak. This is why Blackman–Harris exposes spurs that Hann hides.
@@ -69,7 +69,7 @@ All nine windows are symmetric (coefficient denominator `N − 1`). The table ro
 
 **Window preview metrics in Settings.** The window preview shows the coherent gain `CG = Σw[n] / N` (linear; a symmetric Hann window gives 0.5, i.e. −6.02 dB) and the equivalent noise bandwidth `ENBW = N · Σw[n]² / (Σw[n])²` in bins (1.5 bins for Hann), computed from the same coefficients the analyzer uses.
 
-### Choosing a window
+### 1.2 Choosing a window
 
 | Goal | Window | Why |
 |---|---|---|
@@ -116,14 +116,14 @@ The three quantities are linked exactly by `Δf·T = 1`: a finer frequency grid 
 
 Other rates: at 8 kHz, 4096 points gives 1.95 Hz bins and a 512 ms frame; at 16 kHz, 4096 gives 3.91 Hz / 256 ms; at 44.1 kHz, 8192 gives 5.38 Hz / 186 ms.
 
-### Recommended combos
+### 2.1 Recommended combos
 
 - **General default:** 48 kHz, 4096, von Hann, 25 ms. ~11.7 Hz bins, 85 ms frame, 40 updates/s.
 - **Noise hunting with fine detail:** 48 kHz, 8192–16384, Hann; 25–50 ms interval. Use 16384 when you need to separate hum harmonics or a tone from a close neighbour; expect each frame to smear anything shorter than its 341 ms length.
 - **Fast intermittent clicks:** 48 kHz, 512–2048, 10–15 ms interval, short waterfall span. Short frames keep a click sharp in time; long frames average it away and can hide its true level.
 - **Accuracy of a stable tone's level:** 48 kHz, 8192 or 16384, **Flat-top**; the wide main lobe is acceptable because the tone is steady and isolated enough.
 
-### "Transform interval" and overlap
+### 2.2 "Transform interval" and overlap
 
 The interval setting is the **hop**, not a hard display refresh limit. The session reads `hop` samples per loop and analyzes every hop once the ring buffer is full. Consequences:
 
@@ -132,7 +132,7 @@ The interval setting is the **hop**, not a hard display refresh limit. The sessi
 - **Interval guidance:** 10–15 ms for clicks, sweeps and fast response (higher CPU, battery, heat); 25 ms default; 50–100 ms for slow, steady noise, hum studies and long sessions on battery. Frame averaging is controlled separately by **Spectrum averaging**; overlap alone mostly affects visual smoothness and waterfall density.
 - For waterfall time span, `interval × 512` is the base history capacity per pyramid level. 25 ms gives 12.8 s at the finest level; the waterfall switches to coarser levels automatically (see §6).
 
-### 1/3-octave and Constant-Q band analysis
+### 2.3 1/3-octave and Constant-Q band analysis
 
 The FFT modes above divide the spectrum into equal-width bins. For noise, hum and tonal-balance work, a logarithmic filter-bank view is often easier to read. **Settings → Analysis mode** offers two band modes in addition to FFT:
 
@@ -161,7 +161,7 @@ Use FFT for transient timing, precise peak frequencies and Flat-top amplitude wo
 | **48 kHz** | **24 kHz** | **Default** for general audio work; full audible band with a little headroom | Natively supported by most devices; 4 kHz above 20 kHz for filter roll-off. |
 | 96 kHz | 48 kHz | Ultrasonic experiments **only if** the mic and capture path actually respond above 24 kHz | 2× the data and CPU; same N gives 2× coarser bins. Usually shows filter images, noise or aliasing above 24 kHz rather than real sound. |
 
-### Why 48 kHz is the default — and when higher or lower helps
+### 3.1 Why 48 kHz is the default — and when higher or lower helps
 
 - **Default 48 kHz.** It covers the full audible band and leaves headroom above 20 kHz for the device's anti-alias roll-off. At the same FFT size it has 24 kHz Nyquist; at 4096 points that is 11.7 Hz bins.
 - **44.1 kHz.** Use only if the device refuses 48 kHz, if you want to match a CD-rate recording, or as a fallback. Android's `AudioRecord` documents 44.1 kHz as the only rate guaranteed to work on all devices; other rates are best-effort.
@@ -169,7 +169,7 @@ Use FFT for transient timing, precise peak frequencies and Flat-top amplitude wo
 - **8/16 kHz.** Great when you only care below 4/8 kHz (mains hum, rumble). Lower `fs` gives finer bins for the same `N` (e.g. 4096 @ 8 kHz = 1.95 Hz) and half the sample data. Check that the device's 8/16 kHz path is not heavily filtered or resampled.
 - **Anti-alias filters.** The phone's ADC/capture chain normally low-passes before decimating, and the app adds none because it does not change the sample rate. That filter's passband/roll-off is device-specific; if you see unexplained tones, suspect aliasing from content near or above `fs/2`. Whenever possible, capture at 48 kHz and inspect, rather than relying on a low-rate path for high-frequency questions.
 
-### Android audio sources
+### 3.2 Android audio sources
 
 The `AudioRecord` source changes the gain and processing applied *before* the app sees the samples. Behaviour is device-dependent; Android documents the intent of each constant.
 
@@ -188,14 +188,14 @@ The app stores 16-bit PCM. Normalized to full scale, one LSB is `2^(−15)` (−
 
 ## 4. Reading levels: dBFS, noise floor, averaging and max-hold
 
-### dBFS conventions in this app
+### 4.1 dBFS conventions in this app
 
 - **Spectrum bins:** magnitudes are scaled so a sine wave at full scale, exactly on a bin centre, reads **0 dBFS** for every window (the coherent-gain compensation). This is the peak amplitude of the sine, not its RMS.
 - **Level statistics (`LevelStats`):** RMS and sample peak of the time-domain block. The same full-scale sine gives **RMS −3.01 dBFS** and **peak 0 dBFS**. CSV rows are produced about once per second.
 - **Display floors:** the spectrum's lowest value is clamped at −140 dBFS, the level statistics at −160 dBFS. Hitting these floors means you are at the display limit, not necessarily at a real signal.
 - **Not SPL.** 0 dBFS is the ADC's digital ceiling. Microphone sensitivity, phone gain, and audio-source processing are unknown and vary between devices and runs. dBFS lets you compare relative levels reliably (same device, same source, same settings); it does **not** give calibrated dB SPL without an external reference.
 
-### Noise floor statistics
+### 4.2 Noise floor statistics
 
 The CSV `noiseFloorDb` column is the **20th percentile** of spectrum bins between 40 Hz and Nyquist, recomputed from the filtered signal around once per second. It is a robust "quiet-bin level", not the total noise power and not A-weighted.
 
@@ -203,7 +203,7 @@ The CSV `noiseFloorDb` column is the **20th percentile** of spectrum bins betwee
 - Therefore compare noise floors only at the same `fs`, `N`, window, source and filter. Do not compare a 4096-point floor with an 8192-point floor and conclude the noise changed.
 - Narrowband interference (hum, whine) does not move the 20th percentile much; broadband hiss does.
 
-### PSD noise floor, band power and robust statistics
+### 4.3 PSD noise floor, band power and robust statistics
 
 The core library also exposes three absolute-level helpers for future UI/CSV integration. They are not part of the current statistics CSV columns, and they use the same `SpectrumFrame` output as the display (including the analyzer's −140 dBFS floor, so an all-silence frame returns finite floor-limited values rather than −∞).
 
@@ -211,7 +211,7 @@ The core library also exposes three absolute-level helpers for future UI/CSV int
 - **Band-integrated level (`BandPowerIntegrator`)**: sums the same RMS bin powers for bin centres inside each band and divides by `ENBW_bins`, returning RMS dBFS. For a full-scale sine whose main lobe fits in the band this reads about **−3.01 dBFS**, whereas the existing RBJ band filters report a bin-centre sine at **0 dBFS** (amplitude-style); the two conventions coexist and must not be compared without that 3 dB offset. `thirdOctaveBands` uses the 20 Hz–20 kHz nominal centre grid clipped to `0.45·fs` and edges `centre × 2^(±1/6)` (upper edge clipped to Nyquist); bands with no eligible bin return `null`. Integration uses hard bin-centre membership with no filter skirts, leakage correction or time smoothing, and requires a uniform FFT frame.
 - **Robust noise-floor statistics (`robustNoiseFloorStats`)**: returns the 10th/20th/50th/90th percentiles and raw MAD (`median(|x − median|)`) over finite in-band bins. Percentiles use `sorted[floor(n·p)]` clamped to the array, so p20 matches the existing `noiseFloorDb` for the same bin set. The API supports both uniform FFT and band frames; for uniform frames membership is centre-based, so it can differ at the DC/band edges from the legacy `noiseFloorDb` mapping. The legacy CSV column is unchanged.
 
-### Statistical model behind the numbers
+### 4.4 Statistical model behind the numbers
 
 The values above are estimates of a stochastic quantity, not exact samples of a fixed spectrum. Under the usual assumptions — stationary, approximately Gaussian broadband noise, one frame analysed with a fixed window — each one-sided periodogram bin power behaves approximately like an exponential random variable with mean `μ`: its standard deviation equals its mean, and a single-frame dB level has standard deviation about 5.6 dB. A raw FFT trace looks ragged even for perfectly steady white noise for this reason.
 
@@ -221,7 +221,7 @@ The values above are estimates of a stochastic quantity, not exact samples of a 
 - **PSD and band power.** With `P_k = 10^(L_k/10)/2` and `ENBW_bins` as defined earlier, `psdNoiseFloor` computes `mean(P_k)/(ENBW_bins·fs/N)`: a one-sided PSD estimate that assumes the in-band noise is stationary and flat enough for window leakage to average out. For white noise of variance σ² its expectation is `2σ²/fs`, independent of `N` and window. `BandPowerIntegrator` sums the same `P_k` over in-band bins and divides by `ENBW_bins`, estimating RMS power in the band; for flat noise over a band of width `W` the expectation is `2σ²W/fs`. A full-scale sine whose main lobe falls entirely inside the band yields `10·log10(1/2) = −3.01 dBFS` under this RMS convention. Both helpers are only as good as their assumptions: hard bin-centre membership ignores filter skirts, leakage and non-stationarity, and the PSD tonal guard (flatness < 0.15 and fewer than 50% of bins within 20 dB of the peak) rejects obvious line spectra but is not a general tone detector.
 - **Max-hold.** For `M` independent exponential bin powers the expected maximum is `μ·(ln M + γ)` (`γ = 0.577…`), so the maximum's power exceeds the mean power by about `10·log10(ln M + γ)` dB: 7.1 dB for M=100 and 8.7 dB for M=1000. This creep is an order statistic, not drift in the instrument. Correlated or partially overlapping frames reduce the effective M; a slow amplitude envelope can dominate the maximum before statistics do.
 
-### Spectrum averaging and display smoothing
+### 4.5 Spectrum averaging and display smoothing
 
 **Settings → Analysis → Spectrum averaging** controls analyzer-level averaging. It works on the linear power of each spectrum frame and preserves the frame metadata:
 
@@ -231,27 +231,27 @@ The values above are estimates of a stochastic quantity, not exact samples of a 
 
 The averager affects the displayed spectrum and peaks, every CSV row (including record-only rows), and the waterfall rows. It does not change SPLG capture or the audio path. Band modes already smooth each band with their own time constant; further spectrum averaging is optional. The exponential time-constant selector is enabled only while exponential averaging is selected. **Display smoothing** (`Settings → Display`) is a separate 5-point moving average of neighbouring display columns in the power domain; it is display-only and does not alter peak markers, inspection readouts, CSV or the waterfall. **Max-hold** is the opposite tool: it keeps the largest value seen in each display column, catching single-frame spurs while the noise floor creeps upward over time. With **max-hold decay** enabled, held values decrease linearly by `maxHoldDecayDbPerSec × Δt`, where `Δt` is the frame-timestamp difference clamped to 0–5 s; this is a display-only heuristic, not an estimate of a physical decay rate.
 
-### Max-hold behaviour and caveats
+### 4.6 Max-hold behaviour and caveats
 
 - Max-hold is a per-column maximum of the displayed spectrum, accumulated while enabled. By default it does not decay. Enabling the optional decay subtracts `rate_dB_per_s × Δt` from held values each frame (with a timestamp gap clamp of 5 s); the decayed trace is display-only and is not written to CSV or SPLG.
 - For random noise the maximum of many frames is biased upward: for `M` independent frames of exponential-power noise the expected max is about `10·log10(ln M + 0.577)` dB above the mean — roughly +7 dB after 100 frames and +9 dB after 1000. Use max-hold to find intermittent spurs, then turn it off (or wait for a view reset) before judging the true noise floor.
 - Without decay the hold buffer is reset when the frequency map changes (horizontal pan/zoom, a double-tap view reset, or a change of log/linear scale), when the view width changes (e.g. rotation or a different waterfall fraction), and when the analyzer settings require a capture restart. Changing only the dB display range (including automatic range tracking) or the FFT size/window/filter alone does **not** clear it, so old peaks can linger — use double-tap reset (or disable max-hold) before judging a fresh floor.
 - Because the hold is per display column (log-frequency columns widen at high frequencies), a held peak is shown at the column's maximum bin level.
 
-### Signal readouts and interaction helpers
+### 4.7 Signal readouts and interaction helpers
 
 - **Top signals.** The footer runs `PeakDetector.findPeaks` on the latest frame within the visible frequency range and lists up to three strongest peaks as frequency plus dB relative to the strongest peak (0.0 dB for the strongest). Values are display readouts; they do not alter CSV or SPLG.
 - **Peak snap (beta).** When enabled, a single-finger inspection near a recently detected peak (within about 10 dp at the current display mapping) snaps to the nearest remembered peak frequency. The history holds up to 24 recent peak frequencies, deduplicated within 1% and refreshed when new frames arrive.
 - **Box zoom.** The floating selection button starts a frequency box-selection gesture; dragging at least 8 dp and pressing the button again sets the display frequency range to the box (allowing any span down to 1 Hz). Double tap still resets the axes.
 - **Waterfall cursor and guides.** A single-finger tap or drag on the waterfall selects the inspected frequency. When guide display is enabled, dashed lines mark detected peaks and harmonics (orders 2–8) of the cursor; guides are hidden while the user is interacting, leaving the single cursor with a broken line and handle.
 
-### Baseline spectrum
+### 4.8 Baseline spectrum
 
 Long-press the spectrum to save the current frame as a baseline, clear it, or cancel. Saving copies the produced frame and its provenance into an in-memory baseline: actual sample rate, actual frequency grid (FFT bins or band centres), filter, effective hop, averaging and microphone-correction identity. An FFT baseline requires the same analysis mode, actual sample rate, FFT size, window and DC removal; a band baseline requires the same mode, actual sample rate and centre sequence and ignores inactive FFT parameters; both require the same grid, filter, effective hop, averaging and correction identity. A frame delivered by an older worker run or without provenance is rejected as stale. While compatible, the app overlays `current − baseline` in dB on the same axes; the current trace, max-hold, peaks, inspection readout, CSV and captures are unchanged. Incompatible settings hide the difference trace and show a one-time reason (grid, processing or generic settings) until compatibility returns; palette, zoom and display smoothing keep the baseline valid. Baselines are in-memory only and are not persisted across process death.
 
 The overlay is a decibel difference, i.e. the logarithm of a power ratio: +3 dB means twice the power, +6 dB twice the amplitude. It is only meaningful when the configuration and the source are comparable; the invalid-configuration warning exists precisely because a difference across different frequency grids, analysis modes, filters, hops, averaging or correction identities mixes instrumentation changes with source changes.
 
-### Loudness metering (LUFS)
+### 4.9 Loudness metering (LUFS)
 
 The optional loudness meter reports BS.1770-4-style loudness, unweighted RMS and true peak from the **unfiltered** input:
 
@@ -262,13 +262,13 @@ The optional loudness meter reports BS.1770-4-style loudness, unweighted RMS and
 - **True peak**: a per-channel 4× oversampling detector uses a fixed 48-tap windowed-sinc filter (12 taps per phase, Kaiser β = 8.6), combines the maximum interpolated magnitude with the raw sample magnitude, and takes the largest magnitude across channels. This follows the true-peak measurement approach of ITU-R BS.1770-4 [15] and EBU R 128 [24]; 4× interpolation is a practical approximation and can still miss an isolated inter-sample peak, so dBTP is not a mathematical guarantee. The footer appends `TP … dBTP` for either LUFS or RMS mode.
 - The app's microphone, imported files and replay inputs are mono, so the app displays mono loudness; the core meter is ready for 1–8 weighted channels when multichannel input is added. It is not a substitute for a calibrated SPL meter.
 
-### A/C/Z frequency weighting
+### 4.10 A/C/Z frequency weighting
 
 The optional `WeightingMeter(sampleRate, weighting)` adds A-, C- or Z-weighted level statistics on the **unfiltered** input. A and C use the IEC 61672 analog prototypes [22] realized as cascaded first-order bilinear sections with prewarped cutoffs: A has four zeros at DC with double poles at 20.6 Hz and 12194 Hz and single poles at 107.7 Hz and 737.9 Hz, plus a +2.0 dB normalization; C has two zeros at DC, double poles at 20.6 Hz and 12194 Hz, plus a +0.06 dB normalization; Z is the unweighted input. The bilinear sections approximate the continuous-time response; the +2.0 dB and +0.06 dB gains reproduce the standard's reference normalisation toward 0 dB at 1 kHz, though the bilinear realization can differ slightly there. This is an implementation of the weighting curve, not a claim of IEC 61672-1 class 1/2 conformance.
 
 Readings are weighted RMS in dBFS, **not dB SPL** (no microphone/ADC calibration). `leqDb` and `crestDb` come from the whole stream; L10/L50/L90 are percentiles of completed non-overlapping 1-second weighted RMS windows held in a fixed 0.1 dB histogram. `lraLikeDb` is `L10 − L90` over those windows, not the EBU R 128 loudness-range algorithm [24], and Lp readings stay null until at least one full window is available. The app footer labels them `dBFS, not SPL`; the option is off by default and can change without restarting capture.
 
-### Recommended dB display window
+### 4.11 Recommended dB display window
 
 Default is **0 to −120 dBFS** with a log frequency axis starting at 20 Hz. With automatic range enabled, the dB window fits the visible p20 noise floor and strongest peak over a median of the last five frames after a 1 s warm-up (30–120 dB span, 6 dB margins; the bottom is clamped at −120 dBFS and floor-clamped bins are excluded), so quiet noise is not crushed at the bottom of a fixed 120 dB range; changing the frequency range clears the accumulated statistics. When a main-screen quick change alters FFT size or window while keeping the frequency range, the displayed range is held until five fresh frames are available. Manual vertical pinch/pan adjusts the dB span and suspends automatic tracking, and double-tap resets the view and re-enables it. A horizontal two-finger gesture locks to the frequency axis and a vertical one locks to the dB axis for the duration of the gesture, with damped increments.
 
@@ -285,7 +285,7 @@ Keep the floor visible on screen; if the bottom is well below the actual noise, 
 
 ## 5. Peak interpolation and harmonic markers
 
-### Peak readout
+### 5.1 Peak readout
 
 `PeakDetector` finds local maxima on the displayed spectrum (a bin at least as high as its right neighbour and strictly higher than its left), keeps the strongest `maxPeaks` (the app default is 6, range 0–12; the core `findPeaks` default is 8), and restricts them to the visible range (20 Hz upward on screen; the CSV "top peak" starts at 40 Hz).
 
@@ -298,7 +298,7 @@ The reported frequency is refined by **parabolic interpolation in log magnitude*
 - **Only frequency is interpolated.** The displayed peak level is the peak bin's dB value, so scalloping loss still applies for non-flat-top windows. Use flat-top if the level matters more than the exact frequency.
 - Interpolation becomes unreliable when two tones are closer than the window's main lobe (they form one merged, asymmetric peak), with very low SNR, or at the edges of the displayed range.
 
-### Peak confidence and resolvability
+### 5.2 Peak confidence and resolvability
 
 `PeakDetector.findPeaks(..., window = ...)` can attach an optional `confidence` (0..1) and one `PeakResolvability` label (`resolved`, `merged`, `edge` or `low-SNR`; when several conditions hold, the label priority is `low-SNR` > `edge` > `merged` > `resolved`). Confidence is computed over the full candidate list before `maxPeaks` truncation, so the peak bins, levels, order and truncation remain unchanged. It is the product of five factors:
 
@@ -320,7 +320,7 @@ Writing the peak level as `L_p`, the robust local floor as `L_n`, the window's m
 
 Peak levels are never compensated. `PeakDetector.scallopingLossHint(window)` reports a conservative per-window scalloping upper bound (or `negligible` for flat-top) as an advisory hint only. The default statistics CSV and current app UI do not show confidence; the core API is available for optional readouts and versioned exports.
 
-### Pitch detection (tuner core)
+### 5.3 Pitch detection (tuner core)
 
 `PitchDetector(sampleRate)` estimates a monophonic fundamental with YIN [17]: for lag `τ` the difference function is
 
@@ -332,21 +332,21 @@ Confidence multiplies periodicity (`1 - CMND`), a harmonic-series fit from `Peak
 
 `TunerPitchAnalyzer` is the lightweight path used by tuner mode. It low-pass filters the input with a 4th-order Butterworth filter (two biquads, Q = 0.54119610 and 1.30656296, cutoff at 0.4 × the analyzed rate), then decimates by `round(inputRate / 12000)` to an analyzed rate of 8–16 kHz (8000 Hz at the 8 kHz sample rate; 11025 Hz at 44.1 kHz; 12000 Hz at 48 kHz and 96 kHz). Its sliding window is `max(2048, minimumFrameSize(outputRate))` samples and detection runs every `outputRate × 125 / 1000` new decimated samples (about 8 Hz). Detections with confidence below 0.5 are reported as `LOW_CONFIDENCE`; frame filtering marks non-finite input as silence. The profile (`TunerPitchProfile`) validates the rate (8000–16000 Hz), interval (100–200 ms), window and threshold (0–1). No FFT spectrum frame is produced by this path.
 
-### Harmonic family candidates (core)
+### 5.4 Harmonic family candidates (core)
 
 `HarmonicFamilyDetector.detect(frame, peaks, maxCandidates = 3, minF0Hz = 40, maxF0Hz = min(2000, fs / 8))` generates candidates from peak frequencies divided by orders 1–8 and from differences of the strongest peaks (divided by orders 1–4), then assigns each supplied peak to its nearest harmonic order 1–8. The frequency tolerance is `max(1 % × order × f0, 0.75 bin)` for uniform FFT frames and `max(1 % × order × f0, 0.5 local band spacing)` for non-uniform band frames. Families need at least two matched harmonics in orders 2–8 and a score of 0.2. The score is `coverage × powerShare`, where `coverage` is the number of matched in-band orders 2–8 divided by the number of in-band orders 2–8, and `powerShare` is the matched family power divided by the power of all supplied peaks. Powers are used only relative to the strongest peak (`10^(dB − maxDb)`), so the score is scale-free. The fundamental may be missing without a score penalty; `missingHarmonics` lists unmatched in-band orders, `fundamentalPresent` reports order 1, and `oddEvenEnergyRatio` compares matched odd and even powers (null if no even power is matched). The estimate of `f0` is then refined by least squares over the matched harmonics, `f0 = Σ n·f_n / Σ n²`, clamped to the allowed range, and the score is recomputed. Results are sorted by descending score, then descending matched-harmonic count, then ascending `f0`, and near-duplicates within 2 % relative distance are removed. This is a candidate list only, not a diagnosis; optional cepstrum/autocorrelation cross-checking is not implemented, and the core API is not wired to the UI or CSV.
 
-### Envelope spectrum (core)
+### 5.5 Envelope spectrum (core)
 
 `EnvelopeSpectrum.analyze(samples, sampleRate, EnvelopeOptions)` computes a baseband **modulation** spectrum, not a replacement for the main spectrum. Total mode uses the input directly; selected-band mode first applies a 6th-order Butterworth band-pass (`bandLowHz` and `bandHighHz` must both be set). The signal is full-wave rectified and low-passed at the requested envelope bandwidth (clamped to `0.45 fs`) by a 6th-order Butterworth filter, then decimated by the largest divisor keeping the envelope sample rate at least `4 × bandwidth` (the low-pass is also the anti-alias filter). After discarding 12 decay time constants of startup transient, the earliest `fftSize` decimated samples are transformed with `SpectrumAnalyzer`, so windowing, coherent gain and DC removal match the main spectrum.
 
 Levels are the envelope AC component in dBFS: a full-scale sine envelope component at a bin centre reads 0 dBFS. Full-wave rectification creates the modulation spectrum from the envelope. For a sine carrier of amplitude `A` with sine amplitude modulation of depth `m` (modulation frequency `f_m`), `A·[1 + m·cos(2πf_m t)]·cos(2πf_c t)` rectifies to a low-frequency component `(2A/π)·m·cos(2πf_m t)` after the low-pass removes the carrier and its even-order products; that is the `(2A/π)·m` figure, independent of the carrier frequency. The rectification is nonlinear, so the envelope spectrum also contains modulation harmonics (2`f_m`, 3`f_m`, …) and, in selected-band mode, any rectified carrier residual that survives the band-pass. The result reports modulation frequencies in Hz at `envelopeSampleRate` and the effective `envelopeBandwidthHz`; modulations near or above that bandwidth are not reliable. The decimation factor is the largest divisor of `fs` keeping `fs/D ≥ 4·bandwidth`, and the analytic modulation band is limited to that bandwidth. `topPeaks(result, maxPeaks = 5, minHz = 0, maxHz = envelopeBandwidthHz, minProminenceDb = 6)` and `sidebands(result, centerHz, maxOffsetHz = 20, maxSidebands = 8, minProminenceDb = 6)` return local peaks/sidebands with prominence and a leakage gate that rejects window sidelobes: a candidate is dropped if it is weaker than the predicted window leakage from a stronger peak within 32 bins. This makes the envelope spectrum a tool for finding modulation sidebands (bearing defects, periodic impacts, motor slot harmonics), not for absolute calibration [20]. Invalid options, non-finite input or too few settled samples return null. The app capture path is unchanged and the analysis is not exposed in the UI yet.
 
-### Peak tracking (core)
+### 5.6 Peak tracking (core)
 
 `PeakTracker.update(frame, peaks)` associates peaks across frames without changing the FFT. Each active track predicts `lastFrequency + drift × min(dt, maxPredictionHorizonSec)`; a candidate joins the nearest predicted track inside the frequency gate `max(minToleranceHz, toleranceBins × local bin spacing)` and the amplitude gate `levelToleranceDb`. The drift is the ordinary least-squares slope of frequency against time over all matched samples (`Σ(t−t̄)(f−f̄)/Σ(t−t̄)²`, zero when undefined), so it follows the whole track even when the sample cache is full. Tracks are dropped after `maxMissingFrames + 1` consecutive misses, keep stable IDs, and store a bounded sample cache, while drift and the mean width/frequency behind `Q` cover the whole track. Width is the fractional −3 dB crossing width (or interpolated between non-uniform band centres) and `Q = meanFrequency / meanWidth`. Reported `durationMs` is the time from first to last matched frame. Association is greedy, so crossings inside the gate can swap tracks; drift is one linear slope, width is `NaN` near frame edges or for very broad peaks, and non-monotonic timestamps are not corrected. The core API is not wired to the UI or CSV.
 
-### Event detection (core)
+### 5.7 Event detection (core)
 
 `EventDetector.detect(frames, config)` and the sample-input overload compute four per-frame features: analysis-band RMS level (via `BandPowerIntegrator`), relative half-wave L2 spectral flux on linear bin magnitudes, time-domain crest factor (sample input only), and maximum positive per-band energy rate in dB/s. With bin amplitudes `a_k = 10^(L_k/20)` in the analysis band, the flux for frames `t−1` and `t` is
 
@@ -354,17 +354,17 @@ Levels are the envelope AC component in dBFS: a full-scale sine envelope compone
 
 so only rising energy counts and a note onset with a decaying tail has a small flux; a silent previous frame followed by a non-silent frame is assigned the sentinel `1_000_000`. The crest factor is `max|x| / RMS(x)` of the frame; the band-energy rate is the largest positive `(L_b(t) − L_b(t−1)) / Δt` in dB/s. `enabledTriggers` defaults to spectral flux plus crest factor; level and band-energy rate are opt-in because steady loud signals and narrow stationary-noise bands produce frequent triggers. A frame is active when at least `minTriggersPerFrame` criteria fire. Active frames within `mergeGapFrames` merge into one event, held while the analysis-band level stays `holdMarginDb` above a power-domain pre-onset baseline (the mean power of up to `baselineFrames` frames before the first active frame, or the global minimum) for up to `holdMaxMs`; `minTriggerFrames` rejects isolated outliers. Reported duration spans the first active frame through the end of hold plus one frame period, and the band is the interval of configured bands whose peak rise is within `bandSpreadDb` of the strongest rise. Sample-input timestamps are window ends, so event times lag the onset by up to about one hop and short clicks include FFT window smear. These thresholds and features follow the onset-detection ideas surveyed by Bello et al. [21]; they are heuristic detector settings, not calibrated probability-of-detection values. Defaults are not triggered recording: no bookmarks, files or UI wiring are written by this API.
 
-### Triggered recording (app)
+### 5.8 Triggered recording (app)
 
 The app's triggered capture path is separate from `EventDetector`; it gates raw PCM on a per-hop RMS threshold. For a hop of `M` PCM16 samples `x_i`, `TriggerMath.rmsDbfs` computes `20·log10(√((1/M)·Σ(x_i/32768)²))`, and returns −∞ for digital silence. `TriggeredCaptureGate` keeps `preRollSeconds` (default 5, clamped 0–60) of history in a bounded `PreRollBuffer`. While inactive, each below-threshold hop is only appended to that buffer. On the first hop at or above `triggerThresholdDbfs` (default −30 dBFS), `Begin` returns the previously buffered pre-roll plus a copy of the trigger hop; the worker opens a new `trigger-*.splg` whose start time is backdated by the pre-roll and trigger hop. While active, every hop is written and the post-roll counter is reset on each retrigger or decremented by below-threshold samples; the segment closes after `triggerPostRollSeconds` (default 5) of sub-threshold audio. The next trigger opens a new file. Because the gate has no hysteresis, a signal hovering near the threshold can produce many Begin/close decisions and a longer effective post-roll, and the first detected event is quantised to the hop boundary.
 
 Triggered mode requires `saveCapture`, runs only while recording, disables the per-second CSV, and writes the unfiltered raw PCM unchanged. SPLG blocks, timestamps and CRCs come from the normal `SplgWriter`, with writer start times offset by the written pre-roll so the file is continuous. Detection is per hop (up to one hop of latency); there is no hysteresis, so noisy signals near the threshold can extend the post-roll by retriggering; the pre-roll is shorter than configured at the start of capture if less audio has been buffered. Trigger settings are off by default and restart an active worker when changed.
 
-### Segmented recording (app)
+### 5.9 Segmented recording (app)
 
 Outside triggered mode, a normal SPLG capture can rotate to a new `capture-<timestamp>.splg` based on `segmentDurationSeconds` (converted to frames at the capture rate) or `segmentMaxMegabytes` (converted to bytes), whichever limit is reached first; both default to 0, which disables segmentation. Rotation is checked after each raw PCM hop has been written to the active `SplgWriter`. The byte check uses the writer's flushed block count, so a partial SPLG block is not included until it is flushed, and the check runs once per hop. Each segment gets its own writer and, when per-second statistics are enabled, its own CSV whose rows are timed relative to that segment's start. Segment start timestamps continue from the capture's original start plus the cumulative frame count, so replaying segments in order preserves the timeline. With a non-zero `segmentRetentionCount`, opening a later segment deletes the oldest completed SPLG and its matching CSV so at most that many segments (including the active one) remain; the active segment is never deleted. Triggered mode ignores segmentation and retention. Changing any of these options restarts an active worker.
 
-### Microphone response correction (core)
+### 5.10 Microphone response correction (core)
 
 `MicCorrectionCurve.parseCsv(text)` reads an immutable response curve from CSV: it skips a UTF-8 BOM, blank lines and `#` comments, accepts `,` or `;` separators with an optional header, and requires strictly increasing positive frequencies with finite gains (at most 4096 points, decimal dot only). The curve's `sha256` is the lowercase SHA-256 of the exact input text bytes [25]; it authenticates the file content, not the validity of the calibration. `gainDbAt(frequencyHz)` interpolates linearly in log10-frequency,
 
@@ -372,7 +372,7 @@ Outside triggered mode, a normal SPLG capture can rotate to a new `capture-<time
 
 for `f_i ≤ f ≤ f_{i+1}`, and clamps to the endpoint gains outside the curve; non-finite frequencies return 0 dB. `apply(frame, invert)` returns a copy with the correction added bin by bin (or subtracted with `invert`), leaving non-finite bins unchanged. Adding a magnitude gain in dB is multiplication by a real frequency response; it does not correct phase, group delay or directivity. The curve is a display/analysis aid, not a calibration certificate. In the app it is off by default; Settings can import a CSV curve and toggle it, and when enabled it is applied after spectrum averaging to the spectrum and peak/statistics path only — the raw SPLG audio stays uncorrected. The curve hash is recorded in the optional SPLG metadata (`micCorrectionSha256`) and in imported WAV metadata when enabled. The live loudness, weighting and broadband level readings are not corrected.
 
-### Harmonic markers
+### 5.11 Harmonic markers
 
 When enabled, the app draws markers at integer multiples (orders 2–8) of an **inspected** peak frequency, limited to the visible frequency range. The markers are a visual aid, not a fit: they show where the harmonics *would* be if the inspected peak is the fundamental.
 
@@ -410,7 +410,7 @@ Because the base row is the transform interval, the finest displayed resolution 
 | 60–300 s | 0.2–0.8 s | Mains hum stability, fan speed changes, device cycling. |
 | 600–3600 s | 1.6–12.8 s | Long-term intermittent problems (e.g. occasional ticks, compressor cycles). A 1 s event occupies a whole row's time, though its level is preserved. |
 
-### Recommended spans for noise hunting
+### 6.1 Recommended spans for noise hunting
 
 - **Intermittent ticks or something you can trigger on demand:** 5–15 s. Start the waterfall, reproduce the noise, and look for a vertical stripe while the spectrum above shows its shape.
 - **Finding a continuous or slowly varying whine:** 30–60 s, with a large FFT (8192–16384) and, if you have one, a short recording to review.
@@ -434,7 +434,7 @@ The waterfall maps each cell's level through a sequential colormap from the dB w
 | Plasma | Perceptually uniform with a wider hue range | General alternative with a different visual feel. |
 | Gray | Linear lightness, no hue | Printing/screenshots, colour-vision or display limitations; least "pop". |
 
-### Why perceptual maps matter
+### 7.1 Why perceptual maps matter
 
 - A good sequential map is **monotonically ordered in perceptual lightness**: brighter always means higher level. Then equal level differences look roughly equally different, and you do not see false ridges where the palette's lightness jumps. Matplotlib's guidance and Kovesi's work both make uniform lightness progression the key property; rainbow/jet-type maps fail this test and can hide or invent features.
 - **Match the map to the background.** On a dark UI, a dark-starting map (Roseus, Viridis, Magma, Inferno, Plasma) makes "no signal" recede into the background and peaks glow. On a light UI the reversed Roseus does the same with a light low end. This is why the app's default switches with the theme.
@@ -463,7 +463,7 @@ For a cutoff/centre frequency `f0`, `ω0 = 2π·f0/fs` and `α = sin ω0 / (2Q)`
 | Mains hum filter (50 Hz + harmonics) | Notches at 50, 100, …, 400 Hz (up to 8 notches), Q 25 | Removing a whole hum comb to examine what is underneath | Covers only the first 8 harmonics (to 400 Hz); masks real signals on those lines; each notch rings (≈0.16 s at 50 Hz, ≈0.13 s at 60 Hz) and same-Q notches get wider at higher harmonics (2 Hz at 50 Hz, 16 Hz at 400 Hz); fixed frequency — a drifting generator hum escapes; not applied to the capture. |
 | Mains hum filter (60 Hz + harmonics) | Notches at 60, 120, …, 480 Hz (up to 8 notches), Q 25 | Same, for 60 Hz grids | Same caveats; no-op for any harmonic at or above 0.49·`fs`. |
 
-### Filter caveats
+### 8.1 Filter caveats
 
 - **Do not filter data you may want to measure.** For any quantitative question about the source's spectrum (is the hum really there? how big is the 15 kHz whine?), leave the filter at None. Use a filter only when it helps you see something else, and compare against None before drawing conclusions. The unfiltered capture file exists precisely so you can revisit that decision.
 - **Notches are not "transparent".** A narrow notch removes real signal at its centre, can ring after a transient, and introduces phase distortion; an impulse through a 50 Hz notch can look like a decaying 50 Hz oscillation. With high-Q notches at the mains harmonics, a sharp click can generate oscillatory "after-effects" across the notched frequencies. Low/high-pass biquads also shift phase near their cutoff and can ring slightly.

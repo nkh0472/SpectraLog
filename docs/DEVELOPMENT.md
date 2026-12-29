@@ -2,11 +2,11 @@
 
 English | [简体中文](zh-CN/DEVELOPMENT.md)
 
-[Performance protocol](#reproducing-ux-and-performance-reports) · [Toolchain](#1-toolchain) · [Commands](#2-common-commands) · [Testing](#6-testing) · [FAQ](#10-faq)
+[Performance protocol](#1-reproducing-ux-and-performance-reports) · [Toolchain](#2-toolchain) · [Commands](#3-common-commands) · [Testing](#7-testing) · [FAQ](#11-faq)
 
 For local developers and CI maintainers: toolchain requirements, common commands, environment variables, mirror switches and release signing configuration. The historical release verification record corresponds to **v1.4.4** (2026-12-25); `:core:test`, `:app:testDebugUnitTest`, `:app:assembleDebug`, `:app:lintDebug` (0 errors), `:app:assembleRelease` and `:app:signReleaseV31V32` pass locally (273 core tests and 61 app tests). The debug APK has been validated on an emulator for capture, playback, import, loudness/true peak, spectrum averaging, the oscilloscope, the first-launch gesture guide, LeakCanary and Android 13+ per-app language selection; the API 37.2 release build registers its foreground memory budget. The signed v1.4.4 release APK was verified locally and on GitHub (package `dev.spectralog`, version 1.4.4, versionCode 104040, APK Signature Scheme v2, v3, v3.1 and v3.2); features added since the last emulator validation pass have not been manually validated on a device. The earlier v1.3.0 v3.1/v3.2 hybrid APK was verified locally, updated in place over a K0 release install on an API 37 emulator, and launched. GitHub Actions: the main "Test core" job (run 51777340321) and the release job on tag `v1.4.4` (run 51777367603) succeeded. See [README](../README.md) for details and [TODO.md](TODO.md) for remaining unimplemented and unverified work.
 
-## Reproducing UX and performance reports
+## 1. Reproducing UX and performance reports
 
 The release record above is historical. Attach new measurements to a commit and a device. [Work items](TODO.md) use the following protocol. Use synthetic or consented inputs and remove file names, paths and audio from public traces where necessary.
 
@@ -16,7 +16,7 @@ The release record above is historical. Attach new measurements to a commit and 
 4. **Report tails.** For each run give p50/p95/p99 worker time after input, effective hop, missed frame deadlines, delivered frames/s, allocation rate, post-warm-up memory trend, verified PCM duration and errors. At 60 Hz the frame period is 16.67 ms, at 120 Hz 8.33 ms. Neither equals the analysis hop. Compare the median of the three run summaries and retain outliers. Investigate changes within run-to-run variability before drawing conclusions.
 5. **Check package impact.** Use [APK Analyzer](https://developer.android.com/tools/apkanalyzer) with `apkanalyzer apk file-size <apk>` and `apkanalyzer apk compare <before.apk> <after.apk>`. Report signed universal APK bytes and differences by DEX, native library per ABI, resources and assets. Historical v1.4.4 size was 963,440 bytes. Compare against a freshly built parent under identical conditions.
 
-| Change | Minimum evidence alongside the applicable tests in section 6 |
+| Change | Minimum evidence alongside the applicable tests in section 7 |
 | --- | --- |
 | Display or gestures | Screen dimensions, font scale, theme, locale, before/after steps, TalkBack focus order, reset and cancellation. Check [Android View accessibility](https://developer.android.com/guide/topics/ui/accessibility/views/apps-views), including 48 dp targets. |
 | Recording or exports | Input length, output frame count, strict verification, sidecar boundaries, stop/restart and failure paths. Exercise [system document providers](https://developer.android.com/training/data-storage/shared/documents-files) with cancellation and revoked access. |
@@ -24,7 +24,7 @@ The release record above is historical. Attach new measurements to a commit and 
 
 For a documentation-only change check relative links and anchors, paired language pages, tables and the diff. Keep prior test results attributed to their original release.
 
-## 1. Toolchain
+## 2. Toolchain
 
 | Item | Version / notes |
 | --- | --- |
@@ -41,7 +41,7 @@ For a documentation-only change check relative links and anchors, paired languag
 
 AGP 9.x requires JDK 17 or newer; if local `JAVA_HOME` points to an older JDK, the build fails at configuration time. CI and local JDK versions may differ, but both must be ≥ 17.
 
-### Android SDK components
+### 2.1 Android SDK components
 
 Install with `sdkmanager` (newer `cmdline-tools` use slash paths; older releases expect semicolons):
 
@@ -51,7 +51,7 @@ sdkmanager --install "platforms/android-37.2" "build-tools/37.0.0" "ndk/30.0.162
 
 `platforms/android-37.2`, `build-tools/37.0.0`, NDK and CMake are explicitly installed in CI; AGP also uses platform-tools as needed. Newer `cmdline-tools` use slash-separated package paths; the workflow detects the older semicolon form from the SDK package list and converts the IDs automatically.
 
-### `local.properties`
+### 2.2 `local.properties`
 
 `local.properties` is ignored by `.gitignore`; do not commit it. Example content (Windows paths need escaped backslashes and colon):
 
@@ -61,7 +61,7 @@ sdk.dir=C\:\\Users\\you\\AppData\\Local\\Android\\Sdk
 
 Without `ANDROID_HOME` / `ANDROID_SDK_ROOT` and with no `local.properties`, Gradle reports that the Android SDK cannot be found.
 
-### Android CLI (optional)
+### 2.3 Android CLI (optional)
 
 Google's `android` CLI is an optional companion to `adb`; nothing in the Gradle build or CI depends on it. Useful commands:
 
@@ -76,14 +76,14 @@ android docs search "AudioRecord"
 
 `android analyze` needs a downloaded optimization pack on first use; profiler commands require a connected device and may only support particular API levels. The matching agent skill is `android-cli`.
 
-### Local build, step by step
+### 2.4 Local build, step by step
 
 1. Install JDK 17 or newer and set `JAVA_HOME`.
 2. Install the Android SDK components listed above with Android Studio or `sdkmanager`.
 3. Create `local.properties` in the repository root (ignored by Git, see above) with `sdk.dir` pointing at your SDK.
-4. Run `./gradlew :core:test :app:testDebugUnitTest` and `./gradlew :app:assembleDebug` from the repository root (other commands are listed in section 2).
+4. Run `./gradlew :core:test :app:testDebugUnitTest` and `./gradlew :app:assembleDebug` from the repository root (other commands are listed in section 3).
 
-## 2. Common commands
+## 3. Common commands
 
 Run from the repository root (on Windows use `gradlew.bat` instead of `./gradlew`):
 
@@ -114,12 +114,12 @@ Run from the repository root (on Windows use `gradlew.bat` instead of `./gradlew
 
 `:core` test output is configured to print only `failed` / `skipped` events, with full stack traces on failure.
 
-## 3. Gradle Wrapper and mirrors
+## 4. Gradle Wrapper and mirrors
 
 - The `distributionUrl` in `gradle/wrapper/gradle-wrapper.properties` points to Gradle 9.9.4 on the Tencent mirror, with `distributionSha256Sum` (`b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b`) and `networkTimeout=60000`. The checksum is pinned, so the same distribution is verified even when the download source is replaced.
 - GitHub Actions replaces `mirrors.cloud.tencent.com/gradle` in `distributionUrl` with `services.gradle.org/distributions` inside the runner (see `.github/workflows/android.yml`) to reduce uncertainty when overseas runners access the domestic mirror; local development does not rewrite it and uses the mirror directly. To use the official source locally, edit `distributionUrl` manually and keep `distributionSha256Sum` consistent.
 
-### Dependency repository mirrors (`-PuseChinaMirrors=true`)
+### 4.1 Dependency repository mirrors (`-PuseChinaMirrors=true`)
 
 `settings.gradle.kts` reads the Gradle property `useChinaMirrors` (default `false`):
 
@@ -140,11 +140,11 @@ You can also write `useChinaMirrors=true` in `~/.gradle/gradle.properties` as a 
 - `RepositoriesMode.FAIL_ON_PROJECT_REPOS`: no subproject may declare its own repositories; add new dependencies to `gradle/libs.versions.toml` and use `libs.*` in modules.
 - CI does not enable China mirrors (does not pass the property) and uses the official repositories.
 
-## 4. Dependencies and environment variables
+## 5. Dependencies and environment variables
 
 Dependency versions are centralized in `gradle/libs.versions.toml`: `agp 9.5.3`, `kotlin 2.4.21`, `jtransforms 3.1`, `leakcanary 2.14`, `junit 4.13.2`, `coroutines 1.11.0`, `activity 1.13.1`, `lifecycle 2.11.1` and `insights-lint 0.1.5`. `:core` depends on `com.github.wendykierp:JTransforms:3.1` (which transitively brings in Apache Commons Math 3.5 and JLargeArrays 1.5) and JUnit 4 for tests. `:app` uses JUnit 4 for JVM tests, `debugImplementation(libs.leakcanary.android)` for leak detection in debug builds, coroutines plus `activity-ktx`/`lifecycle-viewmodel-ktx`/`lifecycle-runtime-ktx`, and `lintChecks(libs.play.policy.insights.lint)`. The insights-lint `LoginCredentials` detector is disabled in `app/build.gradle.kts`: insights-lint 0.1.5 calls `Context.getMainProject()` during module analysis and crashes under AGP 9.5.3, and the app has no login feature; the remaining policy checks stay enabled.
 
-### 4.1 Release signing environment variables
+### 5.1 Release signing environment variables
 
 `app/build.gradle.kts` reads release signing information from environment variables, or from an ignored `keystore.properties` file in the repository root (local builds). For each of the four values, an environment variable takes precedence over the matching property:
 
@@ -162,7 +162,7 @@ Behavior details:
 - The four values may be mixed between environment variables and `keystore.properties`; an environment variable overrides the corresponding property.
 - Debug builds use `applicationIdSuffix = ".debug"` and `versionNameSuffix = "-debug"`. The debug-signed APK is for local development only, no debug APK is published, and a debug-signed APK cannot update in place to the release signature (uninstall it first, exporting capture files first if needed).
 - `versionName` and `versionCode` are derived from git tags at configuration time (`providers.exec` `git describe`, compatible with the configuration cache): an exact `vX.Y.Z` tag gives `versionName = X.Y.Z` and `versionCode = major*100000 + minor*1000 + patch*10`; commits after a tag get `<tag>-dev.<distance>+g<sha7>` and code `base + min(distance, 9)` (1–9 are reserved for untagged builds; the next patch tag adds 10); with no reachable tag the version is `0.0.0-dev` / `1`. CI checks out full history and tags (`fetch-depth: 0`). Use `-PspectralogVersionName=...` and `-PspectralogVersionCode=...` together to override both locally (for example in an exported tree without `.git`).
-- The AGP release signing config enables APK Signature Scheme v2 and v3 with the existing K0 key. `:app:signReleaseV31V32` (section 4.1.1) produces `app-release-v31-v32.apk` with K0 for v2/v3, C1 for v3.1 and C2 + PQC1 for v3.2.
+- The AGP release signing config enables APK Signature Scheme v2 and v3 with the existing K0 key. `:app:signReleaseV31V32` (section 5.1.1) produces `app-release-v31-v32.apk` with K0 for v2/v3, C1 for v3.1 and C2 + PQC1 for v3.2.
 - `ndk.abiFilters` in `defaultConfig` builds the native library for `arm64-v8a`, `armeabi-v7a` and `x86_64`, and each debug/release build produces one universal APK: `app-debug.apk` / `app-release.apk` (or `app-release-unsigned.apk` without release signing); the optional hybrid task additionally writes `app-release-v31-v32.apk`. No ABI splits are configured, so there are no per-ABI APK outputs. The `armeabi-v7a` build uses the NDK's default NEON target without VFPv4 runtime dispatch. Do not also configure `splits.abi`; it conflicts with `ndk.abiFilters`.
 - `compileSdk = 37` with `compileSdkMinor = 2` targets Android 17 QPR2, and `buildToolsVersion = "37.0.0"` pins the Build-Tools used by the build. `defaultConfig.resourceConfigurations` lists all ten app locales and `androidResources.generateLocaleConfig = true` (with `app/src/main/res/resources.properties` containing `unqualifiedResLocale=en`) generates the Android 13+ `locales_config.xml`. Debug builds `debugImplementation` LeakCanary 2.14; app JVM tests use JUnit 4.
 - Release-only `app/src/release/AndroidManifest.xml` declares `<memory-budget>` limits of 256 / 192 / 128 MiB for foreground / perceptible / background. `SpectraLogApplication` installs `MemoryBudgetCompat` only in non-debug builds; it guards API 37.2 (`Build.VERSION.SDK_INT_FULL >= CINNAMON_BUN_2`), registers a package over-budget listener on the main looper, and trims the replay cache on a background thread when notified. Debug builds declare and register no memory budgets.
@@ -179,7 +179,7 @@ $env:SPECTRALOG_KEY_PASSWORD = '...'
 
 (For bash use `export SPECTRALOG_KEYSTORE=...`. Alternatively create a root `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`; it is gitignored, as are `*.jks`, `*.keystore`, `*.p12` and `*.b64`. Do not write real keys/passwords into tracked repository files.)
 
-#### 4.1.1 v3.1 and v3.2 hybrid release signing (Android 17+)
+#### 5.1.1 v3.1 and v3.2 hybrid release signing (Android 17+)
 
 APK Signature Scheme v3.1 (API 33+) rotates to a new classic signer through a lineage. v3.2 (Android 17 / API 37+) adds a hybrid classical + ML-DSA (PQC) signer pair. AGP 9.5.3 cannot emit either, so `:app:signReleaseV31V32` runs the Build-Tools 37.0.0 `apksigner` on the already K0-signed AGP output. The original K0 key remains the v2/v3 signer for API 32 and below and the upgrade path from every existing release. Do not reuse the new keys for other roles.
 
@@ -226,7 +226,7 @@ Expected: `Verified using v2 scheme: true`, v3 true, v3.1 true, v3.2 true, v1/v4
 
 The published v1.4.4 release APK: package `dev.spectralog`, versionCode 104040, versionName 1.4.4, minSdk 26, targetSdk 36, one universal APK (`SpectraLog-v1.4.4.apk`, 963,440 bytes), verified with APK Signature Scheme v2, v3, v3.1 and v3.2. The v1.1.0 and v1.2.0 releases were split per ABI; the legacy v1.0.0 single APK used v2 only, and v1.2.1 was the first universal release. Release signing key K0 certificate SHA-256: `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`. The maintainer's local release key is kept outside the repository as a PKCS12 keystore (alias `spectralog`, RSA 4096); only the ignored `keystore.properties` refers to it.
 
-### 4.2 GitHub Actions secrets
+### 5.2 GitHub Actions secrets
 
 Configure in the repository under Settings → Secrets and variables → Actions:
 
@@ -261,7 +261,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 
 Treat the bundle zip and its base64 as signing secrets. Do not commit them; the ignored file globs already cover `*.b64`.
 
-## 5. CI workflow (`.github/workflows/android.yml`)
+## 6. CI workflow (`.github/workflows/android.yml`)
 
 Triggers: push to any branch, push of `v*` tags, pull_request, workflow_dispatch. The concurrency group is `${{ github.workflow }}-${{ github.ref }}`, and pull_request runs cancel older runs in the same group.
 
@@ -279,7 +279,7 @@ Notes:
 - `:app:testDebugUnitTest`, `:app:assembleDebug`, `:app:assembleRelease` (signed via `SPECTRALOG_*` environment variables or `keystore.properties`; unsigned when no signing config is provided), `:app:signReleaseV31V32` and `:app:lintDebug` (0 errors) have been verified locally. The "Test core" job has passed on GitHub Actions (run 51777340321); the release job has passed end-to-end on tag `v1.4.4` (run 51777367603), publishing one signed universal APK verified with `apksigner` (v2, v3, v3.1 and v3.2). The v1.4.4 release (2026-12-25) contains only `SpectraLog-v1.4.4.apk` (963,440 bytes); `LICENSE` and `NOTICE` are bundled in the app. The earlier v1.4.0 release also published them as assets. It is not a prerelease.
 - Remaining unimplemented and unverified work is tracked in [TODO.md](TODO.md).
 
-## 6. Testing
+## 7. Testing
 
 ```bash
 ./gradlew :core:test :app:testDebugUnitTest
@@ -434,7 +434,7 @@ The render hot path, peak-label placement and partial-spectrum policy have JVM c
 
 The debug APK has been validated on an emulator (microphone permission and automatic monitoring, test-signal capture, record control, separate SPLG and CSV outputs, replay, WAV and compressed-audio import, loudness, true-peak readout, spectrum averaging, display smoothing, record-only mode, the black-screen overlay, the oscilloscope, the first-launch gesture guide, LeakCanary and per-app language switching). Features added after that validation pass (adaptive range, baseline, weighting, SPL offset, mic correction, triggered/segmented recording and archive exports, the live display check, the shared performance action, session status/output reporting, waterfall frequency-axis history invalidation, active-file protection for open outputs, initialized audio-source identity/fallback, recording storage estimation, recoverable file imports/exports, baseline provenance compatibility, paired live trials, capture analysis metadata and read-only comparison, on-demand integrity checks, saving recovered copies, keyboard/TalkBack accessibility alternatives, asynchronous file-list loading and recycled rows, record-only analysis optimization, waterfall palette buffer reuse, EGL context recreation and the raw-level waterfall palette, copy-reading chooser/clipboard, file-analysis replay pause/resume, monitor HUD/record control/pause monitoring, compact header actions/floating stats window/icon pause control, confirmed band power, configuration slots, calibration wizards, guided frequency-response calibration, input route/channel selection, generic tuner presets/reference-tone playback/readout-confidence option, display-frame coalescing, main-screen quick parameters and view retention, the combined first-run onboarding tour, the relocated quick-parameter action-row button, adaptive header layout and peak-label avoidance) have not been manually validated on a device. An API 37.2 emulator pass subsequently validated tuner mode, trigger threshold preview, hardware capability check (emulator-only classification), SAF document-picker import/export flows, the contextual secondary monitor controls (long-press copy reading, selection-only band power, trigger-gated preview overlay, Settings entries for live display and baseline) and compact Files actions; the stale calibration switch after CSV/wizard apply, narrow Files action row and overlapping toasts found in that pass were fixed. A further API 37.2 emulator pass validated the tuner needle gauge (flat G#1 and sharp B5 readings with clarity), violin targets (Auto E5 and manual G3) with persisted selection, and API 30+ full-screen blackout (hidden system bars, one-time system confirmation on first entry, a single tap waking and continuing capture); the tuner remains unvalidated for in-tune needle centering (no 987.77 Hz source), API 26–29 legacy immersive paths, TalkBack needle announcements and non-English tuner strings. The in-app language selector and the Simple/Professional settings layout have not been device-validated, and waterfall flanking-line rendering remains unvalidated. The signed release APKs were independently verified locally (v2/v3 signatures for earlier releases; v2, v3, v3.1 and v3.2 for v1.3.0, v1.4.0, v1.4.1 and v1.4.4, with signing-key certificate SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0` for K0); the v1.1.0 x86_64 split was installed on an Android 15 / API 37 emulator, where launch and live monitoring worked. The v1.2.1, v1.3.0, v1.4.0, v1.4.1, v1.4.3 and v1.4.4 universal release APKs were verified locally and installed on an API 37 emulator for UI and performance checks; live microphone input and `armeabi-v7a` runtime behavior remain unverified. The v3.1/v3.2 hybrid development APK (K0 baseline updated in place to the hybrid APK) was installed and launched on the API 37 emulator, and registers the 256 MiB foreground memory budget. `:app` has 973 JVM unit tests; `:core` has 328 tests, all passing. `:app:lintDebug` passes with 0 errors, and `:core:test`, `:app:testDebugUnitTest`, `:app:assembleDebug`, `:app:assembleRelease` and `:app:signReleaseV31V32` pass locally. CI runs `:core:test`, `:app:testDebugUnitTest` and `:app:lintDebug` for push/PR/manual and publishes no debug APK. A short API 37 emulator UX pass covered light/dark main and settings, the 320 dp/200% font title row, recording, pause monitoring, tuner presets/reference tone, the learning centre, first-run tour replay, English/Chinese language switching and file replay; the onboarding calibration link, Chinese Simple-mode hint and adaptive title row were verified after `767cdc2`. TalkBack traversal, all ten locales, real-device input/channel and acoustic-calibration paths remain unvalidated.
 
-## 7. Architecture overview
+## 8. Architecture overview
 
 ```
 ┌──────────────────────────── :app (Android) ────────────────────────────┐
@@ -460,22 +460,22 @@ The debug APK has been validated on an emulator (microphone permission and autom
 - Learning centre (offline docs): `LearningCenterActivity` (platform Views, `LocalizedActivity`) lists the five bundled documents (README, USAGE, ALGORITHMS, ARCHITECTURE, FORMAT) plus an **Online repository** card for the repository-only VALIDATION, DEVELOPMENT and TODO documents, and renders them through `MarkdownParser`/`MarkdownInline` and `LearningDocs`; `SettingsHelpLinks` maps settings ids to document anchors for the **Learn more** action. `SyncLearningDocsTask` (`syncLearningDocs` in `app/build.gradle.kts`) copies `README.md`, `README.zh-CN.md`, `LICENSE`, `NOTICE`, `docs/**/*.md` (excluding the English and Chinese VALIDATION, DEVELOPMENT and TODO files) and `docs/images/**` from the repository into generated assets under `learning/` on every build, registered through `androidComponents.onVariants`; generated copies stay in the build directory.
 - See [ARCHITECTURE.md](ARCHITECTURE.md) for capture, service lifecycle, threading and rendering pipeline details; see [ALGORITHMS.md](ALGORITHMS.md) for algorithm details.
 
-## 8. File formats and data
+## 9. File formats and data
 
 - **SPLG v1**: little-endian append-only capture container. 32-byte file header (`"SPLG"`, version, codec, sample rate, channels, bits per sample, block frames, start time, CRC32) + data blocks (`"BLK1"`, payload length, frames, flags, block timestamp, payload CRC32) + a 12-byte end marker (`"END1"` + total frames) written on normal close. Payload is raw PCM16 bytes; in `PCM16_DEFLATE` mode, if zlib (RFC 1950) compression strictly reduces the size, the block uses a compressed payload (otherwise raw payload is still written). See [FORMAT.md](FORMAT.md) for full field offsets and recovery rules.
 - **WAV / RF64**: export as PCM16 mono WAV; write RF64 (with a `ds64` chunk) when the data or RIFF size exceeds `0xffffffff`. Import supports PCM 8/16/24/32-bit and 32-bit float, 1–8 channels, with multi-channel downmixed by averaging to mono PCM16.
 - **Statistics CSV**: UTF-8, header `timestamp_ms,rms_dbfs,peak_dbfs,noise_floor_dbfs,peak_hz,peak_db`, values formatted with `Locale.US`, flushed per line.
 - Detailed field-level format, CRC32, codecs and crash recovery are documented in [FORMAT.md](FORMAT.md).
 
-## 9. Documentation and license conventions
+## 10. Documentation and license conventions
 
 - Documentation: `README.md` (English default; Chinese version `README.zh-CN.md`), `docs/USAGE.md`, `docs/VALIDATION.md`, `docs/ARCHITECTURE.md`, `docs/ALGORITHMS.md`, `docs/FORMAT.md`, `docs/DEVELOPMENT.md` (this document), `docs/TODO.md`; Chinese versions live under `docs/zh-CN/`.
-- Architecture and module overview: see section 7 and [ARCHITECTURE.md](ARCHITECTURE.md).
+- Architecture and module overview: see section 8 and [ARCHITECTURE.md](ARCHITECTURE.md).
 - License: original project code uses the MIT + NO CLAUDE License (MITNC-1.0, `LICENSE`, copyright "nkh0472", 2026; SPDX custom identifier `LicenseRef-MITNC-1.0`); third-party components keep their own licenses and are listed in `NOTICE`. When adding third-party code or dependencies, update `NOTICE` and place the license text in the corresponding directory (e.g. `vendor/pffft/LICENSE.txt`).
 - Colormaps: available palettes are Viridis, Magma, Inferno, Plasma, Roseus, Roseus (reversed), Grayscale; the dark theme defaults to Roseus and the light theme to Roseus (reversed). Colormap tables live in `app/src/main/kotlin/dev/spectralog/app/ColormapData.kt`, and the palette entry point is `Palettes`; third-party colormap licenses (mpl-colormaps is CC0; Roseus is MIT, Copyright (c) 2021 Myungchul Keum) are recorded in `NOTICE` — keep them in sync when adding or replacing colormap data.
 - When describing features, distinguish implemented features from items listed in [TODO.md](TODO.md); do not present TODO items as existing capabilities.
 
-## 10. FAQ
+## 11. FAQ
 
 | Symptom | Things to check |
 | --- | --- |
@@ -483,8 +483,8 @@ The debug APK has been validated on an emulator (microphone permission and autom
 | Dependency resolution fails (domestic network) | Add `-PuseChinaMirrors=true`; dependencies need to be resolved again after first enabling |
 | `SDK location not found` | Set `ANDROID_HOME` or create `local.properties` |
 | Platform 37.2 / Build-Tools 37.0.0 / NDK / CMake not found | Install with `sdkmanager --install "platforms/android-37.2" "build-tools/37.0.0" "ndk/30.0.16248370" "cmake/4.4.5"` (older tools: use semicolons) and confirm `ANDROID_HOME` points to the same SDK |
-| Tag build fails at the "Validate release signing secrets" step | Configure all 5 secrets as described in section 4.2; Base64 must be single-line. The hybrid bundle must be a zip with `hybrid-signing.properties` at its root |
-| `:app:signReleaseV31V32` says the hybrid bundle directory does not exist | Set `SPECTRALOG_HYBRID_BUNDLE_DIR` or add `hybridBundleDir=...` to the ignored root `keystore.properties` (section 4.1.1) |
+| Tag build fails at the "Validate release signing secrets" step | Configure all 5 secrets as described in section 5.2; Base64 must be single-line. The hybrid bundle must be a zip with `hybrid-signing.properties` at its root |
+| `:app:signReleaseV31V32` says the hybrid bundle directory does not exist | Set `SPECTRALOG_HYBRID_BUNDLE_DIR` or add `hybridBundleDir=...` to the ignored root `keystore.properties` (section 5.1.1) |
 | `:app:signReleaseV31V32` says apksigner was not found | Install Android SDK Build-Tools 37.0.0 and set `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `local.properties` `sdk.dir` |
 | `Incomplete release signing configuration` when running `:app:assembleRelease` | All four signing values must be present and the keystore file must exist; provide the four `SPECTRALOG_*` environment variables or a complete `keystore.properties` |
 | Release APK is unsigned | This is expected when no signing configuration is present at all; the release build has no debug-key fallback. Provide all four signing values (or `keystore.properties`) to sign it |

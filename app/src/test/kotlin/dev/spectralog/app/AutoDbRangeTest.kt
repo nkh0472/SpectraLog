@@ -462,14 +462,17 @@ class AutoDbRangeTest {
         assertEquals(-14f, auto.range.topDb, 0.001f)
         assertEquals(-96f, auto.range.bottomDb, 0.001f)
 
-        // A noticeably quieter peak can no longer pull the top back down.
+        // A noticeably quieter peak can no longer pull the top back down. The
+        // lower bound also stays on the robust 90th-percentile noise estimate:
+        // a short quieter tail within the 10 s estimation window does not move
+        // it toward the historical minimum.
         auto.feed(
             bandFrame(noiseDb = -100f, peakDb = -60f),
             frames = 10,
             startMs = 2000L,
         )
         assertEquals(-14f, auto.range.topDb, 0.001f)
-        assertEquals(-106f, auto.range.bottomDb, 0.001f)
+        assertEquals(-96f, auto.range.bottomDb, 0.001f)
     }
 
     @Test
@@ -585,5 +588,109 @@ class AutoDbRangeTest {
         )
         assertEquals(0f, clipped.range.topDb, 0.001f)
         assertEquals(-116f, clipped.range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun lowerBoundUsesHighPercentileAndIgnoresIsolatedDeepDips() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(
+            bandFrame(noiseDb = -90f, peakDb = -40f),
+            frames = 18,
+            startMs = 1000L,
+        )
+        assertEquals(-96f, auto.range.bottomDb, 0.001f)
+        // Two deep noise frames are well below the 90th percentile of the
+        // collected floor samples, so the bottom does not follow them.
+        auto.feed(
+            bandFrame(noiseDb = -125f, peakDb = -40f),
+            frames = 2,
+            startMs = 2000L,
+        )
+        assertEquals(-96f, auto.range.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun noisyFloorJitterDoesNotMoveBottom() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        var now = 1000L
+        repeat(20) { i ->
+            val noise = if (i % 2 == 0) -90f else -100f
+            val range = auto.update(
+                bandFrame(noiseDb = noise, peakDb = -40f),
+                100f,
+                5000f,
+                now,
+            )
+            assertEquals("bottom moved at frame $i", -96f, range.bottomDb, 0.001f)
+            now += 25L
+        }
+    }
+
+    @Test
+    fun floorLocksAfterTenSecondsAndIgnoresLaterNoiseChanges() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        // First measured frame starts the 10 s estimation clock.
+        auto.feed(
+            bandFrame(noiseDb = -90f, peakDb = -40f),
+            frames = 5,
+            startMs = 1000L,
+        )
+        assertEquals(-96f, auto.range.bottomDb, 0.001f)
+        // 10 999 ms is 9 999 ms after the first sample: still estimating.
+        val unlocked = auto.update(
+            bandFrame(noiseDb = -90f, peakDb = -40f),
+            100f,
+            5000f,
+            10_999L,
+        )
+        assertEquals(-96f, unlocked.bottomDb, 0.001f)
+        val locked = auto.update(
+            bandFrame(noiseDb = -90f, peakDb = -40f),
+            100f,
+            5000f,
+            11_000L,
+        )
+        assertEquals(-96f, locked.bottomDb, 0.001f)
+
+        val later = auto.feed(
+            bandFrame(noiseDb = -60f, peakDb = -40f),
+            frames = 10,
+            startMs = 12_000L,
+        )
+        assertEquals(-96f, later.bottomDb, 0.001f)
+        // The peak can still raise the top and shrink the upper bound's fit.
+        val louder = auto.feed(
+            bandFrame(noiseDb = -60f, peakDb = -10f),
+            frames = 5,
+            startMs = 13_000L,
+        )
+        assertEquals(-4f, louder.topDb, 0.001f)
+        assertEquals(-96f, louder.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun resetStatsRestartsTheFloorEstimationPeriod() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(
+            bandFrame(noiseDb = -90f, peakDb = -40f),
+            frames = 5,
+            startMs = 1000L,
+        )
+        auto.update(
+            bandFrame(noiseDb = -90f, peakDb = -40f),
+            100f,
+            5000f,
+            11_000L,
+        )
+        assertEquals(-96f, auto.range.bottomDb, 0.001f)
+
+        auto.resetStats()
+        val fresh = auto.update(
+            bandFrame(noiseDb = -60f, peakDb = -40f),
+            100f,
+            5000f,
+            12_000L,
+        )
+        assertEquals(-66f, fresh.bottomDb, 0.001f)
     }
 }

@@ -199,6 +199,7 @@ object AppPrefs {
     private const val KEY_CAPABILITY_CHECK_SEEN = "capabilityCheckSeen"
     private const val KEY_ONBOARDING_SEEN = "onboardingSeen"
     private const val KEY_UNAVAILABLE_SOURCES = "unavailableSources"
+    private const val KEY_UNAVAILABLE_INPUT_DEVICES = "unavailableInputDevices"
     private const val KEY_TUNER_INSTRUMENT = "tunerInstrument"
     private const val KEY_TUNER_VIOLIN_STRING = "tunerViolinString"
     private const val KEY_TUNER_PRESET = "tunerPreset"
@@ -206,6 +207,8 @@ object AppPrefs {
     private const val KEY_APP_LANGUAGE = "appLanguage"
     private const val KEY_SETTINGS_MODE = "settingsMode"
     private const val KEY_SHOW_ADVANCED_STATS = "showAdvancedStats"
+    private const val KEY_STATS_WINDOW_WIDTH_DP = "statsWindowWidthDp"
+    private const val KEY_STATS_WINDOW_HEIGHT_DP = "statsWindowHeightDp"
 
     fun capturesDir(context: Context): File {
         val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
@@ -610,6 +613,24 @@ object AppPrefs {
     }
 
     /**
+     * Input routes that the last device check proved unusable (failed or timed
+     * out). They are hidden from the device selector and the saved selection
+     * falls back to the system default route.
+     */
+    fun unavailableInputDevices(context: Context): Set<Int> =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getStringSet(KEY_UNAVAILABLE_INPUT_DEVICES, emptySet())
+            .orEmpty()
+            .mapNotNull { it.toIntOrNull() }
+            .toSet()
+
+    fun storeUnavailableInputDevices(context: Context, deviceIds: Set<Int>) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putStringSet(KEY_UNAVAILABLE_INPUT_DEVICES, deviceIds.map { it.toString() }.toSet())
+            .apply()
+    }
+
+    /**
      * Tuner preset (chromatic or a string-instrument tuning), kept outside
      * [AnalysisConfig]. Migrates the old violin-specific instrument/string
      * keys so an existing violin selection survives the upgrade.
@@ -686,6 +707,22 @@ object AppPrefs {
     fun storeShowAdvancedStats(context: Context, show: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_SHOW_ADVANCED_STATS, show)
+            .apply()
+    }
+
+    /** User-dragged size of the main-screen statistics window, in dp; 0 = automatic. */
+    fun statsWindowWidthDp(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(KEY_STATS_WINDOW_WIDTH_DP, 0)
+
+    fun statsWindowHeightDp(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(KEY_STATS_WINDOW_HEIGHT_DP, 0)
+
+    fun storeStatsWindowSizeDp(context: Context, widthDp: Int, heightDp: Int) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_STATS_WINDOW_WIDTH_DP, widthDp)
+            .putInt(KEY_STATS_WINDOW_HEIGHT_DP, heightDp)
             .apply()
     }
 

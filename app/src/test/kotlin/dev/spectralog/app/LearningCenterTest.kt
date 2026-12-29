@@ -228,8 +228,8 @@ class LearningCenterTest {
             LearningDocs.resolveLink("docs/zh-CN/USAGE.md", "ALGORITHMS.md"),
         )
         assertEquals(
-            DocLink.Document("docs/zh-CN/USAGE.md", "31-分析与显示"),
-            LearningDocs.resolveLink("README.md", "docs/zh-CN/USAGE.md#31-分析与显示"),
+            DocLink.Document("docs/zh-CN/USAGE.md", "61-分析与显示"),
+            LearningDocs.resolveLink("README.md", "docs/zh-CN/USAGE.md#61-分析与显示"),
         )
         assertEquals(
             DocLink.Document("README.zh-CN.md", null),
@@ -240,8 +240,8 @@ class LearningCenterTest {
             LearningDocs.resolveLink("docs/USAGE.md", "USAGE.md"),
         )
         assertEquals(
-            DocLink.Anchor("31-analysis-and-display"),
-            LearningDocs.resolveLink("docs/USAGE.md", "#31-analysis-and-display"),
+            DocLink.Anchor("61-analysis-and-display"),
+            LearningDocs.resolveLink("docs/USAGE.md", "#61-analysis-and-display"),
         )
         assertEquals(
             DocLink.External("https://example.org/docs"),

@@ -4,18 +4,18 @@
 
 本文档给出 `:core` 模块实际实现（`core/src/main/kotlin/dev/spectralog/core/format/`）中的文件格式细节：
 
-- [SPLG v1](#splg-v1) —— 只追加、前缀可恢复的采集容器（`SplgFormat.kt`）
-- [统计 CSV](#统计-csv) —— 每秒电平统计（`StatsCsvWriter.kt`）
-- [WAV / RF64](#wav--rf64) —— 导入与导出（`WavCodec.kt`）
-- [会话归档（ZIP）](#会话归档zip) —— 确定性的本地摘要包（`SessionArchive.kt`）
+- [SPLG v1](#1-splg-v1) —— 只追加、前缀可恢复的采集容器（`SplgFormat.kt`）
+- [统计 CSV](#2-统计-csv) —— 每秒电平统计（`StatsCsvWriter.kt`）
+- [WAV / RF64](#3-wav--rf64) —— 导入与导出（`WavCodec.kt`）
+- [会话归档（ZIP）](#4-会话归档zip) —— 确定性的本地摘要包（`SessionArchive.kt`）
 
 除非另有说明，所有多字节整数均为**小端序（little-endian）**。CRC 均为标准 IEEE 802.3 CRC-32（`java.util.zip.CRC32`，反射多项式 `0xEDB88320`，初值与结果异或 `0xFFFFFFFF`），以 `Int` 存储。
 
-## SPLG v1
+## 1. SPLG v1
 
 SPLG 是 SpectraLog 的采集容器，设计目标是**只追加**和**崩溃可恢复**：写入过程中只有追加，正常关闭时追加一个结束标记；即使进程被杀死或设备断电，读取器也能保留最后一个完整且通过校验的数据块。
 
-### 文件整体布局
+### 1.1 文件整体布局
 
 ```
 +---------------------------+  偏移 0
@@ -33,7 +33,7 @@ SPLG 是 SpectraLog 的采集容器，设计目标是**只追加**和**崩溃可
 +---------------------------+
 ```
 
-### 文件头（32 字节）
+### 1.2 文件头（32 字节）
 
 | 偏移 | 长度 | 类型 | 字段 | 说明 |
 | --- | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ SPLG 是 SpectraLog 的采集容器，设计目标是**只追加**和**崩溃可
 | 20 | 8 | u64 | `startTimeMillis` | 采集起始 Unix 时间（毫秒） |
 | 28 | 4 | u32 | `crc32` | 对偏移 `0..27`（前 28 字节）的 CRC-32 |
 
-### 可选文件头元数据（`META`）
+### 1.3 可选文件头元数据（`META`）
 
 元数据区在格式上是可选的：写入器可以省略它，此时文件字节与旧版 v1 布局完全一致（文件头后直接是第一个 `BLK1`）。SpectraLog 的采集写入器现在总会写入该区；没有元数据的旧文件仍可正常读取、校验和修复，旧文件回归包含在测试套件中。
 
@@ -137,7 +137,7 @@ SPLG 是 SpectraLog 的采集容器，设计目标是**只追加**和**崩溃可
 - `SplgReader.scanFrames` 与 `countFrames` 会透明跳过合法元数据区（走读取器或未改动的 `END1` 快速路径）；`strictCountFrames` 接受合法元数据。未知块 magic 仍报 `Bad block magic` / `Corrupt block magic (ignored tail)`，未知 codec ID 仍报 `Unknown SPLG codec`。
 - `SplgFormat.repair` 先校验文件头与元数据，把两者逐字节复制，再复制有效块前缀并重写 `END1`；元数据无效时，在创建任何输出之前修复就失败。`copiedBytes` 包含元数据区。
 
-### 数据块
+### 1.4 数据块
 
 每个数据块由 24 字节块头和紧随其后的 payload 组成。
 
@@ -160,7 +160,7 @@ SPLG 是 SpectraLog 的采集容器，设计目标是**只追加**和**崩溃可
 | bit 2（`0x0004`） | `FLAG_TIMESTAMP_ESTIMATED` | 置位：时间戳由帧数推导而非系统时钟，或系统时间发生跳变 |
 | 其他位 | 保留 | 写入器写 0；读取器保留并忽略未知位 |
 
-#### 样本数据
+#### 1.4.1 样本数据
 
 - 无论是否压缩，解码后的数据体积必须恰好等于 `frames * 2` 字节，即 `frames` 个 16 位有符号小端整数（PCM16），声道布局由文件头的 `channels` 决定（当前写入器只写单声道）。
 - `PCM16_RAW`（codec = 0）：所有块都以 `flags = 1` 写入，payload 就是原始 PCM16 字节。
@@ -168,7 +168,7 @@ SPLG 是 SpectraLog 的采集容器，设计目标是**只追加**和**崩溃可
 - 读取器只看每个块自己的 `flags`：`flags & 1 != 0` 直接使用 payload；否则要求文件头 `codec == PCM16_DEFLATE`，用 `Inflater`（zlib 格式）解压，解压后大小超过 16 MiB 视为失败。
 - 旧的写入器/新版本可能使用未知的编码 ID；读取器遇到未知 codec 直接报 `Unknown SPLG codec`。
 
-#### 块时间戳
+#### 1.4.2 块时间戳
 
 块头中的 `timestampMillis` 由写入器按下列公式计算（整数运算）：
 
@@ -178,7 +178,7 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 
 其中 `blockStartFrame` 是块首帧在整段采集中的帧序号（从 0 开始，等于该块写入前已累计的帧数）。读取器不校验该字段，仅原样返回。
 
-#### 写入与同步策略（`SplgWriter`）
+#### 1.4.3 写入与同步策略（`SplgWriter`）
 
 - 构造时立即写出 32 字节文件头（`FileOutputStream(file, false)`，覆盖模式）。
 - `writePcm16(samples, offset, length)` 把样本追加到长度为 `blockFrames` 的内部缓冲；缓冲满时写一个完整块（`sync = false`）。
@@ -187,7 +187,7 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 - 每个块写完后，若调用方要求 `sync`，或距上次 `fsync` 已超过 `syncIntervalMs`（默认 1000 ms），则调用 `FileOutputStream.fd.sync()`（`fsync`）。读完 `blockFrames` 自动触发的块写不强制同步，只有满足时间间隔才同步。
 - `close()`：先以 `sync = true` 写出剩余未满块，再追加 12 字节结束标记，`flush()`、`fsync()` 并关闭文件。重复调用安全。
 
-### 结束标记（12 字节）
+### 1.5 结束标记（12 字节）
 
 | 偏移（相对标记） | 长度 | 类型 | 字段 | 说明 |
 | --- | --- | --- | --- | --- |
@@ -196,7 +196,7 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 
 结束标记只表示“写入被正常关闭”。读取器读到它后停止迭代，**不会**把该值与实际读取到的块帧数之和做一致性校验；需要精确帧数时请遍历数据块（`SplgReader.readNext` 累加）而不是只信尾标记。
 
-### 读取与崩溃恢复（`SplgReader`）
+### 1.6 读取与崩溃恢复（`SplgReader`）
 
 1. 读取并校验 32 字节文件头：magic 必须为 `SPLG`，偏移 28 的 CRC 必须与偏移 `0..27` 的 CRC-32 一致，`version` 必须为 1，`codec` 必须已知，`sampleRate > 0`、`channels ∈ 1..8`、`bitsPerSample == 16`、`blockFrames > 0`，否则抛出 `IllegalArgumentException`（文件头损坏无法恢复）。紧跟在文件头之后，如果接下来 4 个字节是 `META`，则读取并校验可选元数据区（见上文）并通过 `metadata` 暴露；元数据无效同样抛出 `IllegalArgumentException`。否则这 4 个字节留给 `readNext()`。
 2. `readNext()` 循环读取数据块，遇到以下任一情况时停止并返回 `null`，同时把原因写入 `error`：
@@ -217,25 +217,25 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 
 3. 因此崩溃留下的半块 payload、半截块头、半截结束标记，或者最后一块 CRC 坏掉（例如断电导致部分扇区未落盘），都只会被忽略，之前所有完整且 CRC 正确的块仍可读出。
 
-#### 帧数快速路径（`SplgFormat`/`SplgReader.countFrames`）
+#### 1.6.1 帧数快速路径（`SplgFormat`/`SplgReader.countFrames`）
 
 - 若文件长度 ≥ 44 字节，且最后 12 字节以 `END1` 开头、其中的 `totalFrames`（按有符号 64 位解释）≥ 0，则直接返回该值，不扫描数据块。
 - 否则回退到 `scanFrames`：顺序解码所有有效块并累加 `frames`（同样在第一个无效块处停止）。
 - 注意：快速路径信任尾标记；对于被截断但从中间某处又碰巧以 `END1` 结尾的文件，`scanFrames` 才是严格按块校验的结果。
 
-#### 严格校验、修复与帧数统计
+#### 1.6.2 严格校验、修复与帧数统计
 
 - `SplgReader.verify(file, timestampToleranceMs = 2L)` 只读扫描整个文件，校验文件头、可选元数据区（magic、版本、长度上限、CRC、TLV 字段边界及紧邻文件头的位置）、块 CRC、`frames * 2`、16 MiB 解压上限、时间戳单调性及其相对 `startTimeMillis + cumulativeFrames * 1000 / sampleRate` 的偏差，以及物理文件末尾唯一的 `END1` 是否与扫描帧数一致。返回的 `VerifyResult` 包含 `valid`、`header`、`blockCount`、`frameCount`、`durationMs`、`encodedPayloadBytes`、`rawPcmBytes`、`compressionRatio`、`firstInvalidBlockOffset`、`truncationOffset`、`endMarkerPresent`、`endMarkerTotalFrames`、`error` 与 `metadata`；损坏或不可读内容返回 `valid = false` 而不抛出异常。`flags` 不会放宽时间戳校验。
 - `SplgReader.repair(file, output)` 先校验文件头与可选元数据区，把元数据（逐字节）和有效块前缀流式写入输出目录中的临时文件，追加新的 `END1`，再替换 `output`。原文件不会被修改，且源与目标路径不得相同。`RepairResult` 报告 `output`、`sourceWasValid`、`blockCount`、`frameCount`、`copiedBytes`（包含元数据区）、`droppedTailBytes` 与 `outputBytes`。
 - `SplgReader.strictCountFrames(file)` 委托给 `verify`，在文件截断、CRC 或元数据错误、`END1` 伪造时抛出异常；合法元数据会被接受。`countFrames` 仍是显示用的快速路径；需要精确帧数的 WAV 导出、修复与统计可改用严格扫描。
 
-### 兼容性规则
+### 1.7 兼容性规则
 
 - 文件头与块头的 `magic` 决定了版本；v1 已有偏移不能改变。新的可选文件头信息放入 `META` 区（带版本的 TLV 字段）；固定文件头/块结构内的新增字段必须放在现有字段之后，并通过 `version` 或保留位区分。
 - v1 读取器保留并忽略 `flags` 未知位（bit 0 仍决定 RAW 或压缩）；写入器应把未使用位（包括条件不适用时的 bit 1 与 bit 2）写 0。`reserved` 字段忽略。
 - 单块上限：`blockFrames` 与块内 `frames` 均为 u16（≤ 65535），`payloadLen` 上限 16 MiB。因此 16 位单声道的最大块为 65535 帧（含块头共约 128 KiB 原始数据）；较大的 `blockFrames` 或声道数会在读取时被拒绝。
 
-### 扩展点与兼容性
+### 1.8 扩展点与兼容性
 
 | 扩展点 | 读取器行为 | 写入器 / 版本规则 |
 | --- | --- | --- |
@@ -247,7 +247,7 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 
 旧文件回归：元数据出现之前写入的文件没有 `META` 区，第一个 `BLK1` 从偏移 32 开始，校验方式与之前完全一致；不传 `metadata` 的 `SplgWriter` 仍生成字节完全一致的旧版布局。
 
-## 统计 CSV
+## 2. 统计 CSV
 
 `StatsCsvWriter` 输出一个独立的 UTF-8 文本文件（与 SPLG 分开，不嵌入 SPLG 容器内）：
 
@@ -267,7 +267,7 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 - 每写一行立即 `flush()`；按设计以一秒为间隔写入一行，因此崩溃数据损失可控。
 - 行结束符由 `BufferedWriter.newLine()` 决定（在 Android/Linux 上为 `\n`）。
 
-### Android 写入端的行语义
+### 2.1 Android 写入端的行语义
 
 | 字段 | 取样方式 |
 | --- | --- |
@@ -279,13 +279,13 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 
 例如前两行可能出现在 86 和 1094 ms。两帧之间持续 100 ms 的突发声可能提高第二行的时域峰值，却不影响其频谱峰值。不要擅自补行或按行数计算时长。当前分段轮转会先把跨界跳步写入即将关闭的 SPLG，重置统计后才累加该跳步电平。在 [C2](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/TODO.md) 完成前，应避免在分段边界按样本精确关联两者。时长按已验证的 PCM 帧数除以采样率计算。
 
-### 互操作检查
+### 2.2 互操作检查
 
 - 每个压缩块独立使用 [RFC 1950 的 zlib 封装](https://www.rfc-editor.org/rfc/rfc1950)，内部为 [RFC 1951 的 DEFLATE](https://www.rfc-editor.org/rfc/rfc1951)。分别检查存储载荷的 CRC 和流内的 Adler-32。按声明的 PCM 字节数限制输出，严格验证时拒绝多余压缩输入。
 - 读取 [WAVE](https://www.loc.gov/preservation/digital/formats/fdd/fdd000001.shtml) 时按块及其填充遍历，避免假定固定 44 字节文件头。导出前后核对样本数与采样率。48 kHz 单声道 PCM16 的 60 s 音频对应 2,880,000 帧、5,760,000 字节，不含容器开销。
 - 保留受损原件，报告有效前缀长度、已知的首个失败偏移和结束标记状态。前缀可播放不能证明文件完整。核心层提供校验及修复接口，不代表“文件”界面提供修复按钮。
 
-### 扩展统计 CSV
+### 2.3 扩展统计 CSV
 
 `ExtendedStatsCsv.write(file, out, options)` 与 `analyze(file, options)` 为既有 SPLG 录音生成单行、带版本的汇总。应用仅在用户于“文件”中明确导出且启用扩展统计设置时写出该文件；实时采集仍写入上文中不变的六列每秒 CSV。
 
@@ -303,11 +303,11 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 - `peak_confidence` 为各分析帧中最强峰（dB 最高）的置信度。`harmonicity_score` 为受限制的分析帧样本（首帧及其后每第 10 帧）中音高状态为 `OK` 的 `PitchDetector` 置信度中位数；没有符合条件的帧时留空。
 - 没有可分析的完整 FFT 帧时，FFT 相关字段留空。该文件是单行汇总，不是第二份每秒日志。
 
-## WAV / RF64
+## 3. WAV / RF64
 
 `WavCodec` 处理 RIFF WAVE 与 RF64（`RF64` + `ds64` 块）容器，所有字段按 RIFF 约定为小端序。
 
-### 解析（`info` / `parse`）
+### 3.1 解析（`info` / `parse`）
 
 - 文件必须以 `"RIFF"` 或 `"RF64"` 开头，偏移 8 处为 `"WAVE"`；`RF64` 会标记 `rf64 = true`。
 - 依次遍历 chunk（`id[4] + size u32`，奇数长度 chunk 后有一个填充字节）：
@@ -322,7 +322,7 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 - 其余编码（A-law、μ-law、ADPCM 等）、缺失 `fmt `/`data`、或 float 非 32 位都会抛出 `IllegalArgumentException` / `require` 失败。
 - `WavInfo` 提供 `blockAlign = channels * ceil(bits/8)`、`frames = dataSize / blockAlign`、`dataOffset`、`dataSize`、`rf64` 与 `truncated`。
 
-### 导入（`WavCodec.import(wavFile, outSplg, codec = PCM16_RAW, onProgress, metadata = null)`）
+### 3.2 导入（`WavCodec.import(wavFile, outSplg, codec = PCM16_RAW, onProgress, metadata = null)`）
 
 - 生成新的 SPLG v1 文件，采样率沿用 WAV 的 `sampleRate`，写入器使用默认 `blockFrames = 4096`、单声道、16 位。
 - 传入 `metadata` 时写入可选的 SPLG 元数据区（见上文）；应用会记录 `audio_source = "wav"`，并在 `source` 中记录原容器的声道数、位深、采样率、RF64 状态与混音方式。
@@ -341,7 +341,7 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 
 - 不做重采样，不做音量归一化；`onProgress(已处理帧数)` 按块回调。
 
-### 导出（`WavCodec.export(splgFile, out, onProgress, listInfo)`）
+### 3.3 导出（`WavCodec.export(splgFile, out, onProgress, listInfo)`）
 
 - 仅支持**单声道** SPLG（文件头 `channels == 1`），否则 `require` 失败。
 - 总帧数取自 `SplgReader.countFrames`（会走 `END1` 快速路径或回退扫描），`dataBytes = frames * 2`。
@@ -351,11 +351,11 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 - 传入 `WavCodec.ListInfo(software, comment, date)` 时，在 `fmt ` 与 `data` 之间写入 `LIST/INFO` 块，非空的 `ISFT`、`ICMT`、`ICRD` 按 UTF-8 写入并零填充到偶数长度；RIFF/RF64 大小字段包含该 list 块。`listInfo = null` 时保持旧版头字节与 PCM 数据不变。
 - 返回的流不会自动关闭（调用方负责关闭）；`onProgress(已写出帧数, 总帧数)` 在每个 SPLG 块写出后回调。
 
-## 会话归档（ZIP）
+## 4. 会话归档（ZIP）
 
 `SessionArchive.write(request, out)` 在写出任何字节前先用 `SplgFormat.verify` 校验 SPLG 文件，然后生成确定性的本地 ZIP 流（不会关闭 `out`，并返回每个条目的位置）。条目顺序固定：`<stem>.splg`；可选的 `<stem>.csv`；可选的 `<stem>-extended.csv`；`<stem>-report.md`；随后是可选 `screenshots/<safe-name>` 条目（最多 64 个文件，每个 64 MiB，总计 256 MiB）。CSV 原样流式写入。Markdown 报告包含 SPLG 校验摘要、元数据、文件清单，以及归档为本地生成且不访问网络的说明。条目名会缩减为安全的基名，标题会做 Markdown 转义。ZIP 时间戳固定为 1980-01-01（由传入的本地零点时刻换算），deflate 输出不含实际时钟数据。无效请求会在产生任何输出前失败。应用在“文件”页的 SPLG 导出对话框中提供此功能，打包同目录同名的 `.csv` 与 `-extended.csv` 伴随文件，并可通过系统选择器附加最多 64 张本地图片；所选图片会复制到临时缓存目录用于打包。
 
-## 其他
+## 5. 其他
 
 - 频谱帧、显示映射、峰值、电平统计都是内存中的数据结构，不落盘；详见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 - D1 已调研把 Opus / FLAC 用作 SPLG 编码（仅桌面基准，见 [TODO.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/zh-CN/TODO.md)）；两者均**尚未实现**。SPLG v1 仍只支持 `PCM16_RAW` 与 `PCM16_DEFLATE`，未预留任何编码编号或版本槽位。Opus 不适合精确 PCM 分析归档；无损 FLAC 暂缓，待真实录音节省率、真机测量、包体预算与迁移条件满足后再考虑。任何有损选项都必须作为单独、明确标注的导出/分享功能，而不能用作 SPLG 编码。

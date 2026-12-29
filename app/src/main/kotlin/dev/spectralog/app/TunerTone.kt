@@ -105,9 +105,11 @@ class TunerToneGenerator(
 
 /**
  * Android [AudioTrack] wrapper that plays a [PcmRenderer] on a background
- * writer thread. [play] replaces any current source and [stop] fades and
- * releases it. All state transitions are synchronized so rapid play/stop
- * toggles are serialized and never leak a track or writer thread.
+ * writer thread. [play] replaces any current source and [stop] signals a
+ * click-free fade-out; the writer thread finishes the fade, drains the
+ * remaining buffer with silence, and then stops and releases its track. All
+ * state transitions are synchronized so rapid play/stop toggles never leak a
+ * track or writer thread.
  */
 class PcmStreamPlayer(
     private val sampleRate: Int = TunerToneGenerator.DEFAULT_SAMPLE_RATE,
@@ -121,6 +123,9 @@ class PcmStreamPlayer(
     private var session: Session? = null
     private var writer: Thread? = null
     private var playingFlag = false
+    private val drainBlocks = (
+        sampleRate.toLong() * RELEASE_DRAIN_MS / 1000L + BLOCK_SAMPLES - 1
+        ).toInt().coerceAtLeast(1) / BLOCK_SAMPLES
 
     val isPlaying: Boolean get() = synchronized(lock) { playingFlag }
 
@@ -193,21 +198,15 @@ class PcmStreamPlayer(
 
     private fun stopLocked() {
         val oldSession = session ?: return
-        val oldWriter = writer
         session = null
         writer = null
         playingFlag = false
         oldSession.running = false
-        // Give the writer a short chance to play its release fade; then stop
-        // the track to unblock a writer waiting inside write().
-        runCatching { oldWriter?.join(FADE_JOIN_MS) }
-        if (oldWriter?.isAlive == true) {
-            runCatching { oldSession.track.pause() }
-            runCatching { oldSession.track.flush() }
-            runCatching { oldSession.track.stop() }
-            runCatching { oldWriter.join(STOP_JOIN_MS) }
-        }
-        runCatching { oldSession.track.release() }
+        // Do not cut the track here: an audible sample or the 5 ms fade tail
+        // may still sit in the AudioTrack buffer, which is what produced the
+        // click when the tone was switched off. The writer thread observes
+        // `running = false`, renders the fade, queues silence past the buffer,
+        // and stops/releases the track on its own thread (never on the UI).
     }
 
     private fun writeLoop(s: Session) {
@@ -215,13 +214,21 @@ class PcmStreamPlayer(
         try {
             while (s.running) {
                 val count = s.renderer.render(buffer, 0, buffer.size)
-                if (!writeFully(s.track, buffer, count)) break
+                if (!writeFully(s.track, buffer, count)) return
             }
             val release = s.renderer.renderRelease(buffer, 0)
-            writeFully(s.track, buffer, release)
-            runCatching { s.track.stop() }
+            if (!writeFully(s.track, buffer, release)) return
+            // Queue silence for longer than one track buffer after the fade so
+            // the release ramp has left the playback head before stop().
+            java.util.Arrays.fill(buffer, 0)
+            repeat(drainBlocks) {
+                if (!writeFully(s.track, buffer, buffer.size)) return
+            }
         } catch (_: Exception) {
-            // Track stopped/released from stop(); the writer exits quietly.
+            // Track failed or system audio became unavailable; exit quietly.
+        } finally {
+            runCatching { s.track.stop() }
+            runCatching { s.track.release() }
         }
     }
 
@@ -238,8 +245,8 @@ class PcmStreamPlayer(
     companion object {
         private const val BLOCK_SAMPLES = 512
         private const val MIN_BUFFER_SAMPLES = 2048
-        private const val FADE_JOIN_MS = 60L
-        private const val STOP_JOIN_MS = 150L
+        /** Silence queued after the release ramp to flush the track buffer. */
+        private const val RELEASE_DRAIN_MS = 100L
     }
 }
 

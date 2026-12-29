@@ -52,15 +52,29 @@ class QuickParamsTest {
 
     @Test
     fun visibleFieldsFollowSettingsTierMap() {
-        val expected = listOf(
+        val simple = listOf(
             QuickParamField.ANALYSIS_MODE,
             QuickParamField.FFT_SIZE,
             QuickParamField.WINDOW,
             QuickParamField.INTERVAL,
             QuickParamField.WATERFALL_TIME,
+            QuickParamField.KEEP_SCREEN_ON,
+            QuickParamField.CLEAR_MAX_HOLD,
+            QuickParamField.BASELINE,
         )
-        assertEquals(expected, QuickParams.visibleFields(SettingsMode.SIMPLE))
-        assertEquals(expected, QuickParams.visibleFields(SettingsMode.PROFESSIONAL))
+        val professional = listOf(
+            QuickParamField.ANALYSIS_MODE,
+            QuickParamField.FFT_SIZE,
+            QuickParamField.WINDOW,
+            QuickParamField.INTERVAL,
+            QuickParamField.WATERFALL_TIME,
+            QuickParamField.FILTER,
+            QuickParamField.KEEP_SCREEN_ON,
+            QuickParamField.CLEAR_MAX_HOLD,
+            QuickParamField.BASELINE,
+        )
+        assertEquals(simple, QuickParams.visibleFields(SettingsMode.SIMPLE))
+        assertEquals(professional, QuickParams.visibleFields(SettingsMode.PROFESSIONAL))
         assertTrue(SettingsTierMap.isVisible(SettingsTierMap.ANALYSIS_MODE, SettingsMode.SIMPLE))
         assertTrue(SettingsTierMap.isVisible(SettingsTierMap.FFT_SIZE, SettingsMode.SIMPLE))
         assertTrue(SettingsTierMap.isVisible(SettingsTierMap.WINDOW, SettingsMode.SIMPLE))

@@ -90,6 +90,10 @@ class SpectrumView @JvmOverloads constructor(
     private var selectionEndHz = Float.NaN
     private var selectionStartX = Float.NaN
     private var selectionEndX = Float.NaN
+    private var selectionStartY = Float.NaN
+    private var selectionEndY = Float.NaN
+    private var selectionStartDb = Float.NaN
+    private var selectionEndDb = Float.NaN
     private val recentPeaksHz = ArrayList<Float>()
     private var multiTouch = false
     private var downX = 0f
@@ -304,6 +308,19 @@ class SpectrumView @JvmOverloads constructor(
     val selectedRangeHz: ClosedFloatingPointRange<Float>?
         get() = if (hasSelection) selectionMinHz()..selectionMaxHz() else null
 
+    /**
+     * Selected amplitude range in dB (bottom..top) when the box drag covered
+     * a vertical span; null when the selection is frequency-only.
+     */
+    val selectedRangeDb: ClosedFloatingPointRange<Float>?
+        get() = if (selectionStartDb.isFinite() && selectionEndDb.isFinite() &&
+            abs(selectionStartDb - selectionEndDb) >= MIN_DB_SELECTION_SPAN
+        ) {
+            minOf(selectionStartDb, selectionEndDb)..maxOf(selectionStartDb, selectionEndDb)
+        } else {
+            null
+        }
+
     fun setRangeSelectMode(enabled: Boolean) {
         val changed = rangeSelectMode != enabled
         rangeSelectMode = enabled
@@ -317,6 +334,39 @@ class SpectrumView @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Applies a selection produced elsewhere (for example a box dragged over
+     * the waterfall). The dB range is optional; pass NaN to select the full
+     * amplitude axis. Entering or staying in range-select mode is requested so
+     * the host button can offer the zoom action.
+     */
+    fun setSelectionRange(minHz: Float, maxHz: Float, bottomDb: Float = Float.NaN, topDb: Float = Float.NaN) {
+        if (!minHz.isFinite() || !maxHz.isFinite() || maxHz <= minHz) {
+            clearSelectionState()
+            onRangeSelectionChanged?.invoke(false)
+            invalidate()
+            return
+        }
+        rangeSelectMode = true
+        selectionStartHz = minHz
+        selectionEndHz = maxHz
+        selectionStartX = if (width > 0) map.frequencyToX(minHz).coerceIn(0f, 1f) * width else Float.NaN
+        selectionEndX = if (width > 0) map.frequencyToX(maxHz).coerceIn(0f, 1f) * width else Float.NaN
+        if (bottomDb.isFinite() && topDb.isFinite() && topDb - bottomDb >= MIN_DB_SELECTION_SPAN) {
+            selectionStartDb = bottomDb
+            selectionEndDb = topDb
+            selectionStartY = if (height > 0) map.dbToY(topDb) * height else Float.NaN
+            selectionEndY = if (height > 0) map.dbToY(bottomDb) * height else Float.NaN
+        } else {
+            selectionStartDb = Float.NaN
+            selectionEndDb = Float.NaN
+            selectionStartY = Float.NaN
+            selectionEndY = Float.NaN
+        }
+        onRangeSelectionChanged?.invoke(hasSelection)
+        invalidate()
+    }
+
     fun zoomToSelection(): Boolean {
         if (!hasSelection) return false
         val minHz = selectionMinHz().coerceAtLeast(10f)
@@ -327,7 +377,21 @@ class SpectrumView @JvmOverloads constructor(
         }
         holdMap = null
         lastHoldFrameMs = 0L
-        map = map.copy(minHz = minHz, maxHz = maxHz)
+        // A box selection zooms both axes; a frequency-only selection keeps the
+        // current amplitude range.
+        val dbRange = selectedRangeDb
+        val candidateTop = dbRange?.endInclusive?.coerceIn(MIN_VIEW_DB, MAX_VIEW_DB)
+        val candidateBottom = dbRange?.start?.coerceIn(MIN_VIEW_DB, MAX_VIEW_DB)
+        val useDbRange = candidateTop != null && candidateBottom != null &&
+            candidateTop - candidateBottom >= MIN_DB_SELECTION_SPAN
+        val topDb = if (useDbRange) candidateTop!! else map.topDb
+        val bottomDb = if (useDbRange) candidateBottom!! else map.bottomDb
+        map = map.copy(
+            minHz = minHz,
+            maxHz = maxHz,
+            topDb = topDb,
+            bottomDb = bottomDb,
+        )
         rangeSelectMode = false
         clearSelectionState()
         inspectFrequency = inspectFrequency.coerceIn(map.minHz, map.maxHz)
@@ -350,6 +414,11 @@ class SpectrumView @JvmOverloads constructor(
         selectionEndHz = high
         selectionStartX = if (width > 0) map.frequencyToX(low) * width else Float.NaN
         selectionEndX = if (width > 0) map.frequencyToX(high) * width else Float.NaN
+        // Accessibility selection is frequency-only and covers the full height.
+        selectionStartY = Float.NaN
+        selectionEndY = Float.NaN
+        selectionStartDb = Float.NaN
+        selectionEndDb = Float.NaN
         onRangeSelectionChanged?.invoke(hasSelection)
         invalidate()
         if (hasSelection) {
@@ -368,6 +437,10 @@ class SpectrumView @JvmOverloads constructor(
         selectionEndHz = Float.NaN
         selectionStartX = Float.NaN
         selectionEndX = Float.NaN
+        selectionStartY = Float.NaN
+        selectionEndY = Float.NaN
+        selectionStartDb = Float.NaN
+        selectionEndDb = Float.NaN
     }
 
     private fun decayMaxHold(newFrame: SpectrumFrame) {
@@ -522,9 +595,16 @@ class SpectrumView @JvmOverloads constructor(
         val x2 = map.frequencyToX(selectionEndHz).coerceIn(0f, 1f) * w
         val left = minOf(x1, x2)
         val right = maxOf(x1, x2)
-        canvas.drawRect(left, 0f, right, h.toFloat(), selectionPaint)
-        canvas.drawLine(left, 0f, left, h.toFloat(), selectionEdgePaint)
-        canvas.drawLine(right, 0f, right, h.toFloat(), selectionEdgePaint)
+        val hasDb = selectionStartDb.isFinite() && selectionEndDb.isFinite()
+        val top = if (hasDb) map.dbToY(maxOf(selectionStartDb, selectionEndDb)) * h else 0f
+        val bottom = if (hasDb) map.dbToY(minOf(selectionStartDb, selectionEndDb)) * h else h.toFloat()
+        canvas.drawRect(left, top, right, bottom, selectionPaint)
+        canvas.drawLine(left, top, left, bottom, selectionEdgePaint)
+        canvas.drawLine(right, top, right, bottom, selectionEdgePaint)
+        if (hasDb) {
+            canvas.drawLine(left, top, right, top, selectionEdgePaint)
+            canvas.drawLine(left, bottom, right, bottom, selectionEdgePaint)
+        }
     }
 
     private fun drawGrid(canvas: Canvas, w: Int, h: Int) {
@@ -904,18 +984,26 @@ class SpectrumView @JvmOverloads constructor(
                 MotionEvent.ACTION_DOWN -> {
                     multiTouch = false
                     val x = event.x.coerceIn(0f, width.toFloat())
+                    val y = event.y.coerceIn(0f, height.toFloat())
                     selectionStartX = x
                     selectionEndX = x
+                    selectionStartY = y
+                    selectionEndY = y
                     selectionStartHz = map.xToFrequency((x / width).coerceIn(0f, 1f))
                     selectionEndHz = selectionStartHz
+                    selectionStartDb = if (height > 0) map.yToDb(y / height) else Float.NaN
+                    selectionEndDb = selectionStartDb
                     parent?.requestDisallowInterceptTouchEvent(true)
                     invalidate()
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (!multiTouch && width > 0) {
+                    if (!multiTouch && width > 0 && height > 0) {
                         val x = event.x.coerceIn(0f, width.toFloat())
+                        val y = event.y.coerceIn(0f, height.toFloat())
                         selectionEndX = x
+                        selectionEndY = y
                         selectionEndHz = map.xToFrequency((x / width).coerceIn(0f, 1f))
+                        selectionEndDb = map.yToDb(y / height)
                         invalidate()
                     }
                 }
@@ -1015,6 +1103,20 @@ class SpectrumView @JvmOverloads constructor(
             val maxHz = maxOf(selectionStartHz, selectionEndHz)
             selectionStartHz = minHz
             selectionEndHz = maxHz
+            // A vertical drag narrows the amplitude axis; a mostly horizontal
+            // drag stays frequency-only and preserves the current dB range.
+            if (selectionStartY.isFinite() && selectionEndY.isFinite() &&
+                abs(selectionStartY - selectionEndY) >= 8f * density &&
+                selectionStartDb.isFinite() && selectionEndDb.isFinite()
+            ) {
+                val minDb = minOf(selectionStartDb, selectionEndDb)
+                val maxDb = maxOf(selectionStartDb, selectionEndDb)
+                selectionStartDb = minDb
+                selectionEndDb = maxDb
+            } else {
+                selectionStartDb = Float.NaN
+                selectionEndDb = Float.NaN
+            }
         } else {
             clearSelectionState()
         }
@@ -1059,6 +1161,9 @@ class SpectrumView @JvmOverloads constructor(
 
     companion object {
         private const val PEAK_LABEL_SLOT = 40
+        private const val MIN_DB_SELECTION_SPAN = 6f
+        private const val MIN_VIEW_DB = -120f
+        private const val MAX_VIEW_DB = 0f
 
         /**
          * Applies a pinch/pan increment to [map]. Frequency is preserved at [fromX]

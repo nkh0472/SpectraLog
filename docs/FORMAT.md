@@ -4,18 +4,18 @@ English | [简体中文](zh-CN/FORMAT.md)
 
 This document gives the file format details as implemented in the `:core` module (`core/src/main/kotlin/dev/spectralog/core/format/`):
 
-- [SPLG v1](#splg-v1) — append-only, prefix-recoverable capture container (`SplgFormat.kt`)
-- [Statistics CSV](#statistics-csv) — per-second level statistics (`StatsCsvWriter.kt`)
-- [WAV / RF64](#wav--rf64) — import and export (`WavCodec.kt`)
-- [Session archive (ZIP)](#session-archive-zip) — deterministic local summary bundle (`SessionArchive.kt`)
+- [SPLG v1](#1-splg-v1) — append-only, prefix-recoverable capture container (`SplgFormat.kt`)
+- [Statistics CSV](#2-statistics-csv) — per-second level statistics (`StatsCsvWriter.kt`)
+- [WAV / RF64](#3-wav--rf64) — import and export (`WavCodec.kt`)
+- [Session archive (ZIP)](#4-session-archive-zip) — deterministic local summary bundle (`SessionArchive.kt`)
 
 Unless otherwise noted, all multi-byte integers are **little-endian**. All CRCs are standard IEEE 802.3 CRC-32 (`java.util.zip.CRC32`, reflected polynomial `0xEDB88320`, initial value and final XOR `0xFFFFFFFF`), stored as an `Int`.
 
-## SPLG v1
+## 1. SPLG v1
 
 SPLG is SpectraLog's capture container, designed to be **append-only** and **crash-recoverable**: writes only append during recording and append an end marker on normal close; even if the process is killed or the device loses power, the reader keeps the last complete block that passes validation.
 
-### Overall file layout
+### 1.1 Overall file layout
 
 ```
 +---------------------------+  offset 0
@@ -33,7 +33,7 @@ SPLG is SpectraLog's capture container, designed to be **append-only** and **cra
 +---------------------------+
 ```
 
-### File header (32 bytes)
+### 1.2 File header (32 bytes)
 
 | Offset | Size | Type | Field | Description |
 | --- | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ SPLG is SpectraLog's capture container, designed to be **append-only** and **cra
 | 20 | 8 | u64 | `startTimeMillis` | Capture start Unix time (milliseconds) |
 | 28 | 4 | u32 | `crc32` | CRC-32 over offsets `0..27` (first 28 bytes) |
 
-### Optional header metadata (`META`)
+### 1.3 Optional header metadata (`META`)
 
 The metadata section is optional in the format: a writer can omit it and the bytes without
 metadata are exactly the legacy v1 layout (header followed directly by the first `BLK1`).
@@ -172,7 +172,7 @@ Validation and compatibility rules:
   the valid block prefix and rewrites `END1`; an invalid metadata section makes repair fail
   before any output is created. `copiedBytes` includes the metadata section.
 
-### Blocks
+### 1.4 Blocks
 
 Each block consists of a 24-byte block header followed immediately by the payload.
 
@@ -195,7 +195,7 @@ Each block consists of a 24-byte block header followed immediately by the payloa
 | bit 2 (`0x0004`) | `FLAG_TIMESTAMP_ESTIMATED` | Set: timestamp is derived from the frame count rather than the system clock, or the system clock jumped |
 | other bits | reserved | Writer writes 0; reader preserves and ignores unknown bits |
 
-#### Sample data
+#### 1.4.1 Sample data
 
 - Whether compressed or not, the decoded data size must be exactly `frames * 2` bytes, i.e. `frames` signed 16-bit little-endian integers (PCM16); the channel layout is given by the header's `channels` (the writer currently writes mono only).
 - `PCM16_RAW` (codec = 0): all blocks are written with `flags = 1`, and the payload is raw PCM16 bytes.
@@ -203,7 +203,7 @@ Each block consists of a 24-byte block header followed immediately by the payloa
 - The reader looks only at each block's own `flags`: if `flags & 1 != 0`, the payload is used directly; otherwise the header `codec` must be `PCM16_DEFLATE` and the payload is inflated with `Inflater` (zlib format); an inflated size above 16 MiB is treated as failure.
 - Older writers or future versions may use unknown codec IDs; the reader reports `Unknown SPLG codec` for an unknown codec.
 
-#### Block timestamp
+#### 1.4.2 Block timestamp
 
 The block header's `timestampMillis` is computed by the writer with the following formula (integer arithmetic):
 
@@ -213,7 +213,7 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 
 where `blockStartFrame` is the frame index of the block's first frame in the whole capture (starting from 0, equal to the number of frames accumulated before this block). The reader does not validate this field and returns it as-is.
 
-#### Write and sync policy (`SplgWriter`)
+#### 1.4.3 Write and sync policy (`SplgWriter`)
 
 - The 32-byte file header is written immediately on construction (`FileOutputStream(file, false)`, overwrite mode).
 - `writePcm16(samples, offset, length)` appends samples to an internal buffer of length `blockFrames`; when full, it writes one complete block (`sync = false`).
@@ -222,7 +222,7 @@ where `blockStartFrame` is the frame index of the block's first frame in the who
 - After each block write, if the caller requested `sync`, or more than `syncIntervalMs` (default 1000 ms) has elapsed since the last `fsync`, `FileOutputStream.fd.sync()` (`fsync`) is called. Block writes triggered automatically when the `blockFrames` buffer fills are not forced to sync; they sync only when the time interval is met.
 - `close()`: first writes any remaining partial block with `sync = true`, appends the 12-byte end marker, then `flush()`, `fsync()` and closes the file. Safe to call repeatedly.
 
-### End marker (12 bytes)
+### 1.5 End marker (12 bytes)
 
 | Offset (relative to marker) | Size | Type | Field | Description |
 | --- | --- | --- | --- | --- |
@@ -231,7 +231,7 @@ where `blockStartFrame` is the frame index of the block's first frame in the who
 
 The end marker only states that writing was closed normally. The reader stops iterating when it sees it and does **not** verify that the value matches the sum of frames actually read; when exact frame counts are needed, iterate the blocks (`SplgReader.readNext` accumulation) rather than trusting only the trailer.
 
-### Reading and crash recovery (`SplgReader`)
+### 1.6 Reading and crash recovery (`SplgReader`)
 
 1. Read and validate the 32-byte header: magic must be `SPLG`, the CRC at offset 28 must match the CRC-32 of offsets `0..27`, `version` must be 1, `codec` must be known, `sampleRate > 0`, `channels ∈ 1..8`, `bitsPerSample == 16`, `blockFrames > 0`; otherwise an `IllegalArgumentException` is thrown (a corrupt header is unrecoverable). Immediately after the header, if the next 4 bytes are `META`, read and validate the optional metadata section (see above) and expose it as `metadata`; invalid metadata also throws `IllegalArgumentException`. Otherwise the 4 bytes are left for `readNext()`.
 2. `readNext()` loops over blocks and stops returning `null` on any of the following, recording the reason in `error`:
@@ -252,25 +252,25 @@ The end marker only states that writing was closed normally. The reader stops it
 
 3. Therefore half-written payloads, half block headers, half end markers, or a last block with a bad CRC left by a crash (e.g. power loss before some sectors reached disk) are simply ignored, and all earlier complete blocks with valid CRCs remain readable.
 
-#### Frame count fast path (`SplgFormat`/`SplgReader.countFrames`)
+#### 1.6.1 Frame count fast path (`SplgFormat`/`SplgReader.countFrames`)
 
 - If the file length is ≥ 44 bytes and the last 12 bytes start with `END1` with `totalFrames` (interpreted as signed 64-bit) ≥ 0, that value is returned directly without scanning blocks.
 - Otherwise it falls back to `scanFrames`: sequentially decode all valid blocks and accumulate `frames` (likewise stopping at the first invalid block).
 - Note: the fast path trusts the trailer; for a truncated file that happens to end with `END1` in the middle, `scanFrames` is the result that strictly validates by block.
 
-#### Strict verification, repair and frame count
+#### 1.6.2 Strict verification, repair and frame count
 
 - `SplgReader.verify(file, timestampToleranceMs = 2L)` is read-only and scans the whole file. It validates the header, the optional metadata chunk (magic, version, bounded length, CRC, TLV field bounds and placement directly after the header), block CRCs, `frames * 2`, the 16 MiB inflate cap, timestamp monotonicity and deviation from `startTimeMillis + cumulativeFrames * 1000 / sampleRate`, and that a single `END1` at the physical end matches the scanned frame count. It returns a `VerifyResult` with `valid`, `header`, `blockCount`, `frameCount`, `durationMs`, `encodedPayloadBytes`, `rawPcmBytes`, `compressionRatio`, `firstInvalidBlockOffset`, `truncationOffset`, `endMarkerPresent`, `endMarkerTotalFrames`, `error` and `metadata`; corrupt or unreadable content is reported as `valid = false` rather than thrown. Flags do not relax timestamp checks.
 - `SplgReader.repair(file, output)` validates the header and optional metadata section, streams the metadata (byte-for-byte) and the valid block prefix into a temporary file in the output directory, appends a fresh `END1`, and replaces `output`. The source is never modified; the canonical paths must differ. `RepairResult` reports `output`, `sourceWasValid`, `blockCount`, `frameCount`, `copiedBytes` (including the metadata section), `droppedTailBytes` and `outputBytes`.
 - `SplgReader.strictCountFrames(file)` delegates to `verify` and throws when the file is truncated, has a bad CRC or metadata, or has a forged `END1`; valid metadata is accepted. `countFrames` remains the fast display path; WAV export, repair and statistics can use the strict scan when exact counts are required.
 
-### Compatibility rules
+### 1.7 Compatibility rules
 
 - The `magic` in the header and block headers determines the version; v1 offsets must not change. New optional header information goes in the `META` section (versioned TLV fields); new fields inside the fixed header/block structures must go after existing fields and be distinguished by `version` or reserved bits.
 - The v1 reader preserves unknown bits of `flags` and ignores them (bit 0 still selects raw vs compressed); writers should write 0 for unused bits, including bits 1 and 2 when their conditions do not apply. The `reserved` field is ignored.
 - Per-block limits: `blockFrames` and block `frames` are both u16 (≤ 65535), and `payloadLen` is capped at 16 MiB. Thus the maximum 16-bit mono block is 65535 frames (about 128 KiB raw data including the block header); larger `blockFrames` or channel counts are rejected on read.
 
-### Extension points and compatibility
+### 1.8 Extension points and compatibility
 
 | Extension point | Reader behaviour | Writer / versioning rule |
 | --- | --- | --- |
@@ -284,7 +284,7 @@ Old-file regression: files written before metadata existed have no `META` chunk,
 first `BLK1` at offset 32 and validate exactly as before; `SplgWriter` with no `metadata`
 argument still produces that byte-identical legacy layout.
 
-## Statistics CSV
+## 2. Statistics CSV
 
 `StatsCsvWriter` writes a separate UTF-8 text file (separate from SPLG, not embedded in the SPLG container):
 
@@ -304,7 +304,7 @@ argument still produces that byte-identical legacy layout.
 - Each row is flushed immediately after writing; as designed, one row is written per second, so crash data loss is manageable.
 - The line terminator is determined by `BufferedWriter.newLine()` (`\n` on Android/Linux).
 
-### Interpreting a row from the Android writer
+### 2.1 Interpreting a row from the Android writer
 
 | Fields | Sampling and limits |
 | --- | --- |
@@ -316,13 +316,13 @@ argument still produces that byte-identical legacy layout.
 
 For example, rows at 86 and 1094 ms are plausible. A 100 ms burst between those frames can raise the second sample peak without affecting its spectral peak. Do not synthesize missing rows or use row count as duration. At rotation the current implementation writes the crossing hop to the closing SPLG but adds its levels after resetting the accumulator. Avoid sample-exact joins at boundaries pending [C2](https://github.com/nkh0472/SpectraLog/blob/main/docs/TODO.md). Use verified PCM frames divided by sample rate for duration.
 
-### Interoperability checks
+### 2.2 Interoperability checks
 
 - Each compressed block uses its own [zlib wrapper, RFC 1950](https://www.rfc-editor.org/rfc/rfc1950) around [DEFLATE, RFC 1951](https://www.rfc-editor.org/rfc/rfc1951). Check the stored payload CRC separately from the stream Adler-32. Bound output by declared PCM size and reject extra compressed input in strict validation.
 - For [WAVE](https://www.loc.gov/preservation/digital/formats/fdd/fdd000001.shtml), traverse chunks with padding instead of assuming a 44-byte header. Verify sample count and rate across export. At 48 kHz, 60 s of mono PCM16 yields 2,880,000 frames and 5,760,000 audio bytes before container overhead.
 - Keep a damaged original unchanged. Report verified prefix length, first failing offset if known and footer status. A playable prefix does not establish completeness. Core verification and repair APIs do not imply a repair button in Files.
 
-### Extended statistics CSV
+### 2.3 Extended statistics CSV
 
 `ExtendedStatsCsv.write(file, out, options)` and `analyze(file, options)` produce a single-row, versioned summary for an existing SPLG recording. The app writes this file only when the user explicitly exports it from Files and the extended-statistics setting is enabled; live capture still writes the unchanged six-column per-second CSV above.
 
@@ -340,11 +340,11 @@ For example, rows at 86 and 1094 ms are plausible. A 100 ms burst between those 
 - `peak_confidence` is the confidence of the strongest detected peak (highest dB) across analysed frames. `harmonicity_score` is the median `PitchDetector` confidence over a bounded sample of analysed frames (the first frame and every 10th frame after it) whose pitch status is `OK`; either field is empty when no frame qualifies.
 - FFT-based fields are empty when no complete FFT frame can be analysed. This file is a one-row summary, not a second per-second log.
 
-## WAV / RF64
+## 3. WAV / RF64
 
 `WavCodec` handles RIFF WAVE and RF64 (`RF64` + `ds64` chunk) containers; all fields are little-endian per the RIFF convention.
 
-### Parsing (`info` / `parse`)
+### 3.1 Parsing (`info` / `parse`)
 
 - The file must start with `"RIFF"` or `"RF64"` with `"WAVE"` at offset 8; `RF64` sets `rf64 = true`.
 - Walk chunks in order (`id[4] + size u32`, with one pad byte after odd-length chunks):
@@ -359,7 +359,7 @@ For example, rows at 86 and 1094 ms are plausible. A 100 ms burst between those 
 - Other encodings (A-law, μ-law, ADPCM, etc.), missing `fmt `/`data`, or non-32-bit float throw `IllegalArgumentException` / fail `require`.
 - `WavInfo` provides `blockAlign = channels * ceil(bits/8)`, `frames = dataSize / blockAlign`, `dataOffset`, `dataSize`, `rf64` and `truncated`.
 
-### Import (`WavCodec.import(wavFile, outSplg, codec = PCM16_RAW, onProgress, metadata = null)`)
+### 3.2 Import (`WavCodec.import(wavFile, outSplg, codec = PCM16_RAW, onProgress, metadata = null)`)
 
 - Creates a new SPLG v1 file reusing the WAV's `sampleRate`, with the writer's default `blockFrames = 4096`, mono, 16-bit.
 - Passing `metadata` writes the optional SPLG metadata section (see above); the app records `audio_source = "wav"` and the original container details in `source` (channel count, bit depth, sample rate, RF64 status and downmix method).
@@ -378,7 +378,7 @@ For example, rows at 86 and 1094 ms are plausible. A 100 ms burst between those 
 
 - No resampling and no volume normalization; `onProgress(processedFrames)` is called per chunk.
 
-### Export (`WavCodec.export(splgFile, out, onProgress, listInfo)`)
+### 3.3 Export (`WavCodec.export(splgFile, out, onProgress, listInfo)`)
 
 - Supports **mono** SPLG only (header `channels == 1`); otherwise `require` fails.
 - Total frames come from `SplgReader.countFrames` (using the `END1` fast path or falling back to scanning); `dataBytes = frames * 2`.
@@ -388,11 +388,11 @@ For example, rows at 86 and 1094 ms are plausible. A 100 ms burst between those 
 - Passing `WavCodec.ListInfo(software, comment, date)` inserts a `LIST/INFO` chunk between `fmt ` and `data` with non-null `ISFT`, `ICMT` and `ICRD` values (UTF-8, zero-padded to an even length). The RIFF/RF64 size fields include the list chunk. `listInfo = null` keeps the legacy header bytes and PCM data unchanged.
 - The returned stream is not closed automatically (caller closes it); `onProgress(writtenFrames, totalFrames)` is called after each SPLG block is written.
 
-## Session archive (ZIP)
+## 4. Session archive (ZIP)
 
 `SessionArchive.write(request, out)` validates the SPLG file with `SplgFormat.verify` before writing any bytes, then emits a deterministic local ZIP stream (it does not close `out`, and returns where each entry was placed). Entries appear in a fixed order: `<stem>.splg`; optional `<stem>.csv`; optional `<stem>-extended.csv`; `<stem>-report.md`; then optional `screenshots/<safe-name>` entries (at most 64 files, 64 MiB each, 256 MiB total). CSV files are streamed verbatim. The Markdown report contains the SPLG verification summary, metadata, the included file list and a note that the archive is local with no network access. Entry names are reduced to safe basenames and titles are Markdown-escaped. ZIP timestamps are fixed to 1980-01-01 (from a passed local-midnight instant), and deflated output contains no wall-clock data. Invalid requests fail before any output is produced. The app exposes this from the Files SPLG export dialog, bundling any same-stem `.csv` and `-extended.csv` sidecars and optionally up to 64 local images selected with the system picker; selected images are copied to a temporary cache directory for packaging.
 
-## Other
+## 5. Other
 
 - Spectrum frames, display mapping, peaks and level statistics are in-memory data structures and are not persisted; see [ARCHITECTURE.md](ARCHITECTURE.md).
 - A D1 study evaluated Opus / FLAC as SPLG codecs (desktop benchmarks only; see [TODO.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/TODO.md)); neither is **implemented**. SPLG v1 still supports only `PCM16_RAW` and `PCM16_DEFLATE`, and no codec IDs or version slots are reserved. Opus is unsuitable for exact-PCM analysis archives; lossless FLAC is deferred pending real-session savings, device measurements, APK-budget and migration gates. Any lossy option must be a separate, explicitly labeled export/share feature rather than an SPLG codec.

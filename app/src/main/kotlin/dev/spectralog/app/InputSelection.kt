@@ -316,3 +316,43 @@ object InputDevices {
             )
         }.getOrElse { context.getString(R.string.input_type_other) }
 }
+
+/**
+ * Persisted availability of selectable input routes after a device check.
+ *
+ * A route that failed to initialize or did not answer within the probe
+ * timeout is disabled, because selecting it on that device can hang capture.
+ */
+object InputDeviceAvailability {
+    fun unavailableIds(result: CapabilityProbeResult): Set<Int> =
+        result.inputs
+            .filter {
+                it.outcome is InputProbeOutcome.Failed || it.outcome == InputProbeOutcome.TimedOut
+            }
+            .map { it.deviceId }
+            .toSet()
+
+    /** A run without microphone permission cannot verify routes; keep the old list. */
+    fun persistedUnavailable(
+        result: CapabilityProbeResult,
+        previous: Set<Int>,
+    ): Set<Int> = if (!result.microphonePermissionGranted) previous else unavailableIds(result)
+
+    fun selectableDevices(
+        devices: List<InputDeviceInfo>,
+        unavailable: Set<Int>,
+    ): List<InputDeviceInfo> = devices.filter { it.id !in unavailable }
+
+    /** Falls back to the system default when the configured route was disabled. */
+    fun effectiveDeviceId(
+        configured: Int,
+        devices: List<InputDeviceInfo>,
+        unavailable: Set<Int>,
+    ): Int {
+        if (configured == InputSelection.SYSTEM_DEFAULT_ID) return configured
+        val known = devices.firstOrNull { it.id == configured }
+        val disabled = configured in unavailable ||
+            (known == null && unavailable.isNotEmpty())
+        return if (disabled) InputSelection.SYSTEM_DEFAULT_ID else configured
+    }
+}

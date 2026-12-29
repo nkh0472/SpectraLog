@@ -236,7 +236,7 @@ class CapabilityCheckActivity : LocalizedActivity() {
                 outcome.fold(
                     onSuccess = { result ->
                         AppPrefs.markCapabilityCheckSeen(this@CapabilityCheckActivity)
-                        applySourceAvailability(result)
+                        applyCapabilityAvailability(this@CapabilityCheckActivity, result)
                         showReport(
                             report = CapabilityCheckEvaluator.evaluate(result),
                             microphoneGranted = result.microphonePermissionGranted,
@@ -257,29 +257,6 @@ class CapabilityCheckActivity : LocalizedActivity() {
         thread.start()
     }
 
-    /**
-     * Records the audio sources that failed the probe so the source selector can
-     * disable them, and moves the saved source to an available one when needed.
-     * Only sources that actually failed are disabled; unverified or fallback
-     * probes stay selectable on both emulators and real devices.
-     */
-    private fun applySourceAvailability(result: CapabilityProbeResult) {
-        val stored = AudioSourceAvailability.persistedUnavailable(
-            result = result,
-            previous = AppPrefs.unavailableSources(this),
-        )
-        AppPrefs.storeUnavailableSources(this, stored)
-        val cfg = AppPrefs.load(this)
-        val effective = AudioSourceAvailability.effectiveSource(
-            configured = cfg.source,
-            all = AppPrefs.sourceOptions,
-            unavailable = stored,
-        )
-        if (effective != cfg.source) {
-            AppPrefs.save(this, cfg.copy(source = effective))
-        }
-    }
-
     private fun showReport(report: CapabilityReport, microphoneGranted: Boolean) {
         statusText?.visibility = View.GONE
         val counts = report.statusCounts()
@@ -296,12 +273,24 @@ class CapabilityCheckActivity : LocalizedActivity() {
         grantButton?.visibility = if (microphoneGranted) View.GONE else View.VISIBLE
         val container = rowsContainer ?: return
         container.removeAllViews()
-        for (row in report.rows) {
-            container.addView(buildRow(CapabilityTextFormatter.format(row, text)))
+        for (row in CapabilityDisplay.order(report.rows)) {
+            container.addView(
+                buildRow(
+                    CapabilityTextFormatter.format(row, text),
+                    statusColor(row.status),
+                ),
+            )
         }
     }
 
-    private fun buildRow(row: CapabilityRowText): View {
+    private fun statusColor(status: CapabilityStatus): Int = when {
+        CapabilityDisplay.isUnsupported(status) -> color(R.color.record_red)
+        CapabilityDisplay.isSupported(status) -> color(R.color.capability_supported)
+        status == CapabilityStatus.FALLBACK -> color(R.color.accent)
+        else -> color(R.color.text_secondary)
+    }
+
+    private fun buildRow(row: CapabilityRowText, statusColor: Int): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -328,7 +317,7 @@ class CapabilityCheckActivity : LocalizedActivity() {
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(TextView(this).apply {
             text = row.status
-            setTextColor(color(R.color.accent))
+            setTextColor(statusColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setPadding(dp(8), 0, 0, 0)
@@ -381,6 +370,10 @@ class AndroidCapabilityStrings(private val context: Context) : CapabilityStrings
             R.string.capability_row_sample_rate,
             subject.hz,
         )
+        is CapabilitySubject.InputDevice -> context.getString(
+            R.string.capability_row_input_device,
+            subject.label,
+        )
         CapabilitySubject.NativeFft -> context.getString(R.string.capability_row_native_fft)
         CapabilitySubject.Storage -> context.getString(R.string.capability_row_storage)
         CapabilitySubject.Notifications -> context.getString(R.string.capability_row_notifications)
@@ -423,6 +416,16 @@ class AndroidCapabilityStrings(private val context: Context) : CapabilityStrings
             context.getString(R.string.capability_evidence_rate_rejected, evidence.hz),
             evidence.detail,
         )
+        is CapabilityEvidence.InputInitialized -> context.getString(
+            R.string.capability_evidence_input_initialized,
+            evidence.hz,
+        )
+        is CapabilityEvidence.InputFailed -> withDetail(
+            context.getString(R.string.capability_evidence_input_failed),
+            evidence.detail,
+        )
+        is CapabilityEvidence.InputTimedOut ->
+            context.getString(R.string.capability_evidence_input_timed_out)
         CapabilityEvidence.NativeAvailable ->
             context.getString(R.string.capability_evidence_native_available)
         is CapabilityEvidence.NativeUnavailable -> withDetail(

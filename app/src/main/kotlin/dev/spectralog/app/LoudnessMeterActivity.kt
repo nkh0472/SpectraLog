@@ -2,6 +2,7 @@ package dev.spectralog.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -20,11 +21,14 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import dev.spectralog.R
+import dev.spectralog.core.dsp.AcousticWeighting
 import dev.spectralog.core.dsp.LoudnessSnapshot
+import java.util.Locale
 
 /**
  * Simplified loudness meter: reads the microphone with [AudioRecord], feeds
@@ -37,15 +41,30 @@ class LoudnessMeterActivity : LocalizedActivity() {
     private lateinit var root: LinearLayout
     private lateinit var statusView: TextView
     private lateinit var startButton: Button
-    private lateinit var integratedValue: TextView
-    private lateinit var momentaryValue: TextView
-    private lateinit var shortTermValue: TextView
-    private lateinit var truePeakValue: TextView
-    private lateinit var rmsValue: TextView
+    private lateinit var optionsGrid: LinearLayout
+    private lateinit var metricsGrid: LinearLayout
+    private lateinit var weightingButton: Button
+
+    private lateinit var config: AnalysisConfig
+    private lateinit var prefs: SharedPreferences
+    private lateinit var session: LoudnessSession
+    private var weighting = AcousticWeighting.A
+
+    private enum class OptionGroup { LUFS, RMS, TRUE_PEAK, WEIGHTING, SPL_OFFSET }
+
+    private class MetricCell(
+        val group: OptionGroup,
+        val labelRes: Int,
+        val value: (LoudnessSnapshot) -> String,
+    )
+
+    private val optionState = LinkedHashMap<OptionGroup, Boolean>()
+    private val optionSwitches = HashMap<OptionGroup, Switch>()
+    private val metricCells = ArrayList<MetricCell>()
+    private val renderedCells = ArrayList<Pair<MetricCell, TextView>>()
 
     private var backCallback: OnBackInvokedCallback? = null
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val session = LoudnessSession(SAMPLE_RATE)
 
     private var recorder: AudioRecord? = null
     private var worker: Thread? = null
@@ -62,6 +81,19 @@ class LoudnessMeterActivity : LocalizedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        config = AppPrefs.load(this)
+        weighting = runCatching {
+            AcousticWeighting.valueOf(
+                prefs.getString(KEY_WEIGHTING, config.weighting.name) ?: config.weighting.name,
+            )
+        }.getOrDefault(config.weighting)
+        session = LoudnessSession(SAMPLE_RATE, weighting)
+        optionState[OptionGroup.LUFS] = prefs.getBoolean(KEY_LUFS, true)
+        optionState[OptionGroup.RMS] = prefs.getBoolean(KEY_RMS, true)
+        optionState[OptionGroup.TRUE_PEAK] = prefs.getBoolean(KEY_TRUE_PEAK, true)
+        optionState[OptionGroup.WEIGHTING] = prefs.getBoolean(KEY_WEIGHTING_SHOWN, config.showWeighting)
+        optionState[OptionGroup.SPL_OFFSET] = prefs.getBoolean(KEY_SPL_OFFSET, config.showSplOffset)
         buildUi()
         setContentView(root)
         UiTheme.applySystemBars(this, root)
@@ -190,11 +222,35 @@ class LoudnessMeterActivity : LocalizedActivity() {
         }
         column.addView(startButton)
 
-        integratedValue = addMetric(column, R.string.tools_loudness_integrated)
-        momentaryValue = addMetric(column, R.string.tools_loudness_momentary)
-        shortTermValue = addMetric(column, R.string.tools_loudness_short_term)
-        truePeakValue = addMetric(column, R.string.tools_loudness_true_peak)
-        rmsValue = addMetric(column, R.string.tools_loudness_integrated_rms)
+        column.addView(sectionTitle(R.string.tools_loudness_options_title))
+        optionsGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(optionsGrid)
+        buildOptionSwitches()
+        weightingButton = Button(this).apply {
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(color(R.color.accent))
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = dp(36)
+            stateListAnimator = null
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = controlBackground(filled = false)
+            setOnClickListener { cycleWeighting() }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4) }
+        }
+        column.addView(weightingButton)
+
+        column.addView(sectionTitle(R.string.tools_loudness_metrics_title))
+        metricsGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(metricsGrid)
+        registerMetricCells()
+        rebuildMetrics()
+        refreshWeightingButton()
 
         column.addView(TextView(this).apply {
             text = getString(R.string.tools_loudness_not_certified)
@@ -204,21 +260,189 @@ class LoudnessMeterActivity : LocalizedActivity() {
         })
     }
 
-    private fun addMetric(column: LinearLayout, labelRes: Int): TextView {
-        column.addView(TextView(this).apply {
-            text = getString(labelRes)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(color(R.color.text_secondary))
-            setPadding(0, dp(14), 0, 0)
-        })
-        val value = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(color(R.color.text_primary))
-            setPadding(0, dp(2), 0, 0)
+    private fun sectionTitle(labelRes: Int): TextView = TextView(this).apply {
+        text = getString(labelRes)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setTypeface(null, Typeface.BOLD)
+        setTextColor(color(R.color.text_secondary))
+        setPadding(0, dp(14), 0, dp(4))
+    }
+
+    /** Options are laid out two per row, so the meter settings stay on one page. */
+    private fun buildOptionSwitches() {
+        val options = listOf(
+            OptionGroup.LUFS to R.string.tools_loudness_option_lufs,
+            OptionGroup.RMS to R.string.tools_loudness_option_rms,
+            OptionGroup.TRUE_PEAK to R.string.tools_loudness_true_peak,
+            OptionGroup.WEIGHTING to R.string.pref_show_weighting,
+            OptionGroup.SPL_OFFSET to R.string.pref_show_spl_offset,
+        )
+        var index = 0
+        while (index < options.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            for (column in 0..1) {
+                val option = options.getOrNull(index + column)
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                if (option != null) {
+                    val switch = Switch(this).apply {
+                        text = getString(option.second)
+                        textSize = 12f
+                        setTextColor(color(R.color.text_primary))
+                        isChecked = optionState[option.first] == true
+                        setOnCheckedChangeListener { _, checked ->
+                            optionState[option.first] = checked
+                            prefs.edit().putBoolean(prefsKey(option.first), checked).apply()
+                            rebuildMetrics()
+                            refreshWeightingButton()
+                        }
+                    }
+                    cell.addView(
+                        switch,
+                        LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ),
+                    )
+                    optionSwitches[option.first] = switch
+                }
+                row.addView(cell)
+            }
+            optionsGrid.addView(row)
+            index += 2
         }
-        column.addView(value)
-        return value
+    }
+
+    private fun prefsKey(group: OptionGroup): String = when (group) {
+        OptionGroup.LUFS -> KEY_LUFS
+        OptionGroup.RMS -> KEY_RMS
+        OptionGroup.TRUE_PEAK -> KEY_TRUE_PEAK
+        OptionGroup.WEIGHTING -> KEY_WEIGHTING_SHOWN
+        OptionGroup.SPL_OFFSET -> KEY_SPL_OFFSET
+    }
+
+    private fun registerMetricCells() {
+        metricCells.clear()
+        metricCells += MetricCell(OptionGroup.LUFS, R.string.tools_loudness_integrated) {
+            LoudnessReadout.lufs(it.integratedLufs)
+        }
+        metricCells += MetricCell(OptionGroup.LUFS, R.string.tools_loudness_momentary) {
+            LoudnessReadout.lufs(it.momentaryLufs)
+        }
+        metricCells += MetricCell(OptionGroup.LUFS, R.string.tools_loudness_short_term) {
+            LoudnessReadout.lufs(it.shortTermLufs)
+        }
+        metricCells += MetricCell(OptionGroup.RMS, R.string.tools_loudness_integrated_rms) {
+            LoudnessReadout.dbfs(it.rmsIntegratedDb)
+        }
+        metricCells += MetricCell(OptionGroup.RMS, R.string.tools_loudness_rms_momentary) {
+            LoudnessReadout.dbfs(it.rmsMomentaryDb)
+        }
+        metricCells += MetricCell(OptionGroup.RMS, R.string.tools_loudness_rms_short_term) {
+            LoudnessReadout.dbfs(it.rmsShortTermDb)
+        }
+        metricCells += MetricCell(OptionGroup.TRUE_PEAK, R.string.tools_loudness_true_peak) {
+            LoudnessReadout.dbtp(it.truePeakDb)
+        }
+        metricCells += MetricCell(OptionGroup.WEIGHTING, R.string.tools_loudness_weighted_leq) {
+            val stats = it.weighting
+            if (stats == null || !stats.leqDb.isFinite()) LoudnessReadout.PLACEHOLDER
+            else String.format(Locale.US, "%.1f dBFS", stats.leqDb)
+        }
+        metricCells += MetricCell(OptionGroup.WEIGHTING, R.string.tools_loudness_weighted_percentiles) {
+            val stats = it.weighting
+            if (stats == null) {
+                LoudnessReadout.PLACEHOLDER
+            } else {
+                "%s / %s / %s".format(
+                    Locale.US,
+                    LoudnessReadout.dbOrPlaceholder(stats.l10Db),
+                    LoudnessReadout.dbOrPlaceholder(stats.l50Db),
+                    LoudnessReadout.dbOrPlaceholder(stats.l90Db),
+                )
+            }
+        }
+        metricCells += MetricCell(OptionGroup.WEIGHTING, R.string.tools_loudness_weighted_crest) {
+            val stats = it.weighting
+            if (stats == null) {
+                LoudnessReadout.PLACEHOLDER
+            } else {
+                "%s dB / %s dB".format(
+                    Locale.US,
+                    LoudnessReadout.dbOrPlaceholder(stats.crestDb),
+                    LoudnessReadout.dbOrPlaceholder(stats.lraLikeDb),
+                )
+            }
+        }
+        metricCells += MetricCell(OptionGroup.SPL_OFFSET, R.string.tools_loudness_spl_offset) {
+            String.format(Locale.US, "%+.1f dB", config.splOffsetDb)
+        }
+    }
+
+    private fun rebuildMetrics() {
+        metricsGrid.removeAllViews()
+        renderedCells.clear()
+        val visibleCells = metricCells.filter { optionState[it.group] == true }
+        var index = 0
+        while (index < visibleCells.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.TOP
+            }
+            for (column in 0..1) {
+                val cell = visibleCells.getOrNull(index + column)
+                val cellView = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(4), dp(6), dp(8), dp(2))
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                if (cell != null) {
+                    cellView.addView(TextView(this).apply {
+                        text = getString(cell.labelRes)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                        setTextColor(color(R.color.text_secondary))
+                    })
+                    val valueView = TextView(this).apply {
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                        setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+                        setTextColor(color(R.color.text_primary))
+                        setPadding(0, dp(2), 0, 0)
+                        text = LoudnessReadout.PLACEHOLDER
+                    }
+                    cellView.addView(valueView)
+                    renderedCells += cell to valueView
+                }
+                row.addView(cellView)
+            }
+            metricsGrid.addView(row)
+            index += 2
+        }
+        if (::statusView.isInitialized && renderedCells.isNotEmpty() && !running) {
+            clearValues()
+        }
+    }
+
+    private fun cycleWeighting() {
+        val values = AcousticWeighting.entries
+        weighting = values[(values.indexOf(weighting) + 1) % values.size]
+        prefs.edit().putString(KEY_WEIGHTING, weighting.name).apply()
+        session.setWeighting(weighting)
+        clearValues()
+        refreshWeightingButton()
+    }
+
+    private fun refreshWeightingButton() {
+        if (!::weightingButton.isInitialized) return
+        val enabled = optionState[OptionGroup.WEIGHTING] == true
+        weightingButton.text = getString(R.string.tools_loudness_weighting_control, weighting.name)
+        weightingButton.isEnabled = enabled
+        weightingButton.alpha = if (enabled) 1f else 0.4f
     }
 
     private fun controlBackground(filled: Boolean): GradientDrawable = GradientDrawable().apply {
@@ -232,19 +456,11 @@ class LoudnessMeterActivity : LocalizedActivity() {
     }
 
     private fun clearValues() {
-        integratedValue.text = LoudnessReadout.PLACEHOLDER
-        momentaryValue.text = LoudnessReadout.PLACEHOLDER
-        shortTermValue.text = LoudnessReadout.PLACEHOLDER
-        truePeakValue.text = LoudnessReadout.PLACEHOLDER
-        rmsValue.text = LoudnessReadout.PLACEHOLDER
+        for ((_, value) in renderedCells) value.text = LoudnessReadout.PLACEHOLDER
     }
 
     private fun showSnapshot(snapshot: LoudnessSnapshot) {
-        integratedValue.text = LoudnessReadout.lufs(snapshot.integratedLufs)
-        momentaryValue.text = LoudnessReadout.lufs(snapshot.momentaryLufs)
-        shortTermValue.text = LoudnessReadout.lufs(snapshot.shortTermLufs)
-        truePeakValue.text = LoudnessReadout.dbtp(snapshot.truePeakDb)
-        rmsValue.text = LoudnessReadout.dbfs(snapshot.rmsIntegratedDb)
+        for ((cell, value) in renderedCells) value.text = cell.value(snapshot)
     }
 
     private fun showStopped() {
@@ -410,5 +626,12 @@ class LoudnessMeterActivity : LocalizedActivity() {
         const val REQUEST_RECORD_AUDIO = 4107
         const val UPDATE_INTERVAL_MS = 100L
         const val STOP_JOIN_MS = 300L
+        const val PREFS_NAME = "loudness_meter_options"
+        const val KEY_LUFS = "show_lufs"
+        const val KEY_RMS = "show_rms"
+        const val KEY_TRUE_PEAK = "show_true_peak"
+        const val KEY_WEIGHTING_SHOWN = "show_weighting"
+        const val KEY_SPL_OFFSET = "show_spl_offset"
+        const val KEY_WEIGHTING = "weighting"
     }
 }

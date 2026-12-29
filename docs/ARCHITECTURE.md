@@ -2,12 +2,12 @@
 
 English | [简体中文](zh-CN/ARCHITECTURE.md)
 
-[Data flow](#runtime-boundaries) · [Modules](#1-modules) · [Verification](#5-testing-and-validation-strategy) · [Limitations](#6-known-limitations-and-open-items)
+[Data flow](#1-runtime-boundaries) · [Modules](#2-modules) · [Verification](#6-testing-and-validation-strategy) · [Limitations](#7-known-limitations-and-open-items)
 
 > This document describes SpectraLog's module breakdown, core DSP pipeline and app-layer structure.  
 > **Status:** `:core` is implemented and its 328 JUnit 4 unit tests (`:core:test`) pass; `:app:testDebugUnitTest` (973 app tests), `:app:assembleDebug`, `:app:lintDebug` (0 errors), `:app:assembleRelease` and `:app:signReleaseV31V32` pass locally. The debug APK has been validated on an emulator for capture, playback, import, loudness/true peak, spectrum averaging, the oscilloscope, the first-launch gesture guide, LeakCanary and Android 13+ per-app language selection; the API 37.2 release build registers its foreground memory budget. The signed v1.4.4 release APK was verified locally and on GitHub (package `dev.spectralog`, version 1.4.4, versionCode 104040, APK Signature Scheme v2, v3, v3.1 and v3.2; SHA-256 `FC382C0AD303478389FECB8EAB4522EAC0FBFE967282DABADAF9924C6C1E4002`). v1.4.4 is published (2026-12-25) as a signed universal APK (963,440 bytes); `LICENSE` and `NOTICE` are bundled in the app. The GitHub Actions "Test core" job (run 51777340321) and the release job on tag `v1.4.4` (run 51777367603) succeeded; CI publishes no debug APK. A later API 37.2 emulator pass covered tuner mode, trigger threshold preview, the hardware capability check (emulator-only classification), SAF picker flows, the contextual secondary monitor controls (long-press copy reading, selection-only band power, trigger-gated preview overlay and Settings entries for live display and baseline), compact Files actions, the tuner needle gauge and violin targets, and API 30+ full-screen blackout; the in-app language selector, calibration wizards (including guided frequency-response measurement), the Simple/Professional settings layout, the monitor HUD/record control/pause monitoring, the compact header actions and floating stats window, input route/logical channel selection, the revised automatic dB range statistics, generic tuner presets, reference-tone playback and opt-in readout confidence, main-screen quick parameters and view retention, the combined first-run onboarding tour, and the remaining features listed below (including waterfall flanking-line rendering) have not been manually validated on a device. Tuner in-tune needle centering (no 987.77 Hz source), API 26–29 legacy immersive paths, TalkBack needle announcements and translated tuner strings also remain unvalidated. Remaining unimplemented and unverified work is tracked in [TODO.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/TODO.md).
 
-## Runtime boundaries
+## 1. Runtime boundaries
 
 Follow [AnalysisSession](../app/src/main/kotlin/dev/spectralog/app/AnalysisSession.kt) from `runCapture` or `runReplay`. The branches below specify data dependencies. Actual calls on a worker execute sequentially.
 
@@ -19,14 +19,14 @@ Follow [AnalysisSession](../app/src/main/kotlin/dev/spectralog/app/AnalysisSessi
 | Presentation | Latest pending frame → main thread → spectrum and waterfall history → Canvas or GL | Publication may replace an undelivered frame. Do not reuse published arrays while observers may read them. A missed redraw alone cannot diagnose lost PCM. |
 | Offline | Stored PCM → replay with current settings or independent extended export | The header records context. Replaying under new settings can change estimates. See [format contract](FORMAT.md). |
 
-### Time, memory and lifecycle
+### 1.1 Time, memory and lifecycle
 
 - At 48 kHz, 4096 samples and a requested 100 ms interval, the hop is capped at 4096 samples (85.33 ms). Budget worker time against the **effective** hop. Track the UI deadline separately. Replay pace, CSV wall time and PCM duration are distinct clocks.
 - [Waterfall](../app/src/main/kotlin/dev/spectralog/app/Waterfall.kt) stores `12 × 512 × 512` bytes (3 MiB) of row payload before object overhead, staging and textures. With scope enabled, copying 8192 floats at 40 publications/s accounts for 1.25 MiB/s of array payload alone. This is an allocation estimate, not retained memory.
 - During stop, restart or source change, check cancellation and worker retirement, then check listener attachment and pending deliveries. The pitch callback checks generation. Audit frame and status paths independently. Keep storage operations outside rendering callbacks and preserve capture if the UI detaches.
 - Android imposes [microphone foreground service restrictions](https://developer.android.com/develop/background-work/services/fgs/service-types). Check permission and visible start conditions separately from the ability to continue an already established capture with the screen off.
 
-## 1. Modules
+## 2. Modules
 
 The repository is a Gradle multi-module project (`include(":app", ":core")` in `settings.gradle.kts`) with only two modules:
 
@@ -37,7 +37,7 @@ The repository is a Gradle multi-module project (`include(":app", ":core")` in `
 
 `:app` depends one-way on `:core`; `:core` provides identical behavior on both platforms (JVM tests and Android runtime) through the `FftEngine` interface and pure functions such as `DisplayMap`.
 
-### 1.1 `:core` source layout
+### 2.1 `:core` source layout
 
 ```
 core/src/main/kotlin/dev/spectralog/core/
@@ -78,11 +78,11 @@ core/src/main/kotlin/dev/spectralog/core/
 
 Tests live in `core/src/test/kotlin/dev/spectralog/core/` (`dsp/SpectrumAnalyzerTest.kt`, `dsp/SpectrumAveragerTest.kt`, `dsp/BandSpectrumAnalyzerTest.kt`, `dsp/PeakConfidenceTest.kt`, `dsp/SpectralNoiseFloorTest.kt`, `dsp/BandPowerIntegratorTest.kt`, `dsp/RobustNoiseFloorTest.kt`, `dsp/PitchDetectorTest.kt`, `dsp/TunerPitchAnalyzerTest.kt`, `dsp/AcousticWeightingTest.kt`, `dsp/EnvelopeSpectrumTest.kt`, `dsp/HarmonicFamilyDetectorTest.kt`, `dsp/PeakTrackerTest.kt`, `dsp/PeakDriftTrialTest.kt`, `dsp/EventDetectorTest.kt`, `dsp/MicCorrectionTest.kt`, `dsp/LoudnessMeterTest.kt`, `dsp/TruePeakTest.kt`, `dsp/ScopeMathTest.kt`, `dsp/SignalFilterTest.kt`, `signal/TestSignalSpectrumTest.kt`, `format/ContainerTest.kt`, `format/SplgStrictTest.kt`, `format/WavRobustTest.kt`, `format/SplgMetadataTest.kt`, `format/SplgAnalysisComparisonTest.kt`, `format/SessionArchiveTest.kt`, `format/ExtendedStatsCsvTest.kt`) and use JUnit 4. App JVM tests live in `app/src/test/kotlin/dev/spectralog/app/` (`ScopeFormatTest.kt`, `SpectrumViewTransformTest.kt`, `SessionUiStateStoreTest.kt`, `WorkerStopWaiterTest.kt`, `AutoDbRangeTest.kt`, `GestureAxisLockTest.kt`, `TunerReadoutFormatterTest.kt`, `TunerToneTest.kt`, `ArchiveScreenshotNamesTest.kt`, `TriggeredCaptureGateTest.kt`, `SegmentRotationTest.kt`, `TunerModeStateTest.kt`, `PcmHopReaderTest.kt`, `BenchmarkTest.kt`, `ReplayPacingTest.kt`, `LiveDisplayCheckTest.kt`, `SessionReportingTest.kt`, `WaterfallAlignmentTest.kt`, `WaterfallPaletteTest.kt`, `OnboardingTest.kt`, `PerformanceActionTest.kt`, `ActiveFilePolicyTest.kt`, `AudioSourceIdentityTest.kt`, `StorageEstimateTest.kt`, `FileOperationsTest.kt`, `ReplayCacheTest.kt`, `PairedTrialTest.kt`, `CaptureMetadataTest.kt`, `IntegrityCheckTest.kt`, `RecoveryOperationsTest.kt`, `AccessibilityStepsTest.kt`, `FileListLoaderTest.kt`, `RecordOnlyAnalysisTest.kt`, `RecordOnlyDataEquivalenceTest.kt`, `ReadingCopyTest.kt`, `ReplayPauseTest.kt`, `BandPowerReadingTest.kt`, `ConfigSlotTest.kt`, `SafUrisTest.kt`, `TriggerPreviewTest.kt`, `CapabilityCheckTest.kt`, `CalibrationWizardTest.kt`, `FrequencyResponseWizardTest.kt`, `DisplayFrameCoalescerTest.kt`, `WaterfallCursorGeometryTest.kt`, `DisplayDefaultsTest.kt`, `TunerNeedleMathTest.kt`, `TunerTargetsTest.kt`, `AppLanguageTest.kt`).
 
-## 2. DSP pipeline (`:core`, implemented)
+## 3. DSP pipeline (`:core`, implemented)
 
 Algorithm details are documented in [ALGORITHMS.md](ALGORITHMS.md).
 
-### 2.1 Analysis flow
+### 3.1 Analysis flow
 
 ```
 Normalized PCM (FloatArray, [-1, 1])
@@ -104,7 +104,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
         └──► SpectrumStatistics.noiseFloorDb
 ```
 
-### 2.2 `WindowFunction`
+### 3.2 `WindowFunction`
 
 The enum in `core/src/main/kotlin/dev/spectralog/core/dsp/WindowFunction.kt` contains 9 windows with symmetric coefficients using `N-1` as the denominator (`x = 2π·index/(N-1)`):
 
@@ -114,7 +114,7 @@ The enum in `core/src/main/kotlin/dev/spectralog/core/dsp/WindowFunction.kt` con
 - `coherentSum(size)`: sum of window coefficients, used for coherent gain compensation in amplitude calibration.
 - Returns 1 when `size <= 1`; out-of-range indices return 0.
 
-### 2.3 `FftEngine` and packed output
+### 3.3 `FftEngine` and packed output
 
 `FftEngine` defines `val size: Int` and `fun forward(windowed: FloatArray): FloatArray`.
 
@@ -128,7 +128,7 @@ The output layout matches JTransforms `realForward` / PFFFT ordered real forward
 
 This lets the JVM engine (`JTransformsFft`) and the native engine (PFFFT; the native bridge is implemented in `:app`) be swapped without extra reordering. `JTransformsFft` requires `size` to be a power of two not less than 8, uses `org.jtransforms.fft.FloatFFT_1D` internally, and applies `realForward` to a copy of the input.
 
-### 2.4 `SpectrumAnalyzer` and `SpectrumFrame`
+### 3.4 `SpectrumAnalyzer` and `SpectrumFrame`
 
 - Constructor parameters: `sampleRate`, `fftSize`, `window = VON_HANN`, `subtractDc = true`, `floorDb = -140f`, optional `fftEngine` (uses `JTransformsFft(fftSize)` when null).
 - Input must be normalized samples (`[-1, 1]`) whose length equals `fftSize`.
@@ -137,7 +137,7 @@ This lets the JVM engine (`JTransformsFft`) and the native engine (PFFFT; the na
 - **Non-uniform band frames** (`analysisMode = THIRD_OCTAVE` or `CQT`) set `fftSize = 0` and carry an ascending `binFrequenciesHz` array of the same length as `binsDb`; `binWidthHz` returns 0, `binForFrequency` finds the nearest band centre, `frequencyOfBin` returns the centre, and `binsForRange` selects centres inside the requested range. Uniform FFT frames keep the previous bin mapping. `DisplayMap.dbForColumn`, `PeakDetector` and `SpectrumStatistics` use these helpers, so one rendering/peak path works for both frame kinds; parabolic peak refinement is skipped for band frames and the band centre is returned.
 - Because amplitudes below the floor are clamped, values in `binsDb` never fall below `floorDb`.
 
-### 2.5 `DisplayMap`
+### 3.5 `DisplayMap`
 
 Screen coordinate convention: `x` from 0 (left) to 1 (right), `y` from 0 (top) to 1 (bottom).
 
@@ -146,26 +146,26 @@ Screen coordinate convention: `x` from 0 (left) to 1 (right), `y` from 0 (top) t
 - dB axis: `y = (topDb - db)/(topDb - bottomDb)`, inverse is `yToDb`.
 - `dbForColumn(frame, column, columns)`: maps the screen interval of column `column` to a frequency interval and takes the **maximum** dB value over the covered bins (decimation, avoiding lost narrow peaks); `normalizedLevel` then normalizes that value to 0..1 for waterfall coloring.
 
-### 2.6 Peaks and noise floor
+### 3.6 Peaks and noise floor
 
 - `PeakDetector.findPeaks`: finds local peaks within `[minHz, maxHz]` that satisfy both `v > db[b-1]` and `v >= db[b+1]`, and are not below `minDb` (default: minimum of the whole frame), sorted by dB descending, at most `maxPeaks = 8`.
 - `refineFrequency`: parabolic interpolation over the log magnitude (dB) of the peak bin and its two neighbors, with the offset clamped to ±0.5 bin.
 - `harmonicFrequencies`: generates 2×…N× harmonic frequencies from the fundamental, at most `maxCount = 8` and not exceeding `maxHz`.
 - `SpectrumStatistics.noiseFloorDb`: the 20th percentile of bins in `[minHz (default 40 Hz), maxHz (default Nyquist)]`.
 
-These objects have no Android dependencies; display-only smoothing and peak hold belong in the app layer, while analyzer-level frame averaging lives in `SpectrumAverager` (§2.12).
+These objects have no Android dependencies; display-only smoothing and peak hold belong in the app layer, while analyzer-level frame averaging lives in `SpectrumAverager` (§3.12).
 
-### 2.7 `LevelStats`
+### 3.7 `LevelStats`
 
 - Accumulates sum of squares, absolute peak and sample count; `addNormalized` accepts floats in `[-1, 1]`, `addPcm16` accepts 16-bit PCM (divided by 32768).
 - `takeSnapshot(reset = true)` returns `LevelSnapshot(rmsDb, peakDb, sampleCount)`; RMS is `20·log10(sqrt(mean(v²)))`, the peak is likewise converted to dBFS, and zero/very low values are clamped to -160 dB.
 - Designed to call `takeSnapshot()` once per second and write the result to the statistics CSV.
 
-### 2.8 `TestSignalGenerator`
+### 3.8 `TestSignalGenerator`
 
 Deterministic test signal: a sine at the fundamental (default 1000 Hz) with amplitude 0.25, plus very small 2nd/3rd harmonics and xorshift noise (about -84 dB/sample, per source constants). Used for tests and demos without a real microphone.
 
-### 2.9 `LoudnessMeter`
+### 3.9 `LoudnessMeter`
 
 - 1–8 channel ITU-R BS.1770-4 loudness over normalized samples: `LoudnessMeter(sampleRate, channelWeights)` takes one non-negative finite weight per channel (default mono `[1.0]`; stereo `[1.0, 1.0]`; 5.1 commonly `[1.0, 1.0, 1.0, 0.0, 1.41, 1.41]`). K-weighting = a per-channel high-shelf (f0 ≈ 1681.97 Hz, +4.0 dB, Q ≈ 0.707) followed by the RLB high-pass (f0 ≈ 38.14 Hz, Q ≈ 0.500), with atan-based coefficients computed for the actual sample rate.
 - `add(samples, count)` accepts mono input only; `addInterleaved(samples, frames)` accepts interleaved multi-channel frames (channel order matches `channelWeights`).
@@ -175,26 +175,26 @@ Deterministic test signal: a sine at the fundamental (default 1000 Hz) with ampl
 - True peak is tracked per channel by `TruePeakDetector` (internal): 4× oversampling through a fixed 48-tap windowed-sinc filter (12 taps per phase, Kaiser β = 8.6), including the raw sample magnitude. The snapshot keeps the maximum across channels since reset and returns NaN when no samples or a zero peak were seen.
 - By design the K-weighting is close to 0 dB at 1 kHz, so a full-scale 1 kHz mono sine reads about 0 LUFS and about 0 dBFS RMS. The meter measures whatever input it is given; the app feeds it the unfiltered mono input before the analysis filter.
 
-### 2.10 `SignalFilter` / `FilterPreset`
+### 3.10 `SignalFilter` / `FilterPreset`
 
 - `SignalFilter` interface: `process(x: Float): Float`, `process(buffer: FloatArray, offset: Int = 0, length: Int = buffer.size)`, `reset()`.
 - `BiquadFilter` implements low-pass, high-pass, band-pass and notch (transposed direct form II) with configurable frequency and Q (default 0.70710678).
 - `FilterChain` runs a list of filters in order; `FilterPreset.create(sampleRate)` builds the configured chain, clamping cutoff frequencies to just below Nyquist (`sampleRate * 0.49f`).
 - The filter is applied only on the analysis path (FFT, level statistics, scope); loudness, true peak and the PCM written to the SPLG capture use the unfiltered input.
 
-### 2.11 Band analysis modes (1/3 octave and Constant-Q)
+### 3.11 Band analysis modes (1/3 octave and Constant-Q)
 
 - `BandSpectrumAnalyzer` (`core/src/main/kotlin/dev/spectralog/core/dsp/BandSpectrumAnalyzer.kt`) is a streaming band analyser: for each band it runs an RBJ band-pass `BiquadFilter` (band-pass, centre frequency `f`, quality `Q`), sums the squared output over one hop, smooths the mean power with `alpha = 1 − exp(−hopSeconds / max(0.02, Q/(π f)))` (the first hop seeds the power), and converts it to dBFS as `20·log10(sqrt(2·power))`, clamped to `floorDb`. A full-scale sine exactly at a band centre reads 0 dBFS.
 - **1/3 octave** (`ThirdOctave`): 31 nominal IEC-style centres from 20 Hz to 20 kHz (`NOMINAL_CENTERS_HZ`), clamped to `min(20000 Hz, 0.45·sampleRate)` by `centerFrequencies(sampleRate)`; `Q = 1/(2^(1/6) − 2^(−1/6))` ≈ 4.32. At 48 kHz the default 31 bands span 20 Hz–20 kHz.
 - **Constant-Q** (`ConstantQ`): 24 geometric bands per octave (`BINS_PER_OCTAVE = 24`) starting at 20 Hz, with `Q = 1/(2^(1/24) − 1)` ≈ 34.1; at 48 kHz this gives 240 bands below `0.45·sampleRate`. Low frequencies are resolved more finely.
 - Band frames use `fftSize = 0` and `binFrequenciesHz = centres`; FFT size, window function and DC subtraction do not apply to them, but the transform interval (hop), optional input filter, peak detector, display mapping and waterfall all do. In record-only mode the worker keeps the FFT path for the per-second CSV row. Changing `AnalysisConfig.analysisMode` restarts an active capture.
 
-### 2.12 `SpectrumAverager`
+### 3.12 `SpectrumAverager`
 
 - `SpectrumAveraging` is `NONE`, `POWER_AVERAGE` or `EXPONENTIAL`; `SpectrumAverager(mode, frames = 8, timeConstantMs = 500f)` transforms `SpectrumFrame`s in linear power and converts back to dBFS. Metadata (sample rate, FFT size, timestamps, non-uniform frequencies, analysis mode) is preserved.
 - `POWER_AVERAGE` keeps a sliding arithmetic mean over the last `frames` frames (2–32 selectable in the app). `EXPONENTIAL` uses a time-based EMA with `alpha = 1 − exp(−dt / timeConstantMs)` and resets from the first frame. `NONE` (and `POWER_AVERAGE` with one frame) returns the original frame; state resets when the bin count changes. Power is clamped to 1e-30 before conversion to dB.
 
-## 3. Format layer (`:core`, implemented)
+## 4. Format layer (`:core`, implemented)
 
 Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibilities are listed here:
 
@@ -209,17 +209,17 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 | `SessionArchive` | `write(request, out)` verifies the SPLG, then writes a deterministic local ZIP with the SPLG, optional live/extended CSV, a Markdown report and bounded optional screenshots; no network access. |
 | `SplgAnalysisComparison` | `compare(recorded, current)` lists recorded-versus-current analysis fields for the Files dialog, omitting inapplicable fields and preserving unknown values; read-only. |
 
-## 4. App-layer structure (`:app`)
+## 5. App-layer structure (`:app`)
 
 > The following describes the app layer as implemented in `app/src` in the current development tree. The app layer has a manifest, resources (English and 9 translated `values-*` string sets), per-app language metadata and UI implementations; `:app:assembleDebug` and `:app:testDebugUnitTest` pass, the debug APK has been validated on an emulator, and a signed universal release APK has been published as v1.4.4.
 
-### 4.1 Audio capture and foreground service
+### 5.1 Audio capture and foreground service
 
 - Capture source: `AudioRecord` (microphone, PCM 16-bit, `READ_BLOCKING`), read on a dedicated thread into the analysis pipeline. `AudioSourceResolver` tries the configured preset and falls back to `DEFAULT` only when initialization or open/inspection fails; a `start()` failure is final. `CaptureSourceIdentity.Device` records the requested and initialized presets, and `AnalysisSession` derives the status line (`Preset: <label>`) and SPLG `audio_source` metadata from it. A preset is a request, not physical microphone identity or proof of audio processing. `CaptureInputResolver` builds an ordered attempt list over the configured source preset, logical channel (`MONO`, `LEFT` or `RIGHT`) and input route, trying the requested channel and route first, then mono and the system route within that preset before falling back to `DEFAULT`; only initialization or inspection failures continue to the next attempt, and a `start()` failure is final. `InputSelection` lists platform-reported input routes (non-zero `AudioDeviceInfo` ids) and offers Left/Right only when the selected route or any reported route supports stereo capture; unsupported preferences fall back to mono and the system default. A route is requested with `AudioRecord.setPreferredDevice` and observed with `getRoutedDevice`; the capture identity records requested and initialized preset, route and channel plus fallback and confirmation state. Android does not expose individual built-in microphones to apps or map stereo channels to physical microphones, so Left/Right select logical stereo channels that `StereoChannelReader` de-interleaves into the mono analysis path.
 - Screen-off/background capture is carried by the **foreground service** `CaptureService` (with a persistent notification), so the app is not suspended after moving to the background; notification channels and permissions (`RECORD_AUDIO`, Android 13+ `POST_NOTIFICATIONS`, etc.) are handled by the app layer.
 - If the device does not support the target sample rate or capture fails, `AnalysisSession` switches the state to `ERROR` and reports an error message.
 
-### 4.2 Analysis pipeline and replay
+### 5.2 Analysis pipeline and replay
 
 - Real-time path: unfiltered input → `LoudnessMeter` (loudness, RMS, true peak) → capture write; a separate branch applies the optional filter before updating `LevelStats` and the ring buffer → `SpectrumAnalyzer.analyze` / `BandSpectrumAnalyzer.analyze` → optional `SpectrumAverager` → optional microphone correction → `SpectrumFrame` → UI spectrum/waterfall, peak detection and eligible `StatsCsvWriter` rows. When `analysisMode` is `THIRD_OCTAVE` or `CQT`, the filtered hop goes to `BandSpectrumAnalyzer`; record-only with CSV keeps the FFT path and passes the sparse frame through the averager, while record-only SPLG capture with no CSV performs no spectrum analysis.
 - The optional `FilterPreset` chain (`SignalFilter`) is applied only to the analysis path (FFT, level statistics, scope); loudness, true peak and the SPLG capture use the unfiltered input.
@@ -238,7 +238,7 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 - Paired live trials: after a completed live display check, the app retains only that previous result in memory. A later check is compared only when exactly one option changed (effective interval, FFT size, or one enabled visual layer: scope, max hold, loudness, harmonics or peaks) and input, analysis, route, display and recording conditions match; otherwise the result is shown independently. The paired dialog shows before/after update rate, longest gap, overruns and resolution/cadence changes, reuses the shared performance action, and can restore the previous value after confirmation. Device dialog, restore/restart flows and translated strings remain unvalidated.
 - Performance action: `PerformanceAction` shares one evidence-based recommendation between the live display check and the ongoing overload warning. The visible target is `min(1 / effective hop, display refresh rate, explicit app draw cap)`; when the refresh rate is unknown it reports observed rates without grading against a guessed rate. Decision order: incomplete evidence → repeat; worker overruns with slow writes → compare monitoring with a user-started recording at the same settings; worker overruns without write evidence → for FFT try the next supported interval that increases the actual hop while preserving bin spacing, and for a band bank test another mode; low production → inspect sample rate, read counts, generator pacing and observation window; deliveries below the visible target → inspect pending-frame replacement/main-thread work or disable one active visual layer; irregular draws → repeat with one active visual layer disabled; stable → keep settings. Trial thresholds: worker pressure at least 5% over-budget hops or 3 consecutive overruns; visible update irregularity below 80% of target or a gap above `max(150 ms, 3 / visible target)`; production near target at 80%; slow writes at p95 ≥ 25% of the hop or max > 1 hop; two affected windows to show an ongoing warning and two clear windows to recover, while preserving dismissal. The check and warning never change capture, sampling, stored files or preferences automatically; optional visual layers are suggested only when enabled, and unmeasured stages stay explicit.
 
-### 4.3 Views and rendering
+### 5.3 Views and rendering
 
 - Implemented only on platform Views (no Compose / AppCompat).
 - Session UI state: `MainViewModel` (an `AndroidViewModel` scoped to `MainActivity`) is the single source of truth for the session-derived UI state. It registers an `AnalysisSession` observer in `init` (removed in `onCleared`) and publishes `MainUiState(sessionState, isRecording, statusMessage, replayPaused)` through a `StateFlow`; `isRecording` is the effective recording flag (`sessionState == CAPTURING && AnalysisSession.recording`), so it stays false during replay, while idle, or on error even when the raw recording flag outlives the worker; `replayPaused` is true only while a file-analysis replay is paused. Every observer callback and every explicit `syncSession()` reads the current `AnalysisSession.state` / `recording` / `statusMessage` values rather than trusting the callback arguments, so an older queued callback cannot roll the UI back. `MainActivity` is a `ComponentActivity` and collects the flow in `lifecycleScope` within `repeatOnLifecycle(STARTED)`, rendering the record control, black-screen button, record-only layout, floating stats window and performance warning from the collected state; `onStatus` only performs one-shot effects (clearing transient level/inspect data when the session is inactive, resuming live monitoring after replay). Configuration stays Activity-owned in `AnalysisConfig` / `AppPrefs`, so configuration gestures neither publish UI state nor trigger extra `applyConfig()` calls. The pure state derivation and StateFlow storage live in `SessionUiStateStore`, covered by JVM tests. Status and output reporting live in `SessionReporting` and `SessionStatusUi`: `SessionStatusModel` derives the session phase, notification kind, audio-permission rule, replay-as-analysis label and validation result; `CaptureOutputPlan.of(config, recording)` mirrors the capture worker output plan (tuner mode never records, triggered mode suppresses CSV and requires SPLG, record-only with CSV uses sparse FFT sampling, and retention includes the active segment). `SessionStatusUi` maps these to resource-backed labels and an `Outputs:` summary shared by the main screen, Settings and the foreground notification; the capture worker publishes only discrete trigger-gate transitions (ARMED, WRITING_EVENT, OFF) rather than polling every hop.
@@ -263,14 +263,14 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 - Black screen button: `MainActivity.enterBlackout()` is available only while recording and not in tuner mode. It raises a full-screen black overlay, sets `screenBrightness = 0`, keeps `FLAG_KEEP_SCREEN_ON`, and hides the status and navigation bars: on API 30+ with `WindowInsetsController.hide(WindowInsets.Type.systemBars())`, `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE` and cleared light-bar appearance; on API < 30 with legacy immersive flags. Cutout mode is saved and set (API 28+ `SHORT_EDGES`; API 30+ `ALWAYS`); returning focus while blackout is active hides the bars again. A tap on the overlay, Back, pause, stop, `onDestroy` or entering tuner mode exits and restores brightness, cutout mode and system bars; capture continues unless the session itself stopped. The first entry on each device may show the one-time system "Viewing full screen" confirmation: the first tap dismisses that prompt without waking, and a later tap wakes the display. The overlay is still not a screen lock.
 - Palette definitions live in `ColormapData` (256-entry RGB tables) and `Palettes` (palette indices and shared entry point), shared by both rendering paths. Available palettes: Viridis, Magma, Inferno, Plasma, Roseus, Roseus (reversed), Grayscale; **default: Roseus on dark theme, Roseus (reversed) on light theme**. Viridis, Magma, Inferno and Plasma come from mpl-colormaps (CC0, Nathaniel J. Smith, Stefan van der Walt, with Eric Firing for Viridis); Roseus is MIT, Copyright (c) 2021 Myungchul Keum; see `NOTICE` for license details. The GL renderer snapshots palette inputs under a lock, reuses a GL-thread-private 768-byte direct palette buffer and reusable `IntArray(768)` RGB cache, and uploads only when the colormap or dB range actually changes; EGL context recreation invalidates and re-uploads. Waterfall history pushes reuse a 512-byte row scratch, and Canvas remaps only on real palette-input changes; `waveformRing.copyOf` remains unchanged.
 
-### 4.4 Native FFT
+### 5.4 Native FFT
 
-- Bundled **PFFFT v1.3.2** (`vendor/pffft`, see `NOTICE` and its `LICENSE.txt`), exposed through JNI with an interface equivalent to `FftEngine` (packed output layout in 2.3).
+- Bundled **PFFFT v1.3.2** (`vendor/pffft`, see `NOTICE` and its `LICENSE.txt`), exposed through JNI with an interface equivalent to `FftEngine` (packed output layout in 3.3).
 - Build: CMake 4.4.5 / NDK 30.0.16248370, ABIs `arm64-v8a`, `armeabi-v7a` and `x86_64` (`ndk.abiFilters` in `app/build.gradle.kts`, packaged into one universal APK), C++ static STL (`-DANDROID_STL=c++_static`), optimization flags: `-O3 -ffast-math` via `cppFlags` in `app/build.gradle.kts`, and the target also sets `-O3` in `app/src/main/cpp/CMakeLists.txt`.
 - Native sources are in `app/src/main/cpp/`: `CMakeLists.txt` builds the `spectralog_fft` shared library (`pffft_jni.c` + `vendor/pffft/src/pffft.c`, `pffft_common.c`), referenced by `externalNativeBuild.cmake` in `app/build.gradle.kts`; the Kotlin side is `fft/NativeFft` (implements `FftEngine`, `AutoCloseable`) and `fft/PffftNative`.
 - At runtime, if loading the native library fails or the engine size is unsupported, it falls back to `JTransformsFft`, keeping JVM tests and device behavior consistent.
 
-### 4.5 SAF import/export
+### 5.5 SAF import/export
 
 - Import / replay: select a file through `FilesActivity`'s SAF picker; `Imports.importDocument` copies the document into the captures directory with a sanitized, unique name and hands it to replay. Replay inputs: SPLG, WAV / RF64 (`WavCodec.import`), and MP3 / M4A / AAC / FLAC (`AudioDecode` via `MediaExtractor` + `MediaCodec`); WAV and decoded inputs are converted to mono PCM16 SPLG first, and converted inputs go through `ReplayCache`.
 - Export: CSV entries in `FilesActivity` can be previewed in a scrollable read-only dialog (first 200 lines or about 120,000 characters, with a truncation note). Export SPLG captures as WAV via `WavCodec.export`, copy the SPLG file directly to a user-chosen location, export a session ZIP via `SessionArchive` (with optional CSV sidecars, Markdown report, and optional screenshots selected from the Files export dialog), or (when enabled in Settings) export an Extended statistics CSV via `ExtendedStatsCsv`; the live per-second CSV is unchanged and extended analysis runs only on explicit export.
@@ -283,14 +283,14 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 - Asynchronous file list: `FilesActivity` loads the captures folder on a dedicated daemon executor and renders rows through `ListView`/`BaseAdapter` recycling. Scanning, extension filtering, metadata and identity reads, and newest-first sorting run off the main thread; monotonic request tokens reject cancelled or superseded results, and callbacks verify lifecycle and token state before updating the list. Rows and actions keep the captured `File` and `FileIdentity` (never a list position); active-file guards remain, and keyboard/accessibility focus is restored best-effort by row and view keys. Device scrolling, TalkBack focus and deletion after scrolling remain unvalidated.
 - Settings (audio source, sample rate, test signal, analysis mode, FFT size, window, interval, DC removal, filter preset or custom filter (type, frequency, Q), spectrum averaging mode/frames/time constant, log/linear axis, max hold, peaks, harmonics, loudness method, show loudness, tuner readout, scope, peak count, waterfall time span, colormap, keep screen on, triggered recording (threshold, pre-roll, post-roll), segmented capture (duration, size, retention), record-only, SPLG codec, replay cache size) are persisted by `AppPrefs` with UI in `SettingsActivity`; the Settings screen also shows the window and colormap previews and the window metrics (coherent gain, ENBW). The Settings screen opens in Simple mode; tuner mode is entered from the main header's Tools dialog. Recording settings show a storage reference: mono PCM16 payload in decimal MB per ten minutes and per hour, destination free space for the mirrored capture volume (external app files or internal fallback), and notes for Deflate, triggered/CSV-only/no-output, retention, MiB segment limits with block overshoot and informational free space. The estimate refreshes on entry and relevant setting changes and never deletes files.
 
-### 4.6 Build configuration
+### 5.6 Build configuration
 
 - `app/build.gradle.kts`: `compileSdk 37.2` (`compileSdk = 37` plus `compileSdkMinor = 2`), Build-Tools `37.0.0`, `targetSdk 36`, `minSdk 26`, JVM target 17; debug builds have `applicationIdSuffix = ".debug"` and `versionNameSuffix = "-debug"` and include LeakCanary 2.14; release enables R8 shrinking and resource shrinking (`isMinifyEnabled = true`, `isShrinkResources = true`). Per-app language support is generated from `resourceConfigurations` plus `app/src/main/res/resources.properties` via `generateLocaleConfig`. Release builds carry a `<memory-budget>` manifest (256/192/128 MiB for foreground/perceptible/background) and `SpectraLogApplication` registers an over-budget listener through `MemoryBudgetCompat`; debug builds carry no budget and register nothing. Release signing reads the four `SPECTRALOG_KEYSTORE*` environment variables or an ignored root `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); with no signing configuration the release APK is unsigned (no debug-key fallback), and a partial/invalid configuration fails the build. `:app:signReleaseV31V32` post-signs the K0 output with APK Signature Scheme v3.1 (C1 lineage) and v3.2 (C2 + ML-DSA PQC1 hybrid lineages) using Build-Tools 37.0.0 `apksigner`, writing `app-release-v31-v32.apk`; it requires the hybrid bundle via `SPECTRALOG_HYBRID_BUNDLE_DIR` or `keystore.properties` `hybridBundleDir`. Details are in [DEVELOPMENT.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/DEVELOPMENT.md).
 - `syncLearningDocs` (`SyncLearningDocsTask` in `app/build.gradle.kts`) mirrors `README.md`, `README.zh-CN.md`, `LICENSE`, `NOTICE`, `docs/**/*.md` and `docs/images/**` from the repository into generated assets under `learning/` (preserving repository paths) and registers that directory through `androidComponents.onVariants` as a generated assets source, so every build packages the current documentation and no generated copies are committed.
 - AGP 9.5.3, Gradle 9.9.4, Kotlin 2.4.21; `:app` uses AGP built-in Kotlin, `:core` uses the `kotlin.jvm` plugin.
 - Global Gradle settings: `org.gradle.caching=true`, `org.gradle.configuration-cache=true`, `android.useAndroidX=true`, `android.nonTransitiveRClass=true`, `kotlin.code.style=official`.
 
-## 5. Testing and validation strategy
+## 6. Testing and validation strategy
 
 - JVM side: `:core:test` (328 tests) covers window functions/analyzer calibration, spectrum power/exponential averaging, 1/3-octave and Constant-Q band calibration (including non-uniform frame mapping, peaks and noise floor), display mapping, peaks and peak confidence, level statistics, filters, loudness metering and true peak (including inter-sample peaks and multi-channel weights), A/C/Z weighting statistics, envelope modulation spectra, harmonic-family candidates, peak tracking, event detection, microphone correction curves, oscilloscope trigger selection/measurements/timebase, SPLG round-trip and corruption recovery plus flags/strict verification/repair and optional metadata including source-file details, WAV/RF64 import/export plus GUID validation, strict truncation and LIST/INFO, deterministic session archive ZIP/report, CSV output including the versioned extended statistics CSV, YIN pitch detection, the lightweight tuner pitch analyzer (profile ranges, decimation, 5–10 Hz cadence, threshold classification) and the test-signal spectrum. `:app:testDebugUnitTest` (973 tests) covers first-run onboarding flow, prompt gating and legacy flag migration (`OnboardingTest`, 21 tests), settings tiers and defaults (`SettingsModeTest`, `ConfigSlotTest`), input route/channel selection and stereo de-interleaving (`InputSelectionTest`, `CaptureInputResolverTest`, `StereoChannelReaderTest`), guided frequency-response calibration and math (`FrequencyResponseWizardTest`, 45 tests), monitor HUD row visibility, record timing and pause state (`MonitorHudTest`, 25 tests), scope value formatting, the spectrum transform math including extreme-pinch and invalid-scale bounds, session UI state/StateFlow updates, session phase/notification/output-plan reporting, non-blocking worker waits, partial AudioRecord hop accumulation, adaptive dB range, single-axis gesture locking, tuner readout formatting, tuner-mode state/visibility and preference independence, archive screenshot file naming, triggered-recording pre/post-roll gate timing, segmented-capture rotation/retention, and `WaterfallAlignmentTest` checks horizontal-axis history invalidation, dB/palette/span preservation, empty history, log/linear switching, double-tap reset, gesture cancellation/coalescing and new-row/cursor column agreement. `WaterfallPaletteTest` checks single-row 256-entry RGB palette-table equivalence, reusable GL palette buffer and RGB cache, dirty tracking on actual colormap or dB-range changes, context recreation upload and history row scratch reuse. `PcmHopReaderTest` covers ordered partial, zero and negative AudioRecord reads and full-hop accumulation; `BenchmarkTest` covers benchmark settings snapshots, duplicate-case planning, effective timing, labels and cancellation. `SegmentRotationTest` covers segment-boundary writer ordering, retention of one segment and next-segment open failures. `ReplayPacingTest` covers absolute sample-clock replay deadlines, fake-clock processing delays and cancellation, 44.1 kHz rounding, partial tails and separate jitter/pacing metrics. `LiveDisplayCheckTest` covers start gates, phase timing and first-frame timeout, warm-up and late exclusion, repeated-draw deduplication, both-edge gaps, processing p95/overruns, write timing, fixed-buffer truncation, invalidation and restart. `SessionReportingTest` covers derived session phases, notifications, output plans, validation, permission handling, trigger transitions and screen-wake preservation; `SessionUiStateStoreTest` covers the StateFlow, replay-paused UI state and trigger-phase default. `PerformanceActionTest` covers capped and unknown visible targets, threshold boundaries, decision order, FFT interval selection, draw-gap tracking, warning hysteresis and shared live-check evidence mapping. `ActiveFilePolicyTest` covers canonical file identities, active-output membership, missing/stale/replaced files and action guard order; `SegmentRotationTest` also checks active SPLG/CSV publication across rotation. `LearningCenterTest` (17 tests) covers deterministic heading slugs (CJK, duplicates, punctuation and fenced `#` lines), Markdown block and inline parsing (lists, tables with pipes inside code spans, blockquotes, rules, fenced code, line-break, inline-image and HTML-tag handling), document catalog and locale fallback, relative/internal/external/unsafe link resolution, `LICENSE`/`NOTICE` handling, all real-document links resolving, all 57 settings ids mapping to valid English and Chinese anchors, and identical `learning_*` string keys across the ten locale files.
 - Core peak tracker drift trial: `PeakDriftTrialTest` (7 tests) records steady-tone and sweep frequency/slope errors, crossing-peak identity, short-gap loss/re-acquisition, sample-time-driven drift, association cost and noise churn on seeded synthetic signals (48 kHz/4096-point von Hann/1024-sample hop, top-8 peaks from 200–4000 Hz); the trial retains findings only—no continuous tracking or UI—because `PeakTracker` silently follows the opposite branch after a slow crossing instead of ending the track, and the waterfall plus existing peaks already keep the user informed.
@@ -324,7 +324,7 @@ Field-level definitions are in [FORMAT.md](FORMAT.md); only APIs and responsibil
 - App record-only capture: `RecordOnlyAnalysisTest` (3 tests) covers SPLG-only no-op behavior, CSV-mode filter/analyzer advancement and CSV/PCM equivalence against the full analysis reference; `RecordOnlyDataEquivalenceTest` (3 tests) covers raw/Deflate, triggered and segmented decoded PCM/timestamp/metadata equivalence and rotation without CSV work. End-to-end AudioRecord capture, all filter/averaging combinations and device performance remain unvalidated.
 - Device side: the debug APK has been validated on an emulator with microphone/test-signal capture, replay, WAV and compressed-audio import, loudness, true peak, spectrum averaging, the oscilloscope, the first-launch gesture guide, LeakCanary, per-app language selection, record-only mode, the black-screen overlay, the performance benchmark and the overload warning (including an induced high-load case); later features (adaptive range, baseline, weighting, SPL offset, mic correction, triggered/segmented recording, archive exports, the live display check, the shared performance action, session status/output reporting, waterfall frequency-axis history invalidation, active-file protection for open outputs, initialized audio-source identity/fallback, recording storage estimation, recoverable file imports/exports, baseline provenance compatibility and paired live-trial comparisons, capture analysis metadata and read-only comparison, on-demand integrity checks, saving recovered copies, keyboard/TalkBack accessibility alternatives, asynchronous file-list loading and recycled rows, record-only analysis optimization, waterfall palette buffer reuse, EGL context recreation and raw-level waterfall palette data, copy-reading chooser/clipboard, file-analysis replay pause/resume, confirmed band power, configuration slots, calibration wizards, guided frequency-response calibration, generic tuner presets/reference-tone playback/readout-confidence option, display-frame coalescing, main-screen quick parameters and view retention, the combined first-run onboarding tour) have not been manually validated on a device, while the v1.4.1 adaptive-range, waterfall-background, dismissible-warning and selector-scroll fixes were sanity-checked on an emulator. An API 37.2 emulator pass subsequently validated tuner mode, trigger threshold preview, hardware capability check (emulator-only classification), SAF document-picker import/export flows, the contextual secondary monitor controls (long-press copy reading, selection-only band power, trigger-gated preview overlay, Settings entries for live display and baseline) and compact Files actions; the stale calibration switch after CSV/wizard apply, narrow Files action row and overlapping toasts found in that pass were fixed. A further API 37.2 emulator pass validated the tuner needle gauge (flat G#1 and sharp B5 readings with clarity), violin targets (Auto E5 and manual G3) with persisted selection, and API 30+ full-screen blackout (hidden system bars, one-time system confirmation on first entry, a single tap waking and continuing capture); the tuner remains unvalidated for in-tune needle centering (no 987.77 Hz source), API 26–29 legacy immersive paths, TalkBack needle announcements and non-English tuner strings. The in-app language selector has not been device-validated, and waterfall flanking-line rendering remains unvalidated. The signed release APKs were independently verified locally (v2/v3 signatures for earlier releases; v2, v3, v3.1 and v3.2 for v1.3.0, v1.4.0, v1.4.1 and v1.4.4, with K0 signing-key certificate SHA-256 `c5714ba64954347fca88463b9a61fa6892d47c87bc76be45503db6d9c3a307d0`), and the v1.1.0 x86_64 split was installed on an Android 15 / API 37 emulator, where launch and live monitoring worked. The v1.2.1, v1.3.0, v1.4.0, v1.4.1, v1.4.3 and v1.4.4 universal release APKs were verified locally and installed on the API 37 emulator for UI and performance checks, and the v3.1/v3.2 hybrid development APK was installed over a K0 release install and launched on the API 37 emulator; `armeabi-v7a` runtime behavior remains unverified. Verified build checks are `:core:test`, `:app:testDebugUnitTest`, `:app:assembleDebug`, `:app:lintDebug` (0 errors), `:app:assembleRelease` and `:app:signReleaseV31V32`; CI runs `:core:test`, `:app:testDebugUnitTest` and `:app:lintDebug` for push/PR/manual and publishes no debug APK (GitHub Actions artifacts count is 0).
 
-## 6. Known limitations and open items
+## 7. Known limitations and open items
 
 Remaining unimplemented and unverified work is tracked as an explicit checklist in [TODO.md](https://github.com/nkh0472/SpectraLog/blob/main/docs/TODO.md).
 

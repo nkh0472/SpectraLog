@@ -5,22 +5,22 @@ import android.content.Context
 /**
  * Steps of the combined first-run onboarding tour, in display order.
  *
- * The tour replaces the two isolated first-run prompts (capability check and
- * the old gesture guide) with one skippable sequence: two gesture sketches,
- * the device check, microphone calibration and the Simple/Professional
- * settings modes.
+ * The tour runs before the settings screens: the first page chooses the
+ * Simple or Professional mode (the device check has already run
+ * automatically), followed by gesture sketches, the built-in tools overview,
+ * microphone calibration for Professional users and the settings summary.
  */
 enum class OnboardingStep {
+    MODE_CHOICE,
     SPECTRUM_GESTURES,
     WATERFALL_SCOPE,
-    DEVICE_CHECK,
+    TOOLS,
     CALIBRATION,
     SETTINGS_MODES,
 }
 
 /** Action a step offers to the user; the tour itself never runs it automatically. */
 enum class OnboardingAction {
-    DEVICE_CHECK,
     CALIBRATION,
     SETTINGS_MODES,
 }
@@ -30,8 +30,10 @@ enum class OnboardingAction {
  * tests can verify that every action has a step and a step has at most one action.
  */
 fun OnboardingStep.action(): OnboardingAction? = when (this) {
-    OnboardingStep.SPECTRUM_GESTURES, OnboardingStep.WATERFALL_SCOPE -> null
-    OnboardingStep.DEVICE_CHECK -> OnboardingAction.DEVICE_CHECK
+    OnboardingStep.MODE_CHOICE,
+    OnboardingStep.SPECTRUM_GESTURES,
+    OnboardingStep.WATERFALL_SCOPE,
+    OnboardingStep.TOOLS -> null
     OnboardingStep.CALIBRATION -> OnboardingAction.CALIBRATION
     OnboardingStep.SETTINGS_MODES -> OnboardingAction.SETTINGS_MODES
 }
@@ -40,9 +42,21 @@ fun OnboardingStep.action(): OnboardingAction? = when (this) {
  * Pure step progression for the first-run tour. No Android dependencies, so
  * JVM tests cover every transition. Mirrors the [CapabilityFirstRun] style.
  */
-class OnboardingFlow {
-    /** Ordered steps shown by the tour. */
-    val steps: List<OnboardingStep> = OnboardingStep.entries.toList()
+class OnboardingFlow(professional: Boolean = false) {
+    /**
+     * Whether the user chose Professional mode on the first page. Simple mode
+     * omits the microphone-calibration step, so the total step count shrinks.
+     */
+    var professional: Boolean = professional
+        private set
+
+    /** Ordered steps shown by the tour; CALIBRATION only appears in Professional mode. */
+    val steps: List<OnboardingStep>
+        get() = if (professional) {
+            OnboardingStep.entries
+        } else {
+            OnboardingStep.entries.filter { it != OnboardingStep.CALIBRATION }
+        }
 
     var index: Int = 0
         private set
@@ -70,6 +84,17 @@ class OnboardingFlow {
     fun reset() {
         index = 0
     }
+
+    /**
+     * Switches the mode chosen on the first page. The tour stays on the current
+     * step; if that step no longer exists (CALIBRATION in Simple mode) the index
+     * moves to the last remaining step.
+     */
+    fun setProfessional(professional: Boolean) {
+        if (professional == this.professional) return
+        this.professional = professional
+        if (index > steps.lastIndex) index = steps.lastIndex
+    }
 }
 
 /**
@@ -89,11 +114,18 @@ class OnboardingTourState {
     var lastAction: OnboardingAction? = null
         private set
 
-    /** Opens the tour on its first step. */
-    fun start() {
+    /** Opens the tour on its first step, optionally in the given mode. */
+    fun start(professional: Boolean? = null) {
+        if (professional != null) flow.setProfessional(professional)
         flow.reset()
         showing = true
         lastAction = null
+    }
+
+    /** Records the first page's mode choice without ending the tour. */
+    fun chooseMode(professional: Boolean) {
+        if (!showing) return
+        flow.setProfessional(professional)
     }
 
     fun next(): Boolean = if (showing) flow.next() else false

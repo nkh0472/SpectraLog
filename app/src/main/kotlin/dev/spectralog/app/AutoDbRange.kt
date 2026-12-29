@@ -22,6 +22,19 @@ internal data class DbRange(val topDb: Float, val bottomDb: Float)
  *    with a median. A single transient frame or single-frame spike therefore
  *    does not move the display, while a sustained level change takes over
  *    after a majority of the window.
+ *  - The lower bound uses a robust time-domain estimate: each frame's
+ *    20th-percentile noise floor first passes through a short median filter
+ *    (the lower median while the window is still filling, so one noisy startup
+ *    frame cannot move it), and the filtered samples are collected over a
+ *    window. The display bottom is derived from the
+ *    [FLOOR_HISTORY_PERCENTILE] (90th) percentile of those samples. Unlike the
+ *    historical minimum, a few deep noise dips cannot drag the bottom toward
+ *    -120 dBFS, and the bottom does not follow every noisy frame. After
+ *    [floorLockMs] (10 s by default) the estimate is frozen so the waterfall
+ *    colours and the dB scale stay put; [reset], [resetStats] and
+ *    [resetStatsKeepingRange] start a fresh 10 s estimation period (the
+ *    double-tap reset and analysis-parameter changes therefore re-estimate on
+ *    demand).
  *  - The displayed range places [marginDb] of headroom above the peak and
  *    below the noise floor. If that is narrower than [minSpanDb], the extra
  *    span is added around the data (centred when there is room), so a steady
@@ -45,6 +58,7 @@ internal class AutoDbRange(
     private val marginDb: Float = 6f,
     private val warmupMs: Long = 1000L,
     private val historySize: Int = 5,
+    private val floorLockMs: Long = FLOOR_LOCK_MS,
 ) {
     private data class FrameLevels(val floorDb: Float, val peakDb: Float)
 
@@ -61,6 +75,12 @@ internal class AutoDbRange(
     private var started = false
     private var requireFullHistory = false
     private var topWaterMarkDb: Float? = null
+    private var floorSamples = FloatArray(0)
+    private var floorSampleCount = 0
+    private var floorScratch = FloatArray(0)
+    private var floorEpochStartMs = -1L
+    private var floorLocked = false
+    private var lockedFloorDb = 0f
     private val history = ArrayDeque<FrameLevels>()
     private var scratch = FloatArray(0)
     private val medianScratchFloor = FloatArray(historySize)
@@ -73,6 +93,7 @@ internal class AutoDbRange(
         history.clear()
         requireFullHistory = false
         topWaterMarkDb = null
+        resetFloorEstimate()
         range = DbRange(DEFAULT_TOP_DB, DEFAULT_BOTTOM_DB)
     }
 
@@ -81,6 +102,7 @@ internal class AutoDbRange(
         history.clear()
         requireFullHistory = false
         topWaterMarkDb = null
+        resetFloorEstimate()
     }
 
     /**
@@ -94,6 +116,7 @@ internal class AutoDbRange(
         history.clear()
         requireFullHistory = true
         topWaterMarkDb = null
+        resetFloorEstimate()
     }
 
     /**
@@ -111,9 +134,10 @@ internal class AutoDbRange(
         val levels = measure(frame, minHz, maxHz) ?: return range
         history.addLast(levels)
         while (history.size > historySize) history.removeFirst()
+        addFloorSample(robustFloorSample(), nowMs)
         if (requireFullHistory && history.size < historySize) return range
         requireFullHistory = false
-        val floor = median(history, { it.floorDb }, medianScratchFloor)
+        val floor = currentFloorDb()
         val peak = median(history, { it.peakDb }, medianScratchPeak)
         range = fitWithWaterMark(floor, peak)
         return range
@@ -122,12 +146,73 @@ internal class AutoDbRange(
     private fun fitWithWaterMark(floorDb: Float, peakDb: Float): DbRange {
         val fitted = fitRange(floorDb, peakDb)
         val waterMark = topWaterMarkDb
-        val top = if (waterMark == null) fitted.topDb else maxOf(fitted.topDb, waterMark)
-        var bottom = fitted.bottomDb
+        var top = if (waterMark == null) fitted.topDb else maxOf(fitted.topDb, waterMark)
+        var bottom = if (floorLocked) floorDb - marginDb else fitted.bottomDb
+        if (floorLocked) {
+            // Keep the frozen bottom; widen upward while there is room.
+            if (top - bottom < minSpanDb) {
+                top = (bottom + minSpanDb).coerceAtMost(MAX_TOP_DB)
+            }
+            if (top - bottom < minSpanDb) {
+                bottom = top - minSpanDb
+            }
+        }
         if (top - bottom > maxSpanDb) bottom = top - maxSpanDb
         if (bottom < DEFAULT_BOTTOM_DB) bottom = DEFAULT_BOTTOM_DB
         topWaterMarkDb = top
         return DbRange(top, bottom)
+    }
+
+    /**
+     * Lower median of the recent per-frame noise floors. Filtering before the
+     * 10 s percentile collector keeps a single noisy startup frame from
+     * becoming an outlier sample; with a full window this is the ordinary
+     * median.
+     */
+    private fun robustFloorSample(): Float {
+        val size = history.size
+        var i = 0
+        for (entry in history) medianScratchFloor[i++] = entry.floorDb
+        medianScratchFloor.sort(0, size)
+        return medianScratchFloor[(size - 1) / 2]
+    }
+
+    private fun resetFloorEstimate() {
+        floorSampleCount = 0
+        floorEpochStartMs = -1L
+        floorLocked = false
+        lockedFloorDb = 0f
+    }
+
+    private fun addFloorSample(floorDb: Float, nowMs: Long) {
+        if (floorLocked || !floorDb.isFinite()) return
+        if (floorEpochStartMs < 0L) floorEpochStartMs = nowMs
+        if (floorSampleCount < MAX_FLOOR_SAMPLES) {
+            if (floorSamples.size <= floorSampleCount) {
+                floorSamples = floorSamples.copyOf(
+                    maxOf(64, minOf(MAX_FLOOR_SAMPLES, floorSamples.size * 2)),
+                )
+            }
+            floorSamples[floorSampleCount++] = floorDb
+        }
+        if (nowMs - floorEpochStartMs >= floorLockMs && floorSampleCount > 0) {
+            lockedFloorDb = percentile(floorSamples, floorSampleCount, FLOOR_HISTORY_PERCENTILE)
+            floorLocked = true
+        }
+    }
+
+    private fun currentFloorDb(): Float {
+        if (floorLocked) return lockedFloorDb
+        if (floorSampleCount <= 0) return DEFAULT_BOTTOM_DB
+        return percentile(floorSamples, floorSampleCount, FLOOR_HISTORY_PERCENTILE)
+    }
+
+    private fun percentile(source: FloatArray, count: Int, fraction: Float): Float {
+        if (floorScratch.size < count) floorScratch = FloatArray(count)
+        System.arraycopy(source, 0, floorScratch, 0, count)
+        floorScratch.sort(0, count)
+        val index = (count * fraction).toInt().coerceIn(0, count - 1)
+        return floorScratch[index]
     }
 
     /** Robust per-frame noise floor and peak, or null when no finite bin is visible. */
@@ -208,6 +293,19 @@ internal class AutoDbRange(
 
         /** Quiet-bin percentile used as the per-frame noise floor. */
         const val FLOOR_PERCENTILE = 0.20f
+
+        /**
+         * High percentile of the per-frame noise-floor samples used for the
+         * displayed lower bound: a robust upper estimate of the noise band
+         * instead of the historical minimum.
+         */
+        const val FLOOR_HISTORY_PERCENTILE = 0.90f
+
+        /** How long the lower bound keeps collecting samples before freezing. */
+        const val FLOOR_LOCK_MS = 10_000L
+
+        /** Hard cap on retained noise-floor samples (several minutes at 50 Hz). */
+        const val MAX_FLOOR_SAMPLES = 16384
 
         /** Upper display bound: full scale in dBFS. */
         const val MAX_TOP_DB = 0f

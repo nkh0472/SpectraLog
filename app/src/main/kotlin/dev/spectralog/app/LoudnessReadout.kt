@@ -15,4 +15,7 @@ object LoudnessReadout {
 
     fun dbfs(value: Float): String =
         if (value.isFinite()) String.format(Locale.US, "%.1f dBFS", value) else PLACEHOLDER
+
+    fun dbOrPlaceholder(value: Float?): String =
+        if (value != null && value.isFinite()) String.format(Locale.US, "%.1f", value) else PLACEHOLDER
 }
