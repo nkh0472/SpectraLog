@@ -282,7 +282,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 ./gradlew :core:test :app:testDebugUnitTest
 ```
 
-截至当前树，本地 JVM 套件包含 331 个核心测试与 996 个应用测试（85 个应用测试套件），全部通过；`:app:lintDebug` 报告 0 个错误。下方段落的计数已按该树更新。
+截至当前树，本地 JVM 套件包含 335 个核心测试与 1034 个应用测试（89 个应用测试套件），全部通过；`:app:lintDebug` 报告 0 个错误。下方段落的计数已按该树更新。
 
 测试文件：
 
@@ -315,6 +315,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 - `core/src/test/kotlin/dev/spectralog/core/dsp/EventDetectorTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/dsp/MicCorrectionTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/dsp/BaselineCompatibilityTest.kt`
+- `core/src/test/kotlin/dev/spectralog/core/dsp/PartialSpectrumTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/format/SessionArchiveTest.kt`
 - `app/src/test/kotlin/dev/spectralog/app/ScopeFormatTest.kt`
 - `app/src/test/kotlin/dev/spectralog/app/SpectrumViewTransformTest.kt`
@@ -378,10 +379,14 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 - `app/src/test/kotlin/dev/spectralog/app/CurveExportTest.kt`
 - `app/src/test/kotlin/dev/spectralog/app/FrameRateCapTest.kt`
 - `app/src/test/kotlin/dev/spectralog/app/WaterfallTimeAxisTest.kt`
+- `app/src/test/kotlin/dev/spectralog/app/SignalWindowSizingTest.kt`
+- `app/src/test/kotlin/dev/spectralog/app/SpectrumHoldPolicyTest.kt`
+- `app/src/test/kotlin/dev/spectralog/app/BackNavigationTest.kt`
+- `app/src/test/kotlin/dev/spectralog/app/HarmonicSelectionRulesTest.kt`
 
 `SpectrumAnalyzerTest` 覆盖窗函数、频谱校准、显示映射、峰值检测与电平统计。`BandSpectrumAnalyzerTest` 覆盖 1/3 倍频程频带电平、Constant-Q 校准，以及非均匀帧的频率查找、峰值与底噪行为。`LoudnessMeterTest` 覆盖单声道与加权多声道响度及真峰值；`SpectrumAveragerTest` 覆盖功率平均与指数模式；`ScopeMathTest` 覆盖触发选择、测量与时间基准可用性；`TruePeakTest` 覆盖 4× 过采样真峰值检测。`SignalFilterTest` 与 `TestSignalSpectrumTest` 覆盖滤波器与内置测试信号；`SignalToneGeneratorTest` 覆盖正弦谐波、谐波分布与偶次谐波支持。`ContainerTest` 覆盖 SPLG 写入/读取、截断与 CRC 损坏恢复、WAV/RF64 导入导出、统计 CSV 等容器行为。`SplgStrictTest` 覆盖标志、严格校验、修复与严格帧计数；`WavRobustTest` 覆盖 EXTENSIBLE GUID 校验、RF64 ds64 处理、严格截断与 LIST/INFO 导出；`SplgMetadataTest` 覆盖可选元数据、书签、校验与兼容性。`PeakConfidenceTest` 覆盖峰值置信度与可分辨性标签；`SpectralNoiseFloorTest`、`BandPowerIntegratorTest` 与 `RobustNoiseFloorTest` 覆盖 PSD/ENBW 底噪、频带功率积分与稳健统计；`PitchDetectorTest` 覆盖 YIN 音高检测、音名/音分输出与低置信度处理；`TunerPitchAnalyzerTest` 覆盖轻量调音器参数范围、抽取到 8–16 kHz、5–10 Hz 检测周期、静音处理、滤波状态安全与阈值分级；`TunerModeStateTest`（应用）覆盖调音器模式选项独立性、工作线程重启条件与面板/界面可见性推导；`AcousticWeightingTest` 覆盖 A/C/Z 频率响应、计权百分位与峰值因子统计；`EnvelopeSpectrumTest` 覆盖调幅/拍频调制峰、选带隔离、边带选择与抗混叠；`HarmonicFamilyDetectorTest` 覆盖缺失基频、奇偶次族、漂移容差与候选排序；`PeakTrackerTest` 覆盖扫频/漂移单音关联、漂移、峰宽/Q 与轨迹结束；`EventDetectorTest` 覆盖咔嗒/继电器检测、默认抑制、触发选择、合并、保持延长与校验；`ExtendedStatsCsvTest` 覆盖带版本的单行汇总、Lp 窗口、稳健/PSD 列、校验与空字段。`ScopeFormatTest` 与 `SpectrumViewTransformTest` 覆盖应用的示波器格式化与频谱变换数学（含极端双指缩放与无效缩放参数边界）。`SessionUiStateStoreTest` 覆盖会话 UI 状态推导与 `StateFlow` 更新；`WorkerStopWaiterTest` 覆盖非阻塞工作线程等待与超时回调；`AutoDbRangeTest` 覆盖自适应 dB 范围的钳位频点排除、可见窗口 p20 底噪与最强峰值、最近 5 帧中位数聚合、预热/重置与跨度限制；`GestureAxisLockTest` 覆盖单轴手势锁定；`TunerReadoutFormatterTest` 覆盖调音器在 OK、低置信度与不适用状态下的读数格式化；`ArchiveScreenshotNamesTest` 覆盖归档截图安全命名与扩展名回退；`TriggeredCaptureGateTest` 覆盖电平触发预卷缓冲、后卷计时、重触发延长与 PCM RMS 计算；`SegmentRotationTest` 覆盖分段采集的时长/字节轮转、保留数量清理与 CSV 伴随文件删除，以及分段边界写入顺序、仅保留一段和下一段打开失败；`ReplayPacingTest` 覆盖绝对样本时钟回放截止时间、假时钟下的处理延迟与取消、44.1 kHz 舍入、尾部不足一跳以及独立的抖动/节奏误差指标。
 
-设置中的性能基准现已由 JVM 测试覆盖设置快照、用例去重与顺序、有效时长和后端标注（`BenchmarkTest`）；实时过载警告目前只在模拟器上验证过。回放节奏已有绝对截止时间、假时钟延迟、取消、舍入与尾部不足一跳的 JVM 测试（`ReplayPacingTest`）；真实设备的回放时序尚未测量。实时显示检查已有启动条件、阶段时长、首个有效帧超时、预热/迟到排除、重复绘制去重、窗口首尾间隔、处理 p95/超时、写入计时、定长缓冲截断、失效与重启的 JVM 覆盖（`LiveDisplayCheckTest`）；其界面、刷新率跟踪与结果对话框尚未在设备上验证。会话状态与输出报告已有派生阶段/通知、输出计划、校验、权限处理、触发转换与熄屏配置保持的 JVM 测试（`SessionReportingTest`、`SessionUiStateStoreTest`）；通知文本、权限弹窗以及回放/停止后的界面尚未在设备上验证。瀑布历史对齐已有横轴变化、dB/配色/时间跨度保留、空历史、Log/线性切换、复位、手势取消/合并及新行与光标列一致的 JVM 覆盖（`WaterfallAlignmentTest`）；Canvas/GL 渲染、提示时机与设备手势仍待验证。曲线 CSV 导出、帧率上限映射与瀑布图时间轴刻度已有 JVM 覆盖（`CurveExportTest`、`FrameRateCapTest`、`WaterfallTimeAxisTest`）。性能建议已有可见目标上限、刷新率未知处理、阈值边界、判断顺序、FFT 间隔选择、警告滞回、绘制间隔跟踪与实时检查证据映射的 JVM 覆盖（`PerformanceActionTest`）；设备上的界面与阈值仍待验证。音频源解析已有首选/回退选择、`start()` 失败不重试、句柄释放、测试信号/未知音源与状态/元数据一致的 JVM 覆盖（`AudioSourceIdentityTest`）；真实设备上的 AudioRecord 预设接受与回退仍待验证。活动输出文件保护已有规范化身份、活动集合、缺失/过期/替换文件、工作线程快照合并与删除/导出拦截顺序的 JVM 覆盖（`ActiveFilePolicyTest`、`SegmentRotationTest`）；设备界面、SAF 与文件系统元数据路径仍待验证。录制容量估算已有十进制/MiB 运算、按大小轮转的块级超量、Deflate/触发/仅 CSV/无输出行、保留数量含当前段、可用空间查询失败与内部回退的 JVM 覆盖（`StorageEstimateTest`）；设置界面布局、语言小数分隔符与设备 `StatFs` 路径仍待验证。
+设置中的性能基准现已由 JVM 测试覆盖设置快照、用例去重与顺序、有效时长和后端标注（`BenchmarkTest`）；实时过载警告目前只在模拟器上验证过。回放节奏已有绝对截止时间、假时钟延迟、取消、舍入与尾部不足一跳的 JVM 测试（`ReplayPacingTest`）；真实设备的回放时序尚未测量。实时显示检查已有启动条件、阶段时长、首个有效帧超时、预热/迟到排除、重复绘制去重、窗口首尾间隔、处理 p95/超时、写入计时、定长缓冲截断、失效与重启的 JVM 覆盖（`LiveDisplayCheckTest`）；其界面、刷新率跟踪与结果对话框尚未在设备上验证。会话状态与输出报告已有派生阶段/通知、输出计划、校验、权限处理、触发转换与熄屏配置保持的 JVM 测试（`SessionReportingTest`、`SessionUiStateStoreTest`）；通知文本、权限弹窗以及回放/停止后的界面尚未在设备上验证。瀑布历史对齐已有横轴变化、dB/配色/时间跨度保留、空历史、Log/线性切换、复位、手势取消/合并及新行与光标列一致的 JVM 覆盖（`WaterfallAlignmentTest`）；Canvas/GL 渲染、提示时机与设备手势仍待验证。曲线 CSV 导出、帧率上限映射与瀑布图时间轴刻度已有 JVM 覆盖（`CurveExportTest`、`FrameRateCapTest`、`WaterfallTimeAxisTest`）。信号发生器面板尺寸、视图/最大保持保留、系统返回顺序与谐波选择规则已有 JVM 覆盖（`SignalWindowSizingTest`、`SpectrumHoldPolicyTest`、`BackNavigationTest`、`HarmonicSelectionRulesTest`）；SAF 返回交接与墙钟 `# frame_time:` 导出元数据由 `SpectrumHoldPolicyTest` 与 `CurveExportTest` 覆盖。性能建议已有可见目标上限、刷新率未知处理、阈值边界、判断顺序、FFT 间隔选择、警告滞回、绘制间隔跟踪与实时检查证据映射的 JVM 覆盖（`PerformanceActionTest`）；设备上的界面与阈值仍待验证。音频源解析已有首选/回退选择、`start()` 失败不重试、句柄释放、测试信号/未知音源与状态/元数据一致的 JVM 覆盖（`AudioSourceIdentityTest`）；真实设备上的 AudioRecord 预设接受与回退仍待验证。活动输出文件保护已有规范化身份、活动集合、缺失/过期/替换文件、工作线程快照合并与删除/导出拦截顺序的 JVM 覆盖（`ActiveFilePolicyTest`、`SegmentRotationTest`）；设备界面、SAF 与文件系统元数据路径仍待验证。录制容量估算已有十进制/MiB 运算、按大小轮转的块级超量、Deflate/触发/仅 CSV/无输出行、保留数量含当前段、可用空间查询失败与内部回退的 JVM 覆盖（`StorageEstimateTest`）；设置界面布局、语言小数分隔符与设备 `StatFs` 路径仍待验证。
 
 文件分析回放暂停/继续已有跳步边界等待、保留帧与时间戳、计时起点平移以及取消/释放路径的 JVM 覆盖（`ReplayPauseTest` 14 个测试），以及回放暂停 UI 状态推导（`SessionUiStateStoreTest` 10 个测试）；设备界面、真实回放时序与暂停工作线程行为仍待验证。
 
