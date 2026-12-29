@@ -155,7 +155,8 @@ class SignalToneGeneratorTest {
 
     @Test
     fun distributionFiltersHarmonics() {
-        // SINE only has harmonic 1 (odd): ODD equals ALL, EVEN is silent.
+        // With a single harmonic only the fundamental (odd) exists: ODD equals
+        // ALL and EVEN is silent.
         val all = ShortArray(2048)
         val odd = ShortArray(2048)
         val even = ShortArray(2048)
@@ -164,13 +165,35 @@ class SignalToneGeneratorTest {
         SignalToneGenerator(440f, SignalWaveform.SINE, distribution = HarmonicDistribution.EVEN).render(even, 0, even.size)
         assertEquals(all.toList(), odd.toList())
         assertTrue(even.all { it == 0.toShort() })
+        // Nothing selected (NONE) is silent too.
+        val none = ShortArray(2048)
+        SignalToneGenerator(440f, SignalWaveform.SINE, harmonicCount = 8, distribution = HarmonicDistribution.NONE)
+            .render(none, 0, none.size)
+        assertTrue(none.all { it == 0.toShort() })
+        // SINE with more than one harmonic carries both parities.
+        val sineAll = ShortArray(2048)
+        val sineOdd = ShortArray(2048)
+        val sineEven = ShortArray(2048)
+        SignalToneGenerator(440f, SignalWaveform.SINE, harmonicCount = 8, distribution = HarmonicDistribution.ALL)
+            .render(sineAll, 0, sineAll.size)
+        SignalToneGenerator(440f, SignalWaveform.SINE, harmonicCount = 8, distribution = HarmonicDistribution.ODD)
+            .render(sineOdd, 0, sineOdd.size)
+        SignalToneGenerator(440f, SignalWaveform.SINE, harmonicCount = 8, distribution = HarmonicDistribution.EVEN)
+            .render(sineEven, 0, sineEven.size)
+        assertFalse(sineAll.toList() == sineOdd.toList())
+        assertFalse(sineAll.toList() == sineEven.toList())
+        assertFalse(sineOdd.toList() == sineEven.toList())
+        assertTrue(sineEven.any { it != 0.toShort() })
         // SAWTOOTH contains both parities, so ALL differs from ODD and EVEN.
         val sawAll = ShortArray(2048)
         val sawOdd = ShortArray(2048)
         val sawEven = ShortArray(2048)
-        SignalToneGenerator(440f, SignalWaveform.SAWTOOTH, distribution = HarmonicDistribution.ALL).render(sawAll, 0, sawAll.size)
-        SignalToneGenerator(440f, SignalWaveform.SAWTOOTH, distribution = HarmonicDistribution.ODD).render(sawOdd, 0, sawOdd.size)
-        SignalToneGenerator(440f, SignalWaveform.SAWTOOTH, distribution = HarmonicDistribution.EVEN).render(sawEven, 0, sawEven.size)
+        SignalToneGenerator(440f, SignalWaveform.SAWTOOTH, harmonicCount = 8, distribution = HarmonicDistribution.ALL)
+            .render(sawAll, 0, sawAll.size)
+        SignalToneGenerator(440f, SignalWaveform.SAWTOOTH, harmonicCount = 8, distribution = HarmonicDistribution.ODD)
+            .render(sawOdd, 0, sawOdd.size)
+        SignalToneGenerator(440f, SignalWaveform.SAWTOOTH, harmonicCount = 8, distribution = HarmonicDistribution.EVEN)
+            .render(sawEven, 0, sawEven.size)
         assertFalse(sawAll.toList() == sawOdd.toList())
         assertFalse(sawAll.toList() == sawEven.toList())
         assertFalse(sawOdd.toList() == sawEven.toList())
@@ -230,9 +253,9 @@ class SignalToneGeneratorTest {
         val square = ShortArray(2048)
         val saw = ShortArray(2048)
         val sine = ShortArray(2048)
-        SignalToneGenerator(440f, SignalWaveform.SQUARE).render(square, 0, square.size)
-        SignalToneGenerator(440f, SignalWaveform.SAWTOOTH).render(saw, 0, saw.size)
-        SignalToneGenerator(440f, SignalWaveform.SINE).render(sine, 0, sine.size)
+        SignalToneGenerator(440f, SignalWaveform.SQUARE, harmonicCount = 8).render(square, 0, square.size)
+        SignalToneGenerator(440f, SignalWaveform.SAWTOOTH, harmonicCount = 8).render(saw, 0, saw.size)
+        SignalToneGenerator(440f, SignalWaveform.SINE, harmonicCount = 8).render(sine, 0, sine.size)
         assertFalse(square.toList() == saw.toList())
         assertFalse(square.toList() == sine.toList())
         assertFalse(saw.toList() == sine.toList())
@@ -243,9 +266,88 @@ class SignalToneGeneratorTest {
         assertEquals(0.35f, SignalToneGenerator.DEFAULT_GAIN, 0f)
         assertTrue(SignalToneGenerator.DEFAULT_GAIN in 0.35f..0.5f)
         assertEquals(0.5f, SignalToneGenerator.MAX_GAIN, 0f)
-        assertEquals(16, SignalToneGenerator.DEFAULT_HARMONIC_COUNT)
+        assertEquals(1, SignalToneGenerator.DEFAULT_HARMONIC_COUNT)
         assertEquals(240L, SignalToneGenerator.attackSamples(rate))
         assertEquals(240, SignalToneGenerator.releaseSamples(rate))
         assertTrue(SignalToneGenerator.MAX_HARMONIC_COUNT >= 16)
+    }
+
+    @Test
+    fun sineHarmonicsAreSynthesizedAboveOne() {
+        // The reported bug: a sine with harmonic count > 1 sounded like a bare
+        // fundamental. Higher harmonics must add real energy at k * f.
+        val fundamental = ShortArray(4096)
+        val rich = ShortArray(4096)
+        SignalToneGenerator(440f, SignalWaveform.SINE, harmonicCount = 1, decay = HarmonicDecay.NONE)
+            .render(fundamental, 0, fundamental.size)
+        SignalToneGenerator(440f, SignalWaveform.SINE, harmonicCount = 5, decay = HarmonicDecay.NONE)
+            .render(rich, 0, rich.size)
+        assertFalse(fundamental.toList() == rich.toList())
+        val base = toneComponent(fundamental, 440f)
+        val second = toneComponent(rich, 880f)
+        val richBase = toneComponent(rich, 440f)
+        assertTrue("base $base rich $richBase", richBase > 0.2 * base)
+        // Equal amplitudes before normalisation: the second harmonic matches the
+        // fundamental within normalisation.
+        assertTrue("second $second base $richBase", second > 0.5 * richBase)
+        assertTrue("second $second", second > 1000)
+        // Even-only sine keeps the 2nd harmonic and drops the fundamental.
+        val even = ShortArray(4096)
+        SignalToneGenerator(
+            440f,
+            SignalWaveform.SINE,
+            harmonicCount = 5,
+            decay = HarmonicDecay.NONE,
+            distribution = HarmonicDistribution.EVEN,
+        ).render(even, 0, even.size)
+        val evenBase = toneComponent(even, 440f)
+        val evenSecond = toneComponent(even, 880f)
+        assertTrue("evenBase $evenBase evenSecond $evenSecond", evenBase < 0.05 * evenSecond)
+        assertTrue("evenSecond $evenSecond", evenSecond > 1000)
+    }
+
+    @Test
+    fun oddHarmonicWaveformsSilenceEvenSelection() {
+        assertFalse(SignalToneGenerator.supportsEvenHarmonics(SignalWaveform.TRIANGLE))
+        assertFalse(SignalToneGenerator.supportsEvenHarmonics(SignalWaveform.SQUARE))
+        assertFalse(SignalToneGenerator.supportsEvenHarmonics(SignalWaveform.HALF_SQUARE))
+        assertTrue(SignalToneGenerator.supportsEvenHarmonics(SignalWaveform.SINE))
+        assertTrue(SignalToneGenerator.supportsEvenHarmonics(SignalWaveform.SAWTOOTH))
+        assertTrue(SignalToneGenerator.supportsEvenHarmonics(SignalWaveform.HALF_SINE))
+        for (waveform in listOf(SignalWaveform.TRIANGLE, SignalWaveform.SQUARE)) {
+            val out = ShortArray(2048)
+            SignalToneGenerator(
+                440f,
+                waveform,
+                harmonicCount = 8,
+                distribution = HarmonicDistribution.EVEN,
+            ).render(out, 0, out.size)
+            assertTrue("$waveform even-only must be silent", out.all { it == 0.toShort() })
+        }
+        // Half square keeps its DC term but has no even harmonics: constant output.
+        val halfSquare = ShortArray(2048)
+        SignalToneGenerator(
+            440f,
+            SignalWaveform.HALF_SQUARE,
+            harmonicCount = 8,
+            distribution = HarmonicDistribution.EVEN,
+        ).render(halfSquare, 0, halfSquare.size)
+        val steady = halfSquare.copyOfRange(240, halfSquare.size).distinct()
+        assertEquals("half square even-only must be DC only", 1, steady.size)
+    }
+
+    /** Amplitude of one frequency component in [samples] (after the attack ramp). */
+    private fun toneComponent(samples: ShortArray, frequencyHz: Float): Double {
+        val start = SignalToneGenerator.attackSamples(rate).toInt()
+        val count = samples.size - start
+        var real = 0.0
+        var imag = 0.0
+        for (i in 0 until count) {
+            val angle = 2.0 * Math.PI * frequencyHz * i / rate
+            val value = samples[start + i].toDouble()
+            real += value * kotlin.math.cos(angle)
+            imag += value * kotlin.math.sin(angle)
+        }
+        return 2.0 * kotlin.math.hypot(real, imag) / count
     }
 }

@@ -17,7 +17,7 @@ enum class SignalWaveform {
 }
 
 /** Which harmonics of the fundamental are included. */
-enum class HarmonicDistribution { ALL, ODD, EVEN }
+enum class HarmonicDistribution { ALL, ODD, EVEN, NONE }
 
 /** How harmonic amplitudes roll off with harmonic number. */
 enum class HarmonicDecay { NONE, LINEAR, QUADRATIC, EXPONENTIAL }
@@ -34,7 +34,9 @@ enum class HarmonicDecay { NONE, LINEAR, QUADRATIC, EXPONENTIAL }
  * with 64 harmonics, and never allocates inside [render].
  *
  * Waveform definitions:
- * - SINE: the fundamental only.
+ * - SINE: all harmonics with equal amplitude (scaled by [HarmonicDecay]), so
+ *   harmonic counts above one add audible overtones; the fundamental alone is
+ *   the plain sine wave.
  * - TRIANGLE: odd harmonics with 1/k² amplitude and alternating sign.
  * - SAWTOOTH: all harmonics with 1/k amplitude and alternating sign.
  * - SQUARE: odd harmonics with 1/k amplitude.
@@ -89,6 +91,7 @@ class SignalToneGenerator(
             else -> Unit
         }
         for (k in 1..harmonicCount) {
+            if (distribution == HarmonicDistribution.NONE) continue
             if (distribution == HarmonicDistribution.ODD && k % 2 == 0) continue
             if (distribution == HarmonicDistribution.EVEN && k % 2 == 1) continue
             if (k.toDouble() * frequencyHz > limit) continue
@@ -96,7 +99,7 @@ class SignalToneGenerator(
             var ampPhase = 0.0
             when (waveform) {
                 SignalWaveform.SINE -> {
-                    amp = if (k == 1) 1.0 else 0.0
+                    amp = 1.0
                 }
                 SignalWaveform.TRIANGLE -> {
                     amp = if (k % 2 == 1) 1.0 / (k.toDouble() * k) else 0.0
@@ -181,7 +184,7 @@ class SignalToneGenerator(
         const val MAX_FREQUENCY_HZ = 20000f
         const val MIN_HARMONIC_COUNT = 1
         const val MAX_HARMONIC_COUNT = 64
-        const val DEFAULT_HARMONIC_COUNT = 16
+        const val DEFAULT_HARMONIC_COUNT = 1
 
         /** Linear amplitude (about -9 dBFS) for playback with plenty of headroom. */
         const val DEFAULT_GAIN = 0.35f
@@ -201,6 +204,23 @@ class SignalToneGenerator(
 
         fun isFrequencyValid(frequencyHz: Float, sampleRate: Int = DEFAULT_SAMPLE_RATE): Boolean =
             frequencyHz.isFinite() && frequencyHz >= MIN_FREQUENCY_HZ && frequencyHz <= bandLimitHz(sampleRate)
+
+        /**
+         * True when [waveform] carries any harmonic whose number is even.
+         * Triangle, square and half square are odd-harmonic waveforms, so an
+         * even-only distribution produces silence for them and the UI disables
+         * the even checkbox.
+         */
+        fun supportsEvenHarmonics(waveform: SignalWaveform): Boolean = when (waveform) {
+            SignalWaveform.TRIANGLE,
+            SignalWaveform.SQUARE,
+            SignalWaveform.HALF_SQUARE,
+            -> false
+            SignalWaveform.SINE,
+            SignalWaveform.SAWTOOTH,
+            SignalWaveform.HALF_SINE,
+            -> true
+        }
 
         fun attackSamples(sampleRate: Int): Long =
             max(1L, sampleRate.toLong() * ATTACK_MS / 1000L)
