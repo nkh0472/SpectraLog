@@ -832,8 +832,6 @@ class SpectrumView @JvmOverloads constructor(
         val hf = h.toFloat()
         val size = RangeSelectButtonView.SIZE_DP * density
         val margin = RangeSelectButtonView.MARGIN_DP * density
-        // Range-selection / zoom button at the top-end of the plot.
-        peakLayout.addObstacle(wf - margin - size, margin, wf - margin, margin + size)
         // Band-power control at the bottom-end; also keeps labels clear of the
         // floating statistics window corner in the waterfall below.
         peakLayout.addObstacle(wf - margin - size, hf - margin - size, wf - margin, hf - margin)

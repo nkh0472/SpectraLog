@@ -152,7 +152,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var perfWarningRow: LinearLayout
     private lateinit var perfWarningReview: Button
     private lateinit var perfWarningRepeat: Button
-    private lateinit var perfWarningStopRendering: Button
     private lateinit var liveCheckStatus: TextView
     private lateinit var triggerPreviewButton: Button
     private lateinit var triggerPreviewStatus: TextView
@@ -302,11 +301,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         ReplayCache.trim(this, config.cacheFileLimit, cleanupTemps = true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val callback = OnBackInvokedCallback {
-                when {
-                    blackoutActive -> exitBlackout()
-                    config.tunerMode -> setTunerMode(false)
-                    else -> finish()
-                }
+                if (!handleBack()) finish()
             }
             backCallback = callback
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
@@ -320,6 +315,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         statsCollapsed = MonitorOverlay.restoreCollapsed(
             savedInstanceState?.getBoolean(KEY_STATS_COLLAPSED),
         )
+        pendingCurveCsv = savedInstanceState?.getString(KEY_PENDING_CURVE_CSV)
         applyStatsCollapsed()
         updateTunerSelectorUi()
         appliedConfig = config
@@ -1333,14 +1329,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         perfWarningRepeat = toolButton(R.string.perf_action_repeat) {
             repeatLiveCheck()
         }
-        perfWarningStopRendering = toolButton(R.string.perf_action_stop_rendering, accent = true) {
-            if (!renderingSuspended) toggleRenderingSuspended()
-        }.apply {
-            visibility = View.GONE
-        }
         perfWarningActions.addView(perfWarningReview)
         perfWarningActions.addView(perfWarningRepeat)
-        perfWarningActions.addView(perfWarningStopRendering)
         perfWarningRow.addView(
             perfWarningActions,
             LinearLayout.LayoutParams(
@@ -1361,10 +1351,22 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         val recordActionBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        recordActionBar.addView(stopRenderingButton)
-        recordActionBar.addView(blackoutButton)
+        // Stop rendering and black screen share the row equally: stop on the
+        // left, black screen on the right.
+        recordActionBar.addView(
+            stopRenderingButton,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(4)
+            },
+        )
+        recordActionBar.addView(
+            blackoutButton,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(4)
+            },
+        )
         root.addView(
             recordActionBar,
             LinearLayout.LayoutParams(
@@ -2428,9 +2430,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private fun toggleRun() {
         when (AnalysisSession.state) {
             AnalysisSession.State.REPLAYING -> {
-                AnalysisSession.stop()
-                viewModel.syncSession()
-                updateRunState()
+                exitReplay()
             }
             AnalysisSession.State.CAPTURING -> {
                 if (AnalysisSession.recording) {
@@ -2721,30 +2721,119 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun showToolsDialog() {
-        val scopeLabel = buildString {
-            if (config.showScope) append("✓ ")
-            append(getString(R.string.tools_item_scope))
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(color(R.color.panel))
+                setStroke(dp(1), color(R.color.divider))
+            }
         }
-        val items = arrayOf(
-            getString(R.string.action_tuner_mode),
-            scopeLabel,
-            getString(R.string.tools_item_signal_generator),
-            getString(R.string.tools_item_loudness_meter),
-            getString(R.string.learning_center_title),
+        content.addView(
+            TextView(this).apply {
+                text = getString(R.string.action_tools)
+                setTextColor(color(R.color.text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                typeface = Typeface.DEFAULT_BOLD
+            },
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(6) },
         )
-        AlertDialog.Builder(this)
-            .setTitle(R.string.action_tools)
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> setTunerMode(true)
-                    1 -> toggleScopeStrip()
-                    2 -> openSignalGeneratorOverlay()
-                    3 -> openLoudnessMeter()
-                    4 -> openLearningCenterFromTools()
+        val dialog = AlertDialog.Builder(this).setView(content).create()
+        fun addToolRow(label: String, selected: Boolean, onClick: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(48)
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+                isClickable = true
+                isFocusable = true
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(10).toFloat()
+                    setColor(color(R.color.bg))
+                    setStroke(dp(1), color(R.color.button_stroke))
+                }
+                setOnClickListener {
+                    dialog.dismiss()
+                    onClick()
                 }
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            row.addView(
+                TextView(this).apply {
+                    text = label
+                    setTextColor(color(R.color.text_primary))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            if (selected) {
+                row.addView(
+                    TextView(this).apply {
+                        text = "✓"
+                        setTextColor(color(R.color.accent))
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                    },
+                )
+            }
+            content.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(8) },
+            )
+        }
+        addToolRow(getString(R.string.action_tuner_mode), selected = false) {
+            setTunerMode(true)
+        }
+        addToolRow(getString(R.string.tools_item_scope), selected = config.showScope) {
+            toggleScopeStrip()
+        }
+        addToolRow(getString(R.string.tools_item_signal_generator), selected = false) {
+            openSignalGeneratorOverlay()
+        }
+        addToolRow(getString(R.string.tools_item_loudness_meter), selected = false) {
+            openLoudnessMeter()
+        }
+        addToolRow(getString(R.string.learning_center_title), selected = false) {
+            openLearningCenterFromTools()
+        }
+        val cancelButton = Button(this).apply {
+            text = getString(android.R.string.cancel)
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setTextColor(color(R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = null
+            stateListAnimator = null
+            setOnClickListener { dialog.dismiss() }
+        }
+        content.addView(
+            cancelButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(8)
+                gravity = Gravity.END
+            },
+        )
+        dialog.setOnShowListener {
+            val window = dialog.window ?: return@setOnShowListener
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            val width = (resources.displayMetrics.widthPixels * 0.88f)
+                .toInt()
+                .coerceAtMost(dp(420))
+            window.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT)
+        }
+        dialog.show()
     }
 
     /** Shows or hides the oscilloscope strip from the tools list (#3). */
@@ -4012,6 +4101,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_STATS_COLLAPSED, statsCollapsed)
+        pendingCurveCsv?.let { outState.putString(KEY_PENDING_CURVE_CSV, it) }
     }
 
     override fun onPause() {
@@ -4248,14 +4338,38 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     @SuppressLint("GestureBackNavigation")
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (blackoutActive) {
-            exitBlackout()
-        } else if (config.tunerMode) {
-            setTunerMode(false)
-        } else {
+        if (!handleBack()) {
             @Suppress("DEPRECATION")
             super.onBackPressed()
         }
+    }
+
+    /**
+     * Consumes a system/toolbar back gesture that should stay in the app:
+     * leaving blackout, leaving replay back to the live monitor, or leaving
+     * tuner mode. Returns false when back would exit the activity.
+     */
+    private fun handleBack(): Boolean = when {
+        blackoutActive -> {
+            exitBlackout()
+            true
+        }
+        AnalysisSession.state == AnalysisSession.State.REPLAYING -> {
+            exitReplay()
+            true
+        }
+        config.tunerMode -> {
+            setTunerMode(false)
+            true
+        }
+        else -> false
+    }
+
+    /** Stops file playback and returns the session to its live idle state. */
+    private fun exitReplay() {
+        AnalysisSession.stop()
+        viewModel.syncSession()
+        updateRunState()
     }
 
     override fun onStatus(state: AnalysisSession.State, message: String?) {
@@ -4659,8 +4773,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 append(getString(R.string.perf_recording_stop_rendering_hint))
             }
         }
-        perfWarningStopRendering.visibility =
-            if (state.isRecording && !renderingSuspended) View.VISIBLE else View.GONE
         updatePerfWarningButtons(decision)
         perfWarningRow.visibility = View.VISIBLE
     }
@@ -6827,6 +6939,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         private const val TITLE_MIN_SP = 12
         private const val TITLE_MAX_SP = 18
         private const val KEY_STATS_COLLAPSED = "stats_window_collapsed"
+        private const val KEY_PENDING_CURVE_CSV = "pending_curve_csv"
     }
 }
 
