@@ -384,6 +384,11 @@
     <string name="action_baseline">ベースライン</string>
     <string name="settings_baseline_hint">現在のスペクトルを後で比較する基準として保存します。ベースラインのダイアログから消去できます。</string>
     <string name="action_copy_reading">測定値をコピー</string>
+    <string name="quick_params_button">クイック</string>
+    <string name="curve_dialog_title">現在のカーブ</string>
+    <string name="curve_export_done">カーブをエクスポートしました</string>
+    <string name="curve_export_failed">カーブをエクスポートできませんでした</string>
+    <string name="curve_export_unavailable">エクスポートできるカーブがありません</string>
     <string name="reading_copy_copied">測定値をコピーしました</string>
     <string name="reading_copy_unavailable">現在の測定値はありません</string>
     <string name="reading_copy_cursor">カーソル</string>

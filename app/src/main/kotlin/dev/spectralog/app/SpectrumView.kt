@@ -67,7 +67,7 @@ class SpectrumView @JvmOverloads constructor(
     var onMapChanged: ((DisplayMap) -> Unit)? = null
     var onViewReset: (() -> Unit)? = null
     var onInspect: ((Float, Float) -> Unit)? = null
-    /** Long-press on the spectrum copies the current reading. */
+    /** Long-press on the spectrum opens the current-curves dialog. */
     var onLongPress: (() -> Unit)? = null
     /** Accessibility / Settings entry for the spectrum baseline dialog. */
     var onBaselineAction: (() -> Unit)? = null
@@ -271,6 +271,29 @@ class SpectrumView @JvmOverloads constructor(
         holdMap = null
         lastHoldFrameMs = 0L
         invalidate()
+    }
+
+    /**
+     * Snapshot of the curves currently drawn in the spectrum: the current trace
+     * (yellow) and the max-hold trace (red), column by column at the frequency
+     * each column represents. Null before the first frame is drawn.
+     */
+    internal fun displayedCurves(): DisplayedCurves? {
+        val currentFrame = frame ?: return null
+        val cols = traceDb.size
+        if (cols == 0 || maxHold.size != cols) return null
+        val shown = if (smoothCurve && smoothDb.size == cols) smoothDb else traceDb
+        val span = (cols - 1).coerceAtLeast(1)
+        return DisplayedCurves(
+            frequenciesHz = FloatArray(cols) { i ->
+                map.xToFrequency((i.toFloat() / span).coerceIn(0f, 1f))
+            },
+            currentDb = shown.copyOf(),
+            maxHoldDb = maxHold.copyOf(),
+            maxHoldEnabled = maxHoldEnabled,
+            smoothCurve = smoothCurve,
+            frameTimestampMs = currentFrame.timestampMs,
+        )
     }
 
     fun resetView() {

@@ -384,6 +384,11 @@
     <string name="action_baseline">基线</string>
     <string name="settings_baseline_hint">将当前频谱保存为后续比较的基准，可在基线对话框中清除。</string>
     <string name="action_copy_reading">复制读数</string>
+    <string name="quick_params_button">快捷</string>
+    <string name="curve_dialog_title">当前曲线</string>
+    <string name="curve_export_done">曲线已导出</string>
+    <string name="curve_export_failed">无法导出曲线</string>
+    <string name="curve_export_unavailable">没有可导出的当前曲线</string>
     <string name="reading_copy_copied">已复制读数</string>
     <string name="reading_copy_unavailable">当前没有读数</string>
     <string name="reading_copy_cursor">光标</string>

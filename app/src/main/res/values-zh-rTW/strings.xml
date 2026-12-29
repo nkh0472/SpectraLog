@@ -384,6 +384,11 @@
     <string name="action_baseline">基線</string>
     <string name="settings_baseline_hint">將目前頻譜儲存為後續比較的基準，可在基準線對話框清除。</string>
     <string name="action_copy_reading">複製讀數</string>
+    <string name="quick_params_button">快捷</string>
+    <string name="curve_dialog_title">目前曲線</string>
+    <string name="curve_export_done">曲線已匯出</string>
+    <string name="curve_export_failed">無法匯出曲線</string>
+    <string name="curve_export_unavailable">沒有可匯出的目前曲線</string>
     <string name="reading_copy_copied">已複製讀數</string>
     <string name="reading_copy_unavailable">目前沒有讀數</string>
     <string name="reading_copy_cursor">游標</string>

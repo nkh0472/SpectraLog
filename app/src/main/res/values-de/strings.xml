@@ -384,6 +384,11 @@
     <string name="action_baseline">Basislinie</string>
     <string name="settings_baseline_hint">Speichert das aktuelle Spektrum als Referenz für spätere Vergleiche; im Basisliniendialog löschen.</string>
     <string name="action_copy_reading">Ablesung kopieren</string>
+    <string name="quick_params_button">Schnell</string>
+    <string name="curve_dialog_title">Aktuelle Kurven</string>
+    <string name="curve_export_done">Kurven exportiert</string>
+    <string name="curve_export_failed">Kurven konnten nicht exportiert werden</string>
+    <string name="curve_export_unavailable">Keine aktuellen Kurven zum Exportieren</string>
     <string name="reading_copy_copied">Ablesung kopiert</string>
     <string name="reading_copy_unavailable">Keine aktuelle Ablesung</string>
     <string name="reading_copy_cursor">Cursor</string>

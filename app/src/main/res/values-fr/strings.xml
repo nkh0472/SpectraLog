@@ -384,6 +384,11 @@
     <string name="action_baseline">Référence</string>
     <string name="settings_baseline_hint">Enregistre le spectre actuel comme référence pour les comparaisons ultérieures ; effacez-la depuis la boîte de dialogue de ligne de base.</string>
     <string name="action_copy_reading">Copier la lecture</string>
+    <string name="quick_params_button">Rapide</string>
+    <string name="curve_dialog_title">Courbes actuelles</string>
+    <string name="curve_export_done">Courbes exportées</string>
+    <string name="curve_export_failed">Impossible d\'exporter les courbes</string>
+    <string name="curve_export_unavailable">Aucune courbe actuelle à exporter</string>
     <string name="reading_copy_copied">Lecture copiée</string>
     <string name="reading_copy_unavailable">Aucune lecture actuelle</string>
     <string name="reading_copy_cursor">Curseur</string>

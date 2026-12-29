@@ -384,6 +384,11 @@
     <string name="action_baseline">Базовая линия</string>
     <string name="settings_baseline_hint">Сохраняет текущий спектр как опору для сравнения позже; очистите его в диалоге опорного спектра.</string>
     <string name="action_copy_reading">Копировать отсчёт</string>
+    <string name="quick_params_button">Быстро</string>
+    <string name="curve_dialog_title">Текущие кривые</string>
+    <string name="curve_export_done">Кривые экспортированы</string>
+    <string name="curve_export_failed">Не удалось экспортировать кривые</string>
+    <string name="curve_export_unavailable">Нет текущих кривых для экспорта</string>
     <string name="reading_copy_copied">Отсчёт скопирован</string>
     <string name="reading_copy_unavailable">Нет текущего отсчёта</string>
     <string name="reading_copy_cursor">Курсор</string>

@@ -384,6 +384,11 @@
     <string name="action_baseline">Baseline</string>
     <string name="settings_baseline_hint">Saves the current spectrum as a reference for later comparison; clear it from the baseline dialog.</string>
     <string name="action_copy_reading">Copy reading</string>
+    <string name="quick_params_button">Quick</string>
+    <string name="curve_dialog_title">Current curves</string>
+    <string name="curve_export_done">Curves exported</string>
+    <string name="curve_export_failed">Could not export curves</string>
+    <string name="curve_export_unavailable">No current curves to export</string>
     <string name="reading_copy_copied">Reading copied</string>
     <string name="reading_copy_unavailable">No current reading</string>
     <string name="reading_copy_cursor">Cursor</string>

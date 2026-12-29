@@ -6,6 +6,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -72,6 +73,7 @@ import dev.spectralog.core.dsp.ThirdOctave
 import dev.spectralog.core.dsp.WeightingStats
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -263,6 +265,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private var capabilityBriefDialog: AlertDialog? = null
     private var pendingLiveCheck = false
     private var pendingBaseline = false
+    private var pendingCurveCsv: String? = null
     private var liveCheck: LiveDisplayCheck? = null
     private var liveCheckConfig: AnalysisConfig? = null
     private var liveCheckSessionId = 0L
@@ -360,7 +363,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private fun quickParamsRequiredWidth(): Int =
         dp(6) + maxOf(
             dp(48),
-            dp(20) + measuredTextWidth("≡", 12f, Typeface.DEFAULT) + dp(2),
+            dp(20) + measuredTextWidth(getString(R.string.quick_params_button), 12f, Typeface.DEFAULT) + dp(2),
         )
 
     private fun actionsRequiredWidth(): Int =
@@ -398,7 +401,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             startActivityForResult(Intent(this@MainActivity, FilesActivity::class.java), REQ_FILES)
         }
         toolsEntryButton = toolButton(R.string.action_tools) { showToolsDialog() }
-        quickParamsButton = toolButtonText("≡") { openQuickParamsDialog() }.apply {
+        quickParamsButton = toolButtonText(getString(R.string.quick_params_button)) { openQuickParamsDialog() }.apply {
             contentDescription = getString(R.string.action_quick_params)
         }
         recordControl = RecordControlView(this).apply {
@@ -426,7 +429,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         actions.addView(filesAction)
         actions.addView(toolsAction)
         // No title header: the app name lives as a translucent watermark at the
-        // bottom of the spectrum, and only the action row stays at the top.
+        // bottom-left of the spectrum, and only the action row stays at the top.
         val actionRow = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             isFillViewport = true
@@ -627,21 +630,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER,
             ),
-        )
-        zoomSelectionButton = RangeSelectButtonView(this).apply {
-            contentDescription = getString(R.string.action_select_range)
-            setOnClickListener { onZoomSelectionClick() }
-        }
-        spectrumHolder.addView(
-            zoomSelectionButton,
-            FrameLayout.LayoutParams(
-                dp(RangeSelectButtonView.SIZE_DP),
-                dp(RangeSelectButtonView.SIZE_DP),
-                Gravity.TOP or Gravity.END,
-            ).apply {
-                topMargin = dp(RangeSelectButtonView.MARGIN_DP)
-                marginEnd = dp(RangeSelectButtonView.MARGIN_DP)
-            },
         )
         // Contextual overlays: Band power only exists while a frequency range is
         // selected, trigger preview only while a trigger is enabled for capture,
@@ -1141,6 +1129,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         statsCollapseButton = HudWindowIconView(this, HudWindowIconView.Kind.CHEVRON_UP).apply {
             setOnClickListener { toggleStatsCollapsed() }
         }
+        zoomSelectionButton = RangeSelectButtonView(this).apply {
+            contentDescription = getString(R.string.action_select_range)
+            setOnClickListener { onZoomSelectionClick() }
+        }
         pauseMonitorButton = HudWindowIconView(this, HudWindowIconView.Kind.PAUSE).apply {
             visibility = View.GONE
             setOnClickListener { toggleMonitorPause() }
@@ -1193,6 +1185,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         statsHeader.addView(
             statsCollapseButton,
             LinearLayout.LayoutParams(dp(48), dp(48)),
+        )
+        statsHeader.addView(
+            zoomSelectionButton,
+            LinearLayout.LayoutParams(
+                dp(RangeSelectButtonView.SIZE_DP),
+                dp(RangeSelectButtonView.SIZE_DP),
+            ),
         )
         statsHeader.addView(
             View(this),
@@ -1776,10 +1775,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             ).takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
             updateStatsWindowWidth(hostWidth)
         }
+        updateZoomSelectionVisibility()
     }
 
     /** Width of the stats window, honouring a remembered user-dragged width. */
     private fun statsWindowWidthPx(hostWidthPx: Int): Int {
+        if (statsCollapsed) return dp(MonitorOverlay.COLLAPSED_BUTTON_DP.toInt())
         val margin = dp(MonitorOverlay.STATS_SCREEN_MARGIN_DP.toInt())
         val minWidth = dp(MonitorOverlay.MIN_STATS_WIDTH_DP.toInt())
         val maxWidth = (hostWidthPx - margin).coerceAtLeast(minWidth)
@@ -3760,7 +3761,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val recordOnly = config.recordOnly && state.isRecording
         val visibility = TunerModeState.visibility(config, state.isRecording)
         spectrumHolder.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
-        zoomSelectionButton.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
+        updateZoomSelectionVisibility()
         quickParamsAction.visibility = if (
             HeaderActionVisibility.quickParamsVisible(visibility.spectrum, visibility.normalControls)
         ) {
@@ -4049,6 +4050,33 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_EXPORT_CURVES) {
+            val csv = pendingCurveCsv
+            pendingCurveCsv = null
+            if (resultCode != RESULT_OK) return
+            val uri = data?.data
+            if (csv == null || uri == null || !SafUris.isAllowed(uri)) {
+                Toast.makeText(this, R.string.curve_export_failed, Toast.LENGTH_SHORT).show()
+                return
+            }
+            val written = try {
+                val out = SafUris.openOutput(contentResolver, uri)
+                if (out == null) {
+                    false
+                } else {
+                    out.bufferedWriter(Charsets.UTF_8).use { it.write(csv) }
+                    true
+                }
+            } catch (e: IOException) {
+                false
+            }
+            Toast.makeText(
+                this,
+                if (written) R.string.curve_export_done else R.string.curve_export_failed,
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
         if (requestCode == REQ_SETTINGS && resultCode == RESULT_OK) {
             when (data?.getStringExtra(SettingsActivity.EXTRA_ACTION)) {
                 SettingsActivity.ACTION_LIVE_CHECK -> pendingLiveCheck = true
@@ -4851,18 +4879,39 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 locale = locale,
             )
         }
-        if (payloads.size == 1) {
-            copyReadingPayload(snapshot, payloads[0])
-            return
-        }
+        val curves = spectrum.displayedCurves()
+        var selected = 0
         AlertDialog.Builder(this)
-            .setTitle(R.string.action_copy_reading)
-            .setItems(payloads.toTypedArray()) { _, which ->
-                val payload = payloads.getOrNull(which) ?: return@setItems
+            .setTitle(R.string.curve_dialog_title)
+            .setSingleChoiceItems(payloads.toTypedArray(), selected) { _, which -> selected = which }
+            .setPositiveButton(R.string.action_copy_reading) { _, _ ->
+                val payload = payloads.getOrNull(selected) ?: return@setPositiveButton
                 copyReadingPayload(snapshot, payload)
             }
+            .setNeutralButton(R.string.action_export) { _, _ -> exportDisplayedCurves(curves) }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
+    }
+
+    /** Asks for a destination and writes the displayed current and max-hold curves as CSV. */
+    private fun exportDisplayedCurves(curves: DisplayedCurves?) {
+        if (curves == null) {
+            Toast.makeText(this, R.string.curve_export_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val now = System.currentTimeMillis()
+        pendingCurveCsv = CurveExport.csv(curves, exportedAtMs = now)
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("text/csv")
+            .putExtra(Intent.EXTRA_TITLE, CurveExport.fileName(now))
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQ_EXPORT_CURVES)
+        } catch (e: ActivityNotFoundException) {
+            pendingCurveCsv = null
+            Toast.makeText(this, R.string.curve_export_failed, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun copyReadingPayload(snapshot: ReadingSnapshot, payload: String) {
@@ -5342,6 +5391,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             RangeSelectionAction.SELECT -> getString(R.string.a11y_no_range_selected)
         }
         zoomSelectionButton.setAccessibleLabelAndState(getString(labelRes), state)
+    }
+
+    /** The range-selection button lives in the stats header and hides when collapsed. */
+    private fun updateZoomSelectionVisibility() {
+        if (!::zoomSelectionButton.isInitialized) return
+        val spectrumVisible = ::spectrumHolder.isInitialized && spectrumHolder.visibility == View.VISIBLE
+        zoomSelectionButton.visibility = if (spectrumVisible && !statsCollapsed) View.VISIBLE else View.GONE
     }
 
     private fun onZoomSelectionClick() {
@@ -6765,6 +6821,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         private const val REQ_PERMISSIONS = 100
         private const val REQ_FILES = 101
         private const val REQ_SETTINGS = 102
+        private const val REQ_EXPORT_CURVES = 103
         private const val RECORD_TICK_MS = 250L
         private const val REPLAY_TICK_MS = 200L
         private const val TITLE_MIN_SP = 12

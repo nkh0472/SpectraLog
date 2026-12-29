@@ -384,6 +384,11 @@
     <string name="action_baseline">Línea base</string>
     <string name="settings_baseline_hint">Guarda el espectro actual como referencia para comparaciones posteriores; bórralo desde el diálogo de línea base.</string>
     <string name="action_copy_reading">Copiar lectura</string>
+    <string name="quick_params_button">Rápido</string>
+    <string name="curve_dialog_title">Curvas actuales</string>
+    <string name="curve_export_done">Curvas exportadas</string>
+    <string name="curve_export_failed">No se pudieron exportar las curvas</string>
+    <string name="curve_export_unavailable">No hay curvas actuales para exportar</string>
     <string name="reading_copy_copied">Lectura copiada</string>
     <string name="reading_copy_unavailable">No hay lectura actual</string>
     <string name="reading_copy_cursor">Cursor</string>

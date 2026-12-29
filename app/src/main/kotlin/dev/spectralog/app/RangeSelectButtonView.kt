@@ -9,11 +9,11 @@ import android.view.View
 import dev.spectralog.R
 
 /**
- * Compact semi-transparent range-selection button drawn over the top-right
- * of the spectrum. The view keeps a 48 dp touch target while the visible
+ * Compact semi-transparent range-selection button shown in the statistics
+ * window header. The view keeps a 48 dp touch target while the visible
  * circle is inset; the glyph is drawn directly instead of relying on a
- * font symbol: a selection rectangle for Select, a rectangle with a plus
- * for Zoom, and a cross for Cancel.
+ * font symbol: a magnifier for Select, a magnifier with a plus for Zoom,
+ * and a magnifier with a cross for Cancel.
  */
 internal class RangeSelectButtonView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
@@ -69,31 +69,30 @@ internal class RangeSelectButtonView(context: Context) : View(context) {
         paint.color = withAlpha(UiTheme.color(context, R.color.accent), 0xCC)
         val cx = width / 2f
         val cy = height / 2f
-        val half = 7f * density
-        val left = cx - half
-        val top = cy - half
-        val right = cx + half
-        val bottom = cy + half
+        // Magnifier: a ring plus a short diagonal handle pointing bottom-right.
+        val lensRadius = 5.5f * density
+        val lensCx = cx - 1.5f * density
+        val lensCy = cy - 1.5f * density
+        canvas.drawCircle(lensCx, lensCy, lensRadius, paint)
+        val handleStart = lensRadius * 0.7071f
+        canvas.drawLine(
+            lensCx + handleStart,
+            lensCy + handleStart,
+            lensCx + lensRadius + 3.2f * density,
+            lensCy + lensRadius + 3.2f * density,
+            paint,
+        )
         when (action) {
-            RangeSelectionAction.SELECT -> {
-                canvas.drawRect(left, top, right, bottom, paint)
-                // Small corner accents make the rectangle read as a crop/selection box.
-                val tick = 3f * density
-                canvas.drawLine(left, top, left + tick, top, paint)
-                canvas.drawLine(left, top, left, top + tick, paint)
-                canvas.drawLine(right, bottom, right - tick, bottom, paint)
-                canvas.drawLine(right, bottom, right, bottom - tick, paint)
-            }
+            RangeSelectionAction.SELECT -> Unit
             RangeSelectionAction.ZOOM -> {
-                canvas.drawRect(left, top, right, bottom, paint)
-                val plus = 3.5f * density
-                canvas.drawLine(cx - plus, cy, cx + plus, cy, paint)
-                canvas.drawLine(cx, cy - plus, cx, cy + plus, paint)
+                val plus = 2.8f * density
+                canvas.drawLine(lensCx - plus, lensCy, lensCx + plus, lensCy, paint)
+                canvas.drawLine(lensCx, lensCy - plus, lensCx, lensCy + plus, paint)
             }
             RangeSelectionAction.CANCEL -> {
-                val arm = 5.5f * density
-                canvas.drawLine(cx - arm, cy - arm, cx + arm, cy + arm, paint)
-                canvas.drawLine(cx + arm, cy - arm, cx - arm, cy + arm, paint)
+                val arm = 2.6f * density
+                canvas.drawLine(lensCx - arm, lensCy - arm, lensCx + arm, lensCy + arm, paint)
+                canvas.drawLine(lensCx + arm, lensCy - arm, lensCx - arm, lensCy + arm, paint)
             }
         }
     }

@@ -384,6 +384,11 @@
     <string name="action_baseline">기준선</string>
     <string name="settings_baseline_hint">현재 스펙트럼을 나중 비교용 기준으로 저장합니다. 베이스라인 대화상자에서 지울 수 있습니다.</string>
     <string name="action_copy_reading">측정값 복사</string>
+    <string name="quick_params_button">빠른</string>
+    <string name="curve_dialog_title">현재 곡선</string>
+    <string name="curve_export_done">곡선을 내보냈습니다</string>
+    <string name="curve_export_failed">곡선을 내보낼 수 없습니다</string>
+    <string name="curve_export_unavailable">내보낼 현재 곡선이 없습니다</string>
     <string name="reading_copy_copied">측정값이 복사되었습니다</string>
     <string name="reading_copy_unavailable">현재 측정값이 없습니다</string>
     <string name="reading_copy_cursor">커서</string>
