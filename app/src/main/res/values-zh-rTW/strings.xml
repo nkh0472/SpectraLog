@@ -55,6 +55,7 @@
     <string name="pref_test_signal">內建測試訊號（1 kHz + 諧波）</string>
 <string name="pref_analysis_mode">分析模式</string>
     <string name="pref_cqt_bins_per_octave">每倍頻程頻點數</string>
+    <string name="tuner_spectrum_overlay_title">頻譜圖疊加顯示</string>
     <string name="pref_fft_size">FFT 大小</string>
     <string name="pref_window">窗函數</string>
     <string name="pref_interval">轉換間隔</string>

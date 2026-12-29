@@ -55,6 +55,7 @@
     <string name="pref_test_signal">Sinal de teste integrado (1 kHz + harmônicos)</string>
 <string name="pref_analysis_mode">Modo de análise</string>
     <string name="pref_cqt_bins_per_octave">Bandas por oitava</string>
+    <string name="tuner_spectrum_overlay_title">Mostrado no gráfico do espectro</string>
     <string name="pref_fft_size">Tamanho da FFT</string>
     <string name="pref_window">Função de janela</string>
     <string name="pref_interval">Intervalo da transformada</string>

@@ -923,6 +923,17 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         tunerPanel.addView(tunerLevel)
         tunerPanel.addView(tunerPanelStatus)
         tunerPanel.addView(tunerButtons)
+        // These switches control overlays drawn on the spectrum plot, not the
+        // tuner tool itself; group them under an explicit scope heading.
+        tunerPanel.addView(
+            TextView(this).apply {
+                text = getString(R.string.tuner_spectrum_overlay_title)
+                textSize = 12f
+                setTextColor(color(R.color.accent))
+                gravity = Gravity.CENTER
+                setPadding(0, dp(16), 0, dp(2))
+            },
+        )
         tunerPanel.addView(tunerShowReadoutSwitch)
         tunerPanel.addView(tunerConfidenceSwitch)
         tunerPanel.addView(

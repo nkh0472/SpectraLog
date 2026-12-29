@@ -55,6 +55,7 @@
     <string name="pref_test_signal">내장 테스트 신호(1 kHz + 고조파)</string>
 <string name="pref_analysis_mode">분석 모드</string>
     <string name="pref_cqt_bins_per_octave">옥타브당 대역 수</string>
+    <string name="tuner_spectrum_overlay_title">스펙트럼 플롯에 표시</string>
     <string name="pref_fft_size">FFT 크기</string>
     <string name="pref_window">윈도 함수</string>
     <string name="pref_interval">변환 간격</string>

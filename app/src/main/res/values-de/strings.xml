@@ -55,6 +55,7 @@
     <string name="pref_test_signal">Integriertes Testsignal (1 kHz + Oberwellen)</string>
 <string name="pref_analysis_mode">Analysemodus</string>
     <string name="pref_cqt_bins_per_octave">Bänder pro Oktave</string>
+    <string name="tuner_spectrum_overlay_title">Auf dem Spektrumdiagramm angezeigt</string>
     <string name="pref_fft_size">FFT-Größe</string>
     <string name="pref_window">Fensterfunktion</string>
     <string name="pref_interval">Transformationsintervall</string>

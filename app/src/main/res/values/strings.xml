@@ -94,6 +94,7 @@
     <string name="pref_test_signal">Built-in test signal (1 kHz + harmonics)</string>
     <string name="pref_analysis_mode">Analysis mode</string>
     <string name="pref_cqt_bins_per_octave">Bins per octave</string>
+    <string name="tuner_spectrum_overlay_title">Shown on the spectrum plot</string>
     <string name="pref_fft_size">FFT size</string>
     <string name="pref_window">Window function</string>
     <string name="pref_interval">Transform interval</string>

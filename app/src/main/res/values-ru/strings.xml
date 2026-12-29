@@ -55,6 +55,7 @@
     <string name="pref_test_signal">Встроенный тестовый сигнал (1 кГц + гармоники)</string>
 <string name="pref_analysis_mode">Режим анализа</string>
     <string name="pref_cqt_bins_per_octave">Полос на октаву</string>
+    <string name="tuner_spectrum_overlay_title">Показывается на графике спектра</string>
     <string name="pref_fft_size">Размер FFT</string>
     <string name="pref_window">Оконная функция</string>
     <string name="pref_interval">Интервал преобразования</string>

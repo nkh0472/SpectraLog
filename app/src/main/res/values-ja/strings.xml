@@ -55,6 +55,7 @@
     <string name="pref_test_signal">内蔵テスト信号（1 kHz + 高調波）</string>
 <string name="pref_analysis_mode">解析モード</string>
     <string name="pref_cqt_bins_per_octave">1 オクターブあたりの帯域数</string>
+    <string name="tuner_spectrum_overlay_title">スペクトル表示に重ねて表示</string>
     <string name="pref_fft_size">FFT サイズ</string>
     <string name="pref_window">窓関数</string>
     <string name="pref_interval">変換間隔</string>
