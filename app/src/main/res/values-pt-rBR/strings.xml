@@ -1111,7 +1111,7 @@
     <string name="tools_signal_wave_square">Quadrada</string>
     <string name="tools_signal_wave_half_square">Meia quadrada</string>
     <string name="tools_signal_harmonics_label">Número de harmônicos</string>
-    <string name="tools_signal_harmonics_hint">1–64 harmônicos. As amplitudes seguem o ajuste de decaimento.</string>
+    <string name="tools_signal_harmonics_hint">1–64 harmônicos (arraste para alterar). A atenuação e a distribuição só se aplicam quando a contagem é maior que 1.</string>
     <string name="tools_signal_decay_label">Decaimento</string>
     <string name="tools_signal_decay_none">Nenhum (plano)</string>
     <string name="tools_signal_decay_linear">Linear (1/k)</string>
@@ -1125,7 +1125,7 @@
     <string name="tools_signal_error_frequency">A frequência deve estar entre %1$d e %2$d Hz.</string>
     <string name="tools_signal_error_harmonics">O número de harmônicos deve estar entre %1$d e %2$d.</string>
     <string name="tools_signal_error_playback">Não foi possível iniciar a reprodução de áudio.</string>
-    <string name="tools_signal_help">A meia senoide mantém a metade positiva de uma senoide; a meia quadrada mantém a metade positiva de uma onda quadrada. Ambas são unipolares, incluem deslocamento DC e podem soar mais baixas ou ser afetadas pelo alto-falante. Harmônicos acima de 20 kHz ou de 0,45 × a taxa de amostragem são omitidos para evitar aliasing. O decaimento define as amplitudes: Nenhum = 1, Linear = 1/k, Quadrático = 1/k², Exponencial = 0,5^(k−1). Com uma senoide pura e distribuição apenas par, a saída fica em silêncio.</string>
+    <string name="tools_signal_help">A meia senoide mantém a metade positiva de uma senoide; a meia quadrada mantém a metade positiva de uma onda quadrada. Ambas são unipolares, incluem deslocamento DC e podem soar mais baixas ou ser afetadas pelo alto-falante. Harmônicos acima de 20 kHz ou de 0,45 × a taxa de amostragem são omitidos para evitar aliasing. O decaimento define as amplitudes: Nenhum = 1, Linear = 1/k, Quadrático = 1/k², Exponencial = 0,5^(k−1). As caixas ímpar/par escolhem quais ordens soam; formas sem harmônicos pares desativam a opção par. A saída só com pares não tem fundamental, então é silenciosa quando a contagem de harmônicos é 1; desmarcar ambas também silencia.</string>
     <string name="tools_loudness_status_starting">Iniciando o microfone…</string>
     <string name="tools_loudness_status_running">Medindo a %1$s Hz</string>
     <string name="tools_loudness_status_permission_denied">A permissão de microfone é necessária para medir o loudness.</string>
@@ -1199,4 +1199,7 @@
     <string name="perf_action_stop_rendering">Stop rendering</string>
     <string name="perf_recording_stop_rendering_hint">Recording in progress: stop rendering to keep the recording smooth.</string>
     <string name="capability_brief_summary">Supported: %1$d · Not supported: %2$d · Other: %3$d</string>
+    <string name="tools_signal_odd_harmonics">Harmônicos ímpares</string>
+    <string name="tools_signal_even_harmonics">Harmônicos pares</string>
+    <string name="tools_signal_speaker_hint">Devido às limitações do alto-falante, algumas frequências podem soar muito baixas.</string>
 </resources>

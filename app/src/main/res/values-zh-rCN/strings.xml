@@ -1111,7 +1111,7 @@
     <string name="tools_signal_wave_square">方波</string>
     <string name="tools_signal_wave_half_square">半方波</string>
     <string name="tools_signal_harmonics_label">谐波数量</string>
-    <string name="tools_signal_harmonics_hint">1–64 个谐波。幅度按衰减设置变化。</string>
+    <string name="tools_signal_harmonics_hint">1–64 次谐波（拖动调整）。谐波数大于 1 时衰减与分布才生效。</string>
     <string name="tools_signal_decay_label">衰减规律</string>
     <string name="tools_signal_decay_none">无（恒定）</string>
     <string name="tools_signal_decay_linear">线性 (1/k)</string>
@@ -1125,7 +1125,7 @@
     <string name="tools_signal_error_frequency">频率必须在 %1$d 到 %2$d Hz 之间。</string>
     <string name="tools_signal_error_harmonics">谐波数量必须在 %1$d 到 %2$d 之间。</string>
     <string name="tools_signal_error_playback">无法开始音频播放。</string>
-    <string name="tools_signal_help">半正弦波保留正弦波的正半周，半方波保留方波的正半周。两者均为单极性并含直流分量，听起来可能更小或受扬声器影响。为防止混叠，高于 20 kHz 或 0.45 倍采样率的谐波会被省略。衰减规律决定谐波幅度：无 = 1，线性 = 1/k，二次 = 1/k²，指数 = 0.5^(k−1)。纯正弦波选择仅偶次分布时输出静音。</string>
+    <string name="tools_signal_help">半正弦波保留正弦波的正半周，半方波保留方波的正半周。两者均为单极性并含直流分量，听起来可能更小或受扬声器影响。为防止混叠，高于 20 kHz 或 0.45 倍采样率的谐波会被省略。衰减规律决定谐波幅度：无 = 1，线性 = 1/k，二次 = 1/k²，指数 = 0.5^(k−1)。奇次/偶次复选框选择哪些次数的谐波发声；没有偶次谐波的波形会禁用偶次选项。仅偶次输出没有基频，因此谐波数为 1 时静音；两者都不勾选也静音。</string>
     <string name="tools_loudness_status_starting">正在启动麦克风…</string>
     <string name="tools_loudness_status_running">正在 %1$s Hz 测量</string>
     <string name="tools_loudness_status_permission_denied">需要麦克风权限才能测量响度。</string>
@@ -1199,4 +1199,7 @@
     <string name="perf_action_stop_rendering">停止渲染</string>
     <string name="perf_recording_stop_rendering_hint">录制中：停止渲染可让录制保持流畅。</string>
     <string name="capability_brief_summary">支持：%1$d · 不支持：%2$d · 其他：%3$d</string>
+    <string name="tools_signal_odd_harmonics">奇次谐波</string>
+    <string name="tools_signal_even_harmonics">偶次谐波</string>
+    <string name="tools_signal_speaker_hint">受限于扬声器性能，部分频率可能播放声音很小。</string>
 </resources>

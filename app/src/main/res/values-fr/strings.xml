@@ -1111,7 +1111,7 @@
     <string name="tools_signal_wave_square">Carrée</string>
     <string name="tools_signal_wave_half_square">Demi-carrée</string>
     <string name="tools_signal_harmonics_label">Nombre d’harmoniques</string>
-    <string name="tools_signal_harmonics_hint">1–64 harmoniques. Les amplitudes suivent le réglage d’atténuation.</string>
+    <string name="tools_signal_harmonics_hint">1 à 64 harmoniques (glissez pour modifier). L’atténuation et la répartition ne s’appliquent que si le nombre dépasse 1.</string>
     <string name="tools_signal_decay_label">Atténuation</string>
     <string name="tools_signal_decay_none">Aucune (plate)</string>
     <string name="tools_signal_decay_linear">Linéaire (1/k)</string>
@@ -1125,7 +1125,7 @@
     <string name="tools_signal_error_frequency">La fréquence doit être comprise entre %1$d et %2$d Hz.</string>
     <string name="tools_signal_error_harmonics">Le nombre d’harmoniques doit être compris entre %1$d et %2$d.</string>
     <string name="tools_signal_error_playback">Impossible de démarrer la lecture audio.</string>
-    <string name="tools_signal_help">Le demi-sinus conserve la moitié positive d’une sinusoïde ; la demi-carrée conserve la moitié positive d’une onde carrée. Les deux sont unipolaires, comportent une composante continue et peuvent paraître plus faibles ou être altérées par le haut-parleur. Les harmoniques au-dessus de 20 kHz ou de 0,45 × la fréquence d’échantillonnage sont omises pour éviter le repliement. L’atténuation définit les amplitudes : Aucune = 1, Linéaire = 1/k, Quadratique = 1/k², Exponentielle = 0,5^(k−1). Avec un sinus pur et une répartition paire uniquement, la sortie est silencieuse.</string>
+    <string name="tools_signal_help">Le demi-sinus conserve la moitié positive d’une sinusoïde ; la demi-carrée conserve la moitié positive d’une onde carrée. Les deux sont unipolaires, comportent une composante continue et peuvent paraître plus faibles ou être altérées par le haut-parleur. Les harmoniques au-dessus de 20 kHz ou de 0,45 × la fréquence d’échantillonnage sont omises pour éviter le repliement. L’atténuation définit les amplitudes : Aucune = 1, Linéaire = 1/k, Quadratique = 1/k², Exponentielle = 0,5^(k−1). Les cases impair/pair choisissent les ordres qui sonnent ; les formes sans harmoniques paires désactivent l’option paire. Une sortie uniquement paire n’a pas de fondamentale et est donc silencieuse pour un nombre d’harmoniques de 1 ; tout décocher est également silencieux.</string>
     <string name="tools_loudness_status_starting">Démarrage du microphone…</string>
     <string name="tools_loudness_status_running">Mesure à %1$s Hz</string>
     <string name="tools_loudness_status_permission_denied">L’autorisation du microphone est requise pour mesurer la sonie.</string>
@@ -1199,4 +1199,7 @@
     <string name="perf_action_stop_rendering">Stop rendering</string>
     <string name="perf_recording_stop_rendering_hint">Recording in progress: stop rendering to keep the recording smooth.</string>
     <string name="capability_brief_summary">Supported: %1$d · Not supported: %2$d · Other: %3$d</string>
+    <string name="tools_signal_odd_harmonics">Harmoniques impaires</string>
+    <string name="tools_signal_even_harmonics">Harmoniques paires</string>
+    <string name="tools_signal_speaker_hint">En raison des limites du haut-parleur, certaines fréquences peuvent être très faibles.</string>
 </resources>

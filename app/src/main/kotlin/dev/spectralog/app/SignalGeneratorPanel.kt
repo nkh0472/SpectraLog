@@ -16,9 +16,11 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import dev.spectralog.R
 import dev.spectralog.core.signal.HarmonicDecay
@@ -43,19 +45,21 @@ class SignalGeneratorPanel @JvmOverloads constructor(
     private fun getString(resId: Int, vararg args: Any): String = context.getString(resId, *args)
 
     private lateinit var frequencyInput: EditText
-    private lateinit var harmonicInput: EditText
+    private lateinit var harmonicSeek: SeekBar
+    private lateinit var harmonicValue: TextView
     private lateinit var waveformField: TextView
     private lateinit var decayField: TextView
-    private lateinit var distributionField: TextView
+    private lateinit var oddCheck: CheckBox
+    private lateinit var evenCheck: CheckBox
     private lateinit var playButton: Button
     private lateinit var statusView: TextView
     private var listeningButton: Button? = null
+    private var updating = false
 
     private val player = PcmStreamPlayer(SIGNAL_SAMPLE_RATE, "SignalGenerator")
 
     private var waveform = SignalWaveform.SINE
     private var decay = HarmonicDecay.LINEAR
-    private var distribution = HarmonicDistribution.ALL
 
     /** True while monitoring is paused from the overlay toggle. */
     var listeningPaused: Boolean = false
@@ -82,11 +86,6 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         R.string.tools_signal_decay_linear,
         R.string.tools_signal_decay_quadratic,
         R.string.tools_signal_decay_exponential,
-    )
-    private val distributionLabelRes = intArrayOf(
-        R.string.tools_signal_dist_all,
-        R.string.tools_signal_dist_odd,
-        R.string.tools_signal_dist_even,
     )
 
     init {
@@ -122,26 +121,54 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         column.addView(frequencyInput)
         column.addView(hintText(R.string.tools_signal_frequency_hint))
 
-        column.addView(fieldLabel(R.string.tools_signal_harmonics_label))
-        harmonicInput = buildInput(
-            initial = SignalToneGenerator.DEFAULT_HARMONIC_COUNT.toString(),
-            inputType = InputType.TYPE_CLASS_NUMBER,
-            maxLength = 2,
-        )
-        column.addView(harmonicInput)
-        column.addView(hintText(R.string.tools_signal_harmonics_hint))
-
+        // The waveform picks the harmonic recipe, so it sits right under the
+        // frequency it applies to instead of between the harmonic options.
         waveformField = optionField { pickWaveform() }
         column.addView(fieldLabel(R.string.tools_signal_waveform_label))
         column.addView(waveformField)
+
+        column.addView(harmonicCountLabel())
+        harmonicSeek = SeekBar(context).apply {
+            max = SignalToneGenerator.MAX_HARMONIC_COUNT - SignalToneGenerator.MIN_HARMONIC_COUNT
+            progress = SignalToneGenerator.DEFAULT_HARMONIC_COUNT - SignalToneGenerator.MIN_HARMONIC_COUNT
+            contentDescription = getString(R.string.tools_signal_harmonics_label)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (updating) return
+                    updateOptionFields()
+                    restartIfPlaying()
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+        column.addView(harmonicSeek, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dp(4) })
+        column.addView(hintText(R.string.tools_signal_harmonics_hint))
 
         column.addView(fieldLabel(R.string.tools_signal_decay_label))
         decayField = optionField { pickDecay() }
         column.addView(decayField)
 
         column.addView(fieldLabel(R.string.tools_signal_distribution_label))
-        distributionField = optionField { pickDistribution() }
-        column.addView(distributionField)
+        val distributionRow = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        oddCheck = harmonicCheck(
+            labelRes = R.string.tools_signal_odd_harmonics,
+            checked = true,
+        )
+        evenCheck = harmonicCheck(
+            labelRes = R.string.tools_signal_even_harmonics,
+            checked = true,
+        )
+        distributionRow.addView(oddCheck, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        distributionRow.addView(evenCheck, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        column.addView(distributionRow)
 
         playButton = Button(context).apply {
             isAllCaps = false
@@ -190,14 +217,56 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         column.addView(statusView)
 
         column.addView(TextView(context).apply {
+            text = getString(R.string.tools_signal_speaker_hint)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(color(R.color.text_secondary))
+            setPadding(0, dp(10), 0, 0)
+        })
+
+        column.addView(TextView(context).apply {
             text = getString(R.string.tools_signal_help)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(color(R.color.text_secondary))
-            setPadding(0, dp(14), 0, 0)
+            setPadding(0, dp(8), 0, 0)
         })
 
         onInputChanged(frequencyInput) { restartIfPlaying() }
-        onInputChanged(harmonicInput) { restartIfPlaying() }
+    }
+
+    private fun harmonicCountLabel(): LinearLayout = LinearLayout(context).apply {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(14), 0, 0)
+        addView(TextView(context).apply {
+            text = getString(R.string.tools_signal_harmonics_label)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(color(R.color.text_primary))
+        }, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        harmonicValue = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(color(R.color.text_secondary))
+            typeface = Typeface.MONOSPACE
+            text = SignalToneGenerator.DEFAULT_HARMONIC_COUNT.toString()
+        }
+        addView(harmonicValue)
+    }
+
+    private fun harmonicCheck(labelRes: Int, checked: Boolean): CheckBox = CheckBox(context).apply {
+        text = getString(labelRes)
+        isChecked = checked
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        setTextColor(color(R.color.text_primary))
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        isFocusable = true
+        setOnCheckedChangeListener { _, _ ->
+            if (updating) return@setOnCheckedChangeListener
+            restartIfPlaying()
+        }
+        layoutParams = LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dp(2) }
     }
 
     private fun updateListeningButton() {
@@ -286,10 +355,43 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         })
     }
 
+    private fun harmonicCount(): Int =
+        if (::harmonicSeek.isInitialized) {
+            SignalToneGenerator.MIN_HARMONIC_COUNT + harmonicSeek.progress
+        } else {
+            SignalToneGenerator.DEFAULT_HARMONIC_COUNT
+        }
+
+    private fun currentDistribution(): HarmonicDistribution = when {
+        oddCheck.isChecked && evenCheck.isChecked -> HarmonicDistribution.ALL
+        oddCheck.isChecked -> HarmonicDistribution.ODD
+        evenCheck.isChecked -> HarmonicDistribution.EVEN
+        else -> HarmonicDistribution.NONE
+    }
+
     private fun updateOptionFields() {
-        waveformField.text = optionText(waveformLabelRes[waveform.ordinal])
-        decayField.text = optionText(decayLabelRes[decay.ordinal])
-        distributionField.text = optionText(distributionLabelRes[distribution.ordinal])
+        if (!::waveformField.isInitialized) return
+        updating = true
+        try {
+            waveformField.text = optionText(waveformLabelRes[waveform.ordinal])
+            decayField.text = optionText(decayLabelRes[decay.ordinal])
+
+            val count = harmonicCount()
+            harmonicValue.text = count.toString()
+            val harmonicsActive = count > 1
+            val evenSupported = SignalToneGenerator.supportsEvenHarmonics(waveform)
+            if (!evenSupported) evenCheck.isChecked = false
+
+            decayField.isEnabled = harmonicsActive
+            decayField.alpha = if (harmonicsActive) 1f else DISABLED_ALPHA
+            decayField.isClickable = harmonicsActive
+            oddCheck.isEnabled = harmonicsActive
+            oddCheck.alpha = if (harmonicsActive) 1f else DISABLED_ALPHA
+            evenCheck.isEnabled = harmonicsActive && evenSupported
+            evenCheck.alpha = if (harmonicsActive && evenSupported) 1f else DISABLED_ALPHA
+        } finally {
+            updating = false
+        }
     }
 
     private fun optionText(labelRes: Int): String = getString(labelRes) + " ▾"
@@ -307,24 +409,13 @@ class SignalGeneratorPanel @JvmOverloads constructor(
     }
 
     private fun pickDecay() {
+        if (harmonicCount() <= 1) return
         showChoice(
             titleRes = R.string.tools_signal_decay_label,
             labelRes = decayLabelRes,
             selected = decay.ordinal,
         ) { which ->
             decay = HarmonicDecay.values()[which]
-            updateOptionFields()
-            restartIfPlaying()
-        }
-    }
-
-    private fun pickDistribution() {
-        showChoice(
-            titleRes = R.string.tools_signal_distribution_label,
-            labelRes = distributionLabelRes,
-            selected = distribution.ordinal,
-        ) { which ->
-            distribution = HarmonicDistribution.values()[which]
             updateOptionFields()
             restartIfPlaying()
         }
@@ -373,7 +464,7 @@ class SignalGeneratorPanel @JvmOverloads constructor(
 
     private fun restartIfPlaying() {
         if (!player.isPlaying) return
-        if (validFrequency() != null && validHarmonicCount() != null) {
+        if (validFrequency() != null) {
             startPlayback()
         } else {
             player.stop()
@@ -386,13 +477,6 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         return value.takeIf { SignalToneGenerator.isFrequencyValid(it, SIGNAL_SAMPLE_RATE) }
     }
 
-    private fun validHarmonicCount(): Int? {
-        val count = harmonicInput.text?.toString()?.trim()?.toIntOrNull() ?: return null
-        return count.takeIf {
-            it in SignalToneGenerator.MIN_HARMONIC_COUNT..SignalToneGenerator.MAX_HARMONIC_COUNT
-        }
-    }
-
     private fun startPlayback() {
         val frequency = validFrequency()
         if (frequency == null) {
@@ -403,23 +487,14 @@ class SignalGeneratorPanel @JvmOverloads constructor(
             ))
             return
         }
-        val count = validHarmonicCount()
-        if (count == null) {
-            showError(getString(
-                R.string.tools_signal_error_harmonics,
-                SignalToneGenerator.MIN_HARMONIC_COUNT,
-                SignalToneGenerator.MAX_HARMONIC_COUNT,
-            ))
-            return
-        }
         hideKeyboard()
         val started = player.play {
             SignalToneGenerator(
                 frequencyHz = frequency,
                 waveform = waveform,
-                harmonicCount = count,
+                harmonicCount = harmonicCount(),
                 decay = decay,
-                distribution = distribution,
+                distribution = currentDistribution(),
                 sampleRate = SIGNAL_SAMPLE_RATE,
                 gain = SignalToneGenerator.DEFAULT_GAIN,
             )
@@ -480,21 +555,53 @@ class SignalGeneratorPanel @JvmOverloads constructor(
 
     fun saveState(outState: Bundle) {
         outState.putString(KEY_FREQUENCY, frequencyInput.text?.toString())
-        outState.putString(KEY_HARMONICS, harmonicInput.text?.toString())
+        outState.putInt(KEY_HARMONIC_COUNT, harmonicCount())
         outState.putInt(KEY_WAVEFORM, waveform.ordinal)
         outState.putInt(KEY_DECAY, decay.ordinal)
-        outState.putInt(KEY_DISTRIBUTION, distribution.ordinal)
+        outState.putBoolean(KEY_ODD, oddCheck.isChecked)
+        outState.putBoolean(KEY_EVEN, evenCheck.isChecked)
     }
 
     fun restoreState(state: Bundle) {
-        frequencyInput.setText(state.getString(KEY_FREQUENCY) ?: DEFAULT_FREQUENCY_TEXT)
-        harmonicInput.setText(
-            state.getString(KEY_HARMONICS) ?: SignalToneGenerator.DEFAULT_HARMONIC_COUNT.toString(),
-        )
-        waveform = SignalWaveform.values().getOrElse(state.getInt(KEY_WAVEFORM, 0)) { SignalWaveform.SINE }
-        decay = HarmonicDecay.values().getOrElse(state.getInt(KEY_DECAY, 0)) { HarmonicDecay.LINEAR }
-        distribution = HarmonicDistribution.values().getOrElse(state.getInt(KEY_DISTRIBUTION, 0)) {
-            HarmonicDistribution.ALL
+        updating = true
+        try {
+            frequencyInput.setText(state.getString(KEY_FREQUENCY) ?: DEFAULT_FREQUENCY_TEXT)
+            val count = if (state.containsKey(KEY_HARMONIC_COUNT)) {
+                state.getInt(KEY_HARMONIC_COUNT, SignalToneGenerator.DEFAULT_HARMONIC_COUNT)
+            } else {
+                state.getString(KEY_HARMONICS)?.trim()?.toIntOrNull()
+                    ?: SignalToneGenerator.DEFAULT_HARMONIC_COUNT
+            }
+            harmonicSeek.progress = (
+                count.coerceIn(
+                    SignalToneGenerator.MIN_HARMONIC_COUNT,
+                    SignalToneGenerator.MAX_HARMONIC_COUNT,
+                ) - SignalToneGenerator.MIN_HARMONIC_COUNT
+                )
+            waveform = SignalWaveform.values().getOrElse(state.getInt(KEY_WAVEFORM, 0)) { SignalWaveform.SINE }
+            decay = HarmonicDecay.values().getOrElse(state.getInt(KEY_DECAY, 0)) { HarmonicDecay.LINEAR }
+            if (state.containsKey(KEY_ODD) || state.containsKey(KEY_EVEN)) {
+                oddCheck.isChecked = state.getBoolean(KEY_ODD, true)
+                evenCheck.isChecked = state.getBoolean(KEY_EVEN, true)
+            } else {
+                // Older state: 0 = all, 1 = odd only, 2 = even only.
+                when (state.getInt(KEY_DISTRIBUTION, 0)) {
+                    1 -> {
+                        oddCheck.isChecked = true
+                        evenCheck.isChecked = false
+                    }
+                    2 -> {
+                        oddCheck.isChecked = false
+                        evenCheck.isChecked = true
+                    }
+                    else -> {
+                        oddCheck.isChecked = true
+                        evenCheck.isChecked = true
+                    }
+                }
+            }
+        } finally {
+            updating = false
         }
         updateOptionFields()
     }
@@ -508,8 +615,12 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         const val DEFAULT_FREQUENCY_TEXT = "440"
         const val KEY_FREQUENCY = "signal_frequency"
         const val KEY_HARMONICS = "signal_harmonics"
+        const val KEY_HARMONIC_COUNT = "signal_harmonic_count"
         const val KEY_WAVEFORM = "signal_waveform"
         const val KEY_DECAY = "signal_decay"
         const val KEY_DISTRIBUTION = "signal_distribution"
+        const val KEY_ODD = "signal_odd_harmonics"
+        const val KEY_EVEN = "signal_even_harmonics"
+        private const val DISABLED_ALPHA = 0.38f
     }
 }

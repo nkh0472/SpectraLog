@@ -1111,7 +1111,7 @@
     <string name="tools_signal_wave_square">구형파</string>
     <string name="tools_signal_wave_half_square">반구형파</string>
     <string name="tools_signal_harmonics_label">고조파 수</string>
-    <string name="tools_signal_harmonics_hint">1–64개 고조파. 진폭은 감쇠 설정을 따릅니다.</string>
+    <string name="tools_signal_harmonics_hint">배음 수 1–64(드래그로 조정). 감쇠와 분포는 배음 수가 1보다 클 때만 적용됩니다.</string>
     <string name="tools_signal_decay_label">감쇠</string>
     <string name="tools_signal_decay_none">없음 (일정)</string>
     <string name="tools_signal_decay_linear">선형 (1/k)</string>
@@ -1125,7 +1125,7 @@
     <string name="tools_signal_error_frequency">주파수는 %1$d~%2$d Hz 범위여야 합니다.</string>
     <string name="tools_signal_error_harmonics">고조파 수는 %1$d~%2$d 범위여야 합니다.</string>
     <string name="tools_signal_error_playback">오디오 재생을 시작할 수 없습니다.</string>
-    <string name="tools_signal_help">반사인파는 사인파의 양의 반주기를, 반구형파는 구형파의 양의 반주기를 유지한 파형입니다. 둘 다 단극성이며 DC 오프셋을 포함하고, 소리가 더 작게 들리거나 스피커에 따라 달라질 수 있습니다. 에일리어싱을 막기 위해 20 kHz 또는 샘플 레이트의 0.45배를 초과하는 고조파는 생략됩니다. 감쇠는 고조파 진폭을 정합니다: 없음 = 1, 선형 = 1/k, 2차 = 1/k², 지수 = 0.5^(k−1). 순수 사인파에서 짝수만 선택하면 무음이 됩니다.</string>
+    <string name="tools_signal_help">반사인파는 사인파의 양의 반주기를, 반구형파는 구형파의 양의 반주기를 유지한 파형입니다. 둘 다 단극성이며 DC 오프셋을 포함하고, 소리가 더 작게 들리거나 스피커에 따라 달라질 수 있습니다. 에일리어싱을 막기 위해 20 kHz 또는 샘플 레이트의 0.45배를 초과하는 고조파는 생략됩니다. 감쇠는 고조파 진폭을 정합니다: 없음 = 1, 선형 = 1/k, 2차 = 1/k², 지수 = 0.5^(k−1). 홀수/짝수 체크박스로 소리 낼 차수를 선택합니다. 짝수 배음이 없는 파형에서는 짝수 항목이 비활성화됩니다. 짝수만 선택하면 기본파가 없으므로 배음 수가 1일 때 무음이 되며, 둘 다 선택 해제해도 무음입니다.</string>
     <string name="tools_loudness_status_starting">마이크 시작 중…</string>
     <string name="tools_loudness_status_running">%1$s Hz에서 측정 중</string>
     <string name="tools_loudness_status_permission_denied">라우드니스를 측정하려면 마이크 권한이 필요합니다.</string>
@@ -1199,4 +1199,7 @@
     <string name="perf_action_stop_rendering">Stop rendering</string>
     <string name="perf_recording_stop_rendering_hint">Recording in progress: stop rendering to keep the recording smooth.</string>
     <string name="capability_brief_summary">Supported: %1$d · Not supported: %2$d · Other: %3$d</string>
+    <string name="tools_signal_odd_harmonics">홀수 배음</string>
+    <string name="tools_signal_even_harmonics">짝수 배음</string>
+    <string name="tools_signal_speaker_hint">스피커 성능 제한으로 일부 주파수는 소리가 작게 들릴 수 있습니다.</string>
 </resources>

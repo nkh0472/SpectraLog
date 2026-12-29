@@ -1111,7 +1111,7 @@
     <string name="tools_signal_wave_square">Прямоугольник</string>
     <string name="tools_signal_wave_half_square">Полупрямоугольник</string>
     <string name="tools_signal_harmonics_label">Число гармоник</string>
-    <string name="tools_signal_harmonics_hint">1–64 гармоник. Амплитуды определяются настройкой спада.</string>
+    <string name="tools_signal_harmonics_hint">1–64 гармоник (потяните, чтобы изменить). Затухание и распределение действуют, только если число больше 1.</string>
     <string name="tools_signal_decay_label">Спад</string>
     <string name="tools_signal_decay_none">Нет (постоянно)</string>
     <string name="tools_signal_decay_linear">Линейный (1/k)</string>
@@ -1125,7 +1125,7 @@
     <string name="tools_signal_error_frequency">Частота должна быть в диапазоне от %1$d до %2$d Гц.</string>
     <string name="tools_signal_error_harmonics">Число гармоник должно быть от %1$d до %2$d.</string>
     <string name="tools_signal_error_playback">Не удалось запустить воспроизведение звука.</string>
-    <string name="tools_signal_help">Полусинус сохраняет положительную полуволну синусоиды; полупрямоугольник сохраняет положительную полуволну прямоугольной волны. Обе формы униполярны, содержат постоянную составляющую и могут звучать тише или искажаться динамиком. Гармоники выше 20 кГц или 0,45 × частоты дискретизации пропускаются для предотвращения алиасинга. Спад задаёт амплитуды: Нет = 1, Линейный = 1/k, Квадратичный = 1/k², Экспоненциальный = 0,5^(k−1). При чистом синусе и распределении только по чётным гармоникам на выходе тишина.</string>
+    <string name="tools_signal_help">Полусинус сохраняет положительную полуволну синусоиды; полупрямоугольник сохраняет положительную полуволну прямоугольной волны. Обе формы униполярны, содержат постоянную составляющую и могут звучать тише или искажаться динамиком. Гармоники выше 20 кГц или 0,45 × частоты дискретизации пропускаются для предотвращения алиасинга. Спад задаёт амплитуды: Нет = 1, Линейный = 1/k, Квадратичный = 1/k², Экспоненциальный = 0,5^(k−1). Флажки нечётных/чётных гармоник выбирают, какие порядки звучат; для волн без чётных гармоник опция чётных отключена. При только чётных гармониках нет основной частоты, поэтому при числе гармоник 1 звук отсутствует; если снять обе галочки, будет тишина.</string>
     <string name="tools_loudness_status_starting">Запуск микрофона…</string>
     <string name="tools_loudness_status_running">Измерение на %1$s Гц</string>
     <string name="tools_loudness_status_permission_denied">Для измерения громкости требуется разрешение на использование микрофона.</string>
@@ -1199,4 +1199,7 @@
     <string name="perf_action_stop_rendering">Stop rendering</string>
     <string name="perf_recording_stop_rendering_hint">Recording in progress: stop rendering to keep the recording smooth.</string>
     <string name="capability_brief_summary">Supported: %1$d · Not supported: %2$d · Other: %3$d</string>
+    <string name="tools_signal_odd_harmonics">Нечётные гармоники</string>
+    <string name="tools_signal_even_harmonics">Чётные гармоники</string>
+    <string name="tools_signal_speaker_hint">Из-за ограничений динамика некоторые частоты могут звучать очень тихо.</string>
 </resources>

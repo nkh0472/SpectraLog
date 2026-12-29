@@ -1112,7 +1112,7 @@
     <string name="tools_signal_wave_square">Square</string>
     <string name="tools_signal_wave_half_square">Half square</string>
     <string name="tools_signal_harmonics_label">Harmonic count</string>
-    <string name="tools_signal_harmonics_hint">1–64 harmonics. Amplitudes follow the decay setting.</string>
+    <string name="tools_signal_harmonics_hint">1–64 harmonics (drag to change). Decay and distribution apply when the count is above 1.</string>
     <string name="tools_signal_decay_label">Decay</string>
     <string name="tools_signal_decay_none">None (flat)</string>
     <string name="tools_signal_decay_linear">Linear (1/k)</string>
@@ -1126,7 +1126,7 @@
     <string name="tools_signal_error_frequency">Frequency must be between %1$d and %2$d Hz.</string>
     <string name="tools_signal_error_harmonics">Harmonic count must be between %1$d and %2$d.</string>
     <string name="tools_signal_error_playback">Could not start audio playback.</string>
-    <string name="tools_signal_help">Half sine keeps the positive half of a sine wave; half square keeps the positive half of a square wave. Both are unipolar, include a DC offset, and may sound quieter or be affected by the speaker. Harmonics above 20 kHz or 0.45 × the sample rate are omitted to prevent aliasing. Decay sets harmonic amplitudes: None = 1, Linear = 1/k, Quadratic = 1/k², Exponential = 0.5^(k−1). With a pure sine and even-only distribution, the output is silent.</string>
+    <string name="tools_signal_help">Half sine keeps the positive half of a sine wave; half square keeps the positive half of a square wave. Both are unipolar, include a DC offset, and may sound quieter or be affected by the speaker. Harmonics above 20 kHz or 0.45 × the sample rate are omitted to prevent aliasing. Decay sets harmonic amplitudes: None = 1, Linear = 1/k, Quadratic = 1/k², Exponential = 0.5^(k−1). The odd/even checkboxes choose which harmonic orders sound; waveforms without even harmonics disable the even option. Even-only output has no fundamental, so it is silent when the harmonic count is 1; unchecking both is silent too.</string>
     <string name="tools_loudness_status_starting">Starting microphone…</string>
     <string name="tools_loudness_status_running">Measuring at %1$s Hz</string>
     <string name="tools_loudness_status_permission_denied">Microphone permission is required to measure loudness.</string>
@@ -1200,4 +1200,7 @@
     <string name="perf_action_stop_rendering">Stop rendering</string>
     <string name="perf_recording_stop_rendering_hint">Recording in progress: stop rendering to keep the recording smooth.</string>
     <string name="capability_brief_summary">Supported: %1$d · Not supported: %2$d · Other: %3$d</string>
+    <string name="tools_signal_odd_harmonics">Odd harmonics</string>
+    <string name="tools_signal_even_harmonics">Even harmonics</string>
+    <string name="tools_signal_speaker_hint">Some frequencies may sound quiet due to speaker limitations.</string>
 </resources>

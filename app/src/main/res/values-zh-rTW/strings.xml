@@ -1111,7 +1111,7 @@
     <string name="tools_signal_wave_square">方波</string>
     <string name="tools_signal_wave_half_square">半方波</string>
     <string name="tools_signal_harmonics_label">諧波數量</string>
-    <string name="tools_signal_harmonics_hint">1–64 個諧波。振幅依衰減設定變化。</string>
+    <string name="tools_signal_harmonics_hint">1–64 次諧波（拖曳調整）。諧波數大於 1 時衰減與分布才生效。</string>
     <string name="tools_signal_decay_label">衰減規律</string>
     <string name="tools_signal_decay_none">無（固定）</string>
     <string name="tools_signal_decay_linear">線性 (1/k)</string>
@@ -1125,7 +1125,7 @@
     <string name="tools_signal_error_frequency">頻率必須在 %1$d 到 %2$d Hz 之間。</string>
     <string name="tools_signal_error_harmonics">諧波數量必須在 %1$d 到 %2$d 之間。</string>
     <string name="tools_signal_error_playback">無法開始音訊播放。</string>
-    <string name="tools_signal_help">半正弦波保留正弦波的正半週，半方波保留方波的正半週。兩者皆為單極性並含直流成分，聽起來可能較小或受喇叭影響。為避免混疊，高於 20 kHz 或 0.45 倍取樣率的諧波會被略過。衰減規律決定諧波幅度：無 = 1，線性 = 1/k，二次 = 1/k²，指數 = 0.5^(k−1)。純正弦波選擇僅偶次分布時輸出靜音。</string>
+    <string name="tools_signal_help">半正弦波保留正弦波的正半週，半方波保留方波的正半週。兩者皆為單極性並含直流成分，聽起來可能較小或受喇叭影響。為避免混疊，高於 20 kHz 或 0.45 倍取樣率的諧波會被略過。衰減規律決定諧波幅度：無 = 1，線性 = 1/k，二次 = 1/k²，指數 = 0.5^(k−1)。奇次/偶次核取方塊選擇哪些次數的諧波發聲；沒有偶次諧波的波形會停用偶次選項。僅偶次輸出沒有基頻，因此諧波數為 1 時靜音；兩者都不勾選也靜音。</string>
     <string name="tools_loudness_status_starting">正在啟動麥克風…</string>
     <string name="tools_loudness_status_running">正在 %1$s Hz 測量</string>
     <string name="tools_loudness_status_permission_denied">需要麥克風權限才能測量響度。</string>
@@ -1199,4 +1199,7 @@
     <string name="perf_action_stop_rendering">停止渲染</string>
     <string name="perf_recording_stop_rendering_hint">錄製中：停止渲染可讓錄製保持流暢。</string>
     <string name="capability_brief_summary">支援：%1$d · 不支援：%2$d · 其他：%3$d</string>
+    <string name="tools_signal_odd_harmonics">奇次諧波</string>
+    <string name="tools_signal_even_harmonics">偶次諧波</string>
+    <string name="tools_signal_speaker_hint">受限於揚聲器效能，部分頻率可能播放聲音很小。</string>
 </resources>

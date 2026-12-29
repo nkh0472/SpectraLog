@@ -1111,7 +1111,7 @@
     <string name="tools_signal_wave_square">Rechteck</string>
     <string name="tools_signal_wave_half_square">Halbrechteck</string>
     <string name="tools_signal_harmonics_label">Anzahl der Obertöne</string>
-    <string name="tools_signal_harmonics_hint">1–64 Obertöne. Die Amplituden folgen der Abkling-Einstellung.</string>
+    <string name="tools_signal_harmonics_hint">1–64 Oberschwingungen (zum Ändern ziehen). Dämpfung und Verteilung wirken erst ab einem Zähler über 1.</string>
     <string name="tools_signal_decay_label">Abklingen</string>
     <string name="tools_signal_decay_none">Kein (konstant)</string>
     <string name="tools_signal_decay_linear">Linear (1/k)</string>
@@ -1125,7 +1125,7 @@
     <string name="tools_signal_error_frequency">Die Frequenz muss zwischen %1$d und %2$d Hz liegen.</string>
     <string name="tools_signal_error_harmonics">Die Anzahl der Obertöne muss zwischen %1$d und %2$d liegen.</string>
     <string name="tools_signal_error_playback">Die Audiowiedergabe konnte nicht gestartet werden.</string>
-    <string name="tools_signal_help">Halbsinus behält die positive Halbwelle einer Sinuswelle; Halbrechteck behält die positive Halbwelle einer Rechteckwelle. Beide sind unipolar, enthalten einen Gleichspannungsanteil und können leiser klingen oder durch den Lautsprecher verändert werden. Obertöne über 20 kHz oder 0,45 × der Abtastrate werden zur Vermeidung von Aliasing weggelassen. Abklingen legt die Amplituden fest: Kein = 1, Linear = 1/k, Quadratisch = 1/k², Exponentiell = 0,5^(k−1). Bei reinem Sinus und ausschließlich geraden Obertönen ist die Ausgabe stumm.</string>
+    <string name="tools_signal_help">Halbsinus behält die positive Halbwelle einer Sinuswelle; Halbrechteck behält die positive Halbwelle einer Rechteckwelle. Beide sind unipolar, enthalten einen Gleichspannungsanteil und können leiser klingen oder durch den Lautsprecher verändert werden. Obertöne über 20 kHz oder 0,45 × der Abtastrate werden zur Vermeidung von Aliasing weggelassen. Abklingen legt die Amplituden fest: Kein = 1, Linear = 1/k, Quadratisch = 1/k², Exponentiell = 0,5^(k−1). Mit den Kontrollkästchen für ungerade/gerade wählen Sie, welche Ordnungen klingen; bei Wellenformen ohne gerade Obertöne ist die gerade Option deaktiviert. Eine Ausgabe nur mit geraden Obertönen hat keine Grundschwingung und ist daher bei einer Oberschwingungsanzahl von 1 stumm; ohne Auswahl ist sie ebenfalls stumm.</string>
     <string name="tools_loudness_status_starting">Mikrofon wird gestartet…</string>
     <string name="tools_loudness_status_running">Messung bei %1$s Hz</string>
     <string name="tools_loudness_status_permission_denied">Zum Messen der Lautstärke ist die Mikrofonberechtigung erforderlich.</string>
@@ -1199,4 +1199,7 @@
     <string name="perf_action_stop_rendering">Stop rendering</string>
     <string name="perf_recording_stop_rendering_hint">Recording in progress: stop rendering to keep the recording smooth.</string>
     <string name="capability_brief_summary">Supported: %1$d · Not supported: %2$d · Other: %3$d</string>
+    <string name="tools_signal_odd_harmonics">Ungerade Oberschwingungen</string>
+    <string name="tools_signal_even_harmonics">Gerade Oberschwingungen</string>
+    <string name="tools_signal_speaker_hint">Aufgrund der Lautsprecherleistung können manche Frequenzen nur leise zu hören sein.</string>
 </resources>

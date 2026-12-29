@@ -1111,7 +1111,7 @@
     <string name="tools_signal_wave_square">Cuadrada</string>
     <string name="tools_signal_wave_half_square">Semicuadrada</string>
     <string name="tools_signal_harmonics_label">Número de armónicos</string>
-    <string name="tools_signal_harmonics_hint">1–64 armónicos. Las amplitudes siguen el ajuste de atenuación.</string>
+    <string name="tools_signal_harmonics_hint">1–64 armónicos (arrastra para cambiar). La atenuación y la distribución solo se aplican cuando el número es mayor que 1.</string>
     <string name="tools_signal_decay_label">Atenuación</string>
     <string name="tools_signal_decay_none">Ninguna (plana)</string>
     <string name="tools_signal_decay_linear">Lineal (1/k)</string>
@@ -1125,7 +1125,7 @@
     <string name="tools_signal_error_frequency">La frecuencia debe estar entre %1$d y %2$d Hz.</string>
     <string name="tools_signal_error_harmonics">El número de armónicos debe estar entre %1$d y %2$d.</string>
     <string name="tools_signal_error_playback">No se pudo iniciar la reproducción de audio.</string>
-    <string name="tools_signal_help">El semiseno conserva la mitad positiva de una onda sinusoidal; la semicuadrada conserva la mitad positiva de una onda cuadrada. Ambas son unipolares, incluyen un desplazamiento de CC y pueden sonar más bajas o verse afectadas por el altavoz. Los armónicos por encima de 20 kHz o de 0,45 × la frecuencia de muestreo se omiten para evitar el aliasing. La atenuación define las amplitudes: Ninguna = 1, Lineal = 1/k, Cuadrática = 1/k², Exponencial = 0,5^(k−1). Con un seno puro y una distribución de solo pares, la salida es silenciosa.</string>
+    <string name="tools_signal_help">El semiseno conserva la mitad positiva de una onda sinusoidal; la semicuadrada conserva la mitad positiva de una onda cuadrada. Ambas son unipolares, incluyen un desplazamiento de CC y pueden sonar más bajas o verse afectadas por el altavoz. Los armónicos por encima de 20 kHz o de 0,45 × la frecuencia de muestreo se omiten para evitar el aliasing. La atenuación define las amplitudes: Ninguna = 1, Lineal = 1/k, Cuadrática = 1/k², Exponencial = 0,5^(k−1). Las casillas de impares/pares eligen qué órdenes suenan; las formas sin armónicos pares desactivan la opción de pares. La salida solo con pares no tiene fundamental, así que es silenciosa cuando el número de armónicos es 1; desmarcar ambas también silencia la salida.</string>
     <string name="tools_loudness_status_starting">Iniciando el micrófono…</string>
     <string name="tools_loudness_status_running">Midiendo a %1$s Hz</string>
     <string name="tools_loudness_status_permission_denied">Se necesita permiso para el micrófono para medir la sonoridad.</string>
@@ -1199,4 +1199,7 @@
     <string name="perf_action_stop_rendering">Stop rendering</string>
     <string name="perf_recording_stop_rendering_hint">Recording in progress: stop rendering to keep the recording smooth.</string>
     <string name="capability_brief_summary">Supported: %1$d · Not supported: %2$d · Other: %3$d</string>
+    <string name="tools_signal_odd_harmonics">Armónicos impares</string>
+    <string name="tools_signal_even_harmonics">Armónicos pares</string>
+    <string name="tools_signal_speaker_hint">Debido a las limitaciones del altavoz, algunas frecuencias pueden oírse muy bajas.</string>
 </resources>
