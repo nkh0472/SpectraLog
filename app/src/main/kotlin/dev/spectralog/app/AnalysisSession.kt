@@ -1844,7 +1844,10 @@ object AnalysisSession {
 
     private fun createBandAnalyzer(cfg: AnalysisConfig): BandSpectrumAnalyzer = when (cfg.analysisMode) {
         AnalysisMode.THIRD_OCTAVE -> ThirdOctave.create(cfg.sampleRate)
-        AnalysisMode.CQT -> ConstantQ.create(cfg.sampleRate)
+        AnalysisMode.CQT -> ConstantQ.create(
+            cfg.sampleRate,
+            binsPerOctave = cfg.cqtBinsPerOctave,
+        )
         AnalysisMode.FFT -> error("FFT mode does not use a band analyzer")
     }
 

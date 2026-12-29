@@ -62,7 +62,10 @@ internal object LiveSpectrumComputePolicy {
         }
         val centers = when (config.analysisMode) {
             AnalysisMode.THIRD_OCTAVE -> ThirdOctave.centerFrequencies(rate)
-            AnalysisMode.CQT -> ConstantQ.centerFrequencies(rate)
+            AnalysisMode.CQT -> ConstantQ.centerFrequencies(
+                rate,
+                binsPerOctave = config.cqtBinsPerOctave,
+            )
             AnalysisMode.FFT -> return null
         }
         if (centers.isEmpty()) return null

@@ -7,6 +7,7 @@ import dev.spectralog.core.dsp.ThirdOctave
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -161,6 +162,34 @@ class LiveSpectrumComputePolicyTest {
                 config, 20f, 20000f, recording = false, fullSpectrumRequired = false,
             ),
         )
+    }
+
+    @Test
+    fun cqtCoverageFollowsConfiguredBinsPerOctave() {
+        val coarse = defaultConfig.copy(analysisMode = AnalysisMode.CQT, cqtBinsPerOctave = 12)
+        val fine = coarse.copy(cqtBinsPerOctave = 48)
+        val coarseCentres = ConstantQ.centerFrequencies(coarse.sampleRate, binsPerOctave = 12)
+        val fineCentres = ConstantQ.centerFrequencies(fine.sampleRate, binsPerOctave = 48)
+        assertEquals(120, coarseCentres.size)
+        assertEquals(479, fineCentres.size)
+        val coarseFirst = coarseCentres.indexOfFirst { it >= 100f }
+        val coarseLast = coarseCentres.indexOfLast { it <= 2000f }
+        val expectedCoarse = (coarseLast - coarseFirst + 3).toFloat() / coarseCentres.size
+        assertEquals(
+            expectedCoarse,
+            LiveSpectrumComputePolicy.coverageFraction(coarse, 100f, 2000f)!!,
+            1e-6f,
+        )
+        val fineFirst = fineCentres.indexOfFirst { it >= 100f }
+        val fineLast = fineCentres.indexOfLast { it <= 2000f }
+        val expectedFine = (fineLast - fineFirst + 3).toFloat() / fineCentres.size
+        assertEquals(
+            expectedFine,
+            LiveSpectrumComputePolicy.coverageFraction(fine, 100f, 2000f)!!,
+            1e-6f,
+        )
+        // The +3-bin window margin is a slightly smaller fraction of the finer grid.
+        assertTrue(expectedFine < expectedCoarse)
     }
 
     @Test

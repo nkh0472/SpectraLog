@@ -1,5 +1,6 @@
 package dev.spectralog.app
 
+import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.SpectrumAveraging
 
@@ -28,6 +29,7 @@ object SettingsTierMap {
     const val TEST_SIGNAL = "test_signal"
 
     const val ANALYSIS_MODE = "analysis_mode"
+    const val CQT_BINS_PER_OCTAVE = "cqt_bins_per_octave"
     const val FFT_SIZE = "fft_size"
     const val WINDOW = "window"
     const val INTERVAL = "interval"
@@ -90,6 +92,7 @@ object SettingsTierMap {
         SAMPLE_RATE to SettingsTier.ADVANCED,
         TEST_SIGNAL to SettingsTier.ADVANCED,
         ANALYSIS_MODE to SettingsTier.BASIC,
+        CQT_BINS_PER_OCTAVE to SettingsTier.ADVANCED,
         FFT_SIZE to SettingsTier.BASIC,
         WINDOW to SettingsTier.BASIC,
         INTERVAL to SettingsTier.BASIC,
@@ -161,6 +164,29 @@ object SettingsTierMap {
     /** Ids available in [mode], in catalog order. */
     fun visibleIds(mode: SettingsMode): Set<String> =
         ids.filterTo(LinkedHashSet()) { isVisible(it, mode) }
+}
+
+/**
+ * Analysis-mode dependent row availability on top of the Settings tiers.
+ *
+ * FFT-only controls (size, window and DC subtraction) do not apply to band
+ * modes, and Constant-Q bins-per-octave only applies to Constant-Q mode.
+ */
+object SettingsAvailability {
+    fun appliesToMode(id: String, analysisMode: AnalysisMode): Boolean = when (id) {
+        SettingsTierMap.FFT_SIZE,
+        SettingsTierMap.WINDOW,
+        SettingsTierMap.SUBTRACT_DC -> analysisMode == AnalysisMode.FFT
+        SettingsTierMap.CQT_BINS_PER_OCTAVE -> analysisMode == AnalysisMode.CQT
+        else -> true
+    }
+
+    fun isVisible(
+        id: String,
+        settingsMode: SettingsMode,
+        analysisMode: AnalysisMode,
+    ): Boolean = SettingsTierMap.isVisible(id, settingsMode) &&
+        appliesToMode(id, analysisMode)
 }
 
 /**

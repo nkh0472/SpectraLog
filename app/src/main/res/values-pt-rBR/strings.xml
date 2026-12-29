@@ -54,6 +54,7 @@
     <string name="pref_sample_rate">Taxa de amostragem</string>
     <string name="pref_test_signal">Sinal de teste integrado (1 kHz + harmônicos)</string>
 <string name="pref_analysis_mode">Modo de análise</string>
+    <string name="pref_cqt_bins_per_octave">Bandas por oitava</string>
     <string name="pref_fft_size">Tamanho da FFT</string>
     <string name="pref_window">Função de janela</string>
     <string name="pref_interval">Intervalo da transformada</string>
@@ -260,7 +261,7 @@
     <string name="help_input_channel">Canal lógico do AudioRecord. Mono está sempre disponível; Esquerdo e Direito solicitam captura estéreo e enviam esse canal ao analisador mono. Eles selecionam canais, não um microfone físico específico, e voltam para mono quando não são suportados.</string>
     <string name="help_sample_rate">Amostras por segundo. 48 kHz cobre 24 kHz de espectro; use 96 kHz quando o microfone capta acima de 24 kHz, e 8–16 kHz para voz e zumbidos.</string>
     <string name="help_test_signal">Substitui o microfone por um tom sintético de 1 kHz com harmônicos e ruído de baixo nível. Útil para verificar calibração de frequência, escala de exibição e exportação de arquivos.</string>
-<string name="help_analysis_mode">FFT mostra um espectro linear com janela e usa tamanho de FFT, janela e remoção de DC. 1/3 de oitava soma bandas padrão; Constant-Q usa 24 bandas por oitava para resolução estável em graves.</string>
+<string name="help_analysis_mode">FFT mostra um espectro linear com janela e usa tamanho de FFT, janela e remoção de DC. 1/3 de oitava soma bandas padrão; Constant-Q usa 12, 24 ou 48 bandas por oitava (24 por padrão) para resolução estável em graves.</string>
     <string name="help_fft_size">Amostras por FFT: tamanhos maiores dão bins mais finos com janela mais longa e resposta mais lenta. 4096 a 48 kHz dá 11,7 Hz por bin e cerca de 85 ms.</string>
     <string name="help_window">Atenuação aplicada antes da FFT. von Hann é o padrão geral, Flat-top serve para medição de amplitude, Blackman–Harris revela espúrios fracos e Rectangular dá a visão temporal mais nítida.</string>
     <string name="help_interval">Com que frequência uma nova FFT e linha de cascata são produzidas. 25 ms dá 40 linhas por segundo; intervalos mais curtos custam mais CPU e os mais longos estendem o histórico visível.</string>

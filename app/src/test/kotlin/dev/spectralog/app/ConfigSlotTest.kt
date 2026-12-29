@@ -26,6 +26,7 @@ class ConfigSlotTest {
         fftSize = 8192,
         window = WindowFunction.BLACKMAN_HARRIS,
         analysisMode = AnalysisMode.THIRD_OCTAVE,
+        cqtBinsPerOctave = 48,
         intervalMs = 40,
         source = 7,
         inputChannel = InputChannel.RIGHT,
@@ -108,9 +109,30 @@ class ConfigSlotTest {
         val defaults = AnalysisConfig()
         assertTrue(defaults.snapToPeak)
         assertTrue(defaults.smoothCurve)
+        assertEquals(24, defaults.cqtBinsPerOctave)
         assertEquals(defaults, ConfigSlotCodec.decodeConfig(null))
         assertEquals(defaults, ConfigSlotCodec.decodeConfig(""))
         assertEquals(defaults, ConfigSlotCodec.decodeConfig(ConfigSlotCodec.encodeConfig(defaults)))
+    }
+
+    @Test
+    fun cqtBinsPerOctaveRoundTripsAndUnsupportedValuesFallBack() {
+        for (bpo in listOf(12, 24, 48)) {
+            val config = AnalysisConfig(analysisMode = AnalysisMode.CQT, cqtBinsPerOctave = bpo)
+            val encoded = ConfigSlotCodec.encodeConfig(config)
+            assertTrue(encoded.contains("cqtBinsPerOctave=$bpo"))
+            assertEquals(config, ConfigSlotCodec.decodeConfig(encoded))
+        }
+        // Old slots without the key keep the historical 24-bin default.
+        assertEquals(24, ConfigSlotCodec.decodeConfig("analysisMode=CQT\n").cqtBinsPerOctave)
+        // Values outside the supported choices fall back to the default.
+        for (bad in listOf("0", "-12", "7", "not-a-number")) {
+            assertEquals(
+                "cqtBinsPerOctave=$bad",
+                24,
+                ConfigSlotCodec.decodeConfig("cqtBinsPerOctave=$bad\n").cqtBinsPerOctave,
+            )
+        }
     }
 
     @Test

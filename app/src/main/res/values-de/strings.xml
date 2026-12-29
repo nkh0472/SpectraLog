@@ -54,6 +54,7 @@
     <string name="pref_sample_rate">Abtastrate</string>
     <string name="pref_test_signal">Integriertes Testsignal (1 kHz + Oberwellen)</string>
 <string name="pref_analysis_mode">Analysemodus</string>
+    <string name="pref_cqt_bins_per_octave">Bänder pro Oktave</string>
     <string name="pref_fft_size">FFT-Größe</string>
     <string name="pref_window">Fensterfunktion</string>
     <string name="pref_interval">Transformationsintervall</string>
@@ -260,7 +261,7 @@
     <string name="help_input_channel">Logischer AudioRecord-Kanal. Mono ist immer verfügbar; Links und Rechts fordern eine Stereoaufnahme an und leiten diesen Kanal in den Mono-Analysator. Sie wählen Kanäle, kein bestimmtes physikalisches Mikrofon, und fallen bei fehlender Unterstützung auf Mono zurück.</string>
     <string name="help_sample_rate">Abtastwerte pro Sekunde. 48 kHz deckt 24 kHz Spektrum ab; 96 kHz bei Mikrofonen über 24 kHz, 8–16 kHz für Sprache und Brummuntersuchungen.</string>
     <string name="help_test_signal">Ersetzt das Mikrofon durch einen synthetischen 1-kHz-Ton mit Harmonischen und schwachem Rauschen. Nützlich für Frequenzkalibrierung, Anzeigeskalierung und Dateiexport.</string>
-<string name="help_analysis_mode">FFT zeigt ein gefenstertes lineares Spektrum und nutzt FFT-Größe, Fenster und DC-Abzug. 1/3-Oktave summiert Standardbänder; Constant-Q nutzt 24 Bänder pro Oktave für stabile Tieftonauflösung.</string>
+<string name="help_analysis_mode">FFT zeigt ein gefenstertes lineares Spektrum und nutzt FFT-Größe, Fenster und DC-Abzug. 1/3-Oktave summiert Standardbänder; Constant-Q nutzt 12, 24 oder 48 Bänder pro Oktave (Standard 24) für stabile Tieftonauflösung.</string>
     <string name="help_fft_size">Abtastwerte pro FFT: größere Größen ergeben feinere Bins mit längerem Fenster und trägerer Reaktion. 4096 bei 48 kHz ergibt 11,7 Hz pro Bin und etwa 85 ms.</string>
     <string name="help_window">Vor der FFT angewandte Fensterfunktion. von Hann ist der allgemeine Standard, Flat-top passt zur Amplitudenmessung, Blackman–Harris zeigt schwache Nebenlinien, Rectangular liefert die schärfste Zeitansicht.</string>
     <string name="help_interval">Wie oft ein neues FFT und eine Wasserfallzeile entstehen. 25 ms ergibt 40 Zeilen pro Sekunde; kürzere Intervalle kosten mehr CPU, längere verlängern die sichtbare Historie.</string>

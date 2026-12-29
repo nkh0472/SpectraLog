@@ -10,6 +10,7 @@ import dev.spectralog.core.dsp.BiquadFilter
 import dev.spectralog.core.dsp.BiquadSpec
 import dev.spectralog.core.dsp.MicCorrectionCurve
 import dev.spectralog.core.dsp.AnalysisMode
+import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.FilterChain
 import dev.spectralog.core.dsp.SpectrumAveraging
@@ -24,6 +25,8 @@ data class AnalysisConfig(
     val fftSize: Int = 4096,
     val window: WindowFunction = WindowFunction.VON_HANN,
     val analysisMode: AnalysisMode = AnalysisMode.FFT,
+    /** Constant-Q bins per octave; lower values trade resolution for fewer bands. */
+    val cqtBinsPerOctave: Int = ConstantQ.BINS_PER_OCTAVE,
     val intervalMs: Int = 25,
     val source: Int = MediaRecorder.AudioSource.DEFAULT,
     val subtractDc: Boolean = true,
@@ -139,6 +142,7 @@ data class AnalysisConfig(
             fftSize != other.fftSize ||
             window != other.window ||
             analysisMode != other.analysisMode ||
+            cqtBinsPerOctave != other.cqtBinsPerOctave ||
             intervalMs != other.intervalMs ||
             source != other.source ||
             inputChannel != other.inputChannel ||
@@ -330,6 +334,7 @@ object AppPrefs {
             fftSize = p.getInt("fftSize", defaults.fftSize),
             window = window,
             analysisMode = analysisMode,
+            cqtBinsPerOctave = p.getInt("cqtBinsPerOctave", defaults.cqtBinsPerOctave),
             intervalMs = p.getInt("intervalMs", defaults.intervalMs),
             source = p.getInt("source", defaults.source),
             inputChannel = input.channel,
@@ -417,6 +422,11 @@ object AppPrefs {
                     unavailable = unavailableSources(context),
                 ),
                 fftSize = cfg.fftSize.coerceIn(256, 32768),
+                cqtBinsPerOctave = if (cfg.cqtBinsPerOctave in ConstantQ.SUPPORTED_BINS_PER_OCTAVE) {
+                    cfg.cqtBinsPerOctave
+                } else {
+                    defaults.cqtBinsPerOctave
+                },
                 intervalMs = cfg.intervalMs.coerceIn(10, 500),
                 maxPeaks = cfg.maxPeaks.coerceIn(0, 12),
                 waterfallFraction = cfg.waterfallFraction.coerceIn(0.2f, 0.7f),
@@ -457,6 +467,7 @@ object AppPrefs {
             .putInt("fftSize", cfg.fftSize)
             .putString("window", cfg.window.name)
             .putString("analysisMode", cfg.analysisMode.name)
+            .putInt("cqtBinsPerOctave", cfg.cqtBinsPerOctave)
             .putInt("intervalMs", cfg.intervalMs)
             .putInt("source", cfg.source)
             .putString("inputChannel", cfg.inputChannel.name)

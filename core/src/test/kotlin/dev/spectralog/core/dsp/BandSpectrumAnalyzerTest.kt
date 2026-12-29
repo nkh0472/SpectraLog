@@ -2,11 +2,13 @@ package dev.spectralog.core.dsp
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.log10
+import kotlin.math.pow
 import kotlin.math.sin
 
 class BandSpectrumAnalyzerTest {
@@ -47,6 +49,56 @@ class BandSpectrumAnalyzerTest {
         assertEquals("CQT bin at ${centres[target]} Hz", expectedDb, frame.binsDb[target].toDouble(), 0.4)
         val peak = PeakDetector.findPeaks(frame, minHz = 100f, maxHz = 5000f, maxPeaks = 1).first()
         assertEquals(centres[target], peak.frequencyHz, 0.001f)
+    }
+
+    @Test
+    fun cqtBinsPerOctaveControlsBandCountAndDerivedQ() {
+        val fs = 48000
+        assertEquals(120, ConstantQ.centerFrequencies(fs, binsPerOctave = 12).size)
+        assertEquals(240, ConstantQ.centerFrequencies(fs, binsPerOctave = 24).size)
+        assertEquals(479, ConstantQ.centerFrequencies(fs, binsPerOctave = 48).size)
+        assertEquals(ConstantQ.Q, ConstantQ.qFor(), 0.0001f)
+        assertEquals(ConstantQ.Q, ConstantQ.qFor(24), 0.0001f)
+        assertEquals(16.817f, ConstantQ.qFor(12), 0.001f)
+        assertEquals(34.127f, ConstantQ.qFor(24), 0.001f)
+        assertEquals(68.751f, ConstantQ.qFor(48), 0.001f)
+        assertTrue(ConstantQ.qFor(12) < ConstantQ.qFor(24))
+        assertTrue(ConstantQ.qFor(24) < ConstantQ.qFor(48))
+        val coarse = ConstantQ.centerFrequencies(fs, binsPerOctave = 12)
+        assertEquals(2.0.pow(1.0 / 12.0).toFloat(), coarse[1] / coarse[0], 1e-4f)
+        val fine = ConstantQ.centerFrequencies(fs, binsPerOctave = 48)
+        assertEquals(2.0.pow(1.0 / 48.0).toFloat(), fine[1] / fine[0], 1e-4f)
+    }
+
+    @Test
+    fun cqtRejectsNonPositiveBinsPerOctave() {
+        assertThrows(IllegalArgumentException::class.java) { ConstantQ.qFor(0) }
+        assertThrows(IllegalArgumentException::class.java) { ConstantQ.qFor(-12) }
+        assertThrows(IllegalArgumentException::class.java) {
+            ConstantQ.centerFrequencies(48000, binsPerOctave = 0)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ConstantQ.create(48000, binsPerOctave = -1)
+        }
+    }
+
+    @Test
+    fun cqtCoarseBinsPerOctaveUsesFewerBandsAndCalibratesSameTone() {
+        val fs = 48000
+        val amplitude = 0.25
+        val analyzer = ConstantQ.create(fs, binsPerOctave = 12)
+        val centres = ConstantQ.centerFrequencies(fs, binsPerOctave = 12)
+        assertEquals(120, analyzer.bandCount)
+        val target = centres.indices.minByOrNull { abs(centres[it] - 1000f) }!!
+        val frame = feedSine(analyzer, fs, centres[target], amplitude, seconds = 2.0)
+        assertEquals(120, frame.binCount)
+        assertEquals(centres[target], frame.binFrequenciesHz!![target], 0.001f)
+        assertEquals(
+            "CQT bin at ${centres[target]} Hz",
+            20.0 * log10(amplitude),
+            frame.binsDb[target].toDouble(),
+            0.5,
+        )
     }
 
     @Test

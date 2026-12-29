@@ -44,6 +44,7 @@ object Benchmark {
     /** Snapshot of the settings that affect the benchmark, taken on the UI thread. */
     data class Settings(
         val analysisMode: AnalysisMode = AnalysisMode.FFT,
+        val cqtBinsPerOctave: Int = ConstantQ.BINS_PER_OCTAVE,
         val sampleRate: Int = 48000,
         val fftSize: Int = 4096,
         val window: WindowFunction = WindowFunction.VON_HANN,
@@ -99,6 +100,7 @@ object Benchmark {
         companion object {
             fun fromConfig(cfg: AnalysisConfig): Settings = Settings(
                 analysisMode = cfg.analysisMode,
+                cqtBinsPerOctave = cfg.cqtBinsPerOctave,
                 sampleRate = cfg.sampleRate,
                 fftSize = cfg.fftSize,
                 window = cfg.window,
@@ -288,7 +290,10 @@ object Benchmark {
                 bandAnalyzer = when (spec.analysisMode) {
                     AnalysisMode.FFT -> null
                     AnalysisMode.THIRD_OCTAVE -> ThirdOctave.create(sampleRate)
-                    AnalysisMode.CQT -> ConstantQ.create(sampleRate)
+                    AnalysisMode.CQT -> ConstantQ.create(
+                        sampleRate,
+                        binsPerOctave = settings.cqtBinsPerOctave,
+                    )
                 }
             }
             val backend = backendFor(spec.analysisMode, engine)

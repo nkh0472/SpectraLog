@@ -3,6 +3,7 @@ package dev.spectralog.app
 import dev.spectralog.core.dsp.AcousticWeighting
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.BiquadSpec
+import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.SpectrumAveraging
 import dev.spectralog.core.dsp.WindowFunction
@@ -44,6 +45,7 @@ object ConfigSlotCodec {
         put("fftSize", config.fftSize)
         put("window", config.window.name)
         put("analysisMode", config.analysisMode.name)
+        put("cqtBinsPerOctave", config.cqtBinsPerOctave)
         put("intervalMs", config.intervalMs)
         put("source", config.source)
         put("inputChannel", config.inputChannel.name)
@@ -191,6 +193,9 @@ object ConfigSlotCodec {
             fftSize = values.intOr("fftSize", defaults.fftSize),
             window = values.enumOr("window", defaults.window),
             analysisMode = values.enumOr("analysisMode", defaults.analysisMode),
+            cqtBinsPerOctave = values.intOr("cqtBinsPerOctave", defaults.cqtBinsPerOctave)
+                .takeIf { it in ConstantQ.SUPPORTED_BINS_PER_OCTAVE }
+                ?: defaults.cqtBinsPerOctave,
             intervalMs = values.intOr("intervalMs", defaults.intervalMs),
             source = values.intOr("source", defaults.source),
             inputChannel = values.enumOr("inputChannel", defaults.inputChannel),

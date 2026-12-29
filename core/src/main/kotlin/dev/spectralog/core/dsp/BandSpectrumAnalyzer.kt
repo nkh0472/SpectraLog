@@ -148,32 +148,44 @@ object ThirdOctave {
     )
 }
 
-/** Constant-Q analysis with 24 geometric bins per octave starting at 20 Hz. */
+/** Constant-Q analysis with geometric bins per octave starting at 20 Hz. */
 object ConstantQ {
     const val BINS_PER_OCTAVE = 24
 
-    val Q: Float = (1.0 / (2.0.pow(1.0 / BINS_PER_OCTAVE) - 1.0)).toFloat()
+    /** Selectable bins-per-octave steps exposed by the app; the default is [BINS_PER_OCTAVE]. */
+    val SUPPORTED_BINS_PER_OCTAVE: List<Int> = listOf(12, BINS_PER_OCTAVE, 48)
+
+    /** Q derived from the bin spacing so adjacent bins meet at their -3 dB edges. */
+    fun qFor(binsPerOctave: Int = BINS_PER_OCTAVE): Float {
+        require(binsPerOctave > 0) { "binsPerOctave must be positive" }
+        return (1.0 / (2.0.pow(1.0 / binsPerOctave) - 1.0)).toFloat()
+    }
+
+    val Q: Float = qFor()
 
     fun centerFrequencies(
         sampleRate: Int,
         minHz: Float = 20f,
         maxHz: Float = minOf(20000f, 0.45f * sampleRate),
+        binsPerOctave: Int = BINS_PER_OCTAVE,
     ): FloatArray {
+        require(binsPerOctave > 0) { "binsPerOctave must be positive" }
         require(minHz > 0f && maxHz > minHz) { "maxHz must exceed minHz > 0" }
         val count = kotlin.math.floor(
-            BINS_PER_OCTAVE * kotlin.math.ln((maxHz / minHz).toDouble()) / kotlin.math.ln(2.0),
+            binsPerOctave * kotlin.math.ln((maxHz / minHz).toDouble()) / kotlin.math.ln(2.0),
         ).toInt() + 1
-        val ratio = 2.0.pow(1.0 / BINS_PER_OCTAVE)
+        val ratio = 2.0.pow(1.0 / binsPerOctave)
         return FloatArray(count) { index -> (minHz * ratio.pow(index)).toFloat() }
     }
 
     fun create(
         sampleRate: Int,
         floorDb: Float = -140f,
+        binsPerOctave: Int = BINS_PER_OCTAVE,
     ): BandSpectrumAnalyzer = BandSpectrumAnalyzer(
         sampleRate = sampleRate,
-        centerFrequenciesHz = centerFrequencies(sampleRate),
-        q = Q,
+        centerFrequenciesHz = centerFrequencies(sampleRate, binsPerOctave = binsPerOctave),
+        q = qFor(binsPerOctave),
         analysisMode = AnalysisMode.CQT,
         floorDb = floorDb,
     )

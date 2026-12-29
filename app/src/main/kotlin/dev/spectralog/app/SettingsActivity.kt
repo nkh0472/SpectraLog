@@ -38,6 +38,7 @@ import dev.spectralog.core.dsp.AcousticWeighting
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.BiquadFilter
 import dev.spectralog.core.dsp.BiquadSpec
+import dev.spectralog.core.dsp.ConstantQ
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.LevelSnapshot
 import dev.spectralog.core.dsp.LoudnessSnapshot
@@ -164,6 +165,7 @@ class SettingsActivity : LocalizedActivity() {
         R.string.pref_sample_rate to SettingsTierMap.SAMPLE_RATE,
         R.string.pref_test_signal to SettingsTierMap.TEST_SIGNAL,
         R.string.pref_analysis_mode to SettingsTierMap.ANALYSIS_MODE,
+        R.string.pref_cqt_bins_per_octave to SettingsTierMap.CQT_BINS_PER_OCTAVE,
         R.string.pref_fft_size to SettingsTierMap.FFT_SIZE,
         R.string.pref_window to SettingsTierMap.WINDOW,
         R.string.pref_interval to SettingsTierMap.INTERVAL,
@@ -218,6 +220,7 @@ class SettingsActivity : LocalizedActivity() {
         R.string.pref_sample_rate to R.string.help_sample_rate,
         R.string.pref_test_signal to R.string.help_test_signal,
         R.string.pref_analysis_mode to R.string.help_analysis_mode,
+        R.string.pref_cqt_bins_per_octave to R.string.help_analysis_mode,
         R.string.pref_fft_size to R.string.help_fft_size,
         R.string.pref_window to R.string.help_window,
         R.string.pref_interval to R.string.help_interval,
@@ -517,7 +520,17 @@ class SettingsActivity : LocalizedActivity() {
             R.string.pref_analysis_mode,
             analysisModes.map { UiLabels.analysisMode(this, it) },
             analysisModes.indexOf(cfg.analysisMode).coerceAtLeast(0),
-        ) { index -> update { it.copy(analysisMode = analysisModes[index]) } }
+        ) { index ->
+            update { it.copy(analysisMode = analysisModes[index]) }
+            applySettingsMode()
+        }
+        val cqtBpoOptions = ConstantQ.SUPPORTED_BINS_PER_OCTAVE
+        spinner(
+            list,
+            R.string.pref_cqt_bins_per_octave,
+            cqtBpoOptions.map { it.toString() },
+            cqtBpoOptions.indexOf(cfg.cqtBinsPerOctave).coerceAtLeast(0),
+        ) { index -> update { it.copy(cqtBinsPerOctave = cqtBpoOptions[index]) } }
         val fftSizes = listOf(512, 1024, 2048, 4096, 8192, 16384, 32768)
         spinner(
             list,
@@ -3885,13 +3898,13 @@ class SettingsActivity : LocalizedActivity() {
         for (section in sections) {
             val hasVisibleTier = section.children.any { child ->
                 val key = tierByView[child]
-                key == null || SettingsTierMap.isVisible(key, settingsMode)
+                key == null || SettingsAvailability.isVisible(key, settingsMode, cfg.analysisMode)
             }
             section.header.visibility = if (hasVisibleTier) View.VISIBLE else View.GONE
             for (child in section.children) {
                 val key = tierByView[child]
                 val allowed = hasVisibleTier && section.expanded &&
-                    (key == null || SettingsTierMap.isVisible(key, settingsMode))
+                    (key == null || SettingsAvailability.isVisible(key, settingsMode, cfg.analysisMode))
                 val selfHidden = key == null && child === recordingValidation && child.text.isEmpty()
                 val customFilterEditAllowed = child !== filterEditButton ||
                     SettingsTierMap.canEditCustomFilter(cfg.filter, settingsMode)

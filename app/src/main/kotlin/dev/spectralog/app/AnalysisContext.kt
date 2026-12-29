@@ -60,7 +60,10 @@ object AnalysisContext {
             )
 
             AnalysisMode.CQT -> FrequencyGrid.BandCentres(
-                ConstantQ.centerFrequencies(actualSampleRate),
+                ConstantQ.centerFrequencies(
+                    actualSampleRate,
+                    binsPerOctave = cfg.cqtBinsPerOctave,
+                ),
             )
         }
 

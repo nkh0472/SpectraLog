@@ -54,6 +54,7 @@
     <string name="pref_sample_rate">サンプルレート</string>
     <string name="pref_test_signal">内蔵テスト信号（1 kHz + 高調波）</string>
 <string name="pref_analysis_mode">解析モード</string>
+    <string name="pref_cqt_bins_per_octave">1 オクターブあたりの帯域数</string>
     <string name="pref_fft_size">FFT サイズ</string>
     <string name="pref_window">窓関数</string>
     <string name="pref_interval">変換間隔</string>
@@ -260,7 +261,7 @@
     <string name="help_input_channel">AudioRecord の論理チャンネルです。モノラルは常に利用可能で、左と右はステレオキャプチャを要求し、その論理チャンネルをモノラルアナライザーへ送ります。特定の物理マイクではなくチャンネルを選ぶもので、利用できない場合はモノラルにフォールバックします。</string>
     <string name="help_sample_rate">1 秒あたりのサンプル数です。48 kHz で 24 kHz までのスペクトルを扱え、マイクが 24 kHz 以上を捉える場合は 96 kHz、音声やハムの調査には 8–16 kHz が適します。</string>
     <string name="help_test_signal">マイクの代わりに 1 kHz の正弦波と高調波、低レベルのノイズを生成します。周波数キャリブレーション、表示スケール、ファイル書き出しの確認に便利です。</string>
-<string name="help_analysis_mode">FFT は窓付きの線形スペクトルを表示し、FFT サイズ、窓、DC 除去を使用します。1/3 オクターブは標準帯域を合計し、Constant-Q は低域の安定した分解能のために 1 オクターブ 24 帯域を使用します。</string>
+<string name="help_analysis_mode">FFT は窓付きの線形スペクトルを表示し、FFT サイズ、窓、DC 除去を使用します。1/3 オクターブは標準帯域を合計し、Constant-Q は低域の安定した分解能のために 1 オクターブ 12/24/48 帯域（既定 24）を使用します。</string>
     <string name="help_fft_size">FFT あたりのサンプル数です。大きくすると周波数ビンが細かくなりますが、窓が長くなり応答が遅くなります。48 kHz で 4096 は 1 ビン 11.7 Hz、約 85 ms です。</string>
     <string name="help_window">FFT の前に適用する窓関数です。von Hann は一般的な既定、Flat-top は振幅測定向き、Blackman–Harris は弱いスプリアスを見やすくし、Rectangular は最も鋭い時間表示になります。</string>
     <string name="help_interval">新しい FFT とウォーターフォール行を生成する間隔です。25 ms で 1 秒 40 行になります。短い間隔は CPU を多く使い、長い間隔は表示履歴を長くします。</string>

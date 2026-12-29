@@ -54,6 +54,7 @@
     <string name="pref_sample_rate">Fréquence d’échantillonnage</string>
     <string name="pref_test_signal">Signal de test intégré (1 kHz + harmoniques)</string>
 <string name="pref_analysis_mode">Mode d’analyse</string>
+    <string name="pref_cqt_bins_per_octave">Bandes par octave</string>
     <string name="pref_fft_size">Taille FFT</string>
     <string name="pref_window">Fonction de fenêtrage</string>
     <string name="pref_interval">Intervalle de transformée</string>
@@ -260,7 +261,7 @@
     <string name="help_input_channel">Canal logique AudioRecord. Mono est toujours disponible ; Gauche et Droite demandent une capture stéréo et dirigent ce canal vers l’analyseur mono. Ils choisissent des canaux, pas un micro physique précis, et reviennent en mono si la route ne les fournit pas.</string>
     <string name="help_sample_rate">Échantillons par seconde. 48 kHz couvre 24 kHz de spectre ; utilisez 96 kHz si le micro capture au-delà de 24 kHz, et 8–16 kHz pour la voix et les ronflements.</string>
     <string name="help_test_signal">Remplace le micro par une tonalité synthétique de 1 kHz avec harmoniques et bruit bas niveau. Utile pour vérifier la calibration en fréquence, l’échelle d’affichage et l’export de fichiers.</string>
-<string name="help_analysis_mode">FFT affiche un spectre linéaire fenêtré et utilise la taille FFT, la fenêtre et la soustraction DC. Le tiers d’octave somme des bandes standard ; Constant-Q utilise 24 bandes par octave pour une résolution stable dans les graves.</string>
+<string name="help_analysis_mode">FFT affiche un spectre linéaire fenêtré et utilise la taille FFT, la fenêtre et la soustraction DC. Le tiers d’octave somme des bandes standard ; Constant-Q utilise 12, 24 ou 48 bandes par octave (24 par défaut) pour une résolution stable dans les graves.</string>
     <string name="help_fft_size">Échantillons par FFT : des tailles plus grandes donnent des bins plus fins avec une fenêtre plus longue et une réponse plus lente. 4096 à 48 kHz donne 11,7 Hz par bin et environ 85 ms.</string>
     <string name="help_window">Fenêtrage appliqué avant la FFT. von Hann est le choix général, Flat-top convient à la mesure d’amplitude, Blackman–Harris révèle les raies faibles et Rectangular donne la vue temporelle la plus nette.</string>
     <string name="help_interval">Fréquence de production d’une nouvelle FFT et d’une ligne de cascade. 25 ms donne 40 lignes par seconde ; des intervalles plus courts coûtent plus de processeur et les plus longs allongent l’historique visible.</string>

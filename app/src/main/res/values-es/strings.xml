@@ -54,6 +54,7 @@
     <string name="pref_sample_rate">Frecuencia de muestreo</string>
     <string name="pref_test_signal">Señal de prueba integrada (1 kHz + armónicos)</string>
 <string name="pref_analysis_mode">Modo de análisis</string>
+    <string name="pref_cqt_bins_per_octave">Bandas por octava</string>
     <string name="pref_fft_size">Tamaño de FFT</string>
     <string name="pref_window">Función de ventana</string>
     <string name="pref_interval">Intervalo de transformada</string>
@@ -260,7 +261,7 @@
     <string name="help_input_channel">Canal lógico de AudioRecord. Mono siempre está disponible; Izquierda y Derecha solicitan captura estéreo y dirigen ese canal al analizador mono. Eligen canales, no un micrófono físico concreto, y vuelven a mono si no se admite.</string>
     <string name="help_sample_rate">Muestras por segundo. 48 kHz cubre 24 kHz de espectro; usa 96 kHz cuando el micrófono captura por encima de 24 kHz y 8–16 kHz para voz y zumbidos.</string>
     <string name="help_test_signal">Sustituye el micrófono por un tono sintético de 1 kHz con armónicos y ruido de bajo nivel. Útil para comprobar la calibración de frecuencia, la escala de visualización y la exportación de archivos.</string>
-<string name="help_analysis_mode">FFT muestra un espectro lineal con ventana y usa el tamaño de FFT, la ventana y la resta de CC. 1/3 de octava suma bandas estándar; Constant-Q usa 24 bandas por octava para una resolución estable en graves.</string>
+<string name="help_analysis_mode">FFT muestra un espectro lineal con ventana y usa el tamaño de FFT, la ventana y la resta de CC. 1/3 de octava suma bandas estándar; Constant-Q usa 12, 24 o 48 bandas por octava (24 por defecto) para una resolución estable en graves.</string>
     <string name="help_fft_size">Muestras por FFT: tamaños mayores dan bins más finos con una ventana más larga y respuesta más lenta. 4096 a 48 kHz da 11,7 Hz por bin y unos 85 ms.</string>
     <string name="help_window">Atenuación aplicada antes de la FFT. von Hann es el valor general, Flat-top sirve para medir amplitud, Blackman–Harris revela espurios débiles y Rectangular da la vista temporal más nítida.</string>
     <string name="help_interval">Con qué frecuencia se produce una nueva FFT y fila de cascada. 25 ms da 40 filas por segundo; intervalos más cortos consumen más CPU y los más largos amplían el historial visible.</string>

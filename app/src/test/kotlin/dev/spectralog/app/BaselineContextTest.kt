@@ -57,7 +57,7 @@ class BaselineContextTest {
     ): SpectrumFrame {
         val analyzer: BandSpectrumAnalyzer = when (cfg.analysisMode) {
             AnalysisMode.THIRD_OCTAVE -> ThirdOctave.create(actualRate)
-            AnalysisMode.CQT -> ConstantQ.create(actualRate)
+            AnalysisMode.CQT -> ConstantQ.create(actualRate, binsPerOctave = cfg.cqtBinsPerOctave)
             AnalysisMode.FFT -> error("band frame requested for FFT mode")
         }
         val raw = analyzer.analyze(FloatArray(2048))
@@ -122,6 +122,33 @@ class BaselineContextTest {
         val secondReplay = bandFrame(cfg, 44100, token + 3)
         assertTrue(BaselineCompatibility.check(replayBaseline, secondReplay, token + 3).compatible)
         assertNotNull(BaselineCompatibility.difference(replayBaseline, secondReplay, token + 3))
+    }
+
+    @Test
+    fun cqtBaselineDetectsBinsPerOctaveGridChange() {
+        val cfg = AnalysisConfig(analysisMode = AnalysisMode.CQT, sampleRate = 48000)
+        val baseline = BaselineSnapshot.from(bandFrame(cfg, 48000))!!
+        val changed = bandFrame(cfg.copy(cqtBinsPerOctave = 12), 48000, token + 1)
+        val check = BaselineCompatibility.check(baseline, changed, token + 1)
+        assertFalse(check.compatible)
+        assertTrue(BaselineMismatch.GRID in check.mismatches)
+        assertNull(BaselineCompatibility.difference(baseline, changed, token + 1))
+
+        // Explicit default remains compatible and the grid matches the configured BPO.
+        val same = bandFrame(cfg.copy(cqtBinsPerOctave = 24), 48000, token + 2)
+        assertTrue(BaselineCompatibility.check(baseline, same, token + 2).compatible)
+        assertEquals(120, AnalysisContext.frequencyGrid(cfg.copy(cqtBinsPerOctave = 12), 48000).let {
+            it.binCount
+        })
+        assertEquals(240, AnalysisContext.frequencyGrid(cfg, 48000).let {
+            it.binCount
+        })
+
+        // 1/3-octave has a fixed IEC grid, so the CQT preference is inert there.
+        val third = AnalysisConfig(analysisMode = AnalysisMode.THIRD_OCTAVE, sampleRate = 48000)
+        val thirdBaseline = BaselineSnapshot.from(bandFrame(third, 48000))!!
+        val thirdChanged = bandFrame(third.copy(cqtBinsPerOctave = 48), 48000, token + 3)
+        assertTrue(BaselineCompatibility.check(thirdBaseline, thirdChanged, token + 3).compatible)
     }
 
     @Test

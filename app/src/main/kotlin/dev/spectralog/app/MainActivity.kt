@@ -5597,7 +5597,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 R.string.footer_params_cqt,
                 config.sampleRate / 1000f,
                 UiLabels.analysisMode(this, config.analysisMode),
-                ConstantQ.centerFrequencies(config.sampleRate).size,
+                ConstantQ.centerFrequencies(
+                    config.sampleRate,
+                    binsPerOctave = config.cqtBinsPerOctave,
+                ).size,
             )
         }
         val level = lastLevel

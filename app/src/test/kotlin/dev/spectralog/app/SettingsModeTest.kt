@@ -1,5 +1,6 @@
 package dev.spectralog.app
 
+import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.FilterPreset
 import dev.spectralog.core.dsp.SpectrumAveraging
 import org.junit.Assert.assertEquals
@@ -41,6 +42,7 @@ class SettingsModeTest {
         SettingsTierMap.INPUT_CHANNEL,
         SettingsTierMap.SAMPLE_RATE,
         SettingsTierMap.TEST_SIGNAL,
+        SettingsTierMap.CQT_BINS_PER_OCTAVE,
         SettingsTierMap.SUBTRACT_DC,
         SettingsTierMap.FILTER,
         SettingsTierMap.SPECTRUM_AVERAGING,
@@ -77,7 +79,7 @@ class SettingsModeTest {
     @Test
     fun everyIdHasATierAndListsAreDisjoint() {
         val ids = SettingsTierMap.ids
-        assertEquals(57, ids.size)
+        assertEquals(58, ids.size)
         assertEquals(
             ids,
             (displayIds + advancedIds + basicOnlyIds).toSet(),
@@ -164,6 +166,51 @@ class SettingsModeTest {
             SettingsTierMap.ids.count { SettingsTierMap.isVisible(it, SettingsMode.SIMPLE) },
             simple.size,
         )
+    }
+
+    @Test
+    fun fftOnlySettingsAreHiddenOutsideFftMode() {
+        val fftOnly = listOf(
+            SettingsTierMap.FFT_SIZE,
+            SettingsTierMap.WINDOW,
+            SettingsTierMap.SUBTRACT_DC,
+        )
+        for (id in fftOnly) {
+            assertTrue(SettingsAvailability.isVisible(id, SettingsMode.PROFESSIONAL, AnalysisMode.FFT))
+            assertEquals(
+                SettingsTierMap.isVisible(id, SettingsMode.SIMPLE),
+                SettingsAvailability.isVisible(id, SettingsMode.SIMPLE, AnalysisMode.FFT),
+            )
+            for (mode in AnalysisMode.values().filter { it != AnalysisMode.FFT }) {
+                assertFalse("$id should be hidden in $mode", SettingsAvailability.isVisible(id, SettingsMode.PROFESSIONAL, mode))
+            }
+        }
+    }
+
+    @Test
+    fun binsPerOctaveIsExpertOnlyAndVisibleOnlyInConstantQMode() {
+        val id = SettingsTierMap.CQT_BINS_PER_OCTAVE
+        assertEquals(SettingsTier.ADVANCED, SettingsTierMap.tierOf(id))
+        assertFalse(SettingsAvailability.isVisible(id, SettingsMode.SIMPLE, AnalysisMode.CQT))
+        assertTrue(SettingsAvailability.isVisible(id, SettingsMode.PROFESSIONAL, AnalysisMode.CQT))
+        for (mode in AnalysisMode.values().filter { it != AnalysisMode.CQT }) {
+            assertFalse("$id should be hidden in $mode", SettingsAvailability.isVisible(id, SettingsMode.PROFESSIONAL, mode))
+        }
+    }
+
+    @Test
+    fun modeAwareAvailabilityDoesNotGateModeIndependentSettings() {
+        for (id in SettingsTierMap.ids) {
+            val tierVisible = SettingsTierMap.isVisible(id, SettingsMode.PROFESSIONAL)
+            for (mode in AnalysisMode.values()) {
+                val available = SettingsAvailability.appliesToMode(id, mode)
+                if (!available) {
+                    assertFalse(SettingsAvailability.isVisible(id, SettingsMode.PROFESSIONAL, mode))
+                } else {
+                    assertEquals(tierVisible, SettingsAvailability.isVisible(id, SettingsMode.PROFESSIONAL, mode))
+                }
+            }
+        }
     }
 
     @Test(expected = IllegalArgumentException::class)
