@@ -317,18 +317,9 @@ class CapabilityCheckActivity : LocalizedActivity() {
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, progressValue: Int, fromUser: Boolean) {
                 if (!fromUser || maxFrameRateUpdating) return
-                if (progressValue > FrameRateCap.LIMITED_MAX_PROGRESS &&
-                    progressValue < FrameRateCap.PROGRESS_MAX
-                ) {
-                    // Snap across the unlimited zone so the right end is clean.
-                    maxFrameRateUpdating = true
-                    bar?.progress = FrameRateCap.PROGRESS_MAX
-                    maxFrameRateUpdating = false
-                }
-                val cap = FrameRateCap.capForProgress(
-                    bar?.progress ?: FrameRateCap.PROGRESS_MAX,
-                    maxFrameRateMaxFps,
-                )
+                // Every position past the limited range counts as unlimited, so
+                // the thumb moves freely without snapping back to the right end.
+                val cap = FrameRateCap.capForProgress(progressValue, maxFrameRateMaxFps)
                 AppPrefs.storeMaxFrameRateHz(this@CapabilityCheckActivity, cap)
                 applyMaxFrameRateValue(cap)
             }

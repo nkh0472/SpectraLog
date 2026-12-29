@@ -384,7 +384,12 @@ class SignalGeneratorPanel @JvmOverloads constructor(
             harmonicValue.text = count.toString()
             val harmonicsActive = count > 1
             val evenSupported = SignalToneGenerator.supportsEvenHarmonics(waveform)
-            if (!evenSupported) evenCheck.isChecked = false
+            if (!evenSupported) {
+                // Odd-only waveforms keep at least the odd harmonics selected,
+                // so switching from an even-only selection never goes silent.
+                evenCheck.isChecked = false
+                oddCheck.isChecked = true
+            }
 
             decayField.isEnabled = harmonicsActive
             decayField.alpha = if (harmonicsActive) 1f else DISABLED_ALPHA
