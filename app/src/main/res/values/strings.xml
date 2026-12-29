@@ -1203,4 +1203,7 @@
     <string name="tools_signal_odd_harmonics">Odd harmonics</string>
     <string name="tools_signal_even_harmonics">Even harmonics</string>
     <string name="tools_signal_speaker_hint">Some frequencies may sound quiet due to speaker limitations.</string>
+    <string name="action_collapse_signal_generator">Collapse signal generator</string>
+    <string name="action_expand_signal_generator">Expand signal generator</string>
+    <string name="signal_resize_handle">Drag to resize the signal generator panel</string>
 </resources>

@@ -1202,4 +1202,7 @@
     <string name="tools_signal_odd_harmonics">奇次諧波</string>
     <string name="tools_signal_even_harmonics">偶次諧波</string>
     <string name="tools_signal_speaker_hint">受限於揚聲器效能，部分頻率可能播放聲音很小。</string>
+    <string name="action_collapse_signal_generator">收合訊號產生器</string>
+    <string name="action_expand_signal_generator">展開訊號產生器</string>
+    <string name="signal_resize_handle">拖曳以調整訊號產生器面板大小</string>
 </resources>

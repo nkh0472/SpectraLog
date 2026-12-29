@@ -192,6 +192,18 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var scopeCursorButton: Button
     private var signalGeneratorOverlay: LinearLayout? = null
     private var signalGeneratorPanel: SignalGeneratorPanel? = null
+    private var signalGeneratorHeader: LinearLayout? = null
+    private var signalGeneratorTitle: TextView? = null
+    private var signalGeneratorResizeHandle: TextView? = null
+    private var signalGeneratorCollapseButton: HudWindowIconView? = null
+    private var signalGeneratorCloseButton: TextView? = null
+    private var signalGeneratorCollapsed = false
+    private var signalGeneratorWidthPx = 0
+    private var signalGeneratorHeightCapPx = 0
+    private var signalGeneratorDragStartX = 0f
+    private var signalGeneratorDragStartY = 0f
+    private var signalGeneratorDragStartWidth = 0
+    private var signalGeneratorDragStartHeight = 0
     private var config = AnalysisConfig()
     private var slotLibrary = ConfigSlotLibrary()
     private var appliedConfig: AnalysisConfig? = null
@@ -2866,53 +2878,99 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             existing.bringToFront()
             return
         }
+        val screenWidth = resources.displayMetrics.widthPixels
         val screenHeight = resources.displayMetrics.heightPixels
-        val panelHeight = minOf((screenHeight * 0.62f).toInt(), dp(560))
+        val sideMargin = dp(SIGNAL_SIDE_MARGIN_DP)
+        val topMarginPx = dp(SIGNAL_TOP_MARGIN_DP)
+        val minWidth = dp(MIN_SIGNAL_WIDTH_DP)
+        val maxWidth = (screenWidth - sideMargin * 2).coerceAtLeast(minWidth)
+        val storedWidth = AppPrefs.signalWindowWidthDp(this)
+        signalGeneratorWidthPx = if (storedWidth > 0) {
+            dp(storedWidth).coerceIn(minWidth, maxWidth)
+        } else {
+            maxWidth
+        }
+        val headerHeight = dp(SIGNAL_HEADER_DP)
+        val maxHeight = signalGeneratorMaxHeightPx(screenHeight, headerHeight)
+        val storedHeight = AppPrefs.signalWindowHeightDp(this)
+        signalGeneratorHeightCapPx = if (storedHeight > 0) {
+            dp(storedHeight).coerceIn(dp(MIN_SIGNAL_HEIGHT_DP), maxHeight)
+        } else {
+            maxHeight
+        }
+        signalGeneratorCollapsed = false
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
-                setColor(color(R.color.panel))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            setPadding(dp(4), dp(2), dp(4), dp(4))
+            background = signalGeneratorBackground()
             elevation = dp(8).toFloat()
             isClickable = true
+            setOnClickListener { }
         }
+        // The header toggles the collapsed button; child buttons consume their
+        // own taps first, like the statistics header.
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, dp(4), 0)
+            minimumHeight = headerHeight
+            isClickable = true
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            setOnClickListener { toggleSignalGeneratorCollapsed() }
+        }
+        val title = TextView(this).apply {
+            text = getString(R.string.tools_item_signal_generator)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            maxLines = 1
+        }
+        val resizeHandle = TextView(this).apply {
+            text = "◢"
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            contentDescription = getString(R.string.signal_resize_handle)
+            setOnTouchListener { view, event -> handleSignalGeneratorResizeTouch(view, event) }
+        }
+        val collapseButton = HudWindowIconView(this, HudWindowIconView.Kind.CHEVRON_UP).apply {
+            setOnClickListener { toggleSignalGeneratorCollapsed() }
+        }
+        val closeButton = TextView(this).apply {
+            text = "×"
+            contentDescription = getString(R.string.action_close)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { closeSignalGeneratorOverlay() }
         }
         header.addView(
-            TextView(this).apply {
-                text = getString(R.string.tools_item_signal_generator)
-                setTextColor(color(R.color.text_primary))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                maxLines = 1
-            },
+            title,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         header.addView(
-            TextView(this).apply {
-                text = "×"
-                contentDescription = getString(R.string.action_close)
-                setTextColor(color(R.color.text_secondary))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-                gravity = Gravity.CENTER
-                minimumWidth = dp(44)
-                minimumHeight = dp(44)
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { closeSignalGeneratorOverlay() }
-            },
-            LinearLayout.LayoutParams(dp(44), dp(44)),
+            resizeHandle,
+            LinearLayout.LayoutParams(dp(32), headerHeight),
+        )
+        header.addView(
+            collapseButton,
+            LinearLayout.LayoutParams(dp(48), headerHeight),
+        )
+        header.addView(
+            closeButton,
+            LinearLayout.LayoutParams(dp(44), headerHeight),
         )
         val panel = SignalGeneratorPanel(this, showListeningToggle = true).apply {
             listeningPaused = monitorPaused
             onListeningToggle = { paused -> setGeneratorListeningPaused(paused) }
+            setMaxVisibleHeightPx(signalGeneratorHeightCapPx)
         }
+        // Wrapped height shrinks the panel to its controls instead of
+        // reserving a fixed share of the screen with blank space.
         container.addView(
             header,
             LinearLayout.LayoutParams(
@@ -2922,35 +2980,178 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         )
         container.addView(
             panel,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, panelHeight),
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
         )
         rootContainer.addView(
             container,
             FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
+                signalGeneratorWidthPx,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                Gravity.TOP or Gravity.START,
             ).apply {
-                topMargin = dp(56)
-                marginStart = dp(10)
-                marginEnd = dp(10)
+                topMargin = topMarginPx
+                marginStart = sideMargin
             },
         )
         signalGeneratorOverlay = container
         signalGeneratorPanel = panel
+        signalGeneratorHeader = header
+        signalGeneratorTitle = title
+        signalGeneratorResizeHandle = resizeHandle
+        signalGeneratorCollapseButton = collapseButton
+        signalGeneratorCloseButton = closeButton
+        applySignalGeneratorCollapsed()
     }
 
     private fun closeSignalGeneratorOverlay() {
         val panel = signalGeneratorPanel
         val container = signalGeneratorOverlay
+        signalGeneratorCollapsed = false
         signalGeneratorPanel = null
         signalGeneratorOverlay = null
+        signalGeneratorHeader = null
+        signalGeneratorTitle = null
+        signalGeneratorResizeHandle = null
+        signalGeneratorCollapseButton = null
+        signalGeneratorCloseButton = null
         if (panel != null) {
             panel.stopPlayback()
             panel.close()
         }
         if (container != null) rootContainer.removeView(container)
         if (monitorPaused) resumeMonitoringFromPause()
+    }
+
+    private fun signalGeneratorBackground(): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = dp(10).toFloat()
+        setColor(color(R.color.panel))
+        setStroke(dp(1), color(R.color.button_stroke))
+    }
+
+    private fun signalGeneratorMaxHeightPx(screenHeight: Int, headerHeight: Int): Int = (
+        screenHeight - dp(SIGNAL_TOP_MARGIN_DP) - headerHeight - dp(SIGNAL_BOTTOM_MARGIN_DP)
+    ).coerceAtLeast(dp(MIN_SIGNAL_HEIGHT_DP))
+
+    private fun handleSignalGeneratorResizeTouch(view: View, event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                view.isPressed = true
+                signalGeneratorDragStartX = event.rawX
+                signalGeneratorDragStartY = event.rawY
+                signalGeneratorDragStartWidth =
+                    signalGeneratorOverlay?.width?.takeIf { it > 0 } ?: signalGeneratorWidthPx
+                signalGeneratorDragStartHeight =
+                    signalGeneratorPanel?.visibleContentHeightPx?.takeIf { it > 0 }
+                        ?: signalGeneratorHeightCapPx
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = (event.rawX - signalGeneratorDragStartX).toInt()
+                val dy = (event.rawY - signalGeneratorDragStartY).toInt()
+                resizeSignalGeneratorOverlay(
+                    widthPx = signalGeneratorDragStartWidth + dx,
+                    heightPx = signalGeneratorDragStartHeight + dy,
+                )
+                return true
+            }
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL -> {
+                view.isPressed = false
+                persistSignalGeneratorSize()
+                return true
+            }
+            else -> return false
+        }
+    }
+
+    private fun resizeSignalGeneratorOverlay(widthPx: Int, heightPx: Int) {
+        val container = signalGeneratorOverlay ?: return
+        val screenWidth = resources.displayMetrics.widthPixels
+        val screenHeight = resources.displayMetrics.heightPixels
+        val minWidth = dp(MIN_SIGNAL_WIDTH_DP)
+        val maxWidth = (screenWidth - dp(SIGNAL_SIDE_MARGIN_DP) * 2).coerceAtLeast(minWidth)
+        val minHeight = dp(MIN_SIGNAL_HEIGHT_DP)
+        val maxHeight = signalGeneratorMaxHeightPx(
+            screenHeight,
+            dp(SIGNAL_HEADER_DP),
+        )
+        val width = widthPx.coerceIn(minWidth, maxWidth)
+        val height = heightPx.coerceIn(minHeight, maxHeight)
+        signalGeneratorWidthPx = width
+        signalGeneratorHeightCapPx = height
+        val params = container.layoutParams
+        if (params.width != width) {
+            params.width = width
+            container.layoutParams = params
+        }
+        signalGeneratorPanel?.setMaxVisibleHeightPx(height)
+    }
+
+    private fun persistSignalGeneratorSize() {
+        val density = resources.displayMetrics.density
+        if (signalGeneratorWidthPx <= 0 || signalGeneratorHeightCapPx <= 0) return
+        AppPrefs.storeSignalWindowSizeDp(
+            this,
+            (signalGeneratorWidthPx / density).roundToInt(),
+            (signalGeneratorHeightCapPx / density).roundToInt(),
+        )
+    }
+
+    /** Header tap: collapse the panel to its single expand button, or reopen it. */
+    private fun toggleSignalGeneratorCollapsed() {
+        if (signalGeneratorOverlay == null) return
+        signalGeneratorCollapsed = !signalGeneratorCollapsed
+        signalGeneratorCollapseButton?.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        applySignalGeneratorCollapsed()
+    }
+
+    private fun applySignalGeneratorCollapsed() {
+        val container = signalGeneratorOverlay ?: return
+        val collapsed = signalGeneratorCollapsed
+        signalGeneratorPanel?.visibility = if (collapsed) View.GONE else View.VISIBLE
+        signalGeneratorResizeHandle?.visibility = if (collapsed) View.GONE else View.VISIBLE
+        signalGeneratorCloseButton?.visibility = if (collapsed) View.GONE else View.VISIBLE
+        signalGeneratorTitle?.visibility = if (collapsed) View.GONE else View.VISIBLE
+        signalGeneratorHeader?.setPadding(
+            if (collapsed) 0 else dp(12),
+            0,
+            if (collapsed) 0 else dp(4),
+            0,
+        )
+        signalGeneratorCollapseButton?.let { button ->
+            button.setKind(
+                if (collapsed) {
+                    HudWindowIconView.Kind.CHEVRON_DOWN
+                } else {
+                    HudWindowIconView.Kind.CHEVRON_UP
+                },
+            )
+            button.setAccessibleLabelAndState(
+                getString(
+                    if (collapsed) {
+                        R.string.action_expand_signal_generator
+                    } else {
+                        R.string.action_collapse_signal_generator
+                    },
+                ),
+                getString(
+                    if (collapsed) {
+                        R.string.hud_stats_state_collapsed
+                    } else {
+                        R.string.hud_stats_state_expanded
+                    },
+                ),
+            )
+        }
+        val params = container.layoutParams as? FrameLayout.LayoutParams ?: return
+        val width = if (collapsed) ViewGroup.LayoutParams.WRAP_CONTENT else signalGeneratorWidthPx
+        if (params.width != width) {
+            params.width = width
+            container.layoutParams = params
+        }
     }
 
     private fun setGeneratorListeningPaused(paused: Boolean) {
@@ -6940,6 +7141,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         private const val TITLE_MAX_SP = 18
         private const val KEY_STATS_COLLAPSED = "stats_window_collapsed"
         private const val KEY_PENDING_CURVE_CSV = "pending_curve_csv"
+        private const val MIN_SIGNAL_WIDTH_DP = 240
+        private const val MIN_SIGNAL_HEIGHT_DP = 120
+        private const val SIGNAL_TOP_MARGIN_DP = 56
+        private const val SIGNAL_SIDE_MARGIN_DP = 10
+        private const val SIGNAL_BOTTOM_MARGIN_DP = 24
+        private const val SIGNAL_HEADER_DP = 48
     }
 }
 

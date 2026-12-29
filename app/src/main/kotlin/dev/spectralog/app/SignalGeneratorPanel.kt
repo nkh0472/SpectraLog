@@ -55,6 +55,7 @@ class SignalGeneratorPanel @JvmOverloads constructor(
     private lateinit var statusView: TextView
     private var listeningButton: Button? = null
     private var updating = false
+    private lateinit var panelScroll: SignalPanelScrollView
 
     private val player = PcmStreamPlayer(SIGNAL_SAMPLE_RATE, "SignalGenerator")
 
@@ -100,17 +101,20 @@ class SignalGeneratorPanel @JvmOverloads constructor(
     // ------------------------------------------------------------------ UI
 
     private fun buildUi() {
-        val scroll = ScrollView(context).apply {
-            isFillViewport = true
+        panelScroll = SignalPanelScrollView(context).apply {
+            isFillViewport = false
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-            layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            layoutParams = LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
         }
         val column = LinearLayout(context).apply {
             orientation = VERTICAL
             setPadding(dp(16), dp(10), dp(16), dp(16))
         }
-        scroll.addView(column)
-        addView(scroll)
+        panelScroll.addView(column)
+        addView(panelScroll)
 
         column.addView(fieldLabel(R.string.tools_signal_frequency_label))
         frequencyInput = buildInput(
@@ -606,6 +610,25 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         updateOptionFields()
     }
 
+    /**
+     * Caps the visible scroll area so a wrapped panel never exceeds the host
+     * height. A positive value also lets the floating overlay shrink the panel
+     * with its resize handle; 0 removes the cap.
+     */
+    fun setMaxVisibleHeightPx(heightPx: Int) {
+        if (!::panelScroll.isInitialized) return
+        panelScroll.maxHeightPx = heightPx.coerceAtLeast(0)
+        panelScroll.requestLayout()
+    }
+
+    /** Current visible-height cap in pixels; 0 means uncapped. */
+    val maxVisibleHeightPx: Int
+        get() = if (::panelScroll.isInitialized) panelScroll.maxHeightPx else 0
+
+    /** Visible scroll height in pixels, used as the drag start height. */
+    val visibleContentHeightPx: Int
+        get() = if (::panelScroll.isInitialized) panelScroll.height else 0
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun color(res: Int): Int = UiTheme.color(context, res)
@@ -622,5 +645,26 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         const val KEY_ODD = "signal_odd_harmonics"
         const val KEY_EVEN = "signal_even_harmonics"
         private const val DISABLED_ALPHA = 0.38f
+    }
+}
+
+/**
+ * Scroll view that wraps its content but never grows taller than
+ * [maxHeightPx]; the floating signal-generator overlay uses it to shrink to
+ * the controls instead of reserving a fixed share of the screen.
+ */
+private class SignalPanelScrollView(context: Context) : ScrollView(context) {
+    /** 0 keeps the wrapped content height. */
+    var maxHeightPx = 0
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (maxHeightPx <= 0) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            return
+        }
+        val mode = MeasureSpec.getMode(heightMeasureSpec)
+        val size = MeasureSpec.getSize(heightMeasureSpec)
+        val limit = if (mode == MeasureSpec.UNSPECIFIED) maxHeightPx else minOf(maxHeightPx, size)
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
     }
 }

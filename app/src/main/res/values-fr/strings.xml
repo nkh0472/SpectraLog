@@ -1202,4 +1202,7 @@
     <string name="tools_signal_odd_harmonics">Harmoniques impaires</string>
     <string name="tools_signal_even_harmonics">Harmoniques paires</string>
     <string name="tools_signal_speaker_hint">En raison des limites du haut-parleur, certaines fréquences peuvent être très faibles.</string>
+    <string name="action_collapse_signal_generator">Réduire le générateur de signaux</string>
+    <string name="action_expand_signal_generator">Développer le générateur de signaux</string>
+    <string name="signal_resize_handle">Glissez pour redimensionner le panneau du générateur de signaux</string>
 </resources>

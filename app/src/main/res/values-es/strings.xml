@@ -1202,4 +1202,7 @@
     <string name="tools_signal_odd_harmonics">Armónicos impares</string>
     <string name="tools_signal_even_harmonics">Armónicos pares</string>
     <string name="tools_signal_speaker_hint">Debido a las limitaciones del altavoz, algunas frecuencias pueden oírse muy bajas.</string>
+    <string name="action_collapse_signal_generator">Contraer generador de señales</string>
+    <string name="action_expand_signal_generator">Expandir generador de señales</string>
+    <string name="signal_resize_handle">Arrastra para cambiar el tamaño del panel del generador de señales</string>
 </resources>

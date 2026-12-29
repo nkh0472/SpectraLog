@@ -1202,4 +1202,7 @@
     <string name="tools_signal_odd_harmonics">奇数倍音</string>
     <string name="tools_signal_even_harmonics">偶数倍音</string>
     <string name="tools_signal_speaker_hint">スピーカー性能の制限により、一部の周波数は小さくしか聞こえない場合があります。</string>
+    <string name="action_collapse_signal_generator">信号発生器を折りたたむ</string>
+    <string name="action_expand_signal_generator">信号発生器を展開</string>
+    <string name="signal_resize_handle">ドラッグして信号発生器パネルのサイズを調整</string>
 </resources>

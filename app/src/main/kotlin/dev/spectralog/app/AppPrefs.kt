@@ -209,6 +209,8 @@ object AppPrefs {
     private const val KEY_SHOW_ADVANCED_STATS = "showAdvancedStats"
     private const val KEY_STATS_WINDOW_WIDTH_DP = "statsWindowWidthDp"
     private const val KEY_STATS_WINDOW_HEIGHT_DP = "statsWindowHeightDp"
+    private const val KEY_SIGNAL_WINDOW_WIDTH_DP = "signalWindowWidthDp"
+    private const val KEY_SIGNAL_WINDOW_HEIGHT_DP = "signalWindowHeightDp"
 
     fun capturesDir(context: Context): File {
         val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
@@ -723,6 +725,21 @@ object AppPrefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putInt(KEY_STATS_WINDOW_WIDTH_DP, widthDp)
             .putInt(KEY_STATS_WINDOW_HEIGHT_DP, heightDp)
+            .apply()
+    }
+
+    fun signalWindowWidthDp(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(KEY_SIGNAL_WINDOW_WIDTH_DP, 0)
+
+    fun signalWindowHeightDp(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(KEY_SIGNAL_WINDOW_HEIGHT_DP, 0)
+
+    fun storeSignalWindowSizeDp(context: Context, widthDp: Int, heightDp: Int) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_SIGNAL_WINDOW_WIDTH_DP, widthDp)
+            .putInt(KEY_SIGNAL_WINDOW_HEIGHT_DP, heightDp)
             .apply()
     }
 

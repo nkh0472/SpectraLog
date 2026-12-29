@@ -1202,4 +1202,7 @@
     <string name="tools_signal_odd_harmonics">홀수 배음</string>
     <string name="tools_signal_even_harmonics">짝수 배음</string>
     <string name="tools_signal_speaker_hint">스피커 성능 제한으로 일부 주파수는 소리가 작게 들릴 수 있습니다.</string>
+    <string name="action_collapse_signal_generator">신호 발생기 접기</string>
+    <string name="action_expand_signal_generator">신호 발생기 펼치기</string>
+    <string name="signal_resize_handle">드래그하여 신호 발생기 패널 크기 조정</string>
 </resources>

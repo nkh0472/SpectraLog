@@ -1202,4 +1202,7 @@
     <string name="tools_signal_odd_harmonics">Нечётные гармоники</string>
     <string name="tools_signal_even_harmonics">Чётные гармоники</string>
     <string name="tools_signal_speaker_hint">Из-за ограничений динамика некоторые частоты могут звучать очень тихо.</string>
+    <string name="action_collapse_signal_generator">Свернуть генератор сигналов</string>
+    <string name="action_expand_signal_generator">Развернуть генератор сигналов</string>
+    <string name="signal_resize_handle">Потяните, чтобы изменить размер панели генератора сигналов</string>
 </resources>
