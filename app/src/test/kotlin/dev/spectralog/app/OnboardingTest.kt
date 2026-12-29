@@ -30,11 +30,10 @@ class OnboardingTest {
                 OnboardingStep.SPECTRUM_GESTURES,
                 OnboardingStep.WATERFALL_SCOPE,
                 OnboardingStep.TOOLS,
-                OnboardingStep.SETTINGS_MODES,
             ),
             flow.steps,
         )
-        assertEquals(5, flow.total)
+        assertEquals(4, flow.total)
         assertEquals(OnboardingStep.MODE_CHOICE, flow.current)
         assertEquals(0, flow.index)
         assertTrue(flow.isFirst)
@@ -46,7 +45,7 @@ class OnboardingTest {
     fun professionalModeAddsCalibrationStep() {
         val flow = OnboardingFlow(professional = true)
         assertEquals(OnboardingStep.entries.toList(), flow.steps)
-        assertEquals(6, flow.total)
+        assertEquals(5, flow.total)
         assertEquals(OnboardingStep.CALIBRATION, flow.steps[4])
     }
 
@@ -56,8 +55,8 @@ class OnboardingTest {
         repeat(4) { flow.next() }
         assertEquals(OnboardingStep.CALIBRATION, flow.current)
         flow.setProfessional(false)
-        assertEquals(4, flow.steps.lastIndex)
-        assertEquals(OnboardingStep.SETTINGS_MODES, flow.current)
+        assertEquals(3, flow.steps.lastIndex)
+        assertEquals(OnboardingStep.TOOLS, flow.current)
         flow.reset()
         flow.setProfessional(true)
         assertEquals(OnboardingStep.entries.toList(), flow.steps)
@@ -67,16 +66,16 @@ class OnboardingTest {
     @Test
     fun nextWalksForwardAndStopsAtLastStep() {
         val flow = OnboardingFlow()
-        for (expected in 1..4) {
+        for (expected in 1..3) {
             assertTrue(flow.next())
             assertEquals(expected, flow.index)
         }
-        assertEquals(OnboardingStep.SETTINGS_MODES, flow.current)
+        assertEquals(OnboardingStep.TOOLS, flow.current)
         assertTrue(flow.isLast)
         assertFalse(flow.isFirst)
         // Advancing past the last step is refused and keeps the last step.
         assertFalse(flow.next())
-        assertEquals(4, flow.index)
+        assertEquals(3, flow.index)
     }
 
     @Test
@@ -113,7 +112,6 @@ class OnboardingTest {
         assertNull(OnboardingStep.MODE_CHOICE.action())
         assertNull(OnboardingStep.TOOLS.action())
         assertEquals(OnboardingAction.CALIBRATION, OnboardingStep.CALIBRATION.action())
-        assertEquals(OnboardingAction.SETTINGS_MODES, OnboardingStep.SETTINGS_MODES.action())
     }
 
     // --- first-run rules ----------------------------------------------------
@@ -203,7 +201,18 @@ class OnboardingTest {
         // current is always readable at both ends.
         assertEquals(OnboardingStep.MODE_CHOICE, flow.current)
         repeat(4) { flow.next() }
-        assertEquals(OnboardingStep.SETTINGS_MODES, flow.current)
+        assertEquals(OnboardingStep.TOOLS, flow.current)
+    }
+
+    @Test
+    fun lastStepDoesNotRepeatTheModeChoicePage() {
+        assertFalse(OnboardingFlow(professional = false).steps.last() == OnboardingStep.MODE_CHOICE)
+        assertFalse(OnboardingFlow(professional = true).steps.last() == OnboardingStep.MODE_CHOICE)
+        // Only the first page is the mode choice; no trailing page repeats it.
+        assertEquals(
+            1,
+            OnboardingStep.entries.count { it == OnboardingStep.MODE_CHOICE },
+        )
     }
 
     // --- tour state (kept open while an action runs) ------------------------
@@ -297,9 +306,9 @@ class OnboardingTest {
         tour.start(professional = false)
         tour.chooseMode(professional = true)
         assertTrue(tour.flow.professional)
-        assertEquals(6, tour.flow.total)
+        assertEquals(5, tour.flow.total)
         tour.chooseMode(professional = false)
         assertFalse(tour.flow.professional)
-        assertEquals(5, tour.flow.total)
+        assertEquals(4, tour.flow.total)
     }
 }

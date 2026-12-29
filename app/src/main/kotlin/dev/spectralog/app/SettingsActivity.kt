@@ -69,8 +69,6 @@ class SettingsActivity : LocalizedActivity() {
     private var filterMetrics: TextView? = null
     private var filterEditButton: Button? = null
     private var colormapPreview: ColormapPreviewView? = null
-    private var benchmarkThread: Thread? = null
-    private var benchmarkDialog: AlertDialog? = null
     private var micCorrectionStatus: TextView? = null
     private var micWizard: MicCorrectionWizardState? = null
     private var micWizardDialog: AlertDialog? = null
@@ -317,13 +315,8 @@ class SettingsActivity : LocalizedActivity() {
                 showAboutDialog()
             },
         )
-        list.addView(TextView(this).apply {
-            text = getString(R.string.settings_help_note)
-            setTextColor(color(R.color.text_secondary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setPadding(0, dp(8), 0, 0)
-        })
-        buildModeSwitchRow(list)
+        // Replay the tour sits directly under About; the mode switch no longer
+        // separates the two About-related buttons.
         list.addView(aboutButton(getString(R.string.settings_first_run_tour)) {
             setResult(
                 RESULT_OK,
@@ -331,6 +324,7 @@ class SettingsActivity : LocalizedActivity() {
             )
             finish()
         })
+        buildModeSwitchRow(list)
 
         section(list, R.string.section_language)
         val languageLabels = listOf(getString(R.string.language_system_default)) +
@@ -905,40 +899,6 @@ class SettingsActivity : LocalizedActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(14), 0, dp(4))
         })
-
-        section(list, R.string.section_performance)
-        val benchmarkRow = rowLabel(list, R.string.pref_benchmark)
-        val benchmarkNoteView = TextView(this).apply {
-            text = getString(R.string.benchmark_note)
-            setTextColor(color(R.color.text_secondary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setPadding(0, dp(4), 0, dp(6))
-        }
-        list.addView(benchmarkNoteView)
-        val benchmarkButton = Button(this).apply {
-            text = getString(R.string.benchmark_run)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener { runBenchmark() }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        }
-        list.addView(benchmarkButton)
-        registerTier(SettingsTierMap.BENCHMARK, benchmarkRow, benchmarkNoteView, benchmarkButton)
 
         section(list, R.string.section_capability)
         val capabilityHintView = TextView(this).apply {
@@ -4553,194 +4513,7 @@ class SettingsActivity : LocalizedActivity() {
         return exp(LN_MIN + t * (LN_MAX - LN_MIN)).roundToInt().coerceIn(5, 3600)
     }
 
-    private fun runBenchmark() {
-        if (AnalysisSession.isActive()) {
-            AlertDialog.Builder(this)
-                .setTitle(R.string.pref_benchmark)
-                .setMessage(R.string.benchmark_stop_first)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
-            return
-        }
-        if (benchmarkThread?.isAlive == true) return
-        val c = cfg
-        val snapshot = Benchmark.Settings.fromConfig(c)
-        val progressView = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24), dp(20), dp(24), dp(20))
-            addView(ProgressBar(this@SettingsActivity))
-            addView(TextView(this@SettingsActivity).apply {
-                text = getString(R.string.benchmark_wait)
-                setTextColor(color(R.color.text_secondary))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                gravity = Gravity.CENTER
-                setPadding(0, dp(12), 0, 0)
-            })
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.benchmark_running)
-            .setView(progressView)
-            .setCancelable(false)
-            .create()
-        benchmarkDialog = dialog
-        dialog.show()
-        var result: Benchmark.Result? = null
-        var error: String? = null
-        val thread = Thread {
-            try {
-                result = Benchmark.run(
-                    settings = snapshot,
-                    isCancelled = { Thread.currentThread().isInterrupted },
-                )
-            } catch (_: InterruptedException) {
-                // The activity is going away; there is no result to show.
-            } catch (t: Throwable) {
-                error = t.message ?: t.javaClass.simpleName
-            }
-            runOnUiThread {
-                benchmarkDialog?.dismiss()
-                benchmarkDialog = null
-                benchmarkThread = null
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                val res = result
-                val message = error
-                when {
-                    res != null -> showBenchmarkResult(res)
-                    message != null -> AlertDialog.Builder(this@SettingsActivity)
-                        .setTitle(R.string.benchmark_result_title)
-                        .setMessage(getString(R.string.benchmark_error, message))
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show()
-                }
-            }
-        }
-        benchmarkThread = thread
-        thread.start()
-    }
-
-    private fun showBenchmarkResult(result: Benchmark.Result) {
-        val text = StringBuilder()
-        text.append(getString(R.string.benchmark_result_scope, result.sampleRate))
-        text.append("\n\n")
-        for (entry in result.cases) {
-            val baseLabel = if (entry.analysisMode == AnalysisMode.FFT) {
-                "FFT ${entry.fftSize}"
-            } else {
-                UiLabels.analysisMode(this, entry.analysisMode)
-            }
-            val label = if (entry.selected) {
-                getString(R.string.benchmark_selected_label, baseLabel)
-            } else {
-                baseLabel
-            }
-            text.append(label).append('\n')
-            if (entry.analysisMode == AnalysisMode.FFT) {
-                text.append(
-                    getString(
-                        R.string.benchmark_case_fft_settings,
-                        UiLabels.window(this, entry.window),
-                        getString(if (entry.subtractDc) R.string.diagram_on else R.string.diagram_off),
-                    ),
-                ).append('\n')
-                text.append(
-                    getString(
-                        R.string.benchmark_case_timing_fft,
-                        entry.effectiveIntervalMs.toFloat(),
-                        entry.updatesPerSecond.toFloat(),
-                        (entry.binSpacingHz ?: 0.0).toFloat(),
-                        (entry.frameDurationMs ?: 0.0).toFloat(),
-                    ),
-                ).append('\n')
-            } else {
-                text.append(
-                    getString(
-                        R.string.benchmark_case_timing_band,
-                        entry.effectiveIntervalMs.toFloat(),
-                        entry.updatesPerSecond.toFloat(),
-                    ),
-                ).append('\n')
-            }
-            if (entry.hopSamples != Benchmark.requestedHop(entry.sampleRate, entry.intervalMs)) {
-                text.append(
-                    getString(
-                        R.string.benchmark_interval_capped,
-                        entry.intervalMs,
-                        entry.hopSamples,
-                        entry.effectiveIntervalMs.toFloat(),
-                        entry.updatesPerSecond.toFloat(),
-                    ),
-                ).append('\n')
-            }
-            if (entry.analysisMode == AnalysisMode.FFT) {
-                val engine = when (entry.backend) {
-                    Benchmark.FftBackend.NATIVE -> getString(R.string.benchmark_backend_native)
-                    Benchmark.FftBackend.JVM -> getString(R.string.benchmark_backend_jvm)
-                    Benchmark.FftBackend.NONE -> null
-                }
-                if (engine != null) {
-                    text.append(getString(R.string.benchmark_backend, engine)).append('\n')
-                }
-            }
-            text.append(
-                getString(
-                    R.string.benchmark_result_line,
-                    entry.averageMs.toFloat(),
-                    entry.budgetMs.toFloat(),
-                    entry.loadPercent,
-                ),
-            ).append("\n\n")
-        }
-        text.append(getString(R.string.benchmark_unmeasured_title)).append('\n')
-        for (stage in result.omittedStages) {
-            text.append(
-                getString(R.string.benchmark_unmeasured_item, benchmarkStageLabel(stage, result.settings)),
-            ).append('\n')
-        }
-        text.append('\n')
-        text.append(getString(R.string.benchmark_result_footer))
-        val view = TextView(this).apply {
-            this.text = text.toString()
-            setTextColor(color(R.color.text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            typeface = Typeface.MONOSPACE
-            setTextIsSelectable(true)
-            setPadding(dp(20), dp(12), dp(20), dp(8))
-        }
-        val scroll = ScrollView(this).apply { addView(view) }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.benchmark_result_title)
-            .setView(scroll)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
-    }
-
-    private fun benchmarkStageLabel(stage: Benchmark.Stage, settings: Benchmark.Settings): String = when (stage) {
-        Benchmark.Stage.AUDIO_INPUT -> getString(R.string.benchmark_stage_audio_input)
-        Benchmark.Stage.FILTER -> getString(
-            R.string.benchmark_stage_with_detail,
-            getString(R.string.pref_filter),
-            UiLabels.filter(this, settings.filter),
-        )
-        Benchmark.Stage.SPECTRUM_AVERAGING -> getString(
-            R.string.benchmark_stage_with_detail,
-            getString(R.string.pref_spectrum_averaging),
-            UiLabels.spectrumAveraging(this, settings.spectrumAveraging),
-        )
-        Benchmark.Stage.MIC_CORRECTION -> getString(R.string.pref_mic_correction)
-        Benchmark.Stage.WEIGHTING -> getString(R.string.pref_show_weighting)
-        Benchmark.Stage.TUNER_PITCH -> getString(R.string.pref_show_tuner)
-        Benchmark.Stage.WAVEFORM -> getString(R.string.scope_label)
-        Benchmark.Stage.TRIGGERED_GATE -> getString(R.string.pref_triggered_recording)
-        Benchmark.Stage.FILE_IO -> getString(R.string.benchmark_stage_file_io)
-        Benchmark.Stage.RENDERING -> getString(R.string.benchmark_stage_rendering)
-    }
-
     override fun onDestroy() {
-        benchmarkThread?.interrupt()
-        benchmarkThread = null
-        benchmarkDialog?.dismiss()
-        benchmarkDialog = null
         if (splWizard?.step == SplOffsetStep.MEASURING) abortSplMeasurement()
         frHandler.removeCallbacksAndMessages(null)
         frPlayer?.stopAndRelease()

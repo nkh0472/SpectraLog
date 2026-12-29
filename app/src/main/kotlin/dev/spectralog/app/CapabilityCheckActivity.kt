@@ -38,6 +38,7 @@ class CapabilityCheckActivity : LocalizedActivity() {
     private var destroyed = false
     private var generation = 0
     private var probeThread: Thread? = null
+    private val benchmark = BenchmarkRunner(this)
     private lateinit var text: AndroidCapabilityStrings
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,6 +58,7 @@ class CapabilityCheckActivity : LocalizedActivity() {
         generation++
         probeThread?.interrupt()
         probeThread = null
+        benchmark.destroy()
         super.onDestroy()
     }
 
@@ -185,6 +187,27 @@ class CapabilityCheckActivity : LocalizedActivity() {
         list.addView(actionButton(R.string.capability_open_validation) {
             openValidationGuidance()
         }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(6) }
+        })
+
+        // The performance benchmark used to live in Settings; it is now part
+        // of the device check screen so all device/performance tools sit together.
+        list.addView(TextView(this).apply {
+            text = getString(R.string.pref_benchmark)
+            setTextColor(color(R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(0, dp(16), 0, dp(4))
+        })
+        list.addView(TextView(this).apply {
+            text = getString(R.string.benchmark_note)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        })
+        list.addView(actionButton(R.string.benchmark_run) { benchmark.start() }.apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,

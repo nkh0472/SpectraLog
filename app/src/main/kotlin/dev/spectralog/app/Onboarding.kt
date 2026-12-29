@@ -7,8 +7,9 @@ import android.content.Context
  *
  * The tour runs before the settings screens: the first page chooses the
  * Simple or Professional mode (the device check has already run
- * automatically), followed by gesture sketches, the built-in tools overview,
- * microphone calibration for Professional users and the settings summary.
+ * automatically), followed by gesture sketches, the built-in tools overview
+ * and microphone calibration for Professional users. The tour ends there so
+ * the last page cannot repeat the mode choice shown on the first page.
  */
 enum class OnboardingStep {
     MODE_CHOICE,
@@ -16,13 +17,11 @@ enum class OnboardingStep {
     WATERFALL_SCOPE,
     TOOLS,
     CALIBRATION,
-    SETTINGS_MODES,
 }
 
 /** Action a step offers to the user; the tour itself never runs it automatically. */
 enum class OnboardingAction {
     CALIBRATION,
-    SETTINGS_MODES,
 }
 
 /**
@@ -35,7 +34,6 @@ fun OnboardingStep.action(): OnboardingAction? = when (this) {
     OnboardingStep.WATERFALL_SCOPE,
     OnboardingStep.TOOLS -> null
     OnboardingStep.CALIBRATION -> OnboardingAction.CALIBRATION
-    OnboardingStep.SETTINGS_MODES -> OnboardingAction.SETTINGS_MODES
 }
 
 /**

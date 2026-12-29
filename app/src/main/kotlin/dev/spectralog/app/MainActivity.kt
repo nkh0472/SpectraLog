@@ -3335,14 +3335,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             actionLabel = R.string.onboarding_calibration_action,
             action = step.action(),
         )
-        OnboardingStep.SETTINGS_MODES -> OnboardingPage(
-            kind = OnboardingIllustrationView.Kind.MODES,
-            illustration = R.string.onboarding_modes_illustration,
-            title = R.string.onboarding_modes_title,
-            body = R.string.onboarding_modes_body,
-            actionLabel = R.string.onboarding_modes_action,
-            action = step.action(),
-        )
     }
 
     private fun maybeShowFirstRunPrompts() {
@@ -3475,20 +3467,24 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         })
 
-        val illustration = OnboardingIllustrationView(this, page.kind)
-        illustration.contentDescription = getString(page.illustration)
-        content.addView(
-            illustration,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(116),
-            ).apply {
-                topMargin = dp(8)
-                bottomMargin = dp(8)
-            },
-        )
         if (flow.current == OnboardingStep.MODE_CHOICE) {
+            // The mode cards are the only icons on the first page: the old
+            // sketch duplicated them and was not interactive, so the page now
+            // shows one clickable row that only records the choice.
             addOnboardingModeCards(content, flow, dialog)
+        } else {
+            val illustration = OnboardingIllustrationView(this, page.kind)
+            illustration.contentDescription = getString(page.illustration)
+            content.addView(
+                illustration,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(116),
+                ).apply {
+                    topMargin = dp(8)
+                    bottomMargin = dp(8)
+                },
+            )
         }
 
         content.addView(TextView(this).apply {
@@ -3541,9 +3537,15 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 if (flow.isLast) {
                     dialog.dismiss()
                 } else {
+                    val wasModeChoice = flow.current == OnboardingStep.MODE_CHOICE
                     onboardingTour.next()
                     renderOnboardingStep(content, flow, dialog)
                     announceOnboardingStep(content, flow)
+                    if (wasModeChoice && flow.professional) {
+                        // Defer the detailed device report until Next, so the
+                        // first page's choice stays a pure state change.
+                        startActivity(Intent(this, CapabilityCheckActivity::class.java))
+                    }
                 }
             },
             onboardingButtonParams(bottomMargin = dp(8)),
@@ -3634,7 +3636,6 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         when (action) {
             OnboardingAction.CALIBRATION ->
                 openSettings(openCalibration = CalibrationGuide.onboardingDeepLink())
-            OnboardingAction.SETTINGS_MODES -> openSettings(openCalibration = null)
         }
     }
 
@@ -3724,15 +3725,18 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         AppPrefs.storeSettingsMode(this, mode)
         onboardingTour.chooseMode(mode == SettingsMode.PROFESSIONAL)
         val flow = onboardingTour.flow
-        if (flow.next()) {
-            renderOnboardingStep(content, flow, dialog)
-            announceOnboardingStep(content, flow)
-        }
-        if (mode == SettingsMode.PROFESSIONAL) {
-            // Professional users get the detailed device report right away; the
-            // brief result already ran automatically before the tour.
-            startActivity(Intent(this, CapabilityCheckActivity::class.java))
-        }
+        // Selecting a mode only updates the highlighted choice; Next advances
+        // the tour and, in Professional mode, opens the detailed device report.
+        renderOnboardingStep(content, flow, dialog)
+        content.announceForAccessibility(
+            getString(
+                if (mode == SettingsMode.PROFESSIONAL) {
+                    R.string.onboarding_mode_professional
+                } else {
+                    R.string.onboarding_mode_simple
+                },
+            ),
+        )
     }
 
     private fun applyConfig(state: MainUiState = viewModel.uiState.value) {
