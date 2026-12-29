@@ -166,6 +166,7 @@ class SettingsActivity : LocalizedActivity() {
         R.string.pref_test_signal to SettingsTierMap.TEST_SIGNAL,
         R.string.pref_analysis_mode to SettingsTierMap.ANALYSIS_MODE,
         R.string.pref_cqt_bins_per_octave to SettingsTierMap.CQT_BINS_PER_OCTAVE,
+        R.string.pref_cqt_a4_reference to SettingsTierMap.CQT_A4_REFERENCE,
         R.string.pref_fft_size to SettingsTierMap.FFT_SIZE,
         R.string.pref_window to SettingsTierMap.WINDOW,
         R.string.pref_interval to SettingsTierMap.INTERVAL,
@@ -221,6 +222,7 @@ class SettingsActivity : LocalizedActivity() {
         R.string.pref_test_signal to R.string.help_test_signal,
         R.string.pref_analysis_mode to R.string.help_analysis_mode,
         R.string.pref_cqt_bins_per_octave to R.string.help_analysis_mode,
+        R.string.pref_cqt_a4_reference to R.string.help_cqt_a4_reference,
         R.string.pref_fft_size to R.string.help_fft_size,
         R.string.pref_window to R.string.help_window,
         R.string.pref_interval to R.string.help_interval,
@@ -531,6 +533,13 @@ class SettingsActivity : LocalizedActivity() {
             cqtBpoOptions.map { it.toString() },
             cqtBpoOptions.indexOf(cfg.cqtBinsPerOctave).coerceAtLeast(0),
         ) { index -> update { it.copy(cqtBinsPerOctave = cqtBpoOptions[index]) } }
+        intInput(
+            list,
+            R.string.pref_cqt_a4_reference,
+            cfg.cqtA4ReferenceHz,
+            AnalysisConfig.CQT_A4_REFERENCE_MIN_HZ,
+            AnalysisConfig.CQT_A4_REFERENCE_MAX_HZ,
+        ) { value -> update { it.copy(cqtA4ReferenceHz = value) } }
         val fftSizes = listOf(512, 1024, 2048, 4096, 8192, 16384, 32768)
         spinner(
             list,

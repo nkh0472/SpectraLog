@@ -55,6 +55,8 @@
     <string name="pref_test_signal">内蔵テスト信号（1 kHz + 高調波）</string>
 <string name="pref_analysis_mode">解析モード</string>
     <string name="pref_cqt_bins_per_octave">1 オクターブあたりの帯域数</string>
+    <string name="pref_cqt_a4_reference">A4 基準周波数 (Hz)</string>
+    <string name="help_cqt_a4_reference">Constant-Q の周波数軸に表示する音名ラベルの調律基準です。440 Hz が標準的な演奏会ピッチです。合奏が別の A4 に合わせている場合は変更してください。これは表示設定で、解析結果は変わりません。</string>
     <string name="tuner_spectrum_overlay_title">スペクトル表示に重ねて表示</string>
     <string name="pref_fft_size">FFT サイズ</string>
     <string name="pref_window">窓関数</string>

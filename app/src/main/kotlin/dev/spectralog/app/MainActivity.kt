@@ -4262,6 +4262,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         waterfall.colormap = config.colormap
         spectrum.colormap = config.colormap
+        spectrum.analysisMode = config.analysisMode
+        spectrum.a4ReferenceHz = config.cqtA4ReferenceHz.toFloat()
         waterfall.intervalMs = config.intervalMs
         waterfall.timeSpanSeconds = config.waterfallTimeSeconds.toFloat()
         val updated = viewMap.copy(

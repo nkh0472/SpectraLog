@@ -30,6 +30,7 @@ object SettingsTierMap {
 
     const val ANALYSIS_MODE = "analysis_mode"
     const val CQT_BINS_PER_OCTAVE = "cqt_bins_per_octave"
+    const val CQT_A4_REFERENCE = "cqt_a4_reference"
     const val FFT_SIZE = "fft_size"
     const val WINDOW = "window"
     const val INTERVAL = "interval"
@@ -93,6 +94,7 @@ object SettingsTierMap {
         TEST_SIGNAL to SettingsTier.ADVANCED,
         ANALYSIS_MODE to SettingsTier.BASIC,
         CQT_BINS_PER_OCTAVE to SettingsTier.ADVANCED,
+        CQT_A4_REFERENCE to SettingsTier.ADVANCED,
         FFT_SIZE to SettingsTier.BASIC,
         WINDOW to SettingsTier.BASIC,
         INTERVAL to SettingsTier.BASIC,
@@ -178,6 +180,7 @@ object SettingsAvailability {
         SettingsTierMap.WINDOW,
         SettingsTierMap.SUBTRACT_DC -> analysisMode == AnalysisMode.FFT
         SettingsTierMap.CQT_BINS_PER_OCTAVE -> analysisMode == AnalysisMode.CQT
+        SettingsTierMap.CQT_A4_REFERENCE -> analysisMode == AnalysisMode.CQT
         else -> true
     }
 

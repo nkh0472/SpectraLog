@@ -55,6 +55,8 @@
     <string name="pref_test_signal">Signal de test intégré (1 kHz + harmoniques)</string>
 <string name="pref_analysis_mode">Mode d’analyse</string>
     <string name="pref_cqt_bins_per_octave">Bandes par octave</string>
+    <string name="pref_cqt_a4_reference">Fréquence de référence A4 (Hz)</string>
+    <string name="help_cqt_a4_reference">Référence d’accordage utilisée pour les noms de notes de l’axe des fréquences Constant-Q. 440 Hz correspond au diapason standard ; modifiez-la si votre ensemble s’accorde sur un autre A4. Ce réglage d’affichage ne modifie pas l’analyse.</string>
     <string name="tuner_spectrum_overlay_title">Affiché sur le spectre</string>
     <string name="pref_fft_size">Taille FFT</string>
     <string name="pref_window">Fonction de fenêtrage</string>

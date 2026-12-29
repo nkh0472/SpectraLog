@@ -1,7 +1,10 @@
 package dev.spectralog.app
 
+import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.DisplayMap
+import dev.spectralog.core.dsp.ThirdOctave
 import kotlin.math.ceil
+import kotlin.math.pow
 
 /** Axis label text used by the spectrum grid; matches the previous Formatter output. */
 internal object SpectrumAxisFormat {
@@ -79,6 +82,8 @@ internal class SpectrumGridCache {
     private var keyDensity = Float.NaN
     private var keyAscent = Float.NaN
     private var keyDescent = Float.NaN
+    private var keyAnalysisMode: AnalysisMode? = null
+    private var keyA4ReferenceHz = Float.NaN
 
     /**
      * Rebuilds the cached geometry when any of its inputs changed. [textAscent]
@@ -91,9 +96,12 @@ internal class SpectrumGridCache {
         density: Float,
         textAscent: Float,
         textDescent: Float,
+        analysisMode: AnalysisMode = AnalysisMode.FFT,
+        a4ReferenceHz: Float = DEFAULT_A4_REFERENCE_HZ,
     ) {
         if (keyMap == map && keyWidth == width && keyHeight == height &&
-            keyDensity == density && keyAscent == textAscent && keyDescent == textDescent
+            keyDensity == density && keyAscent == textAscent && keyDescent == textDescent &&
+            keyAnalysisMode == analysisMode && keyA4ReferenceHz == a4ReferenceHz
         ) {
             return
         }
@@ -103,7 +111,9 @@ internal class SpectrumGridCache {
         keyDensity = density
         keyAscent = textAscent
         keyDescent = textDescent
-        rebuild(map, width, height, density, textAscent, textDescent)
+        keyAnalysisMode = analysisMode
+        keyA4ReferenceHz = a4ReferenceHz
+        rebuild(map, width, height, density, textAscent, textDescent, analysisMode, a4ReferenceHz)
     }
 
     private fun rebuild(
@@ -113,6 +123,8 @@ internal class SpectrumGridCache {
         density: Float,
         textAscent: Float,
         textDescent: Float,
+        analysisMode: AnalysisMode,
+        a4ReferenceHz: Float,
     ) {
         val measure = measureText ?: { 0f }
         val w = width.toFloat()
@@ -168,13 +180,14 @@ internal class SpectrumGridCache {
         val axisWidths = ArrayList<Float>()
         var lastLabelRight = Float.NEGATIVE_INFINITY
         val minLabelGap = 8f * density
-        for (freq in GRID_FREQUENCIES) {
+        for (tick in axisTicks(analysisMode, a4ReferenceHz)) {
+            val freq = tick.frequencyHz
             if (freq < map.minHz || freq > map.maxHz) continue
-            val x = map.frequencyToX(freq.toFloat()).coerceIn(0f, 1f) * w
+            val x = map.frequencyToX(freq).coerceIn(0f, 1f) * w
             xs.add(x)
             // Short kHz labels keep the dense top-octave ticks readable on a
             // narrow screen; peak readouts still use the full formatHz text.
-            val label = SpectrumAxisFormat.axisHz(freq.toFloat())
+            val label = tick.label
             val textWidth = measure(label)
             val lx = (x + 2f * density).coerceAtMost((w - textWidth - 2f * density).coerceAtLeast(2f * density))
             if (lx >= lastLabelRight + minLabelGap) {
@@ -230,7 +243,42 @@ internal class SpectrumGridCache {
         obstacleCount = count
     }
 
+    private fun axisTicks(analysisMode: AnalysisMode, a4ReferenceHz: Float): List<AxisTick> =
+        when (analysisMode) {
+            AnalysisMode.FFT -> GRID_FREQUENCIES.map { freq ->
+                AxisTick(freq.toFloat(), SpectrumAxisFormat.axisHz(freq.toFloat()))
+            }
+            AnalysisMode.THIRD_OCTAVE -> ThirdOctave.NOMINAL_CENTERS_HZ.map { freq ->
+                AxisTick(freq, SpectrumAxisFormat.axisHz(freq))
+            }
+            AnalysisMode.CQT -> cqtNoteTicks(a4ReferenceHz)
+        }
+
+    /**
+     * Constant-Q frequency-axis ticks use C note names tuned to [a4ReferenceHz]
+     * (twelve-tone equal temperament). Only C notes are labelled, so the octave
+     * markers stay readable on both log and linear frequency maps.
+     */
+    private fun cqtNoteTicks(a4ReferenceHz: Float): List<AxisTick> {
+        val a4 = if (a4ReferenceHz.isFinite() && a4ReferenceHz > 0f) {
+            a4ReferenceHz
+        } else {
+            DEFAULT_A4_REFERENCE_HZ
+        }
+        val ticks = ArrayList<AxisTick>(CQT_NOTE_OCTAVES)
+        for (octave in 0 until CQT_NOTE_OCTAVES) {
+            val midi = (octave + 1) * 12
+            val freq = (a4 * 2.0.pow((midi - 69) / 12.0)).toFloat()
+            ticks.add(AxisTick(freq, "C$octave"))
+        }
+        return ticks
+    }
+
+    private data class AxisTick(val frequencyHz: Float, val label: String)
+
     companion object {
+        private const val DEFAULT_A4_REFERENCE_HZ = 440f
+        private const val CQT_NOTE_OCTAVES = 12
         private val GRID_FREQUENCIES = intArrayOf(
             20, 30, 50, 70, 100, 200, 300, 500, 700, 1000, 2000, 3000, 5000, 7000, 10000, 20000, 24000,
         )

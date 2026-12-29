@@ -43,6 +43,7 @@ class SettingsModeTest {
         SettingsTierMap.SAMPLE_RATE,
         SettingsTierMap.TEST_SIGNAL,
         SettingsTierMap.CQT_BINS_PER_OCTAVE,
+        SettingsTierMap.CQT_A4_REFERENCE,
         SettingsTierMap.SUBTRACT_DC,
         SettingsTierMap.FILTER,
         SettingsTierMap.SPECTRUM_AVERAGING,
@@ -79,7 +80,7 @@ class SettingsModeTest {
     @Test
     fun everyIdHasATierAndListsAreDisjoint() {
         val ids = SettingsTierMap.ids
-        assertEquals(58, ids.size)
+        assertEquals(59, ids.size)
         assertEquals(
             ids,
             (displayIds + advancedIds + basicOnlyIds).toSet(),
@@ -190,6 +191,17 @@ class SettingsModeTest {
     @Test
     fun binsPerOctaveIsExpertOnlyAndVisibleOnlyInConstantQMode() {
         val id = SettingsTierMap.CQT_BINS_PER_OCTAVE
+        assertEquals(SettingsTier.ADVANCED, SettingsTierMap.tierOf(id))
+        assertFalse(SettingsAvailability.isVisible(id, SettingsMode.SIMPLE, AnalysisMode.CQT))
+        assertTrue(SettingsAvailability.isVisible(id, SettingsMode.PROFESSIONAL, AnalysisMode.CQT))
+        for (mode in AnalysisMode.values().filter { it != AnalysisMode.CQT }) {
+            assertFalse("$id should be hidden in $mode", SettingsAvailability.isVisible(id, SettingsMode.PROFESSIONAL, mode))
+        }
+    }
+
+    @Test
+    fun cqtA4ReferenceIsExpertOnlyAndVisibleOnlyInConstantQMode() {
+        val id = SettingsTierMap.CQT_A4_REFERENCE
         assertEquals(SettingsTier.ADVANCED, SettingsTierMap.tierOf(id))
         assertFalse(SettingsAvailability.isVisible(id, SettingsMode.SIMPLE, AnalysisMode.CQT))
         assertTrue(SettingsAvailability.isVisible(id, SettingsMode.PROFESSIONAL, AnalysisMode.CQT))

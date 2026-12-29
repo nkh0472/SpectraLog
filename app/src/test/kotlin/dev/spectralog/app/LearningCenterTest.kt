@@ -522,7 +522,7 @@ class LearningCenterTest {
                 assertEquals(target.chineseAnchor, LearningDocs.resolveAnchor(zhHeadings, target.chineseAnchor))
             }
         }
-        assertEquals(58, expectedIds.size)
+        assertEquals(59, expectedIds.size)
         assertTrue("at least some settings should share targets", seen.isNotEmpty())
     }
 

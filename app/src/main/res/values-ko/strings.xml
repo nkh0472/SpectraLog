@@ -55,6 +55,8 @@
     <string name="pref_test_signal">내장 테스트 신호(1 kHz + 고조파)</string>
 <string name="pref_analysis_mode">분석 모드</string>
     <string name="pref_cqt_bins_per_octave">옥타브당 대역 수</string>
+    <string name="pref_cqt_a4_reference">A4 기준 주파수 (Hz)</string>
+    <string name="help_cqt_a4_reference">Constant-Q 주파수 축의 음이름 레이블에 사용하는 조율 기준입니다. 440 Hz가 표준 연주회 피치이며, 앙상블이 다른 A4에 맞춤 조율을 사용하면 변경하세요. 표시 설정이며 분석 결과는 바뀌지 않습니다.</string>
     <string name="tuner_spectrum_overlay_title">스펙트럼 플롯에 표시</string>
     <string name="pref_fft_size">FFT 크기</string>
     <string name="pref_window">윈도 함수</string>

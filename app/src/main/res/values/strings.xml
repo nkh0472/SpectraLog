@@ -94,6 +94,8 @@
     <string name="pref_test_signal">Built-in test signal (1 kHz + harmonics)</string>
     <string name="pref_analysis_mode">Analysis mode</string>
     <string name="pref_cqt_bins_per_octave">Bins per octave</string>
+    <string name="pref_cqt_a4_reference">A4 reference frequency (Hz)</string>
+    <string name="help_cqt_a4_reference">Tuning reference used for the note-name labels on the Constant-Q frequency axis. 440 Hz is standard concert pitch; change it when your ensemble tunes to a different A4. This is a display setting and does not change the analysis.</string>
     <string name="tuner_spectrum_overlay_title">Shown on the spectrum plot</string>
     <string name="pref_fft_size">FFT size</string>
     <string name="pref_window">Window function</string>

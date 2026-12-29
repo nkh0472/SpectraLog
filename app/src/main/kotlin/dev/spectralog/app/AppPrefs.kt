@@ -27,6 +27,8 @@ data class AnalysisConfig(
     val analysisMode: AnalysisMode = AnalysisMode.FFT,
     /** Constant-Q bins per octave; lower values trade resolution for fewer bands. */
     val cqtBinsPerOctave: Int = ConstantQ.BINS_PER_OCTAVE,
+    /** A4 reference (Hz) for Constant-Q note-name axis labels; display-only. */
+    val cqtA4ReferenceHz: Int = 440,
     val intervalMs: Int = 25,
     val source: Int = MediaRecorder.AudioSource.DEFAULT,
     val subtractDc: Boolean = true,
@@ -99,6 +101,12 @@ data class AnalysisConfig(
     /** Last known label for [inputDeviceId]; empty when no explicit route was chosen. */
     val inputDeviceName: String = "",
 ) {
+    companion object {
+        const val CQT_A4_REFERENCE_MIN_HZ = 400
+        const val CQT_A4_REFERENCE_MAX_HZ = 480
+        const val CQT_A4_REFERENCE_DEFAULT_HZ = 440
+    }
+
     /** Custom biquad design clamped to the editable range for this config. */
     fun customFilterSpec(): BiquadSpec =
         BiquadSpec(customFilterType, customFilterFrequencyHz, customFilterQ).sanitized(sampleRate)
@@ -335,6 +343,7 @@ object AppPrefs {
             window = window,
             analysisMode = analysisMode,
             cqtBinsPerOctave = p.getInt("cqtBinsPerOctave", defaults.cqtBinsPerOctave),
+            cqtA4ReferenceHz = p.getInt("cqtA4ReferenceHz", defaults.cqtA4ReferenceHz),
             intervalMs = p.getInt("intervalMs", defaults.intervalMs),
             source = p.getInt("source", defaults.source),
             inputChannel = input.channel,
@@ -427,6 +436,10 @@ object AppPrefs {
                 } else {
                     defaults.cqtBinsPerOctave
                 },
+                cqtA4ReferenceHz = cfg.cqtA4ReferenceHz.coerceIn(
+                    AnalysisConfig.CQT_A4_REFERENCE_MIN_HZ,
+                    AnalysisConfig.CQT_A4_REFERENCE_MAX_HZ,
+                ),
                 intervalMs = cfg.intervalMs.coerceIn(10, 500),
                 maxPeaks = cfg.maxPeaks.coerceIn(0, 12),
                 waterfallFraction = cfg.waterfallFraction.coerceIn(0.2f, 0.7f),
@@ -468,6 +481,7 @@ object AppPrefs {
             .putString("window", cfg.window.name)
             .putString("analysisMode", cfg.analysisMode.name)
             .putInt("cqtBinsPerOctave", cfg.cqtBinsPerOctave)
+            .putInt("cqtA4ReferenceHz", cfg.cqtA4ReferenceHz)
             .putInt("intervalMs", cfg.intervalMs)
             .putInt("source", cfg.source)
             .putString("inputChannel", cfg.inputChannel.name)

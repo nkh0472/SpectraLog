@@ -55,6 +55,8 @@
     <string name="pref_test_signal">Señal de prueba integrada (1 kHz + armónicos)</string>
 <string name="pref_analysis_mode">Modo de análisis</string>
     <string name="pref_cqt_bins_per_octave">Bandas por octava</string>
+    <string name="pref_cqt_a4_reference">Frecuencia de referencia A4 (Hz)</string>
+    <string name="help_cqt_a4_reference">Referencia de afinación usada para las etiquetas de notas del eje de frecuencia de Constant-Q. 440 Hz es el diapasón estándar; cámbielo si su conjunto se afina a otro A4. Es un ajuste de visualización y no cambia el análisis.</string>
     <string name="tuner_spectrum_overlay_title">Se muestra en el gráfico de espectro</string>
     <string name="pref_fft_size">Tamaño de FFT</string>
     <string name="pref_window">Función de ventana</string>

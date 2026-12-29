@@ -18,6 +18,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
+import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.PeakDetector
 import dev.spectralog.core.dsp.SpectrumFrame
@@ -37,6 +38,21 @@ class SpectrumView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
     var map: DisplayMap = DisplayMap()
+    /** Analysis mode that selects the frequency-axis ticks. */
+    var analysisMode: AnalysisMode = AnalysisMode.FFT
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+    /** A4 reference frequency in Hz used by Constant-Q note-name axis labels. */
+    var a4ReferenceHz: Float = 440f
+        set(value) {
+            val safe = if (value.isFinite() && value > 0f) value else 440f
+            if (field == safe) return
+            field = safe
+            invalidate()
+        }
     /** Waterfall colormap used to colour the left dB axis labels. */
     var colormap: Int = Colormap.ROSEUS
         set(value) {
@@ -694,7 +710,10 @@ class SpectrumView @JvmOverloads constructor(
     }
 
     private fun drawGrid(canvas: Canvas, w: Int, h: Int) {
-        gridCache.update(map, w, h, density, -labelMetrics.ascent, labelMetrics.descent)
+        gridCache.update(
+            map, w, h, density, -labelMetrics.ascent, labelMetrics.descent,
+            analysisMode, a4ReferenceHz,
+        )
         val horizontalYs = gridCache.horizontalYs
         val dbLabelTexts = gridCache.dbLabelTexts
         val dbLabelBaselines = gridCache.dbLabelBaselines

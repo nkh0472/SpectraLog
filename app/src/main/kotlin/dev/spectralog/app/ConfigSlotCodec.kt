@@ -46,6 +46,7 @@ object ConfigSlotCodec {
         put("window", config.window.name)
         put("analysisMode", config.analysisMode.name)
         put("cqtBinsPerOctave", config.cqtBinsPerOctave)
+        put("cqtA4ReferenceHz", config.cqtA4ReferenceHz)
         put("intervalMs", config.intervalMs)
         put("source", config.source)
         put("inputChannel", config.inputChannel.name)
@@ -196,6 +197,9 @@ object ConfigSlotCodec {
             cqtBinsPerOctave = values.intOr("cqtBinsPerOctave", defaults.cqtBinsPerOctave)
                 .takeIf { it in ConstantQ.SUPPORTED_BINS_PER_OCTAVE }
                 ?: defaults.cqtBinsPerOctave,
+            cqtA4ReferenceHz = values.intOr("cqtA4ReferenceHz", defaults.cqtA4ReferenceHz)
+                .takeIf { it in AnalysisConfig.CQT_A4_REFERENCE_MIN_HZ..AnalysisConfig.CQT_A4_REFERENCE_MAX_HZ }
+                ?: defaults.cqtA4ReferenceHz,
             intervalMs = values.intOr("intervalMs", defaults.intervalMs),
             source = values.intOr("source", defaults.source),
             inputChannel = values.enumOr("inputChannel", defaults.inputChannel),

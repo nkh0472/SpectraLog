@@ -27,6 +27,7 @@ class ConfigSlotTest {
         window = WindowFunction.BLACKMAN_HARRIS,
         analysisMode = AnalysisMode.THIRD_OCTAVE,
         cqtBinsPerOctave = 48,
+        cqtA4ReferenceHz = 442,
         intervalMs = 40,
         source = 7,
         inputChannel = InputChannel.RIGHT,
@@ -133,6 +134,30 @@ class ConfigSlotTest {
                 ConfigSlotCodec.decodeConfig("cqtBinsPerOctave=$bad\n").cqtBinsPerOctave,
             )
         }
+    }
+
+    @Test
+    fun cqtA4ReferenceRoundTripsAndOutOfRangeValuesFallBack() {
+        val config = AnalysisConfig(analysisMode = AnalysisMode.CQT, cqtA4ReferenceHz = 442)
+        val encoded = ConfigSlotCodec.encodeConfig(config)
+        assertTrue(encoded.contains("cqtA4ReferenceHz=442"))
+        assertEquals(config, ConfigSlotCodec.decodeConfig(encoded))
+        assertEquals(440, ConfigSlotCodec.decodeConfig("analysisMode=CQT\n").cqtA4ReferenceHz)
+        assertEquals(400, ConfigSlotCodec.decodeConfig("cqtA4ReferenceHz=400\n").cqtA4ReferenceHz)
+        assertEquals(480, ConfigSlotCodec.decodeConfig("cqtA4ReferenceHz=480\n").cqtA4ReferenceHz)
+        for (bad in listOf("399", "481", "0", "-440", "not-a-number")) {
+            assertEquals(
+                "cqtA4ReferenceHz=$bad",
+                440,
+                ConfigSlotCodec.decodeConfig("cqtA4ReferenceHz=$bad\n").cqtA4ReferenceHz,
+            )
+        }
+        // The A4 reference only drives the note-name axis labels, so changing it
+        // must not require restarting the audio service.
+        assertFalse(
+            AnalysisConfig(analysisMode = AnalysisMode.CQT, cqtA4ReferenceHz = 442)
+                .requiresRestart(AnalysisConfig(analysisMode = AnalysisMode.CQT, cqtA4ReferenceHz = 440)),
+        )
     }
 
     @Test

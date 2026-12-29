@@ -55,6 +55,8 @@
     <string name="pref_test_signal">Встроенный тестовый сигнал (1 кГц + гармоники)</string>
 <string name="pref_analysis_mode">Режим анализа</string>
     <string name="pref_cqt_bins_per_octave">Полос на октаву</string>
+    <string name="pref_cqt_a4_reference">Опорная частота A4 (Гц)</string>
+    <string name="help_cqt_a4_reference">Эталон настройки для подписей нот на оси частот Constant-Q. 440 Гц — стандартный концертный строй; измените значение, если ваш ансамбль настраивается на другой A4. Это параметр отображения, он не меняет анализ.</string>
     <string name="tuner_spectrum_overlay_title">Показывается на графике спектра</string>
     <string name="pref_fft_size">Размер FFT</string>
     <string name="pref_window">Оконная функция</string>

@@ -1,10 +1,13 @@
 package dev.spectralog.app
 
+import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.DisplayMap
+import dev.spectralog.core.dsp.ThirdOctave
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
+import kotlin.math.pow
 
 class SpectrumGridCacheTest {
     private val measure: (String) -> Float = { text -> text.length * 6f }
@@ -205,6 +208,142 @@ class SpectrumGridCacheTest {
         for (i in 0 until 3) {
             if (!layout.labelPlaced[i]) continue
             assertTrue("peak label $i top must be >= topInset", layout.labelBaselines[i] - ascent >= cache.topInset)
+        }
+    }
+
+    @Test
+    fun thirdOctaveGridUsesIecNominalCentersWithTheSharedLabelLayout() {
+        val map = DisplayMap(minHz = 20f, maxHz = 20000f, logScale = true)
+        val cache = SpectrumGridCache()
+        cache.measureText = measure
+        val w = 720
+        val density = 2f
+        val h = 300
+        cache.update(map, w, h, density, 10f, 3f, AnalysisMode.THIRD_OCTAVE)
+
+        val centers = ThirdOctave.NOMINAL_CENTERS_HZ.filter { it >= map.minHz && it <= map.maxHz }
+        assertEquals(31, centers.size)
+        assertEquals(centers.size, cache.verticalXs.size)
+        for (i in centers.indices) {
+            val x = map.frequencyToX(centers[i]).coerceIn(0f, 1f) * w
+            assertEquals(x, cache.verticalXs[i], 0f)
+        }
+
+        val expectedTexts = ArrayList<String>()
+        val expectedLabelXs = ArrayList<Float>()
+        var lastRight = Float.NEGATIVE_INFINITY
+        val minGap = 8f * density
+        for (freq in centers) {
+            val x = map.frequencyToX(freq).coerceIn(0f, 1f) * w
+            val label = SpectrumAxisFormat.axisHz(freq)
+            val tw = measure(label)
+            val lx = (x + 2f * density).coerceAtMost((w - tw - 2f * density).coerceAtLeast(2f * density))
+            if (lx >= lastRight + minGap) {
+                expectedTexts.add(label)
+                expectedLabelXs.add(lx)
+                lastRight = lx + tw
+            } else {
+                expectedTexts.add("")
+                expectedLabelXs.add(0f)
+            }
+        }
+        assertEquals(expectedTexts, cache.axisLabelTexts.toList())
+        for (i in expectedLabelXs.indices) assertEquals(expectedLabelXs[i], cache.axisLabelXs[i], 0f)
+        assertNoOverlap(cache, density)
+
+        // The FFT grid keeps its original tick set and behavior.
+        cache.update(map, w, h, density, 10f, 3f, AnalysisMode.FFT)
+        assertEquals(16, cache.verticalXs.size)
+        assertEquals("20 Hz", cache.axisLabelTexts.first())
+    }
+
+    @Test
+    fun constantQGridUsesCNoteNamesAtTheA4ReferenceAndAvoidsOverlap() {
+        val a4 = 440f
+        val map = DisplayMap(minHz = 20f, maxHz = 24000f, logScale = true)
+        val cache = SpectrumGridCache()
+        cache.measureText = measure
+        val w = 800
+        val density = 2f
+        val h = 300
+        cache.update(map, w, h, density, 10f, 3f, AnalysisMode.CQT, a4)
+
+        val expectedOctaves = (0..11).filter { octave ->
+            val freq = cFrequency(octave, a4)
+            freq >= map.minHz && freq <= map.maxHz
+        }
+        assertEquals(listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), expectedOctaves)
+        assertEquals(expectedOctaves.size, cache.verticalXs.size)
+        for (i in expectedOctaves.indices) {
+            val x = map.frequencyToX(cFrequency(expectedOctaves[i], a4)).coerceIn(0f, 1f) * w
+            assertEquals(x, cache.verticalXs[i], 0f)
+        }
+        val logDrawn = cache.axisLabelTexts.filter { it.isNotEmpty() }
+        assertTrue(logDrawn.isNotEmpty())
+        assertTrue(logDrawn.all { Regex("C\\d+").matches(it) })
+        assertTrue("C4" in logDrawn)
+        assertNoOverlap(cache, density)
+
+        // On a linear map the low C notes are crowded; collision avoidance must
+        // keep the drawn labels from overlapping.
+        cache.update(DisplayMap(minHz = 20f, maxHz = 24000f, logScale = false), w, h, density, 10f, 3f, AnalysisMode.CQT, a4)
+        val linearDrawn = cache.axisLabelTexts.filter { it.isNotEmpty() }
+        assertTrue(linearDrawn.isNotEmpty())
+        assertTrue(linearDrawn.size < logDrawn.size)
+        assertTrue(linearDrawn.all { Regex("C\\d+").matches(it) })
+        assertNoOverlap(cache, density)
+    }
+
+    @Test
+    fun analysisModeAndA4ReferenceInvalidateTheGridCache() {
+        val cache = SpectrumGridCache()
+        var calls = 0
+        cache.measureText = { text ->
+            calls++
+            text.length * 6f
+        }
+        val map = DisplayMap()
+        cache.update(map, 640, 300, 2f, 10f, 3f, AnalysisMode.FFT, 440f)
+        val fftCalls = calls
+        cache.update(map, 640, 300, 2f, 10f, 3f, AnalysisMode.FFT, 440f)
+        assertEquals(fftCalls, calls)
+
+        cache.update(map, 640, 300, 2f, 10f, 3f, AnalysisMode.THIRD_OCTAVE, 440f)
+        assertTrue(calls > fftCalls)
+        val thirdOctaveCalls = calls
+        assertEquals(31, cache.verticalXs.size)
+
+        cache.update(map, 640, 300, 2f, 10f, 3f, AnalysisMode.CQT, 440f)
+        assertTrue(calls > thirdOctaveCalls)
+        val cqtCalls = calls
+        val firstAt440 = cache.verticalXs.first()
+
+        cache.update(map, 640, 300, 2f, 10f, 3f, AnalysisMode.CQT, 442f)
+        assertTrue(calls > cqtCalls)
+        val firstAt442 = cache.verticalXs.first()
+        assertTrue(firstAt442 > firstAt440)
+        assertEquals(
+            map.frequencyToX(cFrequency(1, 442f)).coerceIn(0f, 1f) * 640f,
+            firstAt442,
+            1e-3f,
+        )
+    }
+
+    private fun cFrequency(octave: Int, a4ReferenceHz: Float): Float =
+        (a4ReferenceHz * 2.0.pow((12.0 * (octave + 1) - 69.0) / 12.0)).toFloat()
+
+    private fun assertNoOverlap(cache: SpectrumGridCache, density: Float) {
+        var lastRight = Float.NEGATIVE_INFINITY
+        val minGap = 8f * density
+        for (i in cache.axisLabelTexts.indices) {
+            if (cache.axisLabelTexts[i].isEmpty()) continue
+            val left = cache.axisLabelXs[i]
+            val right = left + cache.axisLabelWidths[i]
+            assertTrue(
+                "label ${cache.axisLabelTexts[i]} at $left overlaps previous right $lastRight",
+                left >= lastRight + minGap,
+            )
+            lastRight = right
         }
     }
 }

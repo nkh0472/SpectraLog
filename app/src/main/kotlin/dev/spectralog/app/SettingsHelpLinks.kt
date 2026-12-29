@@ -39,6 +39,7 @@ object SettingsHelpLinks {
         "sample_rate" to algorithms("3-sample-rate-nyquist-and-the-microphone-path", "3-采样率奈奎斯特与麦克风链路"),
         "analysis_mode" to algorithms("23-13-octave-and-constant-q-band-analysis", "23-13-倍频程与-constant-q-频带分析"),
         "cqt_bins_per_octave" to algorithms("23-13-octave-and-constant-q-band-analysis", "23-13-倍频程与-constant-q-频带分析"),
+        "cqt_a4_reference" to algorithms("23-13-octave-and-constant-q-band-analysis", "23-13-倍频程与-constant-q-频带分析"),
         "fft_size" to algorithms("2-fft-size-sample-rate-and-time-resolution", "2-fft-大小采样率与时间分辨率"),
         "window" to algorithms("1-window-functions", "1-窗函数"),
         "interval" to algorithms("22-transform-interval-and-overlap", "22-变换间隔与重叠"),
