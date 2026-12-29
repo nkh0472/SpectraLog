@@ -242,7 +242,7 @@ The averager affects the displayed spectrum and peaks, every CSV row (including 
 
 - **Top signals.** The footer runs `PeakDetector.findPeaks` on the latest frame within the visible frequency range and lists up to three strongest peaks as frequency plus dB relative to the strongest peak (0.0 dB for the strongest). Values are display readouts; they do not alter CSV or SPLG.
 - **Peak snap (beta).** When enabled, a single-finger inspection near a recently detected peak (within about 10 dp at the current display mapping) snaps to the nearest remembered peak frequency. The history holds up to 24 recent peak frequencies, deduplicated within 1% and refreshed when new frames arrive.
-- **Box zoom.** The floating selection button starts a frequency box-selection gesture; dragging at least 8 dp and pressing the button again sets the display frequency range to the box (allowing any span down to 1 Hz). Double tap still resets the axes.
+- **Box zoom.** The magnifier selection button in the floating stats window header (hidden when the window is collapsed) starts a frequency box-selection gesture; dragging at least 8 dp and pressing the button again sets the display frequency range to the box (allowing any span down to 1 Hz). Double tap still resets the axes.
 - **Waterfall cursor and guides.** A single-finger tap or drag on the waterfall selects the inspected frequency. When guide display is enabled, dashed lines mark detected peaks and harmonics (orders 2–8) of the cursor; guides are hidden while the user is interacting, leaving the single cursor with a broken line and handle.
 
 ### 4.8 Baseline spectrum
