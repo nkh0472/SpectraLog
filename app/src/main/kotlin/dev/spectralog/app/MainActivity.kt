@@ -590,7 +590,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             isSingleLine = true
             maxLines = 1
-            gravity = Gravity.CENTER
+            gravity = Gravity.START
             alpha = 0.12f
             isClickable = false
             isFocusable = false
@@ -599,9 +599,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         spectrumHolder.addView(
             titleWatermark,
             FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.START,
             ).apply { bottomMargin = dp(4) },
         )
         pausedOverlay = TextView(this).apply {
@@ -2405,7 +2405,23 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     private fun updateWaterfallTimeLabel() {
         val span = formatTimeSpan(config.waterfallTimeSeconds)
-        if (::waterfallOverlay.isInitialized) waterfallOverlay.timeSpanText = span
+        if (::waterfallOverlay.isInitialized) {
+            waterfallOverlay.timeSpanText = span
+            waterfallOverlay.timeSpanSeconds = config.waterfallTimeSeconds.toFloat()
+        }
+    }
+
+    /**
+     * Keeps the bottom-left watermark clear of the spectrum's left dB axis
+     * labels by insetting it past their widest label.
+     */
+    private fun updateTitleWatermarkMargin() {
+        val lp = titleWatermark.layoutParams as? FrameLayout.LayoutParams ?: return
+        val inset = spectrum.leftAxisInsetPx()
+        if (lp.marginStart != inset) {
+            lp.marginStart = inset
+            titleWatermark.layoutParams = lp
+        }
     }
 
     private fun toggleRun() {
@@ -3852,6 +3868,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             lastLoudness = lastLoudness?.copy(weighting = null)
         }
         waterfall.colormap = config.colormap
+        spectrum.colormap = config.colormap
         waterfall.intervalMs = config.intervalMs
         waterfall.timeSpanSeconds = config.waterfallTimeSeconds.toFloat()
         val updated = viewMap.copy(
@@ -3863,6 +3880,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         applyWaterfallMap(updated)
         applyWeights(config.waterfallFraction)
         updateWaterfallTimeLabel()
+        updateTitleWatermarkMargin()
         rootKeepScreenOn(config.keepScreenOn)
         updateScopeButtons()
         updateWaterfallGuides()

@@ -15,6 +15,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import dev.spectralog.core.dsp.DisplayMap
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Transparent input layer over the waterfall. A vertical two-finger pinch
@@ -33,6 +34,13 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
     var onRangeSelectionEdited: ((minHz: Float, maxHz: Float, minDb: Float, maxDb: Float) -> Unit)? = null
     /** Spoken history span set by the host; included in the node's state description. */
     var timeSpanText: String? = null
+    /** History span in seconds shown by the waterfall; drives the time axis. */
+    var timeSpanSeconds: Float = 0f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     /** Spoken waterfall-height percentage set by the host. */
     var waterfallSharePercent: Int? = null
     var displayMap: DisplayMap? = null
@@ -108,6 +116,15 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
     private val cursorHandleRadius = 2.5f * density
     private val cursorHandleY = 12f * density
     private val cursorLines = FloatArray(2)
+    private val axisTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.waterfall_axis)
+        textSize = 10f * resources.displayMetrics.scaledDensity
+    }
+    private val axisLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.waterfall_axis)
+        strokeWidth = 1f * density
+        style = Paint.Style.STROKE
+    }
 
     init {
         contentDescription = context.getString(R.string.waterfall_label)
@@ -229,6 +246,7 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        drawTimeAxis(canvas)
         val map = displayMap ?: return
         if (!interacting) {
             for (frequency in guideFrequenciesHz) {
@@ -254,6 +272,41 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
         canvas.drawLine(leftX, 0f, leftX, height.toFloat(), cursorPaint)
         canvas.drawLine(rightX, 0f, rightX, height.toFloat(), cursorPaint)
         canvas.drawCircle(x, cursorHandleY, cursorHandleRadius, cursorHandlePaint)
+    }
+
+    private fun drawTimeAxis(canvas: Canvas) {
+        val span = timeSpanSeconds
+        val h = height.toFloat()
+        if (!(span > 0f) || h <= 0f || width <= 0) return
+        val ticks = WaterfallTimeAxis.tickSeconds(span)
+        if (ticks.isEmpty()) return
+        val metrics = axisTextPaint.fontMetrics
+        val ascent = -metrics.ascent
+        val pad = 2f * density
+        val lineX = 2f * density
+        val tickLength = 4f * density
+        val textX = lineX + tickLength + 2f * density
+        canvas.drawLine(lineX, 0f, lineX, h, axisLinePaint)
+        val maxTextWidth = width - textX - pad
+        for (elapsed in ticks) {
+            val y = (elapsed / span * h).coerceIn(0f, h)
+            val baseline = (y - pad).coerceIn(pad + ascent, h - pad)
+            canvas.drawLine(lineX, y, lineX + tickLength, y, axisLinePaint)
+            if (maxTextWidth <= 0f) continue
+            val label = if (elapsed <= 0f) {
+                context.getString(R.string.waterfall_axis_now)
+            } else {
+                context.getString(R.string.waterfall_axis_ago, formatAxisTime(elapsed))
+            }
+            if (axisTextPaint.measureText(label) > maxTextWidth) continue
+            canvas.drawText(label, textX, baseline, axisTextPaint)
+        }
+    }
+
+    private fun formatAxisTime(seconds: Float): String = when {
+        seconds < 60f -> context.getString(R.string.time_seconds, seconds.roundToInt())
+        seconds < 3600f -> context.getString(R.string.time_minutes, seconds / 60f)
+        else -> context.getString(R.string.time_hours, seconds / 3600f)
     }
 
     /** Mirrors a selection made on the spectrum so the waterfall shows the same box. */

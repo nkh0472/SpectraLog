@@ -18,6 +18,7 @@
     <color name="baseline">#FF6D28D9</color>
     <color name="divider">#FFC9D3DF</color>
     <color name="waterfall_bg">#FFFFFFFF</color>
+    <color name="waterfall_axis">#995B6B7A</color>
     <color name="ic_launcher_background">#FF111827</color>
     <color name="capability_supported">#FF2E7D32</color>
 </resources>

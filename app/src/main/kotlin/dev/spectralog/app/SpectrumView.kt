@@ -22,6 +22,7 @@ import dev.spectralog.core.dsp.DisplayMap
 import dev.spectralog.core.dsp.PeakDetector
 import dev.spectralog.core.dsp.SpectrumFrame
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.pow
@@ -36,6 +37,14 @@ class SpectrumView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
     var map: DisplayMap = DisplayMap()
+    /** Waterfall colormap used to colour the left dB axis labels. */
+    var colormap: Int = Colormap.ROSEUS
+        set(value) {
+            if (field == value) return
+            field = value
+            palette = Palettes.argb(value)
+            invalidate()
+        }
     var maxHzLimit: Float = 24000f
     var maxHoldEnabled = true
     var maxHoldDecay = false
@@ -81,6 +90,7 @@ class SpectrumView @JvmOverloads constructor(
     private var traceDb = FloatArray(0)
     private var smoothDb = FloatArray(0)
     private var holdMap: DisplayMap? = null
+    private var palette = Palettes.argb(colormap)
     private var lastHoldFrameMs = 0L
     private var pixelStep = 2
     private var inspectFrequency = 1000f
@@ -125,6 +135,9 @@ class SpectrumView @JvmOverloads constructor(
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.label)
+        textSize = 10f * scaledDensity
+    }
+    private val dbLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 10f * scaledDensity
     }
     private val tracePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -284,6 +297,22 @@ class SpectrumView @JvmOverloads constructor(
     fun updateMap(newMap: DisplayMap) {
         map = newMap
         invalidate()
+    }
+
+    /**
+     * Horizontal space (px) occupied by the left dB axis labels plus a small
+     * gap, used to keep overlays such as the watermark clear of the axis.
+     */
+    fun leftAxisInsetPx(): Int {
+        val span = map.topDb - map.bottomDb
+        val step = if (span <= 60f) 10f else if (span <= 100f) 20f else 30f
+        var maxWidth = 0f
+        var db = ceil(map.bottomDb / step) * step
+        while (db <= map.topDb) {
+            maxWidth = maxOf(maxWidth, labelPaint.measureText(SpectrumAxisFormat.db(db)))
+            db += step
+        }
+        return ceil(gridCache.dbLabelX + maxWidth + 6f * density).toInt()
     }
 
     fun selectFrequency(freqHz: Float) {
@@ -612,13 +641,16 @@ class SpectrumView @JvmOverloads constructor(
         val horizontalYs = gridCache.horizontalYs
         val dbLabelTexts = gridCache.dbLabelTexts
         val dbLabelBaselines = gridCache.dbLabelBaselines
+        val dbLabelDbs = gridCache.dbLabelDbs
         val dbLabelX = gridCache.dbLabelX
         for (i in horizontalYs.indices) {
             val y = horizontalYs[i]
             canvas.drawLine(0f, y, w.toFloat(), y, gridPaint)
             val label = dbLabelTexts[i]
             if (label.isNotEmpty()) {
-                canvas.drawText(label, dbLabelX, dbLabelBaselines[i], labelPaint)
+                val index = Palettes.waterfallColorIndex(dbLabelDbs[i], map.topDb, map.bottomDb)
+                dbLabelPaint.color = palette[index]
+                canvas.drawText(label, dbLabelX, dbLabelBaselines[i], dbLabelPaint)
             }
         }
         val verticalXs = gridCache.verticalXs

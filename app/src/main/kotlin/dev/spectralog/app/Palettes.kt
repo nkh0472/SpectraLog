@@ -1,5 +1,7 @@
 package dev.spectralog.app
 
+import kotlin.math.roundToInt
+
 object Colormap {
     const val VIRIDIS = 0
     const val MAGMA = 1
@@ -53,5 +55,15 @@ object Palettes {
         return IntArray(256) { i ->
             (0xff shl 24) or (rgb[i * 3] shl 16) or (rgb[i * 3 + 1] shl 8) or rgb[i * 3 + 2]
         }
+    }
+
+    /**
+     * Palette index the waterfall uses for [db] within the visible range, so
+     * axis labels can reuse exactly the colour of the matching waterfall level.
+     */
+    fun waterfallColorIndex(db: Float, topDb: Float, bottomDb: Float): Int {
+        val span = (topDb - bottomDb).coerceAtLeast(1f)
+        val t = ((db - bottomDb) / span).coerceIn(0f, 1f)
+        return (t * 255f).roundToInt().coerceIn(0, 255)
     }
 }

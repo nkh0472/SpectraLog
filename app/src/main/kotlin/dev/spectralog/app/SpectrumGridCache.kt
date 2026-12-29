@@ -40,6 +40,9 @@ internal class SpectrumGridCache {
         private set
     var dbLabelWidths = FloatArray(0)
         private set
+    /** dB value drawn at each horizontal grid line (parallel to [horizontalYs]). */
+    var dbLabelDbs = FloatArray(0)
+        private set
     var dbLabelX = 0f
         private set
 
@@ -128,11 +131,13 @@ internal class SpectrumGridCache {
         val dbTexts = ArrayList<String>()
         val dbBases = ArrayList<Float>()
         val dbWidths = ArrayList<Float>()
+        val dbDbs = ArrayList<Float>()
         val dbX = 4f * density
         var db = ceil(map.bottomDb / dbStep) * dbStep
         while (db <= map.topDb) {
             val y = map.dbToY(db) * h
             ys.add(y)
+            dbDbs.add(db)
             // The frequency-axis labels occupy the top strip; don't draw dB
             // numbers underneath them (based on the real font metrics, so this
             // also holds at large font scales).
@@ -153,6 +158,7 @@ internal class SpectrumGridCache {
         dbLabelTexts = dbTexts.toTypedArray()
         dbLabelBaselines = dbBases.toFloatArray()
         dbLabelWidths = dbWidths.toFloatArray()
+        dbLabelDbs = dbDbs.toFloatArray()
         dbLabelX = dbX
 
         // Vertical frequency lines and axis labels.
