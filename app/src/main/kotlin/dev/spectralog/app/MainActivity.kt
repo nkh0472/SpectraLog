@@ -4650,23 +4650,33 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     /**
      * Consumes a system/toolbar back gesture that should stay in the app:
-     * leaving blackout, leaving replay back to the live monitor, or leaving
-     * tuner mode. Returns false when back would exit the activity.
+     * leaving blackout, closing the floating signal generator, leaving replay
+     * back to the live monitor, or leaving tuner mode. Returns false when back
+     * would exit the activity. The priority lives in [BackNavigation].
      */
-    private fun handleBack(): Boolean = when {
-        blackoutActive -> {
+    private fun handleBack(): Boolean = when (BackNavigation.decide(
+        blackoutActive = blackoutActive,
+        signalGeneratorOpen = signalGeneratorOverlay != null,
+        replaying = AnalysisSession.state == AnalysisSession.State.REPLAYING,
+        tunerMode = config.tunerMode,
+    )) {
+        BackAction.EXIT_BLACKOUT -> {
             exitBlackout()
             true
         }
-        AnalysisSession.state == AnalysisSession.State.REPLAYING -> {
+        BackAction.CLOSE_SIGNAL_GENERATOR -> {
+            closeSignalGeneratorOverlay()
+            true
+        }
+        BackAction.EXIT_REPLAY -> {
             exitReplay()
             true
         }
-        config.tunerMode -> {
+        BackAction.EXIT_TUNER -> {
             setTunerMode(false)
             true
         }
-        else -> false
+        BackAction.EXIT_APP -> false
     }
 
     /** Stops file playback and returns the session to its live idle state. */
