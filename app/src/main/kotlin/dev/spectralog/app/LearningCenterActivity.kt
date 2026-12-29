@@ -71,6 +71,7 @@ class LearningCenterActivity : LocalizedActivity() {
     private var docAdapter: DocAdapter? = null
     private var currentDoc: LoadedDoc? = null
     private var currentPath: String? = null
+    private var standaloneAsset = false
     private val history = ArrayList<Location>()
     /** Saved first-visible row + top offset per document path. */
     private val positions = HashMap<String, Pair<Int, Int>>()
@@ -314,8 +315,18 @@ class LearningCenterActivity : LocalizedActivity() {
     private fun handleIntent(intent: Intent?) {
         val explicitPath = intent?.getStringExtra(EXTRA_PATH)
         val settingId = intent?.getStringExtra(EXTRA_SETTING_ID)
+        val textAsset = intent?.getStringExtra(EXTRA_TEXT_ASSET)
         val anchor = intent?.getStringExtra(EXTRA_ANCHOR)
         when {
+            textAsset != null -> {
+                standaloneAsset = true
+                loadDocument(
+                    textAsset,
+                    anchor,
+                    titleOverrideRes = textAssetTitleRes(textAsset),
+                    showContents = false,
+                )
+            }
             explicitPath != null -> loadDocument(explicitPath, anchor)
             settingId != null -> {
                 val target = SettingsHelpLinks.targetFor(settingId)
@@ -331,6 +342,8 @@ class LearningCenterActivity : LocalizedActivity() {
         anchor: String?,
         addToHistory: Boolean = true,
         initialPosition: Int? = null,
+        titleOverrideRes: Int? = null,
+        showContents: Boolean = true,
     ) {
         if (currentPath != null) saveScrollPosition()
         if (addToHistory) {
@@ -341,7 +354,10 @@ class LearningCenterActivity : LocalizedActivity() {
         currentPath = path
         currentDoc = null
         val doc = LearningDoc.byPath(path)
-        setToolbarTitle(getString(doc?.let { titleRes(it) } ?: R.string.learning_center_title), showContents = true)
+        setToolbarTitle(
+            getString(titleOverrideRes ?: doc?.let { titleRes(it) } ?: R.string.learning_center_title),
+            showContents = showContents,
+        )
 
         val generation = ++loadGeneration
         val loading = ProgressBar(this).apply {
@@ -433,6 +449,9 @@ class LearningCenterActivity : LocalizedActivity() {
             history.removeAt(history.lastIndex)
             val location = history.last()
             loadDocument(location.path, location.anchor, addToHistory = false)
+        } else if (standaloneAsset) {
+            history.clear()
+            finish()
         } else {
             history.clear()
             showLibrary()
@@ -480,6 +499,15 @@ class LearningCenterActivity : LocalizedActivity() {
     }
 
     private fun showTextAsset(path: String) {
+        if (path in LearningDocs.textAssetPaths) {
+            loadDocument(
+                path,
+                null,
+                titleOverrideRes = textAssetTitleRes(path),
+                showContents = false,
+            )
+            return
+        }
         ioExecutor.execute {
             val text = try {
                 assets.open(LearningDocs.assetPath(path)).use { input -> String(input.readBytes(), Charsets.UTF_8) }
@@ -505,6 +533,12 @@ class LearningCenterActivity : LocalizedActivity() {
         } catch (e: Exception) {
             toast(getString(R.string.learning_external_unavailable))
         }
+    }
+
+    private fun textAssetTitleRes(path: String): Int? = when (path) {
+        "LICENSE" -> R.string.about_license
+        "NOTICE" -> R.string.about_notice
+        else -> null
     }
 
     private fun registerBackCallback() {
@@ -1008,6 +1042,7 @@ class LearningCenterActivity : LocalizedActivity() {
         const val EXTRA_SETTING_ID = "setting_id"
         const val EXTRA_PATH = "doc_path"
         const val EXTRA_ANCHOR = "doc_anchor"
+        const val EXTRA_TEXT_ASSET = "text_asset"
 
         private const val KEY_PATH = "learning_path"
         private const val KEY_ANCHOR = "learning_anchor"

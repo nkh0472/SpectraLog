@@ -3533,10 +3533,10 @@ class SettingsActivity : LocalizedActivity() {
             }
         })
         content.addView(aboutButton(getString(R.string.about_license)) {
-            showTextAsset("LICENSE", R.string.about_license)
+            openTextAsset("LICENSE")
         })
         content.addView(aboutButton(getString(R.string.about_notice)) {
-            showTextAsset("NOTICE", R.string.about_notice)
+            openTextAsset("NOTICE")
         })
         AlertDialog.Builder(this)
             .setTitle(R.string.about_title)
@@ -3827,15 +3827,11 @@ class SettingsActivity : LocalizedActivity() {
             ).apply { topMargin = dp(6) }
         }
 
-    private fun showTextAsset(assetName: String, titleRes: Int) {
-        val text = runCatching {
-            assets.open(assetName).bufferedReader(Charsets.UTF_8).use { it.readText() }
-        }.getOrNull() ?: getString(R.string.about_message)
-        AlertDialog.Builder(this)
-            .setTitle(titleRes)
-            .setMessage(text)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+    /** Opens the bundled text asset (license, notices) in the Learning center renderer. */
+    private fun openTextAsset(assetName: String) {
+        val intent = Intent(this, LearningCenterActivity::class.java)
+        intent.putExtra(LearningCenterActivity.EXTRA_TEXT_ASSET, assetName)
+        startActivity(intent)
     }
 
     private fun buildModeSwitchRow(parent: LinearLayout) {
