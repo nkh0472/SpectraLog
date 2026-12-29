@@ -157,6 +157,10 @@ class SpectrumView @JvmOverloads constructor(
     private val dbLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 10f * scaledDensity
     }
+    private val subLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.text_secondary)
+        textSize = 8f * scaledDensity
+    }
     private val tracePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.trace)
         strokeWidth = 2f * density
@@ -206,9 +210,11 @@ class SpectrumView @JvmOverloads constructor(
         isSubpixelText = true
     }
     private val labelMetrics = labelPaint.fontMetrics
+    private val subLabelMetrics = subLabelPaint.fontMetrics
     private val peakMetrics = peakPaint.fontMetrics
     private val gridCache = SpectrumGridCache().apply {
         measureText = { text -> labelPaint.measureText(text) }
+        measureSubText = { text -> subLabelPaint.measureText(text) }
     }
     private val path = Path()
     private val holdPath = Path()
@@ -713,6 +719,7 @@ class SpectrumView @JvmOverloads constructor(
         gridCache.update(
             map, w, h, density, -labelMetrics.ascent, labelMetrics.descent,
             analysisMode, a4ReferenceHz,
+            -subLabelMetrics.ascent, subLabelMetrics.descent,
         )
         val horizontalYs = gridCache.horizontalYs
         val dbLabelTexts = gridCache.dbLabelTexts
@@ -733,12 +740,22 @@ class SpectrumView @JvmOverloads constructor(
         val axisLabelTexts = gridCache.axisLabelTexts
         val axisLabelXs = gridCache.axisLabelXs
         val axisBaseline = gridCache.axisBaseline
+        val axisSubLabelTexts = gridCache.axisSubLabelTexts
+        val axisSubBaseline = gridCache.axisSubBaseline
+        val hasSubLabels = axisSubLabelTexts.size == axisLabelTexts.size &&
+            axisSubLabelTexts.any { it.isNotEmpty() }
         for (i in verticalXs.indices) {
             val x = verticalXs[i]
             canvas.drawLine(x, 0f, x, h.toFloat(), gridPaint)
             val label = axisLabelTexts[i]
             if (label.isNotEmpty()) {
                 canvas.drawText(label, axisLabelXs[i], axisBaseline, labelPaint)
+                if (hasSubLabels) {
+                    val sub = axisSubLabelTexts[i]
+                    if (sub.isNotEmpty()) {
+                        canvas.drawText(sub, axisLabelXs[i], axisSubBaseline, subLabelPaint)
+                    }
+                }
             }
         }
     }

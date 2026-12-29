@@ -19,6 +19,28 @@ internal object SpectrumAxisFormat {
         }
 
     /**
+     * Constant-Q note tick frequency: one decimal below 1 kHz and up to two
+     * decimals in kHz with trailing zeros trimmed (261.6 Hz, 523.3 Hz, 1.05k).
+     */
+    fun cqtHz(hz: Float): String {
+        val sb = StringBuilder(10)
+        val kilo = hz >= 1000f
+        val value = if (kilo) hz / 1000f else hz
+        val start = sb.length
+        FixedNumberText.append(sb, value, if (kilo) 2 else 1)
+        var end = sb.length
+        while (end > start && sb[end - 1] == '0') end--
+        if (end > start && sb[end - 1] == '.') end--
+        sb.setLength(end)
+        if (kilo) {
+            sb.append('k')
+        } else {
+            sb.append(" Hz")
+        }
+        return sb.toString()
+    }
+
+    /**
      * IEC nominal third-octave centre frequency, kept exact: integer values
      * print without decimals (20 Hz, 1k, 2.5k) and fractional values keep up to
      * three decimals with trailing zeros trimmed (31.5 Hz, 3.15k, 12.5k).
@@ -58,6 +80,9 @@ internal class SpectrumGridCache {
     /** Measures text width with the axis label paint; set once by the host view. */
     var measureText: ((String) -> Float)? = null
 
+    /** Measures text width with the smaller frequency sub-label paint. */
+    var measureSubText: ((String) -> Float)? = null
+
     var horizontalYs = FloatArray(0)
         private set
     var dbLabelTexts: Array<String> = emptyArray()
@@ -82,6 +107,13 @@ internal class SpectrumGridCache {
         private set
     var axisBaseline = 0f
         private set
+    /** Constant-Q frequency sub-labels (parallel to [axisLabelTexts]); empty elsewhere. */
+    var axisSubLabelTexts: Array<String> = emptyArray()
+        private set
+    var axisSubLabelWidths = FloatArray(0)
+        private set
+    var axisSubBaseline = 0f
+        private set
 
     /** Lowest y coordinate for peak label text, below the frequency-axis labels. */
     var topInset = 0f
@@ -105,6 +137,8 @@ internal class SpectrumGridCache {
     private var keyDensity = Float.NaN
     private var keyAscent = Float.NaN
     private var keyDescent = Float.NaN
+    private var keySubAscent = Float.NaN
+    private var keySubDescent = Float.NaN
     private var keyAnalysisMode: AnalysisMode? = null
     private var keyA4ReferenceHz = Float.NaN
 
@@ -121,9 +155,12 @@ internal class SpectrumGridCache {
         textDescent: Float,
         analysisMode: AnalysisMode = AnalysisMode.FFT,
         a4ReferenceHz: Float = DEFAULT_A4_REFERENCE_HZ,
+        subTextAscent: Float = textAscent,
+        subTextDescent: Float = textDescent,
     ) {
         if (keyMap == map && keyWidth == width && keyHeight == height &&
             keyDensity == density && keyAscent == textAscent && keyDescent == textDescent &&
+            keySubAscent == subTextAscent && keySubDescent == subTextDescent &&
             keyAnalysisMode == analysisMode && keyA4ReferenceHz == a4ReferenceHz
         ) {
             return
@@ -134,9 +171,14 @@ internal class SpectrumGridCache {
         keyDensity = density
         keyAscent = textAscent
         keyDescent = textDescent
+        keySubAscent = subTextAscent
+        keySubDescent = subTextDescent
         keyAnalysisMode = analysisMode
         keyA4ReferenceHz = a4ReferenceHz
-        rebuild(map, width, height, density, textAscent, textDescent, analysisMode, a4ReferenceHz)
+        rebuild(
+            map, width, height, density, textAscent, textDescent,
+            analysisMode, a4ReferenceHz, subTextAscent, subTextDescent,
+        )
     }
 
     private fun rebuild(
@@ -148,15 +190,29 @@ internal class SpectrumGridCache {
         textDescent: Float,
         analysisMode: AnalysisMode,
         a4ReferenceHz: Float,
+        subTextAscent: Float,
+        subTextDescent: Float,
     ) {
         val measure = measureText ?: { 0f }
+        val measureSub = measureSubText ?: measure
         val w = width.toFloat()
         val h = height.toFloat()
+        val cqt = analysisMode == AnalysisMode.CQT
         // The frequency-axis labels sit at the top of the plot. Keep their top
         // 2 dp below the edge so large font scales (e.g. 200%) are not clipped,
         // while preserving the historical 12 dp baseline at normal font scales.
         val baseline = maxOf(12f * density, 2f * density + textAscent)
-        val inset = baseline + textDescent + 2f * density
+        // Constant-Q adds a smaller frequency row directly under the note name.
+        val subBaseline = if (cqt) {
+            baseline + textDescent + subTextAscent + density
+        } else {
+            0f
+        }
+        val inset = if (cqt) {
+            subBaseline + subTextDescent + 2f * density
+        } else {
+            baseline + textDescent + 2f * density
+        }
 
         // Horizontal dB lines and labels, kept in the same interleaved draw
         // order as the original onDraw implementation.
@@ -201,6 +257,8 @@ internal class SpectrumGridCache {
         val axisTexts = ArrayList<String>()
         val axisXs = ArrayList<Float>()
         val axisWidths = ArrayList<Float>()
+        val axisSubTexts = ArrayList<String>()
+        val axisSubWidths = ArrayList<Float>()
         var lastLabelRight = Float.NEGATIVE_INFINITY
         val minLabelGap = 8f * density
         for (tick in axisTicks(analysisMode, a4ReferenceHz)) {
@@ -211,29 +269,41 @@ internal class SpectrumGridCache {
             // Short kHz labels keep the dense top-octave ticks readable on a
             // narrow screen; peak readouts still use the full formatHz text.
             val label = tick.label
-            val textWidth = measure(label)
+            val subLabel = tick.subLabel
+            val mainWidth = measure(label)
+            val subWidth = if (subLabel.isNotEmpty()) measureSub(subLabel) else 0f
+            // The wider of the two rows drives collision avoidance so the
+            // note and its frequency never overlap neighboring ticks.
+            val textWidth = maxOf(mainWidth, subWidth)
             val lx = (x + 2f * density).coerceAtMost((w - textWidth - 2f * density).coerceAtLeast(2f * density))
             if (lx >= lastLabelRight + minLabelGap) {
                 axisTexts.add(label)
                 axisXs.add(lx)
-                axisWidths.add(textWidth)
+                axisWidths.add(mainWidth)
+                axisSubTexts.add(subLabel)
+                axisSubWidths.add(subWidth)
                 lastLabelRight = lx + textWidth
             } else {
                 axisTexts.add("")
                 axisXs.add(0f)
                 axisWidths.add(0f)
+                axisSubTexts.add("")
+                axisSubWidths.add(0f)
             }
         }
         verticalXs = xs.toFloatArray()
         axisLabelTexts = axisTexts.toTypedArray()
         axisLabelXs = axisXs.toFloatArray()
         axisLabelWidths = axisWidths.toFloatArray()
+        axisSubLabelTexts = axisSubTexts.toTypedArray()
+        axisSubLabelWidths = axisSubWidths.toFloatArray()
 
         axisBaseline = baseline
+        axisSubBaseline = subBaseline
         topInset = inset
 
         // Peak labels must not collide with the dB or frequency-axis text.
-        val capacity = dbLabelTexts.size + axisLabelTexts.size
+        val capacity = dbLabelTexts.size + axisLabelTexts.size + axisSubLabelTexts.size
         val lefts = FloatArray(capacity)
         val tops = FloatArray(capacity)
         val rights = FloatArray(capacity)
@@ -257,6 +327,16 @@ internal class SpectrumGridCache {
             tops[count] = baseline - textAscent
             rights[count] = lx + axisLabelWidths[i]
             bottoms[count] = baseline + textDescent
+            count++
+        }
+        for (i in axisSubLabelTexts.indices) {
+            val text = axisSubLabelTexts[i]
+            if (text.isEmpty()) continue
+            val lx = axisLabelXs[i]
+            lefts[count] = lx
+            tops[count] = subBaseline - subTextAscent
+            rights[count] = lx + axisSubLabelWidths[i]
+            bottoms[count] = subBaseline + subTextDescent
             count++
         }
         obstacleLefts = lefts
@@ -292,12 +372,16 @@ internal class SpectrumGridCache {
         for (octave in 0 until CQT_NOTE_OCTAVES) {
             val midi = (octave + 1) * 12
             val freq = (a4 * 2.0.pow((midi - 69) / 12.0)).toFloat()
-            ticks.add(AxisTick(freq, "C$octave"))
+            ticks.add(AxisTick(freq, "C$octave", SpectrumAxisFormat.cqtHz(freq)))
         }
         return ticks
     }
 
-    private data class AxisTick(val frequencyHz: Float, val label: String)
+    private data class AxisTick(
+        val frequencyHz: Float,
+        val label: String,
+        val subLabel: String = "",
+    )
 
     companion object {
         private const val DEFAULT_A4_REFERENCE_HZ = 440f

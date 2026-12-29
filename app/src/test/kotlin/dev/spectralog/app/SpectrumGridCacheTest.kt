@@ -21,6 +21,12 @@ class SpectrumGridCacheTest {
         for (db in floatArrayOf(-120f, -100f, -10f, -3f, 0f, -0.04f, 0.05f)) {
             assertEquals(String.format(Locale.US, "%.0f dB", db), SpectrumAxisFormat.db(db))
         }
+        assertEquals("32.7 Hz", SpectrumAxisFormat.cqtHz(32.703f))
+        assertEquals("261.6 Hz", SpectrumAxisFormat.cqtHz(261.626f))
+        assertEquals("523.3 Hz", SpectrumAxisFormat.cqtHz(523.251f))
+        assertEquals("1.05k", SpectrumAxisFormat.cqtHz(1046.502f))
+        assertEquals("2.09k", SpectrumAxisFormat.cqtHz(2093.005f))
+        assertEquals("16.74k", SpectrumAxisFormat.cqtHz(16744.036f))
     }
 
     @Test
@@ -120,6 +126,7 @@ class SpectrumGridCacheTest {
 
             assertEquals(expectedBaseline, cache.axisBaseline, 0f)
             assertEquals(expectedTopInset, cache.topInset, 0f)
+            assertTrue(cache.axisSubLabelTexts.all { it.isEmpty() })
 
             val labels = cache.dbLabelTexts.count { it.isNotEmpty() } +
                 cache.axisLabelTexts.count { it.isNotEmpty() }
@@ -340,6 +347,29 @@ class SpectrumGridCacheTest {
         assertTrue(logDrawn.isNotEmpty())
         assertTrue(logDrawn.all { Regex("C\\d+").matches(it) })
         assertTrue("C4" in logDrawn)
+        // Every drawn C note is paired with its centre frequency on a second row.
+        assertEquals(expectedOctaves.size, cache.axisSubLabelTexts.size)
+        for (i in expectedOctaves.indices) {
+            val note = cache.axisLabelTexts[i]
+            if (note.isEmpty()) {
+                assertEquals("suppressed note must suppress its frequency", "", cache.axisSubLabelTexts[i])
+                continue
+            }
+            assertEquals("C${expectedOctaves[i]}", note)
+            assertEquals(
+                SpectrumAxisFormat.cqtHz(cFrequency(expectedOctaves[i], a4)),
+                cache.axisSubLabelTexts[i],
+            )
+            assertTrue(cache.axisSubLabelWidths[i] > 0f)
+        }
+        val c4 = expectedOctaves.indexOf(4)
+        val c5 = expectedOctaves.indexOf(5)
+        val c6 = expectedOctaves.indexOf(6)
+        assertEquals("261.6 Hz", cache.axisSubLabelTexts[c4])
+        assertEquals("523.3 Hz", cache.axisSubLabelTexts[c5])
+        assertEquals("1.05k", cache.axisSubLabelTexts[c6])
+        assertEquals(cache.axisBaseline + 3f + 10f + density, cache.axisSubBaseline, 0f)
+        assertEquals(cache.axisSubBaseline + 3f + 2f * density, cache.topInset, 0f)
         assertNoOverlap(cache, density)
 
         // On a linear map the low C notes are crowded; collision avoidance must
@@ -350,6 +380,28 @@ class SpectrumGridCacheTest {
         assertTrue(linearDrawn.size < logDrawn.size)
         assertTrue(linearDrawn.all { Regex("C\\d+").matches(it) })
         assertNoOverlap(cache, density)
+
+        // A narrow plot keeps the two-line labels inside the view and only
+        // draws a frequency under a note that survived collision avoidance.
+        cache.update(map, 200, h, density, 10f, 3f, AnalysisMode.CQT, a4)
+        assertTrue(cache.axisLabelTexts.any { it.isNotEmpty() })
+        for (i in cache.axisLabelTexts.indices) {
+            if (cache.axisLabelTexts[i].isEmpty()) {
+                assertEquals("", cache.axisSubLabelTexts[i])
+                continue
+            }
+            assertTrue(cache.axisSubLabelTexts[i].isNotEmpty())
+            val right = cache.axisLabelXs[i] + maxOf(cache.axisLabelWidths[i], cache.axisSubLabelWidths[i])
+            assertTrue(
+                "two-line CQT label ${cache.axisLabelTexts[i]} overflows the plot",
+                right <= 200f - 2f * density + 0.001f,
+            )
+        }
+        assertNoOverlap(cache, density)
+
+        // Switching away from CQT clears the second row again.
+        cache.update(map, 200, h, density, 10f, 3f, AnalysisMode.FFT, a4)
+        assertTrue(cache.axisSubLabelTexts.all { it.isEmpty() })
     }
 
     @Test
@@ -396,9 +448,16 @@ class SpectrumGridCacheTest {
         for (i in cache.axisLabelTexts.indices) {
             if (cache.axisLabelTexts[i].isEmpty()) continue
             val left = cache.axisLabelXs[i]
-            val right = left + cache.axisLabelWidths[i]
+            // Both rows start at the same left edge; the wider row determines
+            // the right edge for collision avoidance.
+            val width = maxOf(
+                cache.axisLabelWidths[i],
+                cache.axisSubLabelWidths.getOrElse(i) { 0f },
+            )
+            val right = left + width
             assertTrue(
-                "label ${cache.axisLabelTexts[i]} at $left overlaps previous right $lastRight",
+                "label ${cache.axisLabelTexts[i]}/${cache.axisSubLabelTexts.getOrNull(i)} " +
+                    "at $left overlaps previous right $lastRight",
                 left >= lastRight + minGap,
             )
             lastRight = right
