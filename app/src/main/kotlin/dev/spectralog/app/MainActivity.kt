@@ -1442,13 +1442,21 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun wireViews() {
-        viewMap = DisplayMap(
+        // A recreated activity (for example while the system file picker is in
+        // front) continues the display state of the instance it replaces: the
+        // zoom/pan, the max-hold history, the retained waterfall rows and the
+        // capture-history key that lets the restarted capture keep them.
+        val handoff = DisplayStateHandoffStore.take()
+        viewMap = handoff?.viewMap ?: DisplayMap(
             logScale = config.logScale,
             minHz = 20f,
             maxHz = minOf(24000f, config.sampleRate / 2f),
             topDb = 0f,
             bottomDb = -120f,
         )
+        handoff?.captureHistoryKey?.let { captureHistoryKey = it }
+        handoff?.waterfall?.let { waterfall.adoptHistory(it) }
+        handoff?.hold?.let { spectrum.restoreHoldState(it) }
         spectrum.onMapChanged = { newMap ->
             val xChanged = abs(newMap.minHz - viewMap.minHz) > 0.01f ||
                 abs(newMap.maxHz - viewMap.maxHz) > 0.01f ||
@@ -3453,7 +3461,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         beginCapture(recording)
     }
 
-    private fun beginCapture(recording: Boolean) {
+    /**
+     * Starts a capture session.
+     *
+     * [keepDisplayRange] is used when the capture restarts only because the
+     * activity returned to the foreground: the displayed frequency span and
+     * the max-hold history drawn against it belong to the same session and
+     * must survive the restart. Analyzer settings changes leave it false so
+     * the range is reset to the full band on the next frame.
+     */
+    private fun beginCapture(recording: Boolean, keepDisplayRange: Boolean = false) {
         if (recording && !config.tunerMode) {
             val validation = SessionStatusUi.validationMessage(this, config)
             if (validation != null) {
@@ -3468,7 +3485,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         // still passes recording=true (for example after a permission result).
         val effectiveRecording = recording && !config.tunerMode
         resumeMonitorAfterReplay = false
-        resetRangeOnNextFrame = true
+        if (keepDisplayRange) {
+            autoDbRange.resetStatsKeepingRange()
+        } else {
+            resetRangeOnNextFrame = true
+        }
         lastLevel = null
         lastLoudness = null
         lastPitch = null
@@ -3627,7 +3648,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             )
         ) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                beginCapture(recording = false)
+                beginCapture(
+                    recording = false,
+                    keepDisplayRange = SpectrumHoldPolicy.keepsDisplayRangeOnResume(
+                        settingsChanged = oldConfig != null && oldConfig != newConfig,
+                    ),
+                )
             } else if (!autoPermissionRequested) {
                 autoPermissionRequested = true
                 pendingRecording = false
@@ -4575,6 +4601,18 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     override fun onDestroy() {
+        if (isFinishing) {
+            DisplayStateHandoffStore.clear()
+        } else if (::spectrum.isInitialized && ::waterfall.isInitialized) {
+            DisplayStateHandoffStore.store(
+                DisplayStateHandoff(
+                    viewMap = viewMap,
+                    hold = spectrum.exportHoldState(),
+                    waterfall = waterfall.handOffHistory(),
+                    captureHistoryKey = captureHistoryKey,
+                ),
+            )
+        }
         onboardingDialog?.let {
             it.setOnDismissListener(null)
             it.dismiss()

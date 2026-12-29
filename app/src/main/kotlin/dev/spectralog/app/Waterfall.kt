@@ -44,6 +44,20 @@ interface WaterfallSink {
     fun continueRetainedHistory() {}
     fun onHostPause() {}
     fun onHostResume() {}
+
+    /**
+     * History rows that can be carried over to a view instance created to
+     * replace this one (for example after an activity recreation), or null
+     * when there is nothing to carry.
+     */
+    fun handOffHistory(): Any? = null
+
+    /**
+     * Adopts history exported by [handOffHistory] of another instance so a
+     * recreated view keeps showing the retained rows. Returns true when the
+     * history was adopted.
+     */
+    fun adoptHistory(handoff: Any?): Boolean = false
 }
 
 private const val WF_WIDTH = 512
@@ -401,7 +415,7 @@ class WaterfallCanvasView @JvmOverloads constructor(
     private var paletteDirty = true
     private var colorTopDb = 0f
     private var colorBottomDb = -120f
-    private val history = WaterfallHistory()
+    private var history = WaterfallHistory()
     private val bytes = ByteArray(WF_WIDTH * WF_ROWS)
     private val pixels = IntArray(WF_WIDTH * WF_ROWS)
     private val ring = Bitmap.createBitmap(WF_WIDTH, WF_ROWS, Bitmap.Config.ARGB_8888)
@@ -451,6 +465,15 @@ class WaterfallCanvasView @JvmOverloads constructor(
         history.continueAfterGap()
     }
 
+    override fun handOffHistory(): Any = history
+
+    override fun adoptHistory(handoff: Any?): Boolean {
+        if (handoff !is WaterfallHistory) return false
+        history = handoff
+        invalidate()
+        return true
+    }
+
     override fun onDraw(canvas: Canvas) {
         val w = width
         val h = height
@@ -489,7 +512,7 @@ class WaterfallGlView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : GLSurfaceView(context, attrs), WaterfallSink {
-    private val history = WaterfallHistory()
+    private var history = WaterfallHistory()
     private val renderer = Renderer(history)
 
     init {
@@ -545,7 +568,24 @@ class WaterfallGlView @JvmOverloads constructor(
     override fun onHostPause() = onPause()
     override fun onHostResume() = onResume()
 
-    private class Renderer(private val history: WaterfallHistory) : GLSurfaceView.Renderer {
+    override fun handOffHistory(): Any = history
+
+    override fun adoptHistory(handoff: Any?): Boolean {
+        if (handoff !is WaterfallHistory) return false
+        history = handoff
+        renderer.setHistory(handoff)
+        requestRender()
+        return true
+    }
+
+    private class Renderer(initialHistory: WaterfallHistory) : GLSurfaceView.Renderer {
+        @Volatile
+        private var history: WaterfallHistory = initialHistory
+
+        fun setHistory(newHistory: WaterfallHistory) {
+            history = newHistory
+        }
+
         private var program = 0
         private var aPos = 0
         private var aUv = 0
@@ -651,7 +691,8 @@ class WaterfallGlView @JvmOverloads constructor(
                     GLES20.GL_RGB, GLES20.GL_UNSIGNED_BYTE, paletteBuffer,
                 )
             }
-            val snapshot = history.snapshot(timeSpanSeconds, data)
+            val activeHistory = history
+            val snapshot = activeHistory.snapshot(timeSpanSeconds, data)
             val shown = snapshot.shownRows
             if (shown <= 0) return
             direct.clear()
