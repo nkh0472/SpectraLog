@@ -1310,4 +1310,27 @@
     <string name="acoustic_thd_sweep_full">Die Sweep-Tabelle ist voll (%1$d Punkte). Leere sie, bevor du weitere hinzufügst.</string>
     <string name="acoustic_thd_too_short">Die Aufnahme ist zu kurz für eine Analyse. Nimm eine volle Sekunde auf.</string>
     <string name="acoustic_thd_harmonic_label">H%1$d</string>
+    <string name="tools_item_order">Ordnungsanalyse (Beta)</string>
+    <string name="acoustic_order_description">Die Ordnungsanalyse zeigt Pegel bei Vielfachen (Ordnungen) einer Drehzahl. Es gibt keinen Drehzahlsensor: Gib die Drehzahl manuell ein oder lass die App sie aus der stärksten Spitze zwischen 20 und 500 Hz schätzen (stelle ein, welche Ordnung diese Spitze ist). Jeder FFT-Frame mit 4096 Punkten wird mit einer festen Drehzahl ausgewertet. Bei niedriger Drehzahl ist die Ordnungsauflösung grob, und das Mikrofon ist nicht kalibriert. Tippe auf Start, lass die Maschine gleichmäßig laufen und tippe auf Stopp; pro Frame wird eine Zeile gespeichert. Die App selbst spielt keinen Ton ab. Beta: Ergebnisse sind nur Anhaltspunkte.</string>
+    <string name="acoustic_order_beta_badge">Beta</string>
+    <string name="acoustic_order_beta_note">Beta-Einschränkungen: kein Drehzahlsensor, eine feste Drehzahl pro Frame (manuell oder aus der verfolgten Spitze geschätzt), daher verschmieren sich Drehzahländerungen und eng benachbarte Ordnungen; bei niedriger Drehzahl ist die Auflösung grob; unkalibriertes Mikrofon, Pegel sind relativ.</string>
+    <string name="acoustic_order_rpm_source_title">Drehzahlquelle</string>
+    <string name="acoustic_order_source_manual">Drehzahl manuell</string>
+    <string name="acoustic_order_source_peak">Hauptspitze verfolgen</string>
+    <string name="acoustic_order_rpm_label">U/min</string>
+    <string name="acoustic_order_engine_order_label">Ordnung der Spitze</string>
+    <string name="acoustic_order_rpm_invalid">Gib eine Drehzahl zwischen %1$s und %2$s ein.</string>
+    <string name="acoustic_order_engine_order_invalid">Gib eine ganzzahlige Ordnung zwischen %1$d und %2$d ein.</string>
+    <string name="acoustic_order_rpm_status">Drehzahl %1$s (%2$s)</string>
+    <string name="acoustic_order_rpm_estimated_tag">geschätzt</string>
+    <string name="acoustic_order_rpm_manual_tag">manuell</string>
+    <string name="acoustic_order_capturing">Aufnahme… %1$s s · %2$d Frames · %3$s</string>
+    <string name="acoustic_order_summary">%1$d Frames · %2$d Ordnungen · %3$s</string>
+    <string name="acoustic_order_skipped">%1$d von %2$d Frames wurden übersprungen (Drehzahl außerhalb des Bereichs oder Spitze zu schwach).</string>
+    <string name="acoustic_order_no_frames">Kein Frame konnte analysiert werden. Prüfe, ob Drehzahl und Ordnung gültig sind und das Signal laut genug ist.</string>
+    <string name="acoustic_order_max_frames">Frame-Limit (%1$d) erreicht – Aufnahme beendet.</string>
+    <string name="acoustic_order_spectrum_title">Ordnungsspektrum</string>
+    <string name="acoustic_order_chart_caption">Ordnungspegel des letzten Frames (Ordnungen %1$s–%2$s, Drehzahl %3$s) – unkalibriertes Mikrofon</string>
+    <string name="acoustic_order_no_data">Noch kein Ordnungs-Frame. Tippe auf Start und lass die Maschine gleichmäßig laufen.</string>
+    <string name="acoustic_order_col_order">Ordnung</string>
 </resources>

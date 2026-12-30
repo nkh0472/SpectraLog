@@ -25,6 +25,15 @@ internal object AcousticReadout {
 
     fun rpm(value: Float?): String = number(value, 0)
 
+    /** Order axis label: whole orders print as integers, others keep two decimals. */
+    fun order(value: Float?): String {
+        if (value == null || !value.isFinite()) return PLACEHOLDER
+        if (value == value.toInt().toFloat()) {
+            return String.format(Locale.US, "%d", value.toInt())
+        }
+        return String.format(Locale.US, "%.2f", value)
+    }
+
     /** "125 Hz" style octave band label; fractional centers keep one decimal. */
     fun bandLabel(centerHz: Float): String {
         val text = if (centerHz == centerHz.toInt().toFloat()) {

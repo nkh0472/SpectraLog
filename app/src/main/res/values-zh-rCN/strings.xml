@@ -1310,4 +1310,27 @@
     <string name="acoustic_thd_sweep_full">扫频表已满（%1$d 个点）。请先清空再添加。</string>
     <string name="acoustic_thd_too_short">录音太短，无法分析。请录制满 1 秒。</string>
     <string name="acoustic_thd_harmonic_label">H%1$d</string>
+    <string name="tools_item_order">阶次分析 (Beta)</string>
+    <string name="acoustic_order_description">阶次分析显示旋转速度各整数倍（各阶次）上的电平。没有转速计：请手动输入 rpm，或让应用根据 20–500 Hz 内最强峰估计（需设置该峰值对应的阶次）。每个 4096 点 FFT 帧都按同一个静态转速评估。低转速时阶次分辨率较粗，麦克风未校准。点击开始，让设备稳定运转后点击停止；每帧保存一行。应用本身不会发声。Beta：结果仅供参考。</string>
+    <string name="acoustic_order_beta_badge">Beta</string>
+    <string name="acoustic_order_beta_note">Beta 局限：没有转速计，每帧使用单一静态 rpm（手动或由跟踪的主峰估计），转速变化和相邻较近的阶次会模糊；低转速时阶次分辨率有限；麦克风未校准，电平为相对值。</string>
+    <string name="acoustic_order_rpm_source_title">转速来源</string>
+    <string name="acoustic_order_source_manual">手动输入 rpm</string>
+    <string name="acoustic_order_source_peak">跟踪主峰</string>
+    <string name="acoustic_order_rpm_label">转速 (rpm)</string>
+    <string name="acoustic_order_engine_order_label">峰值阶次</string>
+    <string name="acoustic_order_rpm_invalid">请输入 %1$s 到 %2$s 之间的 rpm。</string>
+    <string name="acoustic_order_engine_order_invalid">请输入 %1$d 到 %2$d 之间的整数阶次。</string>
+    <string name="acoustic_order_rpm_status">转速 %1$s（%2$s）</string>
+    <string name="acoustic_order_rpm_estimated_tag">估计</string>
+    <string name="acoustic_order_rpm_manual_tag">手动</string>
+    <string name="acoustic_order_capturing">正在录制… %1$s s · %2$d 帧 · %3$s</string>
+    <string name="acoustic_order_summary">%1$d 帧 · %2$d 阶次 · %3$s</string>
+    <string name="acoustic_order_skipped">已跳过 %2$d 帧中的 %1$d 帧（转速超出范围或峰值过弱）。</string>
+    <string name="acoustic_order_no_frames">没有可分析的帧。请检查转速、阶次是否有效以及信号是否足够响亮。</string>
+    <string name="acoustic_order_max_frames">已达 %1$d 帧上限，录制已停止。</string>
+    <string name="acoustic_order_spectrum_title">阶次谱</string>
+    <string name="acoustic_order_chart_caption">最新一帧的阶次电平（%1$s–%2$s 阶，转速 %3$s）——麦克风未校准</string>
+    <string name="acoustic_order_no_data">尚无阶次帧。点击开始并让设备稳定运转。</string>
+    <string name="acoustic_order_col_order">阶次</string>
 </resources>

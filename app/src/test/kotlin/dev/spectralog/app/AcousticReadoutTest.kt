@@ -36,6 +36,15 @@ class AcousticReadoutTest {
     }
 
     @Test
+    fun orderLabelUsesIntegersForWholeOrdersAndPlaceholderOtherwise() {
+        assertEquals("—", AcousticReadout.order(null))
+        assertEquals("—", AcousticReadout.order(Float.NaN))
+        assertEquals("1", AcousticReadout.order(1f))
+        assertEquals("20", AcousticReadout.order(20f))
+        assertEquals("2.50", AcousticReadout.order(2.5f))
+    }
+
+    @Test
     fun thdPairShowsPercentAndOptionalDb() {
         assertEquals("—", AcousticReadout.thdPercentWithDb(null, -30f))
         assertEquals("—", AcousticReadout.thdPercentWithDb(Float.NaN, Float.NaN))

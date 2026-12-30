@@ -1310,4 +1310,27 @@
     <string name="acoustic_thd_sweep_full">Le tableau de balayage est plein (%1$d points). Effacez-le avant d’en ajouter.</string>
     <string name="acoustic_thd_too_short">L’enregistrement est trop court pour l’analyse. Enregistrez une seconde complète.</string>
     <string name="acoustic_thd_harmonic_label">H%1$d</string>
+    <string name="tools_item_order">Analyse d’ordres (bêta)</string>
+    <string name="acoustic_order_description">L’analyse d’ordres affiche les niveaux aux multiples (ordres) d’une vitesse de rotation. Il n’y a pas de tachymètre : saisissez le régime manuellement ou laissez l’application l’estimer à partir du pic le plus fort entre 20 et 500 Hz (indiquez quel ordre est ce pic). Chaque trame FFT de 4096 points est évaluée avec un régime fixe. À bas régime la résolution en ordres est grossière et le microphone n’est pas calibré. Touchez Démarrer, faites tourner la machine régulièrement puis touchez Arrêter ; une ligne est enregistrée par trame. L’application n’émet aucun son. Bêta : résultats indicatifs uniquement.</string>
+    <string name="acoustic_order_beta_badge">Bêta</string>
+    <string name="acoustic_order_beta_note">Limites de la bêta : pas de tachymètre, un régime fixe par trame (manuel ou estimé depuis le pic suivi), donc les changements de vitesse et ordres proches brouillent le résultat ; à bas régime la résolution est grossière ; microphone non calibré, niveaux relatifs.</string>
+    <string name="acoustic_order_rpm_source_title">Source du régime</string>
+    <string name="acoustic_order_source_manual">Régime manuel</string>
+    <string name="acoustic_order_source_peak">Suivre le pic principal</string>
+    <string name="acoustic_order_rpm_label">tr/min</string>
+    <string name="acoustic_order_engine_order_label">Ordre du pic</string>
+    <string name="acoustic_order_rpm_invalid">Saisissez un régime entre %1$s et %2$s.</string>
+    <string name="acoustic_order_engine_order_invalid">Saisissez un ordre entier entre %1$d et %2$d.</string>
+    <string name="acoustic_order_rpm_status">tr/min %1$s (%2$s)</string>
+    <string name="acoustic_order_rpm_estimated_tag">estimé</string>
+    <string name="acoustic_order_rpm_manual_tag">manuel</string>
+    <string name="acoustic_order_capturing">Capture… %1$s s · %2$d trames · %3$s</string>
+    <string name="acoustic_order_summary">%1$d trames · %2$d ordres · %3$s</string>
+    <string name="acoustic_order_skipped">%1$d trames sur %2$d ignorées (tr/min hors plage ou pic trop faible).</string>
+    <string name="acoustic_order_no_frames">Aucune trame n’a pu être analysée. Vérifiez que le régime et l’ordre sont valides et que le signal est assez fort.</string>
+    <string name="acoustic_order_max_frames">Limite de %1$d trames atteinte — capture arrêtée.</string>
+    <string name="acoustic_order_spectrum_title">Spectre d’ordres</string>
+    <string name="acoustic_order_chart_caption">Niveaux d’ordres de la dernière trame (ordres %1$s–%2$s, tr/min %3$s) — microphone non calibré</string>
+    <string name="acoustic_order_no_data">Aucune trame d’ordres pour l’instant. Touchez Démarrer et faites tourner la machine régulièrement.</string>
+    <string name="acoustic_order_col_order">Ordre</string>
 </resources>

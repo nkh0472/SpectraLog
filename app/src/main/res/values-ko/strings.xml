@@ -1310,4 +1310,27 @@
     <string name="acoustic_thd_sweep_full">스윕 표가 가득 찼습니다(%1$d개 지점). 더 추가하기 전에 지우세요.</string>
     <string name="acoustic_thd_too_short">녹음이 너무 짧아 분석할 수 없습니다. 1초 동안 녹음하세요.</string>
     <string name="acoustic_thd_harmonic_label">H%1$d</string>
+    <string name="tools_item_order">차수 분석(베타)</string>
+    <string name="acoustic_order_description">차수 분석은 회전수 배수(차수)별 레벨을 보여 줍니다. 타코미터가 없으므로 회전수를 직접 입력하거나 20~500 Hz에서 가장 강한 피크로 추정하게 하세요(그 피크가 몇 차인지 설정). 4096포인트 FFT 프레임마다 고정 회전수로 평가합니다. 낮은 회전수에서는 차수 분해능이 거칠고 마이크는 보정되지 않았습니다. 시작을 누르고 기계를 일정하게 회전시킨 뒤 멈추기를 누르세요. 프레임마다 한 행이 저장됩니다. 앱 자체는 소리를 내지 않습니다. 베타: 결과는 참고용입니다.</string>
+    <string name="acoustic_order_beta_badge">베타</string>
+    <string name="acoustic_order_beta_note">베타 제한: 타코미터 없음, 프레임마다 고정 회전수(수동 또는 추적 피크 추정)라서 회전수 변화와 가까운 차수는 흐려집니다. 낮은 회전수에서는 차수 분해능이 거칩니다. 마이크 미보정, 레벨은 상대값입니다.</string>
+    <string name="acoustic_order_rpm_source_title">RPM 소스</string>
+    <string name="acoustic_order_source_manual">수동 RPM</string>
+    <string name="acoustic_order_source_peak">주 피크 추적</string>
+    <string name="acoustic_order_rpm_label">RPM</string>
+    <string name="acoustic_order_engine_order_label">피크 차수</string>
+    <string name="acoustic_order_rpm_invalid">%1$s~%2$s 사이의 RPM을 입력하세요.</string>
+    <string name="acoustic_order_engine_order_invalid">%1$d~%2$d 사이의 정수 차수를 입력하세요.</string>
+    <string name="acoustic_order_rpm_status">RPM %1$s(%2$s)</string>
+    <string name="acoustic_order_rpm_estimated_tag">추정</string>
+    <string name="acoustic_order_rpm_manual_tag">수동</string>
+    <string name="acoustic_order_capturing">녹음 중… %1$s초 · %2$d 프레임 · %3$s</string>
+    <string name="acoustic_order_summary">%1$d개 프레임 · %2$d개 차수 · %3$s</string>
+    <string name="acoustic_order_skipped">%2$d개 프레임 중 %1$d개를 건너뛰었습니다(RPM 범위 밖 또는 피크가 약함).</string>
+    <string name="acoustic_order_no_frames">분석할 수 있는 프레임이 없습니다. RPM과 차수가 유효하고 신호가 충분히 큰지 확인하세요.</string>
+    <string name="acoustic_order_max_frames">프레임 한도(%1$d)에 도달해 녹음을 멈췄습니다.</string>
+    <string name="acoustic_order_spectrum_title">차수 스펙트럼</string>
+    <string name="acoustic_order_chart_caption">최신 프레임의 차수 레벨(%1$s~%2$s차, RPM %3$s) — 보정되지 않은 마이크</string>
+    <string name="acoustic_order_no_data">아직 차수 프레임이 없습니다. 시작을 누르고 기계를 일정하게 돌리세요.</string>
+    <string name="acoustic_order_col_order">차수</string>
 </resources>

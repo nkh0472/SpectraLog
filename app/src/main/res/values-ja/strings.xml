@@ -1310,4 +1310,27 @@
     <string name="acoustic_thd_sweep_full">スイープ表が満杯です（%1$d 点）。追加する前にクリアしてください。</string>
     <string name="acoustic_thd_too_short">録音が短すぎて分析できません。1 秒間録音してください。</string>
     <string name="acoustic_thd_harmonic_label">H%1$d</string>
+    <string name="tools_item_order">次数分析（ベータ）</string>
+    <string name="acoustic_order_description">次数分析は回転数の整数倍（次数）ごとのレベルを表示します。回転計はありません。回転数を手動で入力するか、20～500 Hz で最も強いピークから推定させます（そのピークが何次かを設定してください）。4096 点の FFT フレームごとに固定回転数で評価します。低回転では次数の分解能が粗く、マイクは未校正です。開始を押し、機械を安定して回してから停止を押します。フレームごとに 1 行保存されます。アプリ自体は音を出しません。ベータ：結果は目安です。</string>
+    <string name="acoustic_order_beta_badge">ベータ</string>
+    <string name="acoustic_order_beta_note">ベータ版の制限：回転計なし、1 フレームにつき固定の回転数（手動または追跡ピークからの推定）のため、回転数の変化や近い次数はぼやけます。低回転では次数の分解能が粗くなります。マイクは未校正で、レベルは相対値です。</string>
+    <string name="acoustic_order_rpm_source_title">回転数の取得元</string>
+    <string name="acoustic_order_source_manual">回転数を手動入力</string>
+    <string name="acoustic_order_source_peak">主ピークを追跡</string>
+    <string name="acoustic_order_rpm_label">回転数 (RPM)</string>
+    <string name="acoustic_order_engine_order_label">ピークの次数</string>
+    <string name="acoustic_order_rpm_invalid">%1$s～%2$s RPM の回転数を入力してください。</string>
+    <string name="acoustic_order_engine_order_invalid">%1$d～%2$d の整数の次数を入力してください。</string>
+    <string name="acoustic_order_rpm_status">回転数 %1$s（%2$s）</string>
+    <string name="acoustic_order_rpm_estimated_tag">推定</string>
+    <string name="acoustic_order_rpm_manual_tag">手動</string>
+    <string name="acoustic_order_capturing">録音中… %1$s 秒 · %2$d フレーム · %3$s</string>
+    <string name="acoustic_order_summary">%1$d フレーム · %2$d 次数 · %3$s</string>
+    <string name="acoustic_order_skipped">%2$d フレーム中 %1$d をスキップしました（回転数が範囲外またはピークが弱い）。</string>
+    <string name="acoustic_order_no_frames">分析できるフレームがありません。回転数と次数が有効で、信号が十分に大きいか確認してください。</string>
+    <string name="acoustic_order_max_frames">フレーム上限（%1$d）に達したため録音を停止しました。</string>
+    <string name="acoustic_order_spectrum_title">次数スペクトル</string>
+    <string name="acoustic_order_chart_caption">最新フレームの次数レベル（%1$s～%2$s 次、回転数 %3$s）— 未校正マイク</string>
+    <string name="acoustic_order_no_data">次数フレームはまだありません。開始を押し、機械を安定して回してください。</string>
+    <string name="acoustic_order_col_order">次数</string>
 </resources>

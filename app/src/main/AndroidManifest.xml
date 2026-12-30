@@ -79,6 +79,11 @@
             android:exported="false"
             android:label="@string/tools_item_thd" />
 
+        <activity
+            android:name="dev.spectralog.app.OrderActivity"
+            android:exported="false"
+            android:label="@string/tools_item_order" />
+
         <service
             android:name="dev.spectralog.app.CaptureService"
             android:exported="false"

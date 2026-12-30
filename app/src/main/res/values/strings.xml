@@ -1311,4 +1311,27 @@
     <string name="acoustic_thd_sweep_full">The sweep table is full (%1$d points). Clear it before adding more.</string>
     <string name="acoustic_thd_too_short">The recording is too short to analyze. Record for a full second.</string>
     <string name="acoustic_thd_harmonic_label">H%1$d</string>
+    <string name="tools_item_order">Order analysis (Beta)</string>
+    <string name="acoustic_order_description">Order analysis shows levels at multiples (orders) of a rotation speed. There is no tachometer: enter the RPM manually, or let the app estimate it from the strongest peak in 20–500 Hz (set which engine order that peak is). Each 4096-point FFT frame is evaluated with one static RPM. Low RPM gives coarse order resolution and the microphone is uncalibrated. Tap Start, keep the machine running steadily, then tap Stop; one row is stored per frame. The app itself plays no sound. Beta: results are indicative only.</string>
+    <string name="acoustic_order_beta_badge">Beta</string>
+    <string name="acoustic_order_beta_note">Beta limitations: no tachometer, one static RPM per frame (manual or estimated from the tracked peak), so changing speed and closely spaced orders smear; low RPM gives coarse order resolution; uncalibrated microphone, levels are relative.</string>
+    <string name="acoustic_order_rpm_source_title">RPM source</string>
+    <string name="acoustic_order_source_manual">Manual RPM</string>
+    <string name="acoustic_order_source_peak">Track main peak</string>
+    <string name="acoustic_order_rpm_label">RPM</string>
+    <string name="acoustic_order_engine_order_label">Engine order of peak</string>
+    <string name="acoustic_order_rpm_invalid">Enter an RPM between %1$s and %2$s.</string>
+    <string name="acoustic_order_engine_order_invalid">Enter a whole engine order between %1$d and %2$d.</string>
+    <string name="acoustic_order_rpm_status">RPM %1$s (%2$s)</string>
+    <string name="acoustic_order_rpm_estimated_tag">estimated</string>
+    <string name="acoustic_order_rpm_manual_tag">manual</string>
+    <string name="acoustic_order_capturing">Recording… %1$s s · %2$d frames · %3$s</string>
+    <string name="acoustic_order_summary">%1$d frames · %2$d orders · %3$s</string>
+    <string name="acoustic_order_skipped">%1$d of %2$d frames were skipped (RPM out of range or peak too weak).</string>
+    <string name="acoustic_order_no_frames">No frame could be analyzed. Check that the RPM and engine order are valid and the signal is loud enough.</string>
+    <string name="acoustic_order_max_frames">Frame limit (%1$d) reached — recording stopped.</string>
+    <string name="acoustic_order_spectrum_title">Order spectrum</string>
+    <string name="acoustic_order_chart_caption">Order levels of the latest frame (orders %1$s–%2$s, RPM %3$s) — uncalibrated microphone</string>
+    <string name="acoustic_order_no_data">No order frame yet. Tap Start and let the machine run steadily.</string>
+    <string name="acoustic_order_col_order">Order</string>
 </resources>

@@ -1310,4 +1310,27 @@
     <string name="acoustic_thd_sweep_full">La tabla de barrido está llena (%1$d puntos). Bórrala antes de añadir más.</string>
     <string name="acoustic_thd_too_short">La grabación es demasiado corta para analizarla. Graba un segundo completo.</string>
     <string name="acoustic_thd_harmonic_label">H%1$d</string>
+    <string name="tools_item_order">Análisis de órdenes (Beta)</string>
+    <string name="acoustic_order_description">El análisis de órdenes muestra niveles en múltiplos (órdenes) de una velocidad de giro. No hay tacómetro: introduce las RPM manualmente o deja que la app las estime a partir del pico más fuerte entre 20 y 500 Hz (indica qué orden es ese pico). Cada trama FFT de 4096 puntos se evalúa con unas RPM fijas. A bajas RPM la resolución de órdenes es gruesa y el micrófono no está calibrado. Pulsa Iniciar, mantén la máquina estable y pulsa Detener; se guarda una fila por trama. La app no reproduce ningún sonido. Beta: los resultados son solo orientativos.</string>
+    <string name="acoustic_order_beta_badge">Beta</string>
+    <string name="acoustic_order_beta_note">Limitaciones de la versión Beta: sin tacómetro, unas RPM fijas por trama (manuales o estimadas del pico seguido), así que los cambios de velocidad y órdenes muy cercanos se emborronan; a bajas RPM la resolución es gruesa; micrófono sin calibrar, niveles relativos.</string>
+    <string name="acoustic_order_rpm_source_title">Fuente de RPM</string>
+    <string name="acoustic_order_source_manual">RPM manual</string>
+    <string name="acoustic_order_source_peak">Seguir el pico principal</string>
+    <string name="acoustic_order_rpm_label">RPM</string>
+    <string name="acoustic_order_engine_order_label">Orden del pico</string>
+    <string name="acoustic_order_rpm_invalid">Introduce un RPM entre %1$s y %2$s.</string>
+    <string name="acoustic_order_engine_order_invalid">Introduce un orden entero entre %1$d y %2$d.</string>
+    <string name="acoustic_order_rpm_status">RPM %1$s (%2$s)</string>
+    <string name="acoustic_order_rpm_estimated_tag">estimado</string>
+    <string name="acoustic_order_rpm_manual_tag">manual</string>
+    <string name="acoustic_order_capturing">Grabando… %1$s s · %2$d tramas · %3$s</string>
+    <string name="acoustic_order_summary">%1$d tramas · %2$d órdenes · %3$s</string>
+    <string name="acoustic_order_skipped">Se omitieron %1$d de %2$d tramas (RPM fuera de rango o pico demasiado débil).</string>
+    <string name="acoustic_order_no_frames">No se pudo analizar ninguna trama. Comprueba que las RPM y el orden sean válidos y la señal sea suficientemente fuerte.</string>
+    <string name="acoustic_order_max_frames">Se alcanzó el límite de %1$d tramas; grabación detenida.</string>
+    <string name="acoustic_order_spectrum_title">Espectro de órdenes</string>
+    <string name="acoustic_order_chart_caption">Niveles de orden de la última trama (órdenes %1$s–%2$s, RPM %3$s): micrófono sin calibrar</string>
+    <string name="acoustic_order_no_data">Aún no hay tramas de órdenes. Pulsa Iniciar y deja que la máquina funcione de forma estable.</string>
+    <string name="acoustic_order_col_order">Orden</string>
 </resources>

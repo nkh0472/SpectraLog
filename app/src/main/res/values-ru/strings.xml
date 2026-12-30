@@ -1310,4 +1310,27 @@
     <string name="acoustic_thd_sweep_full">Таблица свипа заполнена (%1$d точек). Очистите её перед добавлением.</string>
     <string name="acoustic_thd_too_short">Запись слишком коротка для анализа. Записывайте полную секунду.</string>
     <string name="acoustic_thd_harmonic_label">H%1$d</string>
+    <string name="tools_item_order">Анализ порядков (бета)</string>
+    <string name="acoustic_order_description">Анализ порядков показывает уровни на кратных (порядках) оборотах. Тахометра нет: введите обороты вручную или позвольте приложению оценить их по самому сильному пику в диапазоне 20–500 Гц (укажите, какому порядку соответствует пик). Каждый FFT-кадр на 4096 точек оценивается с постоянными оборотами. На низких оборотах разрешение по порядкам грубое, микрофон не откалиброван. Нажмите «Старт», дайте машине работать ровно, затем нажмите «Стоп»; на каждый кадр сохраняется одна строка. Само приложение звук не воспроизводит. Бета: результаты ориентировочные.</string>
+    <string name="acoustic_order_beta_badge">Бета</string>
+    <string name="acoustic_order_beta_note">Ограничения беты: нет тахометра, на каждый кадр один постоянный показатель оборотов (вручную или по отслеживаемому пику), поэтому изменение скорости и близкие порядки размываются; на низких оборотах разрешение грубое; микрофон не откалиброван, уровни относительные.</string>
+    <string name="acoustic_order_rpm_source_title">Источник оборотов</string>
+    <string name="acoustic_order_source_manual">Обороты вручную</string>
+    <string name="acoustic_order_source_peak">Отслеживать главный пик</string>
+    <string name="acoustic_order_rpm_label">об/мин</string>
+    <string name="acoustic_order_engine_order_label">Порядок пика</string>
+    <string name="acoustic_order_rpm_invalid">Введите обороты от %1$s до %2$s.</string>
+    <string name="acoustic_order_engine_order_invalid">Введите целый порядок от %1$d до %2$d.</string>
+    <string name="acoustic_order_rpm_status">Обороты %1$s (%2$s)</string>
+    <string name="acoustic_order_rpm_estimated_tag">оценка</string>
+    <string name="acoustic_order_rpm_manual_tag">вручную</string>
+    <string name="acoustic_order_capturing">Запись… %1$s с · %2$d кадров · %3$s</string>
+    <string name="acoustic_order_summary">%1$d кадров · %2$d порядков · %3$s</string>
+    <string name="acoustic_order_skipped">Пропущено %1$d из %2$d кадров (обороты вне диапазона или пик слишком слаб).</string>
+    <string name="acoustic_order_no_frames">Не удалось проанализировать ни один кадр. Проверьте, что обороты и порядок корректны, а сигнал достаточно громкий.</string>
+    <string name="acoustic_order_max_frames">Достигнут предел %1$d кадров — запись остановлена.</string>
+    <string name="acoustic_order_spectrum_title">Спектр порядков</string>
+    <string name="acoustic_order_chart_caption">Уровни порядков последнего кадра (порядки %1$s–%2$s, обороты %3$s) — микрофон не откалиброван</string>
+    <string name="acoustic_order_no_data">Кадров порядков пока нет. Нажмите «Старт» и дайте машине работать ровно.</string>
+    <string name="acoustic_order_col_order">Порядок</string>
 </resources>
