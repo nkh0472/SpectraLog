@@ -11,7 +11,7 @@ class LoudnessReadoutTest {
         assertEquals("0.0 LUFS", LoudnessReadout.lufs(0f))
         assertEquals("-1.20 dBTP", LoudnessReadout.dbtp(-1.2f))
         assertEquals("-18.0 dBFS", LoudnessReadout.dbfs(-18f))
-        assertEquals("-18.0 / -20.0 / -25.0", LoudnessReadout.weightedPercentiles(-18f, -20f, -25f, null))
+        assertEquals("-18.0 / -20.0 / -25.0 dBFS", LoudnessReadout.weightedPercentiles(-18f, -20f, -25f, null))
         assertEquals("-12.0 dB / 7.0 dB", LoudnessReadout.weightedCrest(-12f, 7f))
     }
 
@@ -60,7 +60,10 @@ class LoudnessReadoutTest {
     fun offsetKeepsMissingValuesAsPlaceholder() {
         assertEquals(LoudnessReadout.PLACEHOLDER, LoudnessReadout.weightedLeq(null, 30f))
         assertEquals("— / — / —", LoudnessReadout.weightedPercentiles(null, null, null, 30f))
+        assertEquals("— / — / —", LoudnessReadout.weightedPercentiles(null, null, null, null))
         assertEquals("12.0 / — / — dB SPL", LoudnessReadout.weightedPercentiles(-18f, null, null, 30f))
+        assertEquals("-18.0 / — / — dBFS", LoudnessReadout.weightedPercentiles(-18f, null, null, null))
+        assertEquals("-18.0 / -20.0 / -25.0 dBFS", LoudnessReadout.weightedPercentiles(-18f, -20f, -25f, null))
         assertEquals("-12.0 dB / — dB", LoudnessReadout.weightedCrest(-12f, null))
     }
 }

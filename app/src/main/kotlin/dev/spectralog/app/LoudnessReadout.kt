@@ -48,8 +48,8 @@ object LoudnessReadout {
     }
 
     /**
-     * Weighted L10 / L50 / L90 trio. The levels shift like other dBFS quantities
-     * and the SPL unit is appended once when the offset is shown.
+     * Weighted L10 / L50 / L90 trio. The levels shift like other dBFS quantities;
+     * the unit is appended once (dBFS when the offset is off, dB SPL when on).
      */
     fun weightedPercentiles(
         l10: Float?,
@@ -69,7 +69,11 @@ object LoudnessReadout {
             }
         }
         val body = parts.joinToString(" / ")
-        return if (splOffsetDb != null && parts.any { it != PLACEHOLDER }) "$body $SPL_UNIT" else body
+        return when {
+            parts.all { it == PLACEHOLDER } -> body
+            splOffsetDb != null -> "$body $SPL_UNIT"
+            else -> "$body dBFS"
+        }
     }
 
     /** Unitless "%.1f" used for difference-like values such as crest factor and LRA. */

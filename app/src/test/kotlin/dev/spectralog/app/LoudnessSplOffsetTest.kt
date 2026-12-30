@@ -45,7 +45,7 @@ class LoudnessSplOffsetTest {
 
         assertEquals("-18.0 dBFS", LoudnessReadout.dbfs(rawLevel, off))
         assertEquals("12.0 dB SPL", LoudnessReadout.dbfs(rawLevel, on))
-        assertEquals("-18.0 / -20.0 / -25.0", LoudnessReadout.weightedPercentiles(-18f, -20f, -25f, off))
+        assertEquals("-18.0 / -20.0 / -25.0 dBFS", LoudnessReadout.weightedPercentiles(-18f, -20f, -25f, off))
         assertEquals("12.0 / 10.0 / 5.0 dB SPL", LoudnessReadout.weightedPercentiles(-18f, -20f, -25f, on))
 
         // Loudness (LUFS/LU), LRA and crest keep their values and units in both modes.
