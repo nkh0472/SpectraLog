@@ -1254,4 +1254,18 @@
     <string name="acoustic_results_empty">아직 결과가 없습니다.</string>
     <string name="acoustic_analysis_failed">분석 실패: %1$s</string>
     <string name="acoustic_results_title">결과</string>
+    <string name="tools_item_rt60">RT60 잔향 시간</string>
+    <string name="acoustic_rt60_description">방 안에서 짧고 큰 소리(박수, 풍선 터뜨리기, 스윕 끝부분 등)를 낸 뒤 조용히 하세요. 시작을 누른 뒤 첫 몇 초 안에 소리를 내고 10초 캡처가 끝날 때까지 정지하세요. 감쇠 시작점은 자동으로 감지되며 125 Hz–4 kHz 옥타브 대역별로 EDT, T20, T30을 계산합니다. 마이크는 보정되지 않았고 결과는 위치에 따라 달라지므로, 소음 바닥보다 감쇠가 충분하지 않은 대역은 “—”로 표시됩니다. 앱 자체는 소리를 내지 않습니다.</string>
+    <string name="acoustic_rt60_capturing">감쇠 녹음 중… %1$s초 / %2$d초. 지금 짧은 소리를 낸 뒤 조용히 하세요.</string>
+    <string name="acoustic_rt60_decay_start">감쇠 시작: %1$s초(자동 감지)</string>
+    <string name="acoustic_rt60_decay_start_fallback">감쇠 시작: %1$s초(명확한 여기 종료가 감지되지 않아 가장 큰 지점 사용)</string>
+    <string name="acoustic_rt60_summary">%2$s Hz에서 %1$d개 샘플을 %3$d개 대역으로 분석했습니다.</string>
+    <string name="acoustic_rt60_col_band">대역 (Hz)</string>
+    <string name="acoustic_rt60_col_edt">EDT (초)</string>
+    <string name="acoustic_rt60_col_t20">T20 (초)</string>
+    <string name="acoustic_rt60_col_t30">T30 (초)</string>
+    <string name="acoustic_rt60_col_r2">R²</string>
+    <string name="acoustic_rt60_col_range">감쇠 범위 (dB)</string>
+    <string name="acoustic_rt60_note">“—”는 피팅할 수 없음(소음이 크거나 감쇠가 너무 짧음)을 뜻합니다. 대역에는 소음 바닥보다 10 dB 이상의 감쇠가 필요합니다.</string>
+    <string name="acoustic_rt60_too_short">녹음이 너무 짧아 분석할 수 없습니다. 최대 10초까지 녹음하세요.</string>
 </resources>

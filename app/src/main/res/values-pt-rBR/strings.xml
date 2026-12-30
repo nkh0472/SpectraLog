@@ -1254,4 +1254,18 @@
     <string name="acoustic_results_empty">Ainda não há resultados.</string>
     <string name="acoustic_analysis_failed">Falha na análise: %1$s</string>
     <string name="acoustic_results_title">Resultados</string>
+    <string name="tools_item_rt60">Tempo de reverberação RT60</string>
+    <string name="acoustic_rt60_description">Faça um som curto e alto na sala — uma palma, um balão estourando ou o fim de uma varredura — e depois fique em silêncio. Inicie a captura, faça o som nos primeiros segundos e fique quieto até o fim dos 10 segundos de captura. O início da queda é detectado automaticamente; EDT, T20 e T30 são calculados para as bandas de oitava de 125 Hz–4 kHz. O microfone não é calibrado e os resultados dependem da posição; bandas com pouca queda acima do piso de ruído mostram “—”. O app não reproduz nenhum som.</string>
+    <string name="acoustic_rt60_capturing">Gravando a queda… %1$s s / %2$d s. Faça um som curto agora e depois fique em silêncio.</string>
+    <string name="acoustic_rt60_decay_start">Início da queda: %1$s s (detectado automaticamente)</string>
+    <string name="acoustic_rt60_decay_start_fallback">Início da queda: %1$s s (não foi detectado um fim de excitação claro; usando o ponto mais forte)</string>
+    <string name="acoustic_rt60_summary">%1$d amostras a %2$s Hz analisadas para %3$d bandas.</string>
+    <string name="acoustic_rt60_col_band">Banda (Hz)</string>
+    <string name="acoustic_rt60_col_edt">EDT (s)</string>
+    <string name="acoustic_rt60_col_t20">T20 (s)</string>
+    <string name="acoustic_rt60_col_t30">T30 (s)</string>
+    <string name="acoustic_rt60_col_r2">R²</string>
+    <string name="acoustic_rt60_col_range">Faixa (dB)</string>
+    <string name="acoustic_rt60_note">“—” significa que o ajuste não está disponível (ruído demais ou queda curta). Uma banda precisa de pelo menos 10 dB de queda acima do piso de ruído.</string>
+    <string name="acoustic_rt60_too_short">A gravação é curta demais para analisar. Grave até 10 segundos.</string>
 </resources>

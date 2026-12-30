@@ -1254,4 +1254,18 @@
     <string name="acoustic_results_empty">まだ結果がありません。</string>
     <string name="acoustic_analysis_failed">分析に失敗しました: %1$s</string>
     <string name="acoustic_results_title">結果</string>
+    <string name="tools_item_rt60">RT60 残響時間</string>
+    <string name="acoustic_rt60_description">部屋で短く大きな音を出して（拍手、風船の破裂、スイープの終了など）その後は静かにしてください。開始を押したら最初の数秒で音を出し、10 秒の取り込みが終わるまで静かに待ちます。減衰の開始点は自動で検出され、125 Hz–4 kHz のオクターブバンドごとに EDT・T20・T30 を計算します。マイクは未校正で結果は設置位置に左右されます。雑音床に対して減衰が足りないバンドは「—」と表示されます。アプリ自体は音を出しません。</string>
+    <string name="acoustic_rt60_capturing">減衰を録音中… %1$s 秒 / %2$d 秒。今短い音を出して、そのあと静かにしてください。</string>
+    <string name="acoustic_rt60_decay_start">減衰開始: %1$s 秒（自動検出）</string>
+    <string name="acoustic_rt60_decay_start_fallback">減衰開始: %1$s 秒（励起の終わりが明確に検出できず、最大音量の点を使用）</string>
+    <string name="acoustic_rt60_summary">%1$d サンプル（%2$s Hz）を %3$d バンドで分析しました。</string>
+    <string name="acoustic_rt60_col_band">帯域 (Hz)</string>
+    <string name="acoustic_rt60_col_edt">EDT (秒)</string>
+    <string name="acoustic_rt60_col_t20">T20 (秒)</string>
+    <string name="acoustic_rt60_col_t30">T30 (秒)</string>
+    <string name="acoustic_rt60_col_r2">R²</string>
+    <string name="acoustic_rt60_col_range">減衰範囲 (dB)</string>
+    <string name="acoustic_rt60_note">「—」はフィットできない（雑音が大きい、または減衰が短い）ことを表します。バンドには雑音床より 10 dB 以上の減衰が必要です。</string>
+    <string name="acoustic_rt60_too_short">録音が短すぎて分析できません。最大 10 秒録音してください。</string>
 </resources>

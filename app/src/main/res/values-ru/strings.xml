@@ -1254,4 +1254,18 @@
     <string name="acoustic_results_empty">Результатов пока нет.</string>
     <string name="acoustic_analysis_failed">Ошибка анализа: %1$s</string>
     <string name="acoustic_results_title">Результаты</string>
+    <string name="tools_item_rt60">Время реверберации RT60</string>
+    <string name="acoustic_rt60_description">Издайте в комнате короткий громкий звук — хлопок, взрыв шарика или окончание свипа — и затем молчите. Запустите запись, издайте звук в первые секунды и не шумите до конца 10-секундной записи. Начало спада определяется автоматически; EDT, T20 и T30 вычисляются для октавных полос 125 Гц–4 кГц. Микрофон не откалиброван, результат зависит от расположения; полосы со слишком малым спадом над шумом показывают «—». Само приложение звук не воспроизводит.</string>
+    <string name="acoustic_rt60_capturing">Запись спада… %1$s с / %2$d с. Издайте короткий звук сейчас, затем молчите.</string>
+    <string name="acoustic_rt60_decay_start">Начало спада: %1$s с (определено автоматически)</string>
+    <string name="acoustic_rt60_decay_start_fallback">Начало спада: %1$s с (чёткий конец возбуждения не обнаружен; используется самый громкий момент)</string>
+    <string name="acoustic_rt60_summary">Проанализировано %1$d отсчётов при %2$s Гц для %3$d полос.</string>
+    <string name="acoustic_rt60_col_band">Полоса (Гц)</string>
+    <string name="acoustic_rt60_col_edt">EDT (с)</string>
+    <string name="acoustic_rt60_col_t20">T20 (с)</string>
+    <string name="acoustic_rt60_col_t30">T30 (с)</string>
+    <string name="acoustic_rt60_col_r2">R²</string>
+    <string name="acoustic_rt60_col_range">Диапазон (дБ)</string>
+    <string name="acoustic_rt60_note">«—» означает, что аппроксимация недоступна (слишком шумно или спад слишком короткий). Для полосы нужен спад не менее 10 дБ над уровнем шума.</string>
+    <string name="acoustic_rt60_too_short">Запись слишком коротка для анализа. Записывайте до 10 секунд.</string>
 </resources>

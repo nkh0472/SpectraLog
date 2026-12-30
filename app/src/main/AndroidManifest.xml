@@ -64,6 +64,11 @@
             android:exported="false"
             android:label="@string/tools_item_loudness_meter" />
 
+        <activity
+            android:name="dev.spectralog.app.Rt60Activity"
+            android:exported="false"
+            android:label="@string/tools_item_rt60" />
+
         <service
             android:name="dev.spectralog.app.CaptureService"
             android:exported="false"

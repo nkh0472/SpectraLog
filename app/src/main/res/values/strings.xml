@@ -1255,4 +1255,18 @@
     <string name="acoustic_results_empty">No results yet.</string>
     <string name="acoustic_analysis_failed">Analysis failed: %1$s</string>
     <string name="acoustic_results_title">Results</string>
+    <string name="tools_item_rt60">RT60 reverberation time</string>
+    <string name="acoustic_rt60_description">Make a short, loud sound in the room — a clap, a balloon burst, or the end of a sweep — then stay quiet. Start capture, make the sound during the first seconds and keep still until the 10-second capture finishes. The decay start is detected automatically; EDT, T20 and T30 are computed for the 125 Hz–4 kHz octave bands. The microphone is uncalibrated and results depend on placement, so bands with too little decay above the noise floor show “—”. The app itself plays no sound.</string>
+    <string name="acoustic_rt60_capturing">Recording decay… %1$s s / %2$d s. Make a short sound now, then stay quiet.</string>
+    <string name="acoustic_rt60_decay_start">Decay start: %1$s s (detected automatically)</string>
+    <string name="acoustic_rt60_decay_start_fallback">Decay start: %1$s s (no clear excitation edge detected; using the loudest point)</string>
+    <string name="acoustic_rt60_summary">%1$d samples at %2$s Hz analyzed for %3$d bands.</string>
+    <string name="acoustic_rt60_col_band">Band (Hz)</string>
+    <string name="acoustic_rt60_col_edt">EDT (s)</string>
+    <string name="acoustic_rt60_col_t20">T20 (s)</string>
+    <string name="acoustic_rt60_col_t30">T30 (s)</string>
+    <string name="acoustic_rt60_col_r2">R²</string>
+    <string name="acoustic_rt60_col_range">Range (dB)</string>
+    <string name="acoustic_rt60_note">“—” means the fit is unavailable (too noisy or decay too short). A band needs at least 10 dB of decay above the noise floor.</string>
+    <string name="acoustic_rt60_too_short">The recording is too short to analyze. Record up to 10 seconds.</string>
 </resources>

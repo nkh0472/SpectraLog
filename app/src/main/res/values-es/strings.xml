@@ -1254,4 +1254,18 @@
     <string name="acoustic_results_empty">Aún no hay resultados.</string>
     <string name="acoustic_analysis_failed">Error de análisis: %1$s</string>
     <string name="acoustic_results_title">Resultados</string>
+    <string name="tools_item_rt60">Tiempo de reverberación RT60</string>
+    <string name="acoustic_rt60_description">Haz un sonido breve y fuerte en la sala —un aplauso, un globo que explota o el final de un barrido— y luego guarda silencio. Inicia la captura, haz el sonido en los primeros segundos y permanece en silencio hasta que terminen los 10 segundos de captura. El inicio de la caída se detecta automáticamente; EDT, T20 y T30 se calculan para las bandas de octava de 125 Hz–4 kHz. El micrófono no está calibrado y los resultados dependen de su posición; las bandas con muy poca caída sobre el ruido muestran «—». La app no reproduce ningún sonido.</string>
+    <string name="acoustic_rt60_capturing">Grabando la caída… %1$s s / %2$d s. Haz ahora un sonido breve y luego guarda silencio.</string>
+    <string name="acoustic_rt60_decay_start">Inicio de la caída: %1$s s (detectado automáticamente)</string>
+    <string name="acoustic_rt60_decay_start_fallback">Inicio de la caída: %1$s s (no se detectó un final de excitación claro; se usa el punto más fuerte)</string>
+    <string name="acoustic_rt60_summary">Se analizaron %1$d muestras a %2$s Hz para %3$d bandas.</string>
+    <string name="acoustic_rt60_col_band">Banda (Hz)</string>
+    <string name="acoustic_rt60_col_edt">EDT (s)</string>
+    <string name="acoustic_rt60_col_t20">T20 (s)</string>
+    <string name="acoustic_rt60_col_t30">T30 (s)</string>
+    <string name="acoustic_rt60_col_r2">R²</string>
+    <string name="acoustic_rt60_col_range">Rango (dB)</string>
+    <string name="acoustic_rt60_note">«—» significa que el ajuste no está disponible (demasiado ruido o caída demasiado corta). Una banda necesita al menos 10 dB de caída sobre el ruido.</string>
+    <string name="acoustic_rt60_too_short">La grabación es demasiado corta para analizarla. Graba hasta 10 segundos.</string>
 </resources>

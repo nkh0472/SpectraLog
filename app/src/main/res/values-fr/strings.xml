@@ -1254,4 +1254,18 @@
     <string name="acoustic_results_empty">Aucun résultat pour l’instant.</string>
     <string name="acoustic_analysis_failed">Échec de l’analyse : %1$s</string>
     <string name="acoustic_results_title">Résultats</string>
+    <string name="tools_item_rt60">Temps de réverbération RT60</string>
+    <string name="acoustic_rt60_description">Produisez un son bref et fort dans la pièce — un claquement de mains, un ballon qui éclate ou la fin d’un balayage — puis restez silencieux. Lancez la capture, faites le son dans les premières secondes et restez calme jusqu’à la fin des 10 secondes de capture. Le début de la décroissance est détecté automatiquement ; EDT, T20 et T30 sont calculés pour les bandes d’octave 125 Hz–4 kHz. Le microphone n’est pas calibré et les résultats dépendent de son emplacement ; les bandes dont la décroissance dépasse trop peu le bruit affichent « — ». L’application n’émet aucun son.</string>
+    <string name="acoustic_rt60_capturing">Capture de la décroissance… %1$s s / %2$d s. Faites un son bref maintenant, puis restez silencieux.</string>
+    <string name="acoustic_rt60_decay_start">Début de la décroissance : %1$s s (détecté automatiquement)</string>
+    <string name="acoustic_rt60_decay_start_fallback">Début de la décroissance : %1$s s (aucune fin d’excitation nette détectée ; le point le plus fort est utilisé)</string>
+    <string name="acoustic_rt60_summary">%1$d échantillons à %2$s Hz analysés pour %3$d bandes.</string>
+    <string name="acoustic_rt60_col_band">Bande (Hz)</string>
+    <string name="acoustic_rt60_col_edt">EDT (s)</string>
+    <string name="acoustic_rt60_col_t20">T20 (s)</string>
+    <string name="acoustic_rt60_col_t30">T30 (s)</string>
+    <string name="acoustic_rt60_col_r2">R²</string>
+    <string name="acoustic_rt60_col_range">Plage (dB)</string>
+    <string name="acoustic_rt60_note">« — » signifie que l’ajustement n’est pas disponible (trop de bruit ou décroissance trop courte). Une bande nécessite au moins 10 dB de décroissance au-dessus du bruit.</string>
+    <string name="acoustic_rt60_too_short">L’enregistrement est trop court pour l’analyse. Enregistrez jusqu’à 10 secondes.</string>
 </resources>

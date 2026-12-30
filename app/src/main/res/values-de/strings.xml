@@ -1254,4 +1254,18 @@
     <string name="acoustic_results_empty">Noch keine Ergebnisse.</string>
     <string name="acoustic_analysis_failed">Analyse fehlgeschlagen: %1$s</string>
     <string name="acoustic_results_title">Ergebnisse</string>
+    <string name="tools_item_rt60">RT60-Nachhallzeit</string>
+    <string name="acoustic_rt60_description">Erzeuge im Raum ein kurzes, lautes Geräusch – Klatschen, einen Luftballon platzen lassen oder das Ende eines Sweeps – und bleibe danach still. Starte die Aufnahme, mache das Geräusch in den ersten Sekunden und bleibe bis zum Ende der 10-Sekunden-Aufnahme ruhig. Der Abklingbeginn wird automatisch erkannt; EDT, T20 und T30 werden für die Oktavbänder 125 Hz–4 kHz berechnet. Das Mikrofon ist nicht kalibriert und die Ergebnisse hängen vom Aufstellungsort ab; Bänder mit zu wenig Abklingen über dem Rauschpegel zeigen „—“ an. Die App selbst spielt keinen Ton ab.</string>
+    <string name="acoustic_rt60_capturing">Abklingen wird aufgenommen… %1$s s / %2$d s. Erzeuge jetzt ein kurzes Geräusch und bleibe dann still.</string>
+    <string name="acoustic_rt60_decay_start">Abklingbeginn: %1$s s (automatisch erkannt)</string>
+    <string name="acoustic_rt60_decay_start_fallback">Abklingbeginn: %1$s s (kein klares Ende der Anregung erkannt; lautester Punkt wird verwendet)</string>
+    <string name="acoustic_rt60_summary">%1$d Samples bei %2$s Hz für %3$d Bänder analysiert.</string>
+    <string name="acoustic_rt60_col_band">Band (Hz)</string>
+    <string name="acoustic_rt60_col_edt">EDT (s)</string>
+    <string name="acoustic_rt60_col_t20">T20 (s)</string>
+    <string name="acoustic_rt60_col_t30">T30 (s)</string>
+    <string name="acoustic_rt60_col_r2">R²</string>
+    <string name="acoustic_rt60_col_range">Bereich (dB)</string>
+    <string name="acoustic_rt60_note">„—“ bedeutet, dass die Anpassung nicht verfügbar ist (zu laut oder zu kurzes Abklingen). Ein Band braucht mindestens 10 dB Abklingen über dem Rauschpegel.</string>
+    <string name="acoustic_rt60_too_short">Die Aufnahme ist zu kurz für eine Analyse. Nimm bis zu 10 Sekunden auf.</string>
 </resources>

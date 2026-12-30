@@ -1254,4 +1254,18 @@
     <string name="acoustic_results_empty">尚无结果。</string>
     <string name="acoustic_analysis_failed">分析失败：%1$s</string>
     <string name="acoustic_results_title">结果</string>
+    <string name="tools_item_rt60">RT60 混响时间</string>
+    <string name="acoustic_rt60_description">在房间内制造一个短促而响亮的声音——拍手、气球爆破或扫频结束——然后保持安静。点击开始后请在前几秒发声，并保持安静直到 10 秒采集结束。分析会自动检测衰减起点，并为 125 Hz–4 kHz 倍频程计算 EDT、T20 和 T30。麦克风未经校准，结果受摆放位置影响；衰减量不足以高于噪声底的频段显示“—”。应用本身不会发声。</string>
+    <string name="acoustic_rt60_capturing">正在录制衰减… %1$s s / %2$d s。请现在发出短促声音，然后保持安静。</string>
+    <string name="acoustic_rt60_decay_start">衰减起点：%1$s s（自动检测）</string>
+    <string name="acoustic_rt60_decay_start_fallback">衰减起点：%1$s s（未检测到清晰的激励结束点，使用最响位置）</string>
+    <string name="acoustic_rt60_summary">已分析 %1$d 个采样（%2$s Hz），共 %3$d 个频段。</string>
+    <string name="acoustic_rt60_col_band">频段 (Hz)</string>
+    <string name="acoustic_rt60_col_edt">EDT (s)</string>
+    <string name="acoustic_rt60_col_t20">T20 (s)</string>
+    <string name="acoustic_rt60_col_t30">T30 (s)</string>
+    <string name="acoustic_rt60_col_r2">R²</string>
+    <string name="acoustic_rt60_col_range">衰减范围 (dB)</string>
+    <string name="acoustic_rt60_note">“—”表示无法拟合（噪声过大或衰减过短）。频段至少需要高于噪声底 10 dB 的衰减量。</string>
+    <string name="acoustic_rt60_too_short">录音太短，无法分析。请录制最多 10 秒。</string>
 </resources>
