@@ -6081,7 +6081,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     )
 
     private fun openQuickParamsDialog() {
-        val fields = QuickParams.visibleFields(AppPrefs.storedSettingsMode(this), config.analysisMode)
+        // Pre-build every possible row: refresh() below already hides the rows
+        // that are unavailable for the current settings tier / analysis mode,
+        // and only visibility is refreshed after an in-dialog mode switch, so
+        // rows that were not built up front could never appear until reopening.
+        val fields = QuickParams.prebuiltFields
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(2), dp(14), dp(2))

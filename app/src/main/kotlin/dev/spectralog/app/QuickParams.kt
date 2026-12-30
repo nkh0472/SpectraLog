@@ -90,6 +90,14 @@ object QuickParams {
     val ANALYSIS_MODES: List<AnalysisMode> = AnalysisMode.entries
 
     /**
+     * Every row the quick-parameter dialog must create up front. Visibility is
+     * decided per refresh from [visibleFields] using the current analysis mode,
+     * so rows for other modes (FFT size/window vs bins per octave) can be shown
+     * or hidden while the dialog stays open.
+     */
+    val prebuiltFields: List<QuickParamField> = QuickParamField.entries
+
+    /**
      * Rows backed by a UI-only preference (AppPrefs) instead of an [AnalysisConfig] field.
      * They never show up in [changedFields], never alter [retention] or [decide] and are not
      * blocked by recording/replay: toggling them only refreshes the overlay, readout and marker

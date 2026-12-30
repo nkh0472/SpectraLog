@@ -153,6 +153,36 @@ class QuickParamsTest {
     }
 
     @Test
+    fun dialogRowsArePrebuiltForEveryAnalysisMode() {
+        val prebuilt = QuickParams.prebuiltFields.toSet()
+        assertEquals(QuickParamField.entries.toSet(), prebuilt)
+        for (mode in SettingsMode.entries) {
+            for (analysis in AnalysisMode.entries) {
+                val visible = QuickParams.visibleFields(mode, analysis)
+                assertTrue(
+                    "every visible field needs a prebuilt row for $mode/$analysis",
+                    prebuilt.containsAll(visible),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun switchingAnalysisModeTogglesFftAndCqtRows() {
+        val fft = QuickParams.visibleFields(SettingsMode.PROFESSIONAL, AnalysisMode.FFT).toSet()
+        val cqt = QuickParams.visibleFields(SettingsMode.PROFESSIONAL, AnalysisMode.CQT).toSet()
+        // FFT-only rows are prebuilt but hidden in CQT; bins per octave is
+        // prebuilt but hidden in FFT. Switching modes inside the open dialog
+        // therefore only needs to flip visibility.
+        assertTrue(QuickParamField.FFT_SIZE in fft)
+        assertTrue(QuickParamField.WINDOW in fft)
+        assertFalse(QuickParamField.CQT_BINS_PER_OCTAVE in fft)
+        assertFalse(QuickParamField.FFT_SIZE in cqt)
+        assertFalse(QuickParamField.WINDOW in cqt)
+        assertTrue(QuickParamField.CQT_BINS_PER_OCTAVE in cqt)
+    }
+
+    @Test
     fun noChangeIsNoOp() {
         val decision = QuickParams.decide(SlotSession.MONITORING, base, base.copy())
         assertEquals(QuickParamsOutcome.NO_CHANGE, decision.outcome)
