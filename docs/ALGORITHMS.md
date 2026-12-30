@@ -2,7 +2,7 @@ English | [简体中文](zh-CN/ALGORITHMS.md)
 
 # Spectral Analysis Algorithms — A Practical Guide
 
-[Windows](#1-window-functions) · [Resolution](#2-fft-size-sample-rate-and-time-resolution) · [Levels](#4-reading-levels-dbfs-noise-floor-averaging-and-max-hold) · [Waterfall](#6-waterfall-parameters) · [Filters](#8-filters) · [Glossary](#11-glossary) · [References](#12-references)
+[Windows](#1-window-functions) · [Resolution](#2-fft-size-sample-rate-and-time-resolution) · [Levels](#4-reading-levels-dbfs-noise-floor-averaging-and-max-hold) · [Waterfall](#6-waterfall-parameters) · [Filters](#8-filters) · [Glossary](#12-glossary) · [References](#13-references)
 
 SpectraLog turns microphone audio into a live spectrum and a scrolling waterfall. This guide explains what each analysis option does, how it changes what you see, and which values are a good starting point when you are hunting noise with a phone. It is written for both users and developers; numerical examples assume the conditions stated in each section.
 
@@ -37,7 +37,7 @@ and, when `subtractDc` is on, removes the mean of the **windowed** frame before 
 
 For a bin-centred tone the window only scales the peak bin by `G`, so dividing by `G` recovers `A`. For stationary white noise of per-sample variance `σ²`, `E|X[k]|² = σ²·Σw²`, and the amplitude-normalized bin power is `E[P_k] = 2·σ²·ENBW_bins/N`. Relative to a rectangular window, a window with `ENBW_bins > 1` therefore raises every white-noise bin by `10·log10(ENBW_bins)` dB while leaving a bin-centred tone at 0 dBFS. A single-bin periodogram is not a consistent noise estimate: its variance is of the same order as its mean, which is why averaging in §4 is a statistical necessity, not cosmetic smoothing.
 
-**What this is not.** These definitions describe the digital signal at the `AudioRecord` interface. They do not include microphone sensitivity, gain, or the phone's capture processing, so every dBFS number is relative to ADC full scale and has no calibrated dB SPL meaning (see §10).
+**What this is not.** These definitions describe the digital signal at the `AudioRecord` interface. They do not include microphone sensitivity, gain, or the phone's capture processing, so every dBFS number is relative to ADC full scale and has no calibrated dB SPL meaning (see §11).
 
 ---
 
@@ -499,7 +499,41 @@ Two practical habits: (1) turn **max-hold off** and look at the fresh trace when
 
 ---
 
-## 10. Accuracy and limitations
+## 10. Acoustic measurement tools (Beta)
+
+The four acoustic tools in **Tools → Acoustic analysis** are offline analyses of microphone audio (mono, 48 kHz, 16-bit PCM captured on a background thread; see USAGE 7.12). All levels are uncalibrated and relative to full scale; each tool exports a CSV with `# key: value` metadata comments.
+
+### 10.1 RT60 reverberation time (`Rt60Analyzer`)
+
+`Rt60Analyzer` (`core/src/main/kotlin/dev/spectralog/core/acoustics/Rt60Analyzer.kt`) analyzes a recorded decay per octave band. `Rt60Options` defaults: band centres 125 Hz–4 kHz (`DEFAULT_BAND_CENTERS_HZ`), 10 ms blocks for decay-start detection (`blockMs = 10`), excitation-end threshold 3 dB below the loudest block (`excitationEndThresholdDb = 3`), tail noise estimated from the last 10 % of the analyzed region but at least 0.1 s (`noiseTailFraction = 0.1`, `minNoiseTailSeconds = 0.1`), noise compensation on (`noiseCompensation = true`), minimum SNR above the noise plateau 10 dB (`minSnrAboveNoiseDb = 10`), and analysis capped at 10 s after the decay start (`maxAnalysisSeconds = 10`).
+
+For each band the samples pass a fourth-order Butterworth band-pass built from RBJ high-pass and low-pass biquads at `centre/√2` and `centre·√2` (Q = 0.7071), a practical IEC 61260 octave approximation. Schroeder reverse integration gives the energy decay curve `EDC(t) = ∫_t^T x² dt`; with noise compensation the stationary noise power is subtracted from every EDC point. The tail is accepted as noise only when it is essentially flat (less than 3 dB below the preceding equal segment), so a still-decaying tail is not subtracted. Straight lines are least-squares fitted to EDC dB against seconds: EDT over 0 to −10 dB (×6), T20 over −5 to −25 dB (×3) and T30 over −5 to −35 dB (×2), with `T = −60/slope` and R² stored per fit. A fit is rejected (`null`) when the EDC never reaches the lower threshold, the slope is not clearly negative (≥ −1e-3 dB/s), or the lower threshold lies less than `minSnrAboveNoiseDb` above the noise plateau; `decayRangeDb` is capped at 120 dB. At least 0.05 s of analysis, a 0.02 s fit span and 8 samples are required. The decay start is detected automatically from 10 ms blocks: the loudest block is found, then the first block boundary after the excitation energy falls 3 dB below that peak (scanning forward); if it never does, the start is the sample count, and silent or empty input returns 0.
+
+Limits: the band filters are practical RBJ approximations, not IEC class-1 filters; the microphone is uncalibrated; T20/T30 need enough decay above the room and microphone noise, and stationary noise yields no usable bands; content before the decay start is excluded; the tail flatness test can misclassify a short recording of a long decay. The app shows **—** for unavailable bands.
+
+### 10.2 Room modes (`RoomModes` / `RoomModeAccumulator`)
+
+`RoomModeAccumulator` performs Welch averaging. `RoomModeOptions` defaults: FFT size 16384 (power of two, at least 8), VON_HANN window, 50 % overlap (`overlapFraction = 0.5`, range 0–0.9), search range 20–300 Hz, `minProminenceDb = 4`, `prominenceNeighborhoodHz = 30`, `minLevelAboveNoiseDb = 10`, `maxModes = 20`. Segment hop is `fftSize × (1 − overlapFraction)`; the bin width is `fs/fftSize` (2.9 Hz at 48 kHz). Each segment is windowed, transformed, DC removed, coherent-gain compensated into an amplitude spectrum, converted to linear power and averaged over segments; the averaged spectrum is converted back to dBFS.
+
+The noise floor is the 10th percentile of the levels inside `searchMinHz..searchMaxHz`, which is robust against strong modes and their skirts. Local maxima satisfy `level[k] > level[k−1]` and `level[k] ≥ level[k+1]`. Their frequency and level are refined by parabolic interpolation, `delta = 0.5·(y[k−1] − y[k+1]) / (y[k−1] − 2y[k] + y[k+1])` clamped to ±0.5 bin, with the level taken at the parabola vertex. A peak is kept when it stands at least `minLevelAboveNoiseDb` above the noise floor and its prominence — peak minus the higher of two windowed key columns within `prominenceNeighborhoodHz` — is at least `minProminenceDb`. Q comes from the −3 dB bandwidth: walk outward on each side until the level drops 3 dB below the peak, linearly interpolate the crossing frequencies, then `bandwidthHz = fHigh − fLow` and `Q = frequency/bandwidth`. A bandwidth narrower than 3 bins (`MIN_Q_BANDWIDTH_BINS = 3`) is flagged `resolutionLimited`. The strongest `maxModes` modes are kept (the result sorts modes ascending; `modesByLevel()` descending). At least about one second of complete FFT frames is needed. Limits: frequency resolution is `fs/fftSize`; real modes need broadband or sweep excitation; high-Q values are lower bounds flagged limited; the 10th-percentile floor is biased by a coloured background; levels are uncalibrated relative dBFS.
+
+### 10.3 THD / THD+N (`ThdAnalyzer`)
+
+`ThdOptions` defaults to `maxHarmonic = 10` (limit 50) with a FLAT_TOP window (sidelobes near −90 dB). The window applies only to the harmonic estimates. The fundamental is fitted in the time domain by three-parameter least squares, `x[n] ≈ DC + a·sin(ωn) + b·cos(ωn)`, without a window, so H1 = `hypot(a, b)` is the fundamental peak amplitude. The residual `r[n] = x[n] − DC − a·sin(ωn) − b·cos(ωn)` removes the fundamental's leakage before harmonic estimation. Harmonic Hk (k = 2..maxHarmonic) is `2·|Σ w[n]·r[n]·e^(−j2πk·f0·n/fs)| / Σ w[n]`, a sine amplitude with coherent-gain compensation, evaluated at the exact `k·f0` rather than on the FFT bin grid, so there is no scalloping; DC is fitted and excluded.
+
+`THD% = 100·√(Σ Hk²)/H1` over harmonics below Nyquist; `THD dB = 20·log10(THD%/100)`. `THD+N% = 100·residualRms/fundamentalRms` with `fundamentalRms = H1/√2` and residual RMS taken over the whole record `x − DC − fitted fundamental`, so it includes every harmonic even above `maxHarmonic`, plus noise, hum, distortion and drift; `THD+N dB = 20·log10(%/100)`. The ratios are `null` when the fundamental amplitude is at or below `1e-7` (−140 dBFS floor) or no harmonic is measurable (for example 15 kHz at 48 kHz). The fundamental must lie below Nyquist and at least `MIN_CYCLES = 8` cycles must be recorded, otherwise `analyze` throws `IllegalArgumentException`. `ThdSweepResult` appends points by tone frequency (0.1 % tolerance) and writes empty CSV cells for null ratios. Limits: no A-weighting, microphone calibration or ADC compensation; the analyzer is deterministic, stateless and thread-safe.
+
+### 10.4 Order analysis (`OrderAnalysis` / `OrderSpectrumAccumulator`)
+
+Order is `frequency / (rpm/60)` and frequency is `order · rpm/60`. There is no tachometer: the caller supplies one static rpm per frame, or the rpm is derived from the tracked peak by `OrderAnalyzer.rpmFromFundamentalHz(fundamentalHz, engineOrder) = 60·f/engineOrder` or `estimateRpmFromFrame(frame, minHz = 20, maxHz = 500, engineOrder = 1, window = VON_HANN)`, which uses `PeakDetector.findPeaks` with parabolic interpolation on log-magnitude bins and `maxPeaks = 1`.
+
+Only full uniform linear FFT frames are accepted: uniform bin spacing (`frame.isUniformFft`), a computed range covering every bin (`frame.isFullSpectrum`), `sampleRate > 0`, `binWidthHz > 0` and `binCount == fftSize/2 + 1`; log and constant-Q frames are rejected, and frames with a non-finite rpm or one outside `minRpm..maxRpm` (defaults 30–60000) add nothing. `OrderAnalysisConfig` defaults: first order 1, last order 20, order step 1, `bandHalfWidthOrders = 0.1`, mode `PEAK_INTERPOLATED`, `MAX_ORDER_COUNT = 500`. Order `o` is expected at `f1 = o·rpm/60`; its band `[(o − half)·rpm/60, (o + half)·rpm/60]` is clipped to 0..Nyquist and converted to bin indices, with the nearest bin to `o·rpm/60` used when no bin centre falls inside. Orders whose centre is at or above Nyquist yield `NaN`. `PEAK` takes the maximum bin level in the band (a von Hann tone between bins reads up to about 1.4 dB low). `PEAK_INTERPOLATED` refines the band maximum with the three-point parabola `delta = 0.5·(a − c)/(a − 2b + c)` and level `b + 0.25·(c − a)·delta` in dB, only when the maximum is a local maximum, otherwise it uses the bin level. `BAND_POWER` sums band power (`10·log10(Σ 10^(dB/10))`), reads about `10·log10(ENBW_bins)` above `PEAK` (1.76 dB for von Hann) and is meant for band energy rather than comparison with `PEAK`.
+
+`OrderSpectrumAccumulator` keeps one row per accepted frame in arrival order (`OrderFrame`: timestamp, rpm, levels, `rpmEstimated`); `addFrameFromPeak` sets `rpmEstimated = true`, `result()` returns a snapshot and `reset()` drops rows while keeping the config. `OrderSpectrumResult.toCsv()` writes the header `timestamp_ms,rpm,rpm_estimated,order_<n>[,order_<n>...]` with LF line endings and `Locale.US`, rpm to one decimal and levels to two decimals in dBFS, `NaN` as an empty cell, and order labels without trailing zeros (`1`, `2.5`, …). The accumulator is not thread-safe. Limits: order resolution is `binWidthHz/(rpm/60)` orders; a low rpm or a short frame makes the band narrower than one bin, so the nearest-bin reading is used; a peak-tracked rpm locks the strongest peak in 20–500 Hz, which may be a harmonic (pass the engine order); there is no tachometer resampling (this is not computed order tracking). Terminology follows ISO 13373-2 and ISO 10816. The Beta results are indicative only.
+
+---
+
+## 11. Accuracy and limitations
 
 - **Relative, not absolute.** Levels are dBFS relative to the ADC full scale. A phone's microphone sensitivity, gain, and audio-source processing are unknown, so without an external reference and a known microphone sensitivity you cannot convert to dB SPL. Compare relative changes (same device, source, settings, distance) rather than absolute numbers.
 - **Phone microphones are not measurement microphones.** Their frequency response is not flat, they often roll off at low and/or high frequencies, and their self-noise limits the quietest detectable signal. A phone "noise floor" is the floor of the phone's microphone and capture path, not the room's true floor. 96 kHz mode may reveal little above 24 kHz because the mic and voice-oriented capture path are band-limited.
@@ -513,7 +547,7 @@ Two practical habits: (1) turn **max-hold off** and look at the fresh trace when
 
 ---
 
-## 11. Glossary
+## 12. Glossary
 
 | Term | Meaning |
 |---|---|
@@ -551,7 +585,7 @@ Two practical habits: (1) turn **max-hold off** and look at the fresh trace when
 
 ---
 
-## 12. References
+## 13. References
 
 1. F. J. Harris, "On the use of windows for harmonic analysis with the discrete Fourier transform," *Proceedings of the IEEE*, vol. 66, no. 1, pp. 51–83, 1978. https://doi.org/10.1109/PROC.1978.10837
 2. G. Heinzel, A. Rüdiger, R. Schilling, "Spectrum and spectral density estimation by the DFT, including a comprehensive list of window functions and some new flat-top windows," 2002. https://holometer.fnal.gov/GH_FFT.pdf

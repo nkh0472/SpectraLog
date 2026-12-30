@@ -21,6 +21,8 @@ Only pending work is listed. Completed items and their evidence were removed; co
 
 Deferred: additional SPLG codecs (Opus / FLAC) remain a desktop study only; without demonstrated benefit retain PCM16 and Deflate and reserve no new format identifiers.
 
+The 1.7.4 acoustic analysis tools (RT60, room modes, THD / THD+N, order analysis Beta) await device verification of microphone capture, permissions and CSV export.
+
 ## 3. Long-term roadmap
 
 Plan by user outcome. Each phase can span several releases or end with maintenance. Prioritize reproducible data errors, then repeated manual work, then additional analysis features. Independent work can proceed without waiting for an entire phase to finish.

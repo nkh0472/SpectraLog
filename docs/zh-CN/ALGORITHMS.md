@@ -2,7 +2,7 @@
 
 # 频谱分析算法——实用指南
 
-[窗函数](#1-窗函数) · [分辨率](#2-fft-大小采样率与时间分辨率) · [电平](#4-读数dbfs底噪平均与最大值保持) · [瀑布图](#6-瀑布图参数) · [滤波器](#8-滤波器) · [术语](#11-术语表) · [参考文献](#12-参考文献)
+[窗函数](#1-窗函数) · [分辨率](#2-fft-大小采样率与时间分辨率) · [电平](#4-读数dbfs底噪平均与最大值保持) · [瀑布图](#6-瀑布图参数) · [滤波器](#8-滤波器) · [术语](#12-术语表) · [参考文献](#13-参考文献)
 
 SpectraLog 把麦克风采集的声音实时变成频谱图和滚动瀑布图。本文说明每个分析选项的作用、它会怎样改变你看到的结果，以及用手机排查噪声时哪些参数是合适的起点。本文同时面向使用者和开发者；数值示例的适用条件见各节说明。
 
@@ -37,7 +37,7 @@ SpectraLog 把麦克风采集的声音实时变成频谱图和滚动瀑布图。
 
 对频点中心的单音，窗只把峰值频点乘以 `G`，所以除以 `G` 即可还原 `A`。对每样本方差为 `σ²` 的平稳白噪声，`E|X[k]|² = σ²·Σw²`，经幅度归一化后的频点功率为 `E[P_k] = 2·σ²·ENBW_bins/N`。因此，相对于矩形窗，`ENBW_bins > 1` 的窗会把每个白噪声频点抬高 `10·log10(ENBW_bins)` dB，而位于频点中心的单音仍为 0 dBFS。单频点周期图不是噪声的一致估计：它的方差与均值同量级。这正是 §4 中的平均属于统计上的必需、而不是单纯视觉平滑的原因。
 
-**它不是什么。** 这些定义只描述 `AudioRecord` 接口处的数字信号，不包含麦克风灵敏度、增益或手机采集处理，所以所有 dBFS 数值都是相对 ADC 满刻度的值，没有经过校准的 dB SPL 含义（见 §10）。
+**它不是什么。** 这些定义只描述 `AudioRecord` 接口处的数字信号，不包含麦克风灵敏度、增益或手机采集处理，所以所有 dBFS 数值都是相对 ADC 满刻度的值，没有经过校准的 dB SPL 含义（见 §11）。
 
 ---
 
@@ -499,7 +499,41 @@ CSV 的 `noiseFloorDb` 列是频谱中 40 Hz 到奈奎斯特之间所有频点�
 
 ---
 
-## 10. 精度与局限
+## 10. 声学测量工具（Beta）
+
+**工具 → 声学分析**中的四个声学工具是对麦克风音频的离线分析（单声道 48 kHz 16 位 PCM，在后台线程采集，见 USAGE 7.12）。所有电平均未校准、相对满刻度；每个工具导出的 CSV 带 `# key: value` 元数据注释行。
+
+### 10.1 RT60 混响时间（`Rt60Analyzer`）
+
+`Rt60Analyzer`（`core/src/main/kotlin/dev/spectralog/core/acoustics/Rt60Analyzer.kt`）按倍频程分析录制的衰减。`Rt60Options` 默认值：频带中心 125 Hz–4 kHz（`DEFAULT_BAND_CENTERS_HZ`）、衰减起点检测用 10 ms 块（`blockMs = 10`）、激励结束阈值比最响块低 3 dB（`excitationEndThresholdDb = 3`）、尾部噪声取分析区间的最后 10 % 且至少 0.1 s（`noiseTailFraction = 0.1`、`minNoiseTailSeconds = 0.1`）、噪声补偿开启（`noiseCompensation = true`）、最低信噪比高于噪声平台 10 dB（`minSnrAboveNoiseDb = 10`）、衰减起点之后最多分析 10 s（`maxAnalysisSeconds = 10`）。
+
+每个频带的样本先通过四阶 Butterworth 带通（由中心/√2 与中心·√2 处的 RBJ 高通、低通双二阶组成，Q = 0.7071），作为 IEC 61260 倍频程的实用近似。Schroeder 反向积分得到能量衰减曲线 `EDC(t) = ∫_t^T x² dt`；开启噪声补偿时从每个 EDC 点减去平稳噪声功率。只有尾部基本平坦（比前一个等长段低不到 3 dB）时才把它当作噪声，仍在衰减的尾部不会被减去。对 EDC 的 dB–秒曲线做最小二乘直线拟合：EDT 取 0 到 −10 dB（×6），T20 取 −5 到 −25 dB（×3），T30 取 −5 到 −35 dB（×2），`T = −60/斜率`，每次拟合保存 R²。若 EDC 从未到达下限阈值、斜率不够负（≥ −1e-3 dB/s），或下限阈值高出噪声平台不足 `minSnrAboveNoiseDb`，该拟合被拒绝（`null`）；`decayRangeDb` 上限为 120 dB。至少需要 0.05 s 分析时长、0.02 s 拟合跨度和 8 个样本。衰减起点自动检测：在 10 ms 块中找到最响块，再从该块向前扫描，取激励能量首次比峰值低 3 dB 之后的第一个块边界；始终未降到则该起点为样本数，静音或空输入返回 0。
+
+局限：频带滤波器是实用的 RBJ 近似而非 IEC 1 级滤波器；麦克风未校准；T20/T30 需要足够的衰减高出房间与麦克风噪声，平稳噪声得不到可用频带；衰减起点之前的内容被排除；尾部平坦性检测在长衰减的短录音上可能误判。应用对不可用频带显示 **—**。
+
+### 10.2 房间驻波（`RoomModes` / `RoomModeAccumulator`）
+
+`RoomModeAccumulator` 做 Welch 平均。`RoomModeOptions` 默认值：FFT 长度 16384（2 的幂，至少 8）、VON_HANN 窗、50 % 重叠（`overlapFraction = 0.5`，范围 0–0.9）、搜索范围 20–300 Hz、`minProminenceDb = 4`、`prominenceNeighborhoodHz = 30`、`minLevelAboveNoiseDb = 10`、`maxModes = 20`。段间步进为 `fftSize × (1 − overlapFraction)`；频点宽度为 `fs/fftSize`（48 kHz 时为 2.9 Hz）。每段加窗、变换、去掉直流、相干增益补偿为幅度谱，转为线性功率后跨段平均；平均谱再换算回 dBFS。
+
+噪声底取 `searchMinHz..searchMaxHz` 内电平的第 10 百分位，因此强驻波及其裙边不会抬高它。局部极大值满足 `level[k] > level[k−1]` 且 `level[k] ≥ level[k+1]`。其频率与电平用抛物线插值细化，`delta = 0.5·(y[k−1] − y[k+1]) / (y[k−1] − 2y[k] + y[k+1])`，钳制在 ±0.5 频点，电平取抛物线顶点。当峰值高出噪声底至少 `minLevelAboveNoiseDb`，且突出度（峰值减去 `prominenceNeighborhoodHz` 范围内两个加窗关键列中较高者）至少为 `minProminenceDb` 时保留。Q 由 −3 dB 带宽得到：向峰值两侧各走一步直到电平低于峰值 3 dB，线性插值交叉频率，然后 `bandwidthHz = fHigh − fLow`、`Q = frequency/bandwidth`。带宽窄于 3 个频点（`MIN_Q_BANDWIDTH_BINS = 3`）时标记 `resolutionLimited`。只保留最强的 `maxModes` 个驻波（结果按频率升序，`modesByLevel()` 按电平降序）。至少需要约一秒的完整 FFT 帧。局限：频率分辨率为 `fs/fftSize`；真实驻波需要宽带或扫频激励；高 Q 值是标为受限的下界；第 10 百分位噪声底会被有色背景抬高；电平是未校准的相对 dBFS。
+
+### 10.3 THD / THD+N（`ThdAnalyzer`）
+
+`ThdOptions` 默认 `maxHarmonic = 10`（上限 50），窗函数 FLAT_TOP（旁瓣约 −90 dB）。窗函数只作用于谐波估计。基频在时域用三参数最小二乘拟合 `x[n] ≈ DC + a·sin(ωn) + b·cos(ωn)`，不加窗，因此 `H1 = hypot(a, b)` 是基频峰值幅度。残差 `r[n] = x[n] − DC − a·sin(ωn) − b·cos(ωn)` 在谐波估计前去掉基频泄漏。谐波 Hk（k = 2..maxHarmonic）为 `2·|Σ w[n]·r[n]·e^(−j2πk·f0·n/fs)| / Σ w[n]`，是经相干增益补偿的正弦幅度，在精确的 `k·f0` 处计算而非 FFT 频点网格上，因此没有扇贝损失；直流被拟合并排除。
+
+`THD% = 100·√(Σ Hk²)/H1`（仅奈奎斯特以下的谐波）；`THD dB = 20·log10(THD%/100)`。`THD+N% = 100·真残差RMS/基频RMS`，其中 `基频RMS = H1/√2`，残差 RMS 在整段记录 `x − DC − 拟合基频` 上计算，因此包含高于 `maxHarmonic` 的谐波，以及噪声、交流声、失真与漂移；`THD+N dB = 20·log10(%/100)`。基频幅度不高于 `1e-7`（−140 dBFS 底）或没有可测谐波（例如 48 kHz 下的 15 kHz）时，比值为 `null`。基频须低于奈奎斯特，且至少录到 `MIN_CYCLES = 8` 个周期，否则 `analyze` 抛出 `IllegalArgumentException`。`ThdSweepResult` 按音调频率追加测点（容差 0.1 %），`null` 比值在 CSV 中为空单元格。局限：无 A 计权、麦克风校准或 ADC 补偿；分析器确定、无状态且线程安全。
+
+### 10.4 阶次分析（`OrderAnalysis` / `OrderSpectrumAccumulator`）
+
+阶次为 `频率 / (rpm/60)`，频率为 `阶次 · rpm/60`。没有转速传感器：调用方为每帧提供一个静态 rpm，或由跟踪的主峰推导：`OrderAnalyzer.rpmFromFundamentalHz(fundamentalHz, engineOrder) = 60·f/engineOrder`，或 `estimateRpmFromFrame(frame, minHz = 20, maxHz = 500, engineOrder = 1, window = VON_HANN)`（用 `PeakDetector.findPeaks` 在 log 幅度频点上做抛物线插值，`maxPeaks = 1`）。
+
+只接受完整的均匀线性 FFT 帧：频点均匀（`frame.isUniformFft`）、计算范围覆盖全部频点（`frame.isFullSpectrum`）、`sampleRate > 0`、`binWidthHz > 0` 且 `binCount == fftSize/2 + 1`；log 与 Constant-Q 帧被拒绝，rpm 非有限或超出 `minRpm..maxRpm`（默认 30–60000）的帧不加入。`OrderAnalysisConfig` 默认：起始阶次 1、终止阶次 20、阶次步进 1、`bandHalfWidthOrders = 0.1`、模式 `PEAK_INTERPOLATED`、`MAX_ORDER_COUNT = 500`。阶次 `o` 的期望频率 `f1 = o·rpm/60`，其频带 `[(o − half)·rpm/60, (o + half)·rpm/60]` 裁剪到 0..奈奎斯特并换算为频点索引；频带内没有频点中心时取最接近 `o·rpm/60` 的频点。中心在奈奎斯特及以上的阶次为 `NaN`。`PEAK` 取频带内最大频点电平（位于频点之间的 von Hann 单音最多低约 1.4 dB）。`PEAK_INTERPOLATED` 用 dB 上的三点抛物线 `delta = 0.5·(a − c)/(a − 2b + c)` 和电平 `b + 0.25·(c − a)·delta` 细化频带最大值，仅当最大值是局部极大时采用，否则用频点电平。`BAND_POWER` 对频带功率求和（`10·log10(Σ 10^(dB/10))`），比 `PEAK` 高约 `10·log10(ENBW_bins)`（von Hann 为 1.76 dB），用于频带能量而非与 `PEAK` 直接比较。
+
+`OrderSpectrumAccumulator` 按到达顺序为每个接受的帧保留一行（`OrderFrame`：时间戳、rpm、电平、`rpmEstimated`）；`addFrameFromPeak` 置 `rpmEstimated = true`，`result()` 返回快照，`reset()` 丢弃行但保留配置。`OrderSpectrumResult.toCsv()` 的表头为 `timestamp_ms,rpm,rpm_estimated,order_<n>[,order_<n>...]`，LF 换行、`Locale.US`，rpm 保留一位小数，电平保留两位小数（dBFS），`NaN` 为空单元格，阶次标签去掉尾随零（`1`、`2.5` 等）。累加器不是线程安全的。局限：阶次分辨率为 `binWidthHz/(rpm/60)` 个阶次；低转速或短帧让频带窄于一个频点，只能取最近频点的读数；跟踪主峰得到的 rpm 锁定 20–500 Hz 内最强峰，它可能是谐波（请传入发动机阶次）；没有转速传感器重采样（不是计算阶次跟踪）。术语遵循 ISO 13373-2 与 ISO 10816。Beta 结果仅供参考。
+
+---
+
+## 11. 精度与局限
 
 - **相对值，不是绝对值。** 电平是相对 ADC 满刻度的 dBFS。手机麦克风灵敏度、增益和音频源处理都是未知的，所以没有外部参考和已知的麦克风灵敏度时，无法换算成 dB SPL。请比较相对变化（同一设备、音频源、设置、距离），而不是绝对数值。
 - **手机麦克风不是测量麦克风。** 频响不平坦，低端和/或高端常有滚降，自身噪声限制了可检测的最弱信号。手机看到的"底噪"是手机麦克风和采集链路的底噪，不是房间的真实底噪。96 kHz 模式在 24 kHz 以上可能仍然看不到什么，因为麦克风和面向语音的采集链路有带宽限制。
@@ -513,7 +547,7 @@ CSV 的 `noiseFloorDb` 列是频谱中 40 Hz 到奈奎斯特之间所有频点�
 
 ---
 
-## 11. 术语表
+## 12. 术语表
 
 | 术语 | 含义 |
 |---|---|
@@ -551,7 +585,7 @@ CSV 的 `noiseFloorDb` 列是频谱中 40 Hz 到奈奎斯特之间所有频点�
 
 ---
 
-## 12. 参考文献
+## 13. 参考文献
 
 1. F. J. Harris, "On the use of windows for harmonic analysis with the discrete Fourier transform," *Proceedings of the IEEE*, vol. 66, no. 1, pp. 51–83, 1978. https://doi.org/10.1109/PROC.1978.10837
 2. G. Heinzel, A. Rüdiger, R. Schilling, "Spectrum and spectral density estimation by the DFT, including a comprehensive list of window functions and some new flat-top windows," 2002. https://holometer.fnal.gov/GH_FFT.pdf
