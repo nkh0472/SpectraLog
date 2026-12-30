@@ -1237,4 +1237,9 @@
     <string name="theme_light">ライト</string>
     <string name="theme_dark">ダーク</string>
     <string name="theme_black">ブラック（純黒）</string>
+    <string name="peak_tracking_readout">%1$s · %2$s · %3$s · %4$s</string>
+    <string name="peak_tracking_searching">追跡: ピークを検索中…</string>
+    <string name="peak_tracking_lost">追跡: ロスト — 再捕捉中…</string>
+    <string name="quick_params_peak_tracking">ピーク追跡</string>
+    <string name="quick_params_peak_harmonics">追跡の倍音</string>
 </resources>

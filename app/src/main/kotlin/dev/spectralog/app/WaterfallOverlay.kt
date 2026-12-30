@@ -7,6 +7,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.os.Bundle
 import android.util.AttributeSet
 import android.view.KeyEvent
@@ -56,6 +57,24 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
             invalidate()
         }
     var guideFrequenciesHz: List<Float> = emptyList()
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+    /**
+     * Tracked-peak trail (time-ordered samples). Empty while peak tracking is
+     * off; the trail is drawn over the waterfall with the same time/frequency
+     * mapping as the waterfall rows ([TrackOverlayGeometry], [DisplayMap]).
+     */
+    var trackSamples: List<TrackSample> = emptyList()
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+    /** Newest-frame timestamp that sits at the waterfall's top edge; 0 = no trail anchor. */
+    var trackAnchorMs: Long = 0L
         set(value) {
             if (field == value) return
             field = value
@@ -125,6 +144,14 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
     }
+    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.peak_track)
+        strokeWidth = 1.8f * density
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val trackPath = Path()
 
     init {
         contentDescription = context.getString(R.string.waterfall_label)
@@ -254,6 +281,7 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
                 val x = map.frequencyToX(frequency).coerceIn(0f, 1f) * width
                 canvas.drawLine(x, 0f, x, height.toFloat(), guidePaint)
             }
+            drawTrack(canvas, map)
         }
         drawSelection(canvas, map)
         val frequency = cursorFrequencyHz ?: return
@@ -301,6 +329,52 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
             if (axisTextPaint.measureText(label) > maxTextWidth) continue
             canvas.drawText(label, textX, baseline, axisTextPaint)
         }
+    }
+
+    /**
+     * Overlays the tracked-peak trail. The newest sample (anchor) is the top
+     * edge and a sample one time-span older is the bottom edge, matching the
+     * waterfall row layout. Samples outside the visible frequency range, lost
+     * samples and samples older than the span break the polyline; the trail is
+     * hidden while a waterfall gesture is active, like the frequency guides.
+     */
+    private fun drawTrack(canvas: Canvas, map: DisplayMap) {
+        val samples = trackSamples
+        val anchor = trackAnchorMs
+        val span = timeSpanSeconds
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (samples.isEmpty() || anchor < 0L || !(span > 0f) || w <= 0f || h <= 0f) return
+        val path = trackPath
+        path.rewind()
+        val stride = maxOf(1, samples.size / TRACK_MAX_POINTS)
+        var penDown = false
+        var plotted = 0
+        for (i in samples.indices) {
+            val sample = samples[i]
+            if (sample.lost) {
+                penDown = false
+                continue
+            }
+            val y = TrackOverlayGeometry.y(anchor, sample.timestampMs, span, h)
+            val frequency = sample.frequencyHz
+            val usable = y.isFinite() && y <= h && frequency.isFinite() &&
+                frequency >= map.minHz && frequency <= map.maxHz
+            if (!usable) {
+                penDown = false
+                continue
+            }
+            if (i % stride != 0) continue
+            val x = map.frequencyToX(frequency).coerceIn(0f, 1f) * w
+            if (penDown) {
+                path.lineTo(x, y)
+            } else {
+                path.moveTo(x, y)
+                penDown = true
+            }
+            plotted++
+        }
+        if (plotted > 0) canvas.drawPath(path, trackPaint)
     }
 
     private fun formatAxisTime(seconds: Float): String = when {
@@ -518,5 +592,10 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
             onTimeSpanScale?.invoke(1f, true)
         }
         parent?.requestDisallowInterceptTouchEvent(false)
+    }
+
+    private companion object {
+        /** Upper bound for trail points handed to the canvas; longer trails are decimated. */
+        const val TRACK_MAX_POINTS = 2000
     }
 }

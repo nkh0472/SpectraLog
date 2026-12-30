@@ -92,6 +92,27 @@ class SpectrumView @JvmOverloads constructor(
     var onFrameDrawn: ((Long) -> Unit)? = null
     /** Spoken baseline state for the current frame; null when no baseline is set. */
     var baselineStatus: String? = null
+    /** Current tracked peak; null while the optional peak tracking is off. */
+    var trackMark: TrackMark? = null
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+    /** Draw the tracked peak's 2×–5× harmonics as thin markers (only with an active mark). */
+    var showTrackHarmonics = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+    /**
+     * Single-tap callback that re-targets peak tracking to the tapped frequency.
+     * Null while tracking is off, so taps keep their existing inspect behavior.
+     */
+    var onTrackSelect: ((Float) -> Unit)? = null
 
     /** Currently inspected frequency, clamped to the visible map. */
     val inspectedFrequency: Float get() = inspectFrequency
@@ -123,6 +144,7 @@ class SpectrumView @JvmOverloads constructor(
     private var selectionEndDb = Float.NaN
     private val recentPeaksHz = ArrayList<Float>()
     private var multiTouch = false
+    private var gestureHadMultiTouch = false
     private var downX = 0f
     private var downY = 0f
     private val longPressSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
@@ -209,9 +231,38 @@ class SpectrumView @JvmOverloads constructor(
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         isSubpixelText = true
     }
+    private val trackLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.peak_track)
+        alpha = 140
+        strokeWidth = 1.2f * density
+        style = Paint.Style.STROKE
+    }
+    private val trackDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.peak_track)
+        style = Paint.Style.FILL
+    }
+    private val trackRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.peak_track)
+        strokeWidth = 1.2f * density
+        style = Paint.Style.STROKE
+    }
+    private val trackHarmonicPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.peak_track)
+        alpha = 150
+        strokeWidth = 1f * density
+        style = Paint.Style.STROKE
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(3f * density, 3f * density), 0f)
+    }
+    private val trackTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.peak_track)
+        textSize = 10f * scaledDensity
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        isSubpixelText = true
+    }
     private val labelMetrics = labelPaint.fontMetrics
     private val subLabelMetrics = subLabelPaint.fontMetrics
     private val peakMetrics = peakPaint.fontMetrics
+    private val trackMetrics = trackTextPaint.fontMetrics
     private val gridCache = SpectrumGridCache().apply {
         measureText = { text -> labelPaint.measureText(text) }
         measureSubText = { text -> subLabelPaint.measureText(text) }
@@ -242,6 +293,14 @@ class SpectrumView @JvmOverloads constructor(
     private var visibleYs = FloatArray(0)
     private var visibleWidths = FloatArray(0)
     private val peakLayout = PeakLabelLayout()
+    private val trackLabelLayout = PeakLabelLayout()
+    private val trackLabelBuilder = StringBuilder(48)
+    private val trackLabelX = FloatArray(1)
+    private val trackLabelY = FloatArray(1)
+    private val trackLabelWidth = FloatArray(1)
+    private var trackHarmonicLabelRight = Float.NEGATIVE_INFINITY
+    /** True when [peakLayout] holds this frame's placed labels (used as obstacles by the track label). */
+    private var peakLabelsReady = false
 
     private val gestureDetector = GestureDetector(
         context,
@@ -260,6 +319,23 @@ class SpectrumView @JvmOverloads constructor(
                 if (abs(e.x - downX) > longPressSlop || abs(e.y - downY) > longPressSlop) return
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 callback()
+            }
+
+            /**
+             * Single tap re-targets peak tracking (only while tracking is enabled,
+             * i.e. [onTrackSelect] is non-null). A confirmed single tap never fires
+             * for double taps (reset view), long presses (copy reading) or drags,
+             * and [gestureHadMultiTouch] keeps pinch/pan gestures from re-targeting.
+             */
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (rangeSelectMode) return false
+                val callback = onTrackSelect ?: return false
+                if (multiTouch || gestureHadMultiTouch) return false
+                if (width <= 0 || height <= 0) return false
+                val nx = (e.x / width).coerceIn(0f, 1f)
+                val frequencyHz = map.xToFrequency(nx).coerceIn(map.minHz, map.maxHz)
+                callback(frequencyHz)
+                return true
             }
         },
     )
@@ -692,7 +768,9 @@ class SpectrumView @JvmOverloads constructor(
         }
         drawTrace(canvas, w, h, f)
         drawInspect(canvas, w, h)
+        peakLabelsReady = false
         if (showPeaks && !suppressMarkers) drawPeaks(canvas, w, h, f)
+        if (!suppressMarkers) drawTrack(canvas, w, h, f)
         if (showHarmonics && !suppressMarkers) drawHarmonics(canvas, w, h)
         drawSelection(canvas, w, h)
     }
@@ -865,7 +943,7 @@ class SpectrumView @JvmOverloads constructor(
             gridCache.obstacleBottoms,
             gridCache.obstacleCount,
         )
-        addOverlayObstacles(w, h)
+        addOverlayObstacles(peakLayout, w, h)
         peakLayout.place(
             width = w.toFloat(),
             height = h.toFloat(),
@@ -878,6 +956,7 @@ class SpectrumView @JvmOverloads constructor(
             peakWidths = visibleWidths,
             peakCount = visible,
         )
+        peakLabelsReady = true
         val dotRadius = 2.5f * density
         for (i in 0 until visible) {
             val x = visibleXs[i]
@@ -897,16 +976,16 @@ class SpectrumView @JvmOverloads constructor(
         }
     }
 
-    private fun addOverlayObstacles(w: Int, h: Int) {
+    private fun addOverlayObstacles(layout: PeakLabelLayout, w: Int, h: Int) {
         val wf = w.toFloat()
         val hf = h.toFloat()
         val size = RangeSelectButtonView.SIZE_DP * density
         val margin = RangeSelectButtonView.MARGIN_DP * density
         // Band-power control at the bottom-end; also keeps labels clear of the
         // floating statistics window corner in the waterfall below.
-        peakLayout.addObstacle(wf - margin - size, hf - margin - size, wf - margin, hf - margin)
+        layout.addObstacle(wf - margin - size, hf - margin - size, wf - margin, hf - margin)
         // Trigger preview control at the bottom-start of the plot.
-        peakLayout.addObstacle(margin, hf - margin - size, margin + size, hf - margin)
+        layout.addObstacle(margin, hf - margin - size, margin + size, hf - margin)
     }
 
     private fun drawHarmonics(canvas: Canvas, w: Int, h: Int) {
@@ -931,6 +1010,110 @@ class SpectrumView @JvmOverloads constructor(
                 harmonicRowRight[row] = lx + tw
             }
             row = 1 - row
+        }
+    }
+
+    /**
+     * Draws the optional peak-tracking overlay: thin 2×–5× harmonic markers when
+     * enabled, a vertical frequency line, a dot/ring pinned to the tracked peak's
+     * level and a compact "frequency note" label that avoids grid labels, peak
+     * labels and the floating overlay controls (reusing [PeakLabelLayout]). Markers
+     * are only drawn for a locked (TRACKING or HOLDING) peak inside the visible
+     * range; SEARCHING/LOST marks draw nothing, and a null mark (tracking off)
+     * leaves the existing rendering untouched.
+     */
+    private fun drawTrack(canvas: Canvas, w: Int, h: Int, f: SpectrumFrame) {
+        val mark = trackMark ?: return
+        if (!mark.isLocked) return
+        val frequencyHz = mark.frequencyHz
+        if (!frequencyHz.isFinite() || frequencyHz < map.minHz || frequencyHz > map.maxHz) return
+        val wf = w.toFloat()
+        val hf = h.toFloat()
+        if (showTrackHarmonics) {
+            val top = minOf(map.maxHz, maxHzLimit)
+            trackHarmonicLabelRight = Float.NEGATIVE_INFINITY
+            for (order in PeakTrackHarmonics.visibleOrders(frequencyHz, map.minHz, top)) {
+                val harmonicHz = frequencyHz * order
+                if (harmonicHz <= frequencyHz) continue
+                val hx = map.frequencyToX(harmonicHz).coerceIn(0f, 1f) * wf
+                canvas.drawLine(hx, 0f, hx, hf, trackHarmonicPaint)
+                val label = harmonicLabels[order]
+                val labelWidth = harmonicLabelWidths[order]
+                val lx = (hx + 2f * density)
+                    .coerceAtMost((wf - labelWidth - 2f * density).coerceAtLeast(2f * density))
+                if (lx >= trackHarmonicLabelRight + 3f * density) {
+                    // Keep these labels above the two rows used by the inspected-peak harmonics.
+                    canvas.drawText(label, lx, hf - 28f * density, trackTextPaint)
+                    trackHarmonicLabelRight = lx + labelWidth
+                }
+            }
+        }
+        val x = map.frequencyToX(frequencyHz).coerceIn(0f, 1f) * wf
+        val db = if (mark.db.isFinite()) mark.db else f.dbAtFrequency(frequencyHz)
+        val y = if (db.isFinite()) map.dbToY(db).coerceIn(0f, 1f) * hf else hf
+        canvas.drawLine(x, 0f, x, hf, trackLinePaint)
+        canvas.drawCircle(x, y, 3.5f * density, trackDotPaint)
+        canvas.drawCircle(x, y, 6f * density, trackRingPaint)
+
+        trackLabelBuilder.setLength(0)
+        trackLabelBuilder.append(PeakLabel.formatFrequency(frequencyHz))
+        val note = PeakTrackText.noteName(frequencyHz, a4ReferenceHz)
+        if (note != null) trackLabelBuilder.append(' ').append(note)
+        val textWidth = trackTextPaint.measureText(trackLabelBuilder, 0, trackLabelBuilder.length)
+        if (!textWidth.isFinite() || textWidth <= 0f) return
+        trackLabelLayout.clearObstacles()
+        trackLabelLayout.addObstacles(
+            gridCache.obstacleLefts,
+            gridCache.obstacleTops,
+            gridCache.obstacleRights,
+            gridCache.obstacleBottoms,
+            gridCache.obstacleCount,
+        )
+        addOverlayObstacles(trackLabelLayout, w, h)
+        if (showHarmonics) {
+            // Leave the bottom harmonic marker rows of drawHarmonics clear.
+            trackLabelLayout.addObstacle(0f, hf - 20f * density, wf, hf)
+        }
+        if (peakLabelsReady) {
+            val pad = 2f * density
+            for (i in 0 until peakLayout.placedCount) {
+                if (!peakLayout.labelPlaced[i]) continue
+                val peakIndex = visibleIndices[i]
+                if (peakIndex !in peakLabelWidths.indices) continue
+                val left = peakLayout.labelLefts[i]
+                val baseline = peakLayout.labelBaselines[i]
+                trackLabelLayout.addObstacle(
+                    left - pad,
+                    baseline + peakMetrics.ascent - pad,
+                    left + peakLabelWidths[peakIndex] + pad,
+                    baseline + peakMetrics.descent + pad,
+                )
+            }
+        }
+        trackLabelX[0] = x
+        trackLabelY[0] = y
+        trackLabelWidth[0] = textWidth
+        trackLabelLayout.place(
+            width = wf,
+            height = hf,
+            density = density,
+            textAscent = -trackMetrics.ascent,
+            textDescent = trackMetrics.descent,
+            topInset = gridCache.topInset,
+            peakXs = trackLabelX,
+            peakYs = trackLabelY,
+            peakWidths = trackLabelWidth,
+            peakCount = 1,
+        )
+        if (trackLabelLayout.labelPlaced[0]) {
+            canvas.drawText(
+                trackLabelBuilder,
+                0,
+                trackLabelBuilder.length,
+                trackLabelLayout.labelLefts[0],
+                trackLabelLayout.labelBaselines[0],
+                trackTextPaint,
+            )
         }
     }
 
@@ -1143,6 +1326,7 @@ class SpectrumView @JvmOverloads constructor(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 multiTouch = false
+                gestureHadMultiTouch = false
                 downX = event.x
                 downY = event.y
                 inspectAt(event.x, event.y)
@@ -1151,6 +1335,7 @@ class SpectrumView @JvmOverloads constructor(
             MotionEvent.ACTION_POINTER_DOWN -> {
                 if (event.pointerCount >= 2) {
                     multiTouch = true
+                    gestureHadMultiTouch = true
                     axisLock.reset()
                     captureGestureState(event)
                 }

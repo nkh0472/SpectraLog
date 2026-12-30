@@ -24,6 +24,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Choreographer
 import android.view.Display
@@ -95,6 +96,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var recordControlAction: View
     private lateinit var pausedOverlay: TextView
     private lateinit var autoRangeHint: TextView
+    /** Compact readout of the tracked peak (frequency, note, dB, Hz/s); gone while tracking is off. */
+    private lateinit var peakTrackerReadout: TextView
     private lateinit var scope: ScopeView
     private lateinit var divider: FrameLayout
     private lateinit var dividerPeakFrequency: TextView
@@ -254,6 +257,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private val autoDbRange = AutoDbRange()
     private var spectrumAutoRangeSuspended = false
     private var lastFrame: SpectrumFrame? = null
+    /** Optional peak-tracking observation aid; pure UI state, never saved to config/CSV/diagnostics. */
+    private val peakTracker = PeakTracker()
+    private var peakTrackingEnabled = false
+    private var peakHarmonicsEnabled = false
     private val displayFrames = DisplayFrameCoalescer<DisplayFrame>()
     private val displayFrameCallback = Choreographer.FrameCallback { drainDisplayFrame() }
     private val scopeFrames = DisplayFrameCoalescer<FloatArray>()
@@ -606,6 +613,26 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         root.addView(
             autoRangeHint,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        // Optional peak-tracking readout: one compact line between the spectrum
+        // and the divider. GONE while the feature is off, so the existing layout
+        // is unchanged by default.
+        peakTrackerReadout = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            typeface = Typeface.MONOSPACE
+            setPadding(dp(10), dp(1), dp(10), dp(2))
+            isSingleLine = true
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            visibility = View.GONE
+        }
+        root.addView(
+            peakTrackerReadout,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -2646,6 +2673,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         lastPitch = null
         lastTunerLevel = null
         lastFrame = null
+        resetPeakTracking()
         pendingBaselineSave = false
         inspectDb = Float.NaN
         if (liveCheck != null) {
@@ -2733,6 +2761,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         resetAdvancedStats()
         clearPendingDisplayFrames()
         lastFrame = null
+        resetPeakTracking()
         pendingBaselineSave = false
         inspectDb = Float.NaN
         resetRangeOnNextFrame = true
@@ -3495,6 +3524,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         resetAdvancedStats()
         clearPendingDisplayFrames()
         lastFrame = null
+        resetPeakTracking()
         pendingBaselineSave = false
         spectrum.setDifferenceFrame(null)
         inspectDb = Float.NaN
@@ -3621,6 +3651,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         ) {
             AnalysisSession.stopCapture()
             clearPendingDisplayFrames()
+            resetPeakTracking()
             val historyKey = CaptureWaterfallPolicy.key(newConfig)
             val clearHistory = quickOnlyRetention == null &&
                 CaptureWaterfallPolicy.shouldClear(captureHistoryKey, historyKey)
@@ -4257,6 +4288,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         updatePerformanceWarning(state)
         updateTunerReadout(state)
         updateTunerPanel(state)
+        applyPeakTrackingUi()
         syncLiveSpectrumCompute()
     }
 
@@ -4461,6 +4493,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             lastPitch = null
             clearPendingDisplayFrames()
             lastFrame = null
+            resetPeakTracking()
             pendingBaselineSave = false
             spectrum.setDifferenceFrame(null)
             waterfall.clear()
@@ -4805,6 +4838,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         updateBaselineDifference(frame)
         spectrum.setFrame(frame, sequence)
+        // Optional peak tracking: one bounded search around the locked frequency per
+        // displayed frame; produces no state at all while the preference is off.
+        val trackMark = peakTracker.update(
+            frame = frame,
+            minHz = viewMap.minHz,
+            maxHz = viewMap.maxHz,
+            timestampMs = frame.timestampMs,
+            enabled = peakTrackingEnabled,
+        )
+        applyTrackMark(trackMark)
         inspectFrequency = spectrum.inspectedFrequency
         inspectDb = spectrum.inspectedDb
         waterfallOverlay.cursorFrequencyHz = inspectFrequency
@@ -5586,6 +5629,92 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         autoRangeHint.visibility = if (show) View.VISIBLE else View.GONE
     }
 
+    /**
+     * Applies the UI-only peak-tracking preferences (AppPrefs) to the spectrum
+     * markers, waterfall trail and readout. They never touch AnalysisConfig, so
+     * this runs on every applyConfig and after an immediate quick-parameter
+     * toggle; turning tracking off resets the tracker and restores the default
+     * rendering (no marker, no trail, no readout row).
+     */
+    private fun applyPeakTrackingUi() {
+        if (!::spectrum.isInitialized || !::peakTrackerReadout.isInitialized) return
+        peakTrackingEnabled = AppPrefs.peakTrackingEnabled(this)
+        peakHarmonicsEnabled = AppPrefs.peakHarmonicsEnabled(this)
+        spectrum.showTrackHarmonics = peakTrackingEnabled && peakHarmonicsEnabled
+        spectrum.onTrackSelect = if (peakTrackingEnabled) { frequencyHz ->
+            val frame = lastFrame
+            if (frame != null) {
+                applyTrackMark(
+                    peakTracker.selectFrequency(
+                        frame = frame,
+                        frequencyHz = frequencyHz,
+                        minHz = viewMap.minHz,
+                        maxHz = viewMap.maxHz,
+                    ),
+                )
+            }
+        } else {
+            null
+        }
+        if (!peakTrackingEnabled) {
+            peakTracker.reset()
+            applyTrackMark(null)
+        } else {
+            // Re-enabled or refreshed: keep the existing lock and trail.
+            applyTrackMark(peakTracker.mark)
+        }
+    }
+
+    /** Pushes the tracker's current mark, trail and readout to the spectrum, waterfall and row. */
+    private fun applyTrackMark(mark: TrackMark?) {
+        if (!::spectrum.isInitialized || !::waterfallOverlay.isInitialized) return
+        spectrum.trackMark = mark
+        if (!peakTrackingEnabled || mark == null) {
+            waterfallOverlay.trackSamples = emptyList()
+            waterfallOverlay.trackAnchorMs = 0L
+            updatePeakTrackReadout(null)
+            return
+        }
+        val spanMs = TrackOverlayGeometry.spanMs(waterfallOverlay.timeSpanSeconds)
+        waterfallOverlay.trackAnchorMs = mark.timestampMs
+        waterfallOverlay.trackSamples = if (spanMs > 0L) {
+            peakTracker.samplesBetween(mark.timestampMs - spanMs, mark.timestampMs)
+        } else {
+            peakTracker.historySnapshot()
+        }
+        updatePeakTrackReadout(mark)
+    }
+
+    private fun updatePeakTrackReadout(mark: TrackMark?) {
+        if (!::peakTrackerReadout.isInitialized) return
+        if (!peakTrackingEnabled) {
+            peakTrackerReadout.visibility = View.GONE
+            return
+        }
+        val text = if (mark == null || mark.status == TrackStatus.SEARCHING) {
+            getString(R.string.peak_tracking_searching)
+        } else if (mark.status == TrackStatus.LOST) {
+            getString(R.string.peak_tracking_lost)
+        } else {
+            val note = PeakTrackText.noteName(mark.frequencyHz, spectrum.a4ReferenceHz) ?: "—"
+            getString(
+                R.string.peak_tracking_readout,
+                PeakLabel.formatFrequency(mark.frequencyHz),
+                note,
+                PeakLabel.formatLevel(mark.db),
+                PeakTrackText.formatRate(mark.rateHzPerSec),
+            )
+        }
+        peakTrackerReadout.text = text
+        peakTrackerReadout.visibility = View.VISIBLE
+    }
+
+    /** Drops the lock and trail on session/stream resets; the tracking preference stays as set. */
+    private fun resetPeakTracking() {
+        peakTracker.reset()
+        applyTrackMark(null)
+    }
+
     private fun updateFooter(state: MainUiState = viewModel.uiState.value) {
         if (::spectrum.isInitialized) {
             spectrum.baselineStatus = baselineStatusLine().takeIf { it.isNotBlank() }
@@ -5906,6 +6035,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         QuickParamField.KEEP_SCREEN_ON -> R.string.pref_keep_screen_on
         QuickParamField.CLEAR_MAX_HOLD -> R.string.quick_params_clear_max_hold
         QuickParamField.BASELINE -> R.string.baseline_title
+        QuickParamField.PEAK_TRACKING -> R.string.quick_params_peak_tracking
+        QuickParamField.PEAK_HARMONICS -> R.string.quick_params_peak_harmonics
         },
     )
 
@@ -5919,6 +6050,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         QuickParamField.FILTER -> UiLabels.filter(this, config.filter)
         QuickParamField.KEEP_SCREEN_ON -> getString(
             if (config.keepScreenOn) R.string.quick_params_on else R.string.quick_params_off,
+        )
+        QuickParamField.PEAK_TRACKING -> getString(
+            if (AppPrefs.peakTrackingEnabled(this)) R.string.quick_params_on else R.string.quick_params_off,
+        )
+        QuickParamField.PEAK_HARMONICS -> getString(
+            if (AppPrefs.peakHarmonicsEnabled(this)) R.string.quick_params_on else R.string.quick_params_off,
         )
         QuickParamField.CLEAR_MAX_HOLD, QuickParamField.BASELINE -> ""
     }
@@ -6083,6 +6220,39 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 )
                 return@forEach
             }
+            if (field == QuickParamField.PEAK_TRACKING || field == QuickParamField.PEAK_HARMONICS) {
+                // UI-only observation aids stored in AppPrefs: they apply immediately,
+                // never touch AnalysisConfig and are not blocked while recording/replaying.
+                val isTracking = field == QuickParamField.PEAK_TRACKING
+                val toggle = android.widget.Switch(this).apply {
+                    text = quickParamLabel(field)
+                    textSize = 12f
+                    setTextColor(color(R.color.text_primary))
+                    minimumHeight = dp(36)
+                    isChecked = if (isTracking) {
+                        AppPrefs.peakTrackingEnabled(this@MainActivity)
+                    } else {
+                        AppPrefs.peakHarmonicsEnabled(this@MainActivity)
+                    }
+                    setOnCheckedChangeListener { _, checked ->
+                        if (isTracking) {
+                            AppPrefs.storePeakTrackingEnabled(this@MainActivity, checked)
+                        } else {
+                            AppPrefs.storePeakHarmonicsEnabled(this@MainActivity, checked)
+                        }
+                        applyPeakTrackingUi()
+                        refresh()
+                    }
+                }
+                row.addView(
+                    toggle,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(2) },
+                )
+                return@forEach
+            }
             val label = TextView(this).apply {
                 text = quickParamLabel(field)
                 setTextColor(color(R.color.text_primary))
@@ -6216,7 +6386,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             QuickParamField.WATERFALL_TIME,
             QuickParamField.KEEP_SCREEN_ON,
             QuickParamField.CLEAR_MAX_HOLD,
-            QuickParamField.BASELINE -> return
+            QuickParamField.BASELINE,
+            QuickParamField.PEAK_TRACKING,
+            QuickParamField.PEAK_HARMONICS -> return
         }
         UiComponents.builder(this)
             .setTitle(quickParamLabel(field))
@@ -6256,6 +6428,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             val recording = !updated.tunerMode && AnalysisSession.recording
             AnalysisSession.stopCapture()
             clearPendingDisplayFrames()
+            resetPeakTracking()
             if (retention.clearWaterfallHistory) {
                 waterfall.clear()
             } else {
@@ -7135,6 +7308,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 AnalysisSession.stopCapture()
                 resetRangeOnNextFrame = true
                 clearPendingDisplayFrames()
+                resetPeakTracking()
                 waterfall.clear()
                 captureHistoryKey = CaptureWaterfallPolicy.key(restored)
                 CaptureService.start(this, recording)

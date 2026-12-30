@@ -1237,4 +1237,9 @@
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Escuro</string>
     <string name="theme_black">Preto (preto puro)</string>
+    <string name="peak_tracking_readout">%1$s · %2$s · %3$s · %4$s</string>
+    <string name="peak_tracking_searching">Rastreamento: procurando um pico…</string>
+    <string name="peak_tracking_lost">Rastreamento: perdido — recapturando…</string>
+    <string name="quick_params_peak_tracking">Rastrear pico</string>
+    <string name="quick_params_peak_harmonics">Harmônicos do rastreamento</string>
 </resources>

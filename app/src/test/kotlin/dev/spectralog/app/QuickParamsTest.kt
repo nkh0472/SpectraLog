@@ -61,6 +61,8 @@ class QuickParamsTest {
             QuickParamField.KEEP_SCREEN_ON,
             QuickParamField.CLEAR_MAX_HOLD,
             QuickParamField.BASELINE,
+            QuickParamField.PEAK_TRACKING,
+            QuickParamField.PEAK_HARMONICS,
         )
         val professional = listOf(
             QuickParamField.ANALYSIS_MODE,
@@ -72,6 +74,8 @@ class QuickParamsTest {
             QuickParamField.KEEP_SCREEN_ON,
             QuickParamField.CLEAR_MAX_HOLD,
             QuickParamField.BASELINE,
+            QuickParamField.PEAK_TRACKING,
+            QuickParamField.PEAK_HARMONICS,
         )
         assertEquals(simple, QuickParams.visibleFields(SettingsMode.SIMPLE))
         assertEquals(professional, QuickParams.visibleFields(SettingsMode.PROFESSIONAL))
@@ -101,6 +105,8 @@ class QuickParamsTest {
             QuickParamField.KEEP_SCREEN_ON,
             QuickParamField.CLEAR_MAX_HOLD,
             QuickParamField.BASELINE,
+            QuickParamField.PEAK_TRACKING,
+            QuickParamField.PEAK_HARMONICS,
         )
         val bandProfessional = listOf(
             QuickParamField.ANALYSIS_MODE,
@@ -110,6 +116,8 @@ class QuickParamsTest {
             QuickParamField.KEEP_SCREEN_ON,
             QuickParamField.CLEAR_MAX_HOLD,
             QuickParamField.BASELINE,
+            QuickParamField.PEAK_TRACKING,
+            QuickParamField.PEAK_HARMONICS,
         )
         // FFT-only rows disappear in band modes; bins per octave is CQT-only
         // and ADVANCED, so it is hidden in Simple mode even for CQT.
@@ -150,6 +158,38 @@ class QuickParamsTest {
         assertEquals(QuickParamsOutcome.NO_CHANGE, decision.outcome)
         assertKeepsViewAndHistory(decision.retention)
         assertFalse(decision.retention.resetAutoRangeStats)
+    }
+
+    @Test
+    fun peakTrackingFieldsAreUiOnlyAndAlwaysVisible() {
+        assertEquals(
+            setOf(QuickParamField.PEAK_TRACKING, QuickParamField.PEAK_HARMONICS),
+            QuickParams.uiOnlyFields,
+        )
+        for (mode in SettingsMode.entries) {
+            for (analysis in AnalysisMode.entries) {
+                val visible = QuickParams.visibleFields(mode, analysis)
+                for (field in QuickParams.uiOnlyFields) {
+                    assertTrue("$field must be visible in $mode/$analysis", field in visible)
+                }
+            }
+        }
+        // They live outside AnalysisConfig: no config fields change, no retention
+        // change is requested and recording/replay never block them.
+        assertEquals(emptySet<QuickParamField>(), QuickParams.changedFields(base, base.copy()))
+        // A non quick-only config change is not covered by quickOnlyRetention; the UI-only
+        // fields never enter that candidate at all.
+        assertNull(
+            QuickParams.quickOnlyRetention(
+                base,
+                base.copy(waterfallTimeSeconds = base.waterfallTimeSeconds + 1),
+            ),
+        )
+        for (session in SlotSession.entries) {
+            val decision = QuickParams.decide(session, base, base.copy())
+            assertEquals(QuickParamsOutcome.NO_CHANGE, decision.outcome)
+            assertKeepsViewAndHistory(decision.retention)
+        }
     }
 
     @Test

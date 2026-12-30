@@ -220,6 +220,8 @@ object AppPrefs {
     private const val KEY_APP_THEME = "appTheme"
     private const val KEY_SETTINGS_MODE = "settingsMode"
     private const val KEY_SHOW_ADVANCED_STATS = "showAdvancedStats"
+    private const val KEY_PEAK_TRACKING = "peakTrackingEnabled"
+    private const val KEY_PEAK_HARMONICS = "peakHarmonicsEnabled"
     private const val KEY_STATS_WINDOW_WIDTH_DP = "statsWindowWidthDp"
     private const val KEY_STATS_WINDOW_HEIGHT_DP = "statsWindowHeightDp"
     private const val KEY_STATS_WINDOW_COLLAPSED = "statsWindowCollapsed"
@@ -750,6 +752,37 @@ object AppPrefs {
     fun storeShowAdvancedStats(context: Context, show: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_SHOW_ADVANCED_STATS, show)
+            .apply()
+    }
+
+    /**
+     * Optional peak-tracking overlay toggle (default off). Kept outside
+     * [AnalysisConfig] because it is a pure observation preference: it must not
+     * alter configuration slots, analysis restarts, history retention or clear
+     * the waterfall, and it is never written to recordings, CSV or diagnostics.
+     */
+    fun peakTrackingEnabled(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_PEAK_TRACKING, false)
+
+    fun storePeakTrackingEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_PEAK_TRACKING, enabled)
+            .apply()
+    }
+
+    /**
+     * Optional 2×–5× harmonic markers for the tracked peak (default off). UI-only
+     * preference like [peakTrackingEnabled]; the markers are drawn only while
+     * peak tracking itself is on.
+     */
+    fun peakHarmonicsEnabled(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_PEAK_HARMONICS, false)
+
+    fun storePeakHarmonicsEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_PEAK_HARMONICS, enabled)
             .apply()
     }
 

@@ -6,8 +6,10 @@ import dev.spectralog.core.dsp.WindowFunction
 
 /**
  * Parameters and actions available from the main screen's quick-parameter
- * panel. [CLEAR_MAX_HOLD] and [BASELINE] are immediate actions; the rest map
- * to an [AnalysisConfig] field.
+ * panel. [CLEAR_MAX_HOLD] and [BASELINE] are immediate actions; [PEAK_TRACKING]
+ * and [PEAK_HARMONICS] are UI-only switches persisted in AppPrefs (they never
+ * change [AnalysisConfig], analysis slots or retention); the rest map to an
+ * [AnalysisConfig] field.
  */
 enum class QuickParamField {
     ANALYSIS_MODE,
@@ -20,6 +22,8 @@ enum class QuickParamField {
     KEEP_SCREEN_ON,
     CLEAR_MAX_HOLD,
     BASELINE,
+    PEAK_TRACKING,
+    PEAK_HARMONICS,
 }
 
 /** Reason the quick-parameter panel refuses a change, mirroring [SlotSwitchPolicy]. */
@@ -85,6 +89,17 @@ object QuickParams {
 
     val ANALYSIS_MODES: List<AnalysisMode> = AnalysisMode.entries
 
+    /**
+     * Rows backed by a UI-only preference (AppPrefs) instead of an [AnalysisConfig] field.
+     * They never show up in [changedFields], never alter [retention] or [decide] and are not
+     * blocked by recording/replay: toggling them only refreshes the overlay, readout and marker
+     * drawing, so no capture restart, history loss or configuration slot change is involved.
+     */
+    val uiOnlyFields: Set<QuickParamField> = setOf(
+        QuickParamField.PEAK_TRACKING,
+        QuickParamField.PEAK_HARMONICS,
+    )
+
     fun availability(session: SlotSession): QuickParamsAvailability = when (session) {
         SlotSession.RECORDING -> QuickParamsAvailability(false, QuickParamsBlock.RECORDING)
         SlotSession.REPLAYING -> QuickParamsAvailability(false, QuickParamsBlock.REPLAYING)
@@ -123,6 +138,9 @@ object QuickParams {
             // Immediate actions have no Settings tier of their own; they are
             // always available from the quick-parameter panel.
             QuickParamField.CLEAR_MAX_HOLD, QuickParamField.BASELINE -> true
+            // Optional observation aids (UI-only preferences): offered in both
+            // mode tiers and for every analysis mode.
+            QuickParamField.PEAK_TRACKING, QuickParamField.PEAK_HARMONICS -> true
         }
     }
 

@@ -13,6 +13,7 @@
     <color name="max_hold">#FFEF5350</color>
     <color name="record_red">#FFFF5252</color>
     <color name="peak">#FFFFEE58</color>
+    <color name="peak_track">#FFFF80AB</color>
     <color name="inspect">#FF4DD0E1</color>
     <color name="harmonic">#FF69F0AE</color>
     <color name="baseline">#FFB39DDB</color>
