@@ -1268,4 +1268,17 @@
     <string name="acoustic_rt60_col_range">Plage (dB)</string>
     <string name="acoustic_rt60_note">« — » signifie que l’ajustement n’est pas disponible (trop de bruit ou décroissance trop courte). Une bande nécessite au moins 10 dB de décroissance au-dessus du bruit.</string>
     <string name="acoustic_rt60_too_short">L’enregistrement est trop court pour l’analyse. Enregistrez jusqu’à 10 secondes.</string>
+    <string name="tools_item_room_modes">Modes de pièce</string>
+    <string name="acoustic_room_description">Diffusez un bruit grave stable (bruit rose ou balayage lent) par un haut-parleur, ou laissez la pièce dans son silence habituel, et gardez le microphone immobile. Pendant la capture, des trames FFT à recouvrement sont moyennées ; touchez Arrêter pour lister les pics graves sous 300 Hz. Avec du bruit rose ou un balayage, les pics révèlent les résonances de la pièce ; dans le silence, seul le bruit de fond est mesuré. Le microphone n’est pas calibré et les niveaux sont relatifs.</string>
+    <string name="acoustic_room_capturing">%1$d segments · %2$s s. Touchez Arrêter pour analyser.</string>
+    <string name="acoustic_room_summary">%1$d segments · largeur de bin %2$s Hz · bruit de fond %3$s dB · %4$d modes</string>
+    <string name="acoustic_room_chart_caption">Spectre moyenné, 20–300 Hz (microphone non calibré)</string>
+    <string name="acoustic_room_no_modes">Aucun pic grave marqué n’a été trouvé avec les seuils actuels.</string>
+    <string name="acoustic_room_no_data">Aucun segment FFT complet n’a été capturé. Capturez au moins une seconde pendant que la pièce est stable.</string>
+    <string name="acoustic_room_col_hz">f (Hz)</string>
+    <string name="acoustic_room_col_level">Niveau (dB)</string>
+    <string name="acoustic_room_col_q">Q</string>
+    <string name="acoustic_room_col_bandwidth">LB (Hz)</string>
+    <string name="acoustic_room_col_note">Note</string>
+    <string name="acoustic_room_res_limited">Limité</string>
 </resources>

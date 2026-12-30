@@ -1,0 +1,407 @@
+package dev.spectralog.app
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.Toast
+import dev.spectralog.R
+import dev.spectralog.core.acoustics.RoomModeOptions
+import dev.spectralog.core.acoustics.RoomModeResult
+import dev.spectralog.core.acoustics.RoomModeAccumulator
+import java.util.Locale
+import kotlin.math.floor
+import kotlin.math.max
+
+/**
+ * Room modes (low-frequency standing waves) screen. Microphone blocks are fed
+ * into a [RoomModeAccumulator] on the capture thread, which averages overlapping
+ * VON_HANN FFT frames (16384 points, 50 % overlap) without keeping raw samples.
+ * Stopping the capture runs [RoomModeAccumulator.analyze] on a daemon thread to
+ * list prominent modes below 300 Hz; the averaged spectrum is drawn by
+ * [RoomSpectrumView] (20–300 Hz grid with markers at the detected modes).
+ */
+class RoomModesActivity : AcousticMeasurementActivity() {
+
+    override val titleRes: Int = R.string.tools_item_room_modes
+
+    private val options = RoomModeOptions()
+    private var accumulator: RoomModeAccumulator? = null
+
+    @Volatile
+    private var segments = 0
+
+    @Volatile
+    private var capturedSamples = 0L
+    private var generation = 0
+    private var busy = false
+    private var result: RoomModeResult? = null
+    private var resultContainer: LinearLayout? = null
+    private var chartView: RoomSpectrumView? = null
+    private lateinit var startButton: Button
+
+    private val progressRunnable = object : Runnable {
+        override fun run() {
+            if (!isCapturing) return
+            val elapsed = String.format(Locale.US, "%.1f", capturedSamples.toFloat() / SAMPLE_RATE)
+            showActiveStatus(getString(R.string.acoustic_room_capturing, segments, elapsed))
+            mainHandler.postDelayed(this, PROGRESS_INTERVAL_MS)
+        }
+    }
+
+    override fun buildContent() {
+        descriptionView(R.string.acoustic_room_description)
+        startButton = actionButton(R.string.tools_start, UiComponents.ActionRole.PRIMARY) {
+            onStartStop()
+        }
+        val clear = actionButton(R.string.acoustic_clear, UiComponents.ActionRole.NEUTRAL) {
+            clearResults()
+        }
+        val export = actionButton(R.string.acoustic_export_csv, UiComponents.ActionRole.SECONDARY) {
+            exportResult()
+        }
+        addButtonRow(startButton)
+        addButtonRow(clear, export)
+        addStatusLine()
+        descriptionView(R.string.acoustic_room_chart_caption)
+        val chart = RoomSpectrumView(this).apply {
+            background = UiStyle.controlBackground(
+                this@RoomModesActivity,
+                fillRes = R.color.panel,
+                strokeRes = R.color.divider,
+                radiusDp = 10,
+            )
+            contentDescription = getString(R.string.acoustic_room_chart_caption)
+        }
+        column.addView(
+            chart,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(180),
+            ).apply { topMargin = dp(4) },
+        )
+        chartView = chart
+        sectionTitle(R.string.acoustic_results_title)
+        resultContainer = sectionContainer()
+    }
+
+    override fun onReady() {
+        showStatus(getString(R.string.acoustic_results_empty))
+    }
+
+    private fun onStartStop() {
+        if (isCapturing) {
+            stopAudioCapture()
+            onCaptureStopped(analyze = true)
+            return
+        }
+        if (busy) {
+            showActiveStatus(getString(R.string.acoustic_analyzing))
+            return
+        }
+        requestMicrophoneOrStart { beginCapture() }
+    }
+
+    private fun beginCapture() {
+        generation++
+        result = null
+        segments = 0
+        capturedSamples = 0L
+        renderResult(null)
+        accumulator = RoomModeAccumulator(SAMPLE_RATE, options)
+        startButton.setText(R.string.tools_stop)
+        val started = startAudioCapture { floats, count -> onBlock(floats, count) }
+        if (!started) {
+            startButton.setText(R.string.tools_start)
+            discardAccumulator()
+            return
+        }
+        showActiveStatus(getString(R.string.acoustic_room_capturing, 0, "0.0"))
+        mainHandler.postDelayed(progressRunnable, PROGRESS_INTERVAL_MS)
+    }
+
+    /** Runs on the capture thread; never holds raw samples beyond the block. */
+    private fun onBlock(floats: FloatArray, count: Int) {
+        capturedSamples += count
+        val acc = accumulator ?: return
+        val added = acc.feed(floats, 0, count)
+        if (added > 0) segments += added
+    }
+
+    override fun onCaptureStopped(analyze: Boolean) {
+        mainHandler.removeCallbacks(progressRunnable)
+        startButton.setText(R.string.tools_start)
+        val acc = accumulator
+        accumulator = null
+        if (!analyze) {
+            acc?.close()
+            segments = 0
+            capturedSamples = 0L
+            return
+        }
+        if (acc == null) return
+        if (acc.segmentCount <= 0) {
+            acc.close()
+            segments = 0
+            capturedSamples = 0L
+            showError(getString(R.string.acoustic_room_no_data))
+            return
+        }
+        val gen = generation
+        busy = true
+        showActiveStatus(getString(R.string.acoustic_analyzing))
+        val thread = Thread({
+            val outcome = try {
+                Result.success(acc.analyze())
+            } catch (e: Exception) {
+                Result.failure<RoomModeResult>(e)
+            } finally {
+                runCatching { acc.close() }
+            }
+            mainHandler.post {
+                if (gen != generation || isFinishing || isDestroyed) return@post
+                busy = false
+                outcome.onSuccess { applyResult(it) }.onFailure {
+                    showError(
+                        getString(
+                            R.string.acoustic_analysis_failed,
+                            it.message ?: it.javaClass.simpleName,
+                        ),
+                    )
+                }
+            }
+        }, "RoomModesAnalysis")
+        thread.isDaemon = true
+        thread.start()
+    }
+
+    private fun applyResult(value: RoomModeResult) {
+        result = value
+        renderResult(value)
+        showStatus(getString(R.string.tools_status_stopped))
+    }
+
+    private fun renderResult(value: RoomModeResult?) {
+        chartView?.update(value, options.searchMinHz, options.searchMaxHz)
+        val box = resultContainer ?: return
+        box.removeAllViews()
+        if (value == null) return
+        val summary = getString(
+            R.string.acoustic_room_summary,
+            value.segmentCount,
+            AcousticReadout.hz(value.binWidthHz, 1),
+            AcousticReadout.db(value.noiseFloorDb),
+            value.modeCount,
+        )
+        box.addView(metaLine(summary))
+        if (value.modes.isEmpty()) {
+            box.addView(metaLine(getString(R.string.acoustic_room_no_modes)))
+            return
+        }
+        val weights = listOf(1f, 1f, 0.7f, 0.9f, 1.1f)
+        addTableRow(
+            box,
+            listOf(
+                getString(R.string.acoustic_room_col_hz),
+                getString(R.string.acoustic_room_col_level),
+                getString(R.string.acoustic_room_col_q),
+                getString(R.string.acoustic_room_col_bandwidth),
+                getString(R.string.acoustic_room_col_note),
+            ),
+            weights,
+            header = true,
+        )
+        for (mode in value.modesByLevel()) {
+            addTableRow(
+                box,
+                listOf(
+                    AcousticReadout.hz(mode.frequencyHz),
+                    AcousticReadout.db(mode.levelDb),
+                    AcousticReadout.hz(mode.q),
+                    AcousticReadout.hz(mode.bandwidthHz),
+                    if (mode.resolutionLimited) {
+                        getString(R.string.acoustic_room_res_limited)
+                    } else {
+                        AcousticReadout.PLACEHOLDER
+                    },
+                ),
+                weights,
+            )
+        }
+    }
+
+    private fun clearResults() {
+        if (isCapturing) {
+            stopAudioCapture()
+            onCaptureStopped(analyze = false)
+        }
+        mainHandler.removeCallbacks(progressRunnable)
+        generation++
+        busy = false
+        result = null
+        renderResult(null)
+        showStatus(getString(R.string.tools_status_stopped))
+    }
+
+    private fun exportResult() {
+        val value = result
+        if (value == null) {
+            Toast.makeText(this, R.string.acoustic_export_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        exportCsv(
+            "room-modes",
+            AcousticCsv.roomModes(value, SAMPLE_RATE, options.fftSize, System.currentTimeMillis()),
+        )
+    }
+
+    private fun discardAccumulator() {
+        accumulator?.let { runCatching { it.close() } }
+        accumulator = null
+    }
+
+    override fun onDestroyCleanup() {
+        mainHandler.removeCallbacks(progressRunnable)
+        generation++
+        busy = false
+        result = null
+        discardAccumulator()
+    }
+
+    private companion object {
+        const val PROGRESS_INTERVAL_MS = 250L
+    }
+}
+
+/**
+ * Minimal line chart of the averaged room spectrum: linear 20–300 Hz axis,
+ * theme grid, accent trace and peak-coloured markers at each detected mode.
+ * Redrawn from the last [RoomModeResult]; clears to an empty grid when null.
+ */
+private class RoomSpectrumView(context: Context) : View(context) {
+    private val density = resources.displayMetrics.density
+    private var result: RoomModeResult? = null
+    private var searchMinHz = 20f
+    private var searchMaxHz = 300f
+
+    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = UiTheme.color(context, R.color.divider)
+        strokeWidth = max(1f, density)
+        style = Paint.Style.STROKE
+    }
+    private val tracePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = UiTheme.color(context, R.color.accent)
+        strokeWidth = 1.5f * density
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = UiTheme.color(context, R.color.peak)
+        strokeWidth = max(1f, density)
+        style = Paint.Style.STROKE
+    }
+    private val markerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = UiTheme.color(context, R.color.peak)
+        style = Paint.Style.FILL
+    }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = UiTheme.color(context, R.color.text_secondary)
+        textSize = 10f * density
+    }
+
+    fun update(value: RoomModeResult?, minHz: Float, maxHz: Float) {
+        result = value
+        searchMinHz = minHz
+        searchMaxHz = maxHz
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val plotLeft = 8f * density
+        val plotRight = w - 8f * density
+        val plotTop = 8f * density
+        val plotBottom = h - 18f * density
+        if (plotRight <= plotLeft || plotBottom <= plotTop) return
+
+        fun xOf(freqHz: Float): Float =
+            plotLeft + (freqHz - searchMinHz) / (searchMaxHz - searchMinHz) * (plotRight - plotLeft)
+
+        for (freq in GRID_FREQUENCIES) {
+            if (freq < searchMinHz || freq > searchMaxHz) continue
+            val x = xOf(freq)
+            canvas.drawLine(x, plotTop, x, plotBottom, gridPaint)
+        }
+        for (i in 0..4) {
+            val y = plotTop + (plotBottom - plotTop) * i / 4f
+            canvas.drawLine(plotLeft, y, plotRight, y, gridPaint)
+        }
+        canvas.drawText("20 Hz", plotLeft, h - 5f * density, labelPaint)
+        val endLabel = "300 Hz"
+        canvas.drawText(
+            endLabel,
+            plotRight - labelPaint.measureText(endLabel),
+            h - 5f * density,
+            labelPaint,
+        )
+
+        val value = result ?: return
+        val spectrum = value.averagedSpectrumDb
+        if (spectrum.isEmpty() || value.binWidthHz <= 0f) return
+        val firstBin = max(0, floor(searchMinHz / value.binWidthHz).toInt())
+        val lastBin = minOf(spectrum.size - 1, floor(searchMaxHz / value.binWidthHz).toInt())
+        if (lastBin < firstBin) return
+        var minDb = Float.MAX_VALUE
+        var maxDb = -Float.MAX_VALUE
+        for (i in firstBin..lastBin) {
+            val v = spectrum[i]
+            if (!v.isFinite()) continue
+            if (v < minDb) minDb = v
+            if (v > maxDb) maxDb = v
+        }
+        if (maxDb < minDb) return
+        val span = max(6f, maxDb - minDb)
+        val low = minDb - span * 0.05f
+        val high = maxDb + span * 0.05f
+
+        fun yOf(levelDb: Float): Float =
+            plotBottom - (levelDb - low) / (high - low) * (plotBottom - plotTop)
+
+        val path = Path()
+        var started = false
+        for (i in firstBin..lastBin) {
+            val v = spectrum[i]
+            if (!v.isFinite()) {
+                started = false
+                continue
+            }
+            val x = xOf(i * value.binWidthHz)
+            val y = yOf(v)
+            if (!started) {
+                path.moveTo(x, y)
+                started = true
+            } else {
+                path.lineTo(x, y)
+            }
+        }
+        canvas.drawPath(path, tracePaint)
+
+        for (mode in value.modes) {
+            if (mode.frequencyHz < searchMinHz || mode.frequencyHz > searchMaxHz) continue
+            val x = xOf(mode.frequencyHz)
+            canvas.drawLine(x, plotTop, x, plotBottom, markerPaint)
+            canvas.drawCircle(x, yOf(mode.levelDb), 3f * density, markerFill)
+        }
+    }
+
+    private companion object {
+        val GRID_FREQUENCIES = floatArrayOf(20f, 100f, 200f, 300f)
+    }
+}

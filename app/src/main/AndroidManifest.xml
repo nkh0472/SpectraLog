@@ -69,6 +69,11 @@
             android:exported="false"
             android:label="@string/tools_item_rt60" />
 
+        <activity
+            android:name="dev.spectralog.app.RoomModesActivity"
+            android:exported="false"
+            android:label="@string/tools_item_room_modes" />
+
         <service
             android:name="dev.spectralog.app.CaptureService"
             android:exported="false"

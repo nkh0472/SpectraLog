@@ -1268,4 +1268,17 @@
     <string name="acoustic_rt60_col_range">衰减范围 (dB)</string>
     <string name="acoustic_rt60_note">“—”表示无法拟合（噪声过大或衰减过短）。频段至少需要高于噪声底 10 dB 的衰减量。</string>
     <string name="acoustic_rt60_too_short">录音太短，无法分析。请录制最多 10 秒。</string>
+    <string name="tools_item_room_modes">房间驻波</string>
+    <string name="acoustic_room_description">通过扬声器播放稳定的低频噪声（粉红噪声或慢速扫频），或让房间保持安静，并保持麦克风不动。采集期间会对重叠的 FFT 帧求平均；点击停止后列出 300 Hz 以下的低频峰。使用粉红噪声或扫频时，峰值反映房间的共振；在安静环境下只测到噪声底。麦克风未经校准，电平为相对值。</string>
+    <string name="acoustic_room_capturing">%1$d 段 · %2$s s。点击停止进行分析。</string>
+    <string name="acoustic_room_summary">%1$d 段 · 频点带宽 %2$s Hz · 噪声底 %3$s dB · %4$d 个模式</string>
+    <string name="acoustic_room_chart_caption">平均频谱，20–300 Hz（麦克风未校准）</string>
+    <string name="acoustic_room_no_modes">按当前阈值未发现明显的低频峰。</string>
+    <string name="acoustic_room_no_data">未采集到完整的 FFT 帧。请在房间状态稳定时至少采集一秒。</string>
+    <string name="acoustic_room_col_hz">频率 (Hz)</string>
+    <string name="acoustic_room_col_level">电平 (dB)</string>
+    <string name="acoustic_room_col_q">Q</string>
+    <string name="acoustic_room_col_bandwidth">带宽 (Hz)</string>
+    <string name="acoustic_room_col_note">备注</string>
+    <string name="acoustic_room_res_limited">受限</string>
 </resources>

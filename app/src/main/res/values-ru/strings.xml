@@ -1268,4 +1268,17 @@
     <string name="acoustic_rt60_col_range">Диапазон (дБ)</string>
     <string name="acoustic_rt60_note">«—» означает, что аппроксимация недоступна (слишком шумно или спад слишком короткий). Для полосы нужен спад не менее 10 дБ над уровнем шума.</string>
     <string name="acoustic_rt60_too_short">Запись слишком коротка для анализа. Записывайте до 10 секунд.</string>
+    <string name="tools_item_room_modes">Комнатные моды</string>
+    <string name="acoustic_room_description">Включите в колонке ровный низкочастотный шум (розовый шум или медленный свип) или оставьте комнату в обычной тишине и не двигайте микрофон. Во время записи усредняются перекрывающиеся FFT-кадры; нажмите «Стоп», чтобы увидеть низкочастотные пики ниже 300 Гц. С розовым шумом или свипом пики показывают резонансы комнаты; в тишине измеряется только уровень шума. Микрофон не откалиброван, уровни относительные.</string>
+    <string name="acoustic_room_capturing">%1$d сегм. · %2$s с. Нажмите «Стоп» для анализа.</string>
+    <string name="acoustic_room_summary">%1$d сегм. · ширина бина %2$s Гц · уровень шума %3$s дБ · %4$d мод</string>
+    <string name="acoustic_room_chart_caption">Усреднённый спектр, 20–300 Гц (неоткалиброванный микрофон)</string>
+    <string name="acoustic_room_no_modes">При текущих порогах заметных низкочастотных пиков не найдено.</string>
+    <string name="acoustic_room_no_data">Не записан ни один полный FFT-сегмент. Записывайте не менее секунды при стабильной обстановке.</string>
+    <string name="acoustic_room_col_hz">f (Гц)</string>
+    <string name="acoustic_room_col_level">Уровень (дБ)</string>
+    <string name="acoustic_room_col_q">Q</string>
+    <string name="acoustic_room_col_bandwidth">Шир. (Гц)</string>
+    <string name="acoustic_room_col_note">Примечание</string>
+    <string name="acoustic_room_res_limited">Ограничено</string>
 </resources>

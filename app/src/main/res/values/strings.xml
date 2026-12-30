@@ -1269,4 +1269,17 @@
     <string name="acoustic_rt60_col_range">Range (dB)</string>
     <string name="acoustic_rt60_note">“—” means the fit is unavailable (too noisy or decay too short). A band needs at least 10 dB of decay above the noise floor.</string>
     <string name="acoustic_rt60_too_short">The recording is too short to analyze. Record up to 10 seconds.</string>
+    <string name="tools_item_room_modes">Room modes</string>
+    <string name="acoustic_room_description">Play steady low-frequency noise (pink noise or a slow sweep) through a speaker, or leave the room at its normal quiet, and keep the microphone still. While capture runs, overlapping FFT frames are averaged; tap Stop to list low-frequency peaks below 300 Hz. With pink noise or a sweep the peaks show the room’s resonances; with quiet ambience only the noise floor is measured. The microphone is uncalibrated and levels are relative.</string>
+    <string name="acoustic_room_capturing">%1$d segments · %2$s s. Tap Stop to analyze.</string>
+    <string name="acoustic_room_summary">%1$d segments · bin width %2$s Hz · noise floor %3$s dB · %4$d modes</string>
+    <string name="acoustic_room_chart_caption">Averaged spectrum, 20–300 Hz (uncalibrated microphone)</string>
+    <string name="acoustic_room_no_modes">No prominent low-frequency peaks were found with the current thresholds.</string>
+    <string name="acoustic_room_no_data">No complete FFT segment was captured. Capture for at least a second while the room is steady.</string>
+    <string name="acoustic_room_col_hz">f (Hz)</string>
+    <string name="acoustic_room_col_level">Level (dB)</string>
+    <string name="acoustic_room_col_q">Q</string>
+    <string name="acoustic_room_col_bandwidth">BW (Hz)</string>
+    <string name="acoustic_room_col_note">Note</string>
+    <string name="acoustic_room_res_limited">Limited</string>
 </resources>

@@ -1268,4 +1268,17 @@
     <string name="acoustic_rt60_col_range">減衰範囲 (dB)</string>
     <string name="acoustic_rt60_note">「—」はフィットできない（雑音が大きい、または減衰が短い）ことを表します。バンドには雑音床より 10 dB 以上の減衰が必要です。</string>
     <string name="acoustic_rt60_too_short">録音が短すぎて分析できません。最大 10 秒録音してください。</string>
+    <string name="tools_item_room_modes">ルームモード</string>
+    <string name="acoustic_room_description">スピーカーから安定した低周波ノイズ（ピンクノイズやゆっくりしたスイープ）を流すか、部屋を普段の静けさのままにして、マイクを動かさずに待ちます。取り込み中は重なり合う FFT フレームを平均し、停止を押すと 300 Hz 未満の低周波ピークを一覧にします。ピンクノイズやスイープではピークが部屋の共鳴を示し、静かな環境では雑音床だけを測ります。マイクは未校正で、レベルは相対値です。</string>
+    <string name="acoustic_room_capturing">%1$d セグメント · %2$s 秒。停止を押すと分析します。</string>
+    <string name="acoustic_room_summary">%1$d セグメント · ビン幅 %2$s Hz · 雑音床 %3$s dB · %4$d モード</string>
+    <string name="acoustic_room_chart_caption">平均スペクトル 20–300 Hz（未校正マイク）</string>
+    <string name="acoustic_room_no_modes">現在のしきい値では目立つ低周波ピークは見つかりませんでした。</string>
+    <string name="acoustic_room_no_data">完全な FFT セグメントが取り込まれませんでした。部屋が安定している状態で少なくとも 1 秒取り込んでください。</string>
+    <string name="acoustic_room_col_hz">f (Hz)</string>
+    <string name="acoustic_room_col_level">レベル (dB)</string>
+    <string name="acoustic_room_col_q">Q</string>
+    <string name="acoustic_room_col_bandwidth">帯域幅 (Hz)</string>
+    <string name="acoustic_room_col_note">注記</string>
+    <string name="acoustic_room_res_limited">制限あり</string>
 </resources>

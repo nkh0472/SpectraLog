@@ -1268,4 +1268,17 @@
     <string name="acoustic_rt60_col_range">Rango (dB)</string>
     <string name="acoustic_rt60_note">«—» significa que el ajuste no está disponible (demasiado ruido o caída demasiado corta). Una banda necesita al menos 10 dB de caída sobre el ruido.</string>
     <string name="acoustic_rt60_too_short">La grabación es demasiado corta para analizarla. Graba hasta 10 segundos.</string>
+    <string name="tools_item_room_modes">Modos de sala</string>
+    <string name="acoustic_room_description">Reproduce ruido grave constante (ruido rosa o un barrido lento) por un altavoz, o deja la sala en su silencio habitual, y mantén el micrófono quieto. Durante la captura se promedian tramas FFT con solapamiento; pulsa Detener para listar los picos graves por debajo de 300 Hz. Con ruido rosa o un barrido los picos muestran las resonancias de la sala; con silencio solo se mide el nivel de ruido. El micrófono no está calibrado y los niveles son relativos.</string>
+    <string name="acoustic_room_capturing">%1$d segmentos · %2$s s. Pulsa Detener para analizar.</string>
+    <string name="acoustic_room_summary">%1$d segmentos · ancho de bin %2$s Hz · nivel de ruido %3$s dB · %4$d modos</string>
+    <string name="acoustic_room_chart_caption">Espectro promediado, 20–300 Hz (micrófono sin calibrar)</string>
+    <string name="acoustic_room_no_modes">No se encontraron picos graves prominentes con los umbrales actuales.</string>
+    <string name="acoustic_room_no_data">No se capturó ningún segmento FFT completo. Captura al menos un segundo con la sala estable.</string>
+    <string name="acoustic_room_col_hz">f (Hz)</string>
+    <string name="acoustic_room_col_level">Nivel (dB)</string>
+    <string name="acoustic_room_col_q">Q</string>
+    <string name="acoustic_room_col_bandwidth">AB (Hz)</string>
+    <string name="acoustic_room_col_note">Nota</string>
+    <string name="acoustic_room_res_limited">Limitado</string>
 </resources>

@@ -1268,4 +1268,17 @@
     <string name="acoustic_rt60_col_range">감쇠 범위 (dB)</string>
     <string name="acoustic_rt60_note">“—”는 피팅할 수 없음(소음이 크거나 감쇠가 너무 짧음)을 뜻합니다. 대역에는 소음 바닥보다 10 dB 이상의 감쇠가 필요합니다.</string>
     <string name="acoustic_rt60_too_short">녹음이 너무 짧아 분석할 수 없습니다. 최대 10초까지 녹음하세요.</string>
+    <string name="tools_item_room_modes">룸 모드</string>
+    <string name="acoustic_room_description">스피커로 일정한 저역 소음(핑크 노이즈 또는 느린 스윕)을 재생하거나 방을 평소처럼 조용히 둔 채 마이크를 움직이지 마세요. 캡처 중에는 겹치는 FFT 프레임을 평균하며, 멈추기를 누르면 300 Hz 미만의 저역 피크를 나열합니다. 핑크 노이즈나 스윕에서는 피크가 방의 공진을 보여 주고, 조용한 환경에서는 소음 바닥만 측정합니다. 마이크는 보정되지 않았고 레벨은 상대값입니다.</string>
+    <string name="acoustic_room_capturing">%1$d개 세그먼트 · %2$s초. 멈추기를 누르면 분석합니다.</string>
+    <string name="acoustic_room_summary">%1$d개 세그먼트 · 빈 폭 %2$s Hz · 소음 바닥 %3$s dB · %4$d개 모드</string>
+    <string name="acoustic_room_chart_caption">평균 스펙트럼, 20–300 Hz(보정되지 않은 마이크)</string>
+    <string name="acoustic_room_no_modes">현재 임계값으로는 두드러진 저역 피크가 없습니다.</string>
+    <string name="acoustic_room_no_data">완전한 FFT 세그먼트가 캡처되지 않았습니다. 방이 안정된 상태에서 최소 1초 이상 캡처하세요.</string>
+    <string name="acoustic_room_col_hz">f (Hz)</string>
+    <string name="acoustic_room_col_level">레벨 (dB)</string>
+    <string name="acoustic_room_col_q">Q</string>
+    <string name="acoustic_room_col_bandwidth">대역폭 (Hz)</string>
+    <string name="acoustic_room_col_note">비고</string>
+    <string name="acoustic_room_res_limited">제한됨</string>
 </resources>
