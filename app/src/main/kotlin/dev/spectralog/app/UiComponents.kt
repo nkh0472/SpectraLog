@@ -4,9 +4,11 @@ import dev.spectralog.R
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.DialogInterface
 import android.text.InputType
 import android.util.TypedValue
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -46,8 +48,6 @@ object UiComponents {
         onClick: () -> Unit,
     ): Button = Button(context).apply {
         text = label
-        isAllCaps = false
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
         minWidth = 0
         minimumWidth = 0
         minHeight = 0
@@ -60,7 +60,29 @@ object UiComponents {
             minHeight = UiStyle.dp(context, minHeightDp)
             minimumHeight = UiStyle.dp(context, minHeightDp)
         }
-        setPadding(
+        applyActionStyle(
+            button = this,
+            context = context,
+            role = role,
+            textSizeSp = textSizeSp,
+            paddingHDp = paddingHDp,
+            paddingVDp = paddingVDp,
+        )
+        setOnClickListener { onClick() }
+    }
+
+    /** Applies the shared label, padding, background and color treatment to a button. */
+    private fun applyActionStyle(
+        button: Button,
+        context: Context,
+        role: ActionRole,
+        textSizeSp: Float = UiStyle.BUTTON_TEXT_SP,
+        paddingHDp: Int = UiStyle.BUTTON_PADDING_H_DP,
+        paddingVDp: Int = UiStyle.BUTTON_PADDING_V_DP,
+    ) {
+        button.isAllCaps = false
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+        button.setPadding(
             UiStyle.dp(context, paddingHDp),
             UiStyle.dp(context, paddingVDp),
             UiStyle.dp(context, paddingHDp),
@@ -68,15 +90,15 @@ object UiComponents {
         )
         when (role) {
             ActionRole.PRIMARY -> {
-                setTextColor(UiStyle.color(context, R.color.bg))
-                background = UiStyle.controlBackground(
+                button.setTextColor(UiStyle.color(context, R.color.bg))
+                button.background = UiStyle.controlBackground(
                     context,
                     fillRes = R.color.accent,
                     strokeRes = R.color.accent,
                 )
             }
             ActionRole.SECONDARY, ActionRole.NEUTRAL, ActionRole.DANGER -> {
-                setTextColor(
+                button.setTextColor(
                     UiStyle.color(
                         context,
                         when (role) {
@@ -86,15 +108,14 @@ object UiComponents {
                         },
                     ),
                 )
-                background = UiStyle.controlBackground(context)
+                button.background = UiStyle.controlBackground(context)
             }
             ActionRole.TEXT -> {
-                setTextColor(UiStyle.color(context, R.color.accent))
-                background = null
+                button.setTextColor(UiStyle.color(context, R.color.accent))
+                button.background = null
             }
         }
-        stateListAnimator = null
-        setOnClickListener { onClick() }
+        button.stateListAnimator = null
     }
 
     /**
@@ -147,8 +168,84 @@ object UiComponents {
 
     // --- Dialogs ------------------------------------------------------------
 
-    /** Shared entry point for all app dialogs. */
-    fun builder(context: Context): AlertDialog.Builder = AlertDialog.Builder(context)
+    /**
+     * Shared entry point for all app dialogs. Dialogs created from this builder
+     * receive the shared app button style on their positive, negative and
+     * neutral buttons when shown, whether the caller uses [show] or builds the
+     * dialog with [AlertDialog.Builder.create] first.
+     */
+    fun builder(context: Context): AlertDialog.Builder = StyledAlertDialogBuilder(context)
+
+    private class StyledAlertDialogBuilder(context: Context) : AlertDialog.Builder(context) {
+        override fun create(): AlertDialog {
+            val dialog = super.create()
+            styleDialogButtonsOnFirstLayout(dialog)
+            return dialog
+        }
+
+        override fun show(): AlertDialog {
+            val dialog = super.show()
+            // Buttons exist as soon as show() returns; styling now avoids a
+            // frame with the platform defaults.
+            styleDialogButtons(dialog)
+            return dialog
+        }
+    }
+
+    /**
+     * Applies the shared app button style (rounded background, 13sp label,
+     * accent/primary-text colors, padding, minimum height and spacing) to the
+     * positive, negative and neutral buttons of [dialog].
+     *
+     * Safe to call repeatedly. Missing buttons are skipped, so single-button,
+     * two-button, three-button, choice/list and custom-view dialogs all keep
+     * working unchanged.
+     */
+    fun styleDialogButtons(dialog: AlertDialog) {
+        val context = dialog.context
+        styleDialogButton(dialog, context, DialogButtonSlot.POSITIVE, DialogInterface.BUTTON_POSITIVE)
+        styleDialogButton(dialog, context, DialogButtonSlot.NEGATIVE, DialogInterface.BUTTON_NEGATIVE)
+        styleDialogButton(dialog, context, DialogButtonSlot.NEUTRAL, DialogInterface.BUTTON_NEUTRAL)
+    }
+
+    private fun styleDialogButton(
+        dialog: AlertDialog,
+        context: Context,
+        slot: DialogButtonSlot,
+        whichButton: Int,
+    ) {
+        val button = dialog.getButton(whichButton) ?: return
+        val role = when (DialogButtonRules.roleFor(slot)) {
+            DialogButtonRole.PRIMARY -> ActionRole.PRIMARY
+            DialogButtonRole.NEUTRAL -> ActionRole.NEUTRAL
+        }
+        applyActionStyle(button, context, role)
+        button.minHeight = UiStyle.dp(context, UiStyle.DIALOG_BUTTON_MIN_HEIGHT_DP)
+        button.minimumHeight = button.minHeight
+        (button.layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
+            params.marginStart = UiStyle.dp(context, UiStyle.BUTTON_GAP_DP)
+            button.layoutParams = params
+        }
+    }
+
+    /**
+     * Styles a dialog's buttons after its first layout when it was built with
+     * `create()` and shown later by the caller. Using the view tree observer
+     * (instead of an OnShowListener) means a caller-installed listener on the
+     * created dialog is never overwritten.
+     */
+    private fun styleDialogButtonsOnFirstLayout(dialog: AlertDialog) {
+        val decorView = dialog.window?.decorView ?: return
+        decorView.viewTreeObserver.addOnGlobalLayoutListener(
+            object : ViewTreeObserver.OnGlobalLayoutListener {
+                override fun onGlobalLayout() {
+                    styleDialogButtons(dialog)
+                    val observer = decorView.viewTreeObserver
+                    if (observer.isAlive) observer.removeOnGlobalLayoutListener(this)
+                }
+            },
+        )
+    }
 
     /** Vertical container for custom dialog/wizard content. */
     fun dialogContent(context: Context): LinearLayout = LinearLayout(context).apply {

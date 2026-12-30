@@ -37,6 +37,9 @@ object UiStyle {
     /** Vertical gap between stacked buttons. */
     const val BUTTON_GAP_DP = 6
 
+    /** Minimum height of a platform alert-dialog button after theming. */
+    const val DIALOG_BUTTON_MIN_HEIGHT_DP = 36
+
     fun dp(context: Context, value: Int): Int =
         (value * context.resources.displayMetrics.density).toInt()
 
@@ -49,10 +52,30 @@ object UiStyle {
         fillRes: Int = R.color.button_bg,
         strokeRes: Int = R.color.button_stroke,
         radiusDp: Int = CORNER_RADIUS_DP,
+        strokeDp: Int = 1,
+    ): GradientDrawable = controlBackgroundColors(
+        context = context,
+        fillColor = color(context, fillRes),
+        strokeColor = color(context, strokeRes),
+        radiusDp = radiusDp,
+        strokeDp = strokeDp,
+    )
+
+    /**
+     * Rounded, outlined control background from already-resolved ARGB colors.
+     * Used by overlays that need per-state alpha applied to the theme colors
+     * before the drawable is built.
+     */
+    fun controlBackgroundColors(
+        context: Context,
+        fillColor: Int,
+        strokeColor: Int,
+        radiusDp: Int = CORNER_RADIUS_DP,
+        strokeDp: Int = 1,
     ): GradientDrawable = GradientDrawable().apply {
         cornerRadius = dp(context, radiusDp).toFloat()
-        setColor(color(context, fillRes))
-        setStroke(dp(context, 1), color(context, strokeRes))
+        setColor(fillColor)
+        setStroke(dp(context, strokeDp), strokeColor)
     }
 
     fun textView(
