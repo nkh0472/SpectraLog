@@ -1242,4 +1242,16 @@
     <string name="peak_tracking_lost">Rastreamento: perdido — recapturando…</string>
     <string name="quick_params_peak_tracking">Rastrear pico</string>
     <string name="quick_params_peak_harmonics">Harmônicos do rastreamento</string>
+    <string name="acoustic_permission_denied">A permissão do microfone é necessária para medir.</string>
+    <string name="acoustic_permission_starting">Solicitando permissão do microfone…</string>
+    <string name="acoustic_mic_error">Não foi possível iniciar o microfone. Verifique se ele está disponível e não está sendo usado por outro app.</string>
+    <string name="acoustic_export_done">CSV exportado</string>
+    <string name="acoustic_export_failed">Não foi possível exportar o CSV</string>
+    <string name="acoustic_export_unavailable">Ainda não há nada para exportar</string>
+    <string name="acoustic_clear">Limpar</string>
+    <string name="acoustic_export_csv">Exportar CSV</string>
+    <string name="acoustic_analyzing">Analisando…</string>
+    <string name="acoustic_results_empty">Ainda não há resultados.</string>
+    <string name="acoustic_analysis_failed">Falha na análise: %1$s</string>
+    <string name="acoustic_results_title">Resultados</string>
 </resources>

@@ -1243,4 +1243,16 @@
     <string name="peak_tracking_lost">Tracking: lost — re-acquiring…</string>
     <string name="quick_params_peak_tracking">Peak tracking</string>
     <string name="quick_params_peak_harmonics">Tracking harmonics</string>
+    <string name="acoustic_permission_denied">Microphone permission is required to measure.</string>
+    <string name="acoustic_permission_starting">Requesting microphone permission…</string>
+    <string name="acoustic_mic_error">Could not start the microphone. Check that it is available and not used by another app.</string>
+    <string name="acoustic_export_done">CSV exported</string>
+    <string name="acoustic_export_failed">Could not export CSV</string>
+    <string name="acoustic_export_unavailable">Nothing to export yet</string>
+    <string name="acoustic_clear">Clear</string>
+    <string name="acoustic_export_csv">Export CSV</string>
+    <string name="acoustic_analyzing">Analyzing…</string>
+    <string name="acoustic_results_empty">No results yet.</string>
+    <string name="acoustic_analysis_failed">Analysis failed: %1$s</string>
+    <string name="acoustic_results_title">Results</string>
 </resources>

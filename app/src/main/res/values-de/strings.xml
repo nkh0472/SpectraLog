@@ -1242,4 +1242,16 @@
     <string name="peak_tracking_lost">Verfolgung: verloren – Suche läuft…</string>
     <string name="quick_params_peak_tracking">Peak-Verfolgung</string>
     <string name="quick_params_peak_harmonics">Oberwellen verfolgen</string>
+    <string name="acoustic_permission_denied">Zum Messen ist die Mikrofonberechtigung erforderlich.</string>
+    <string name="acoustic_permission_starting">Mikrofonberechtigung wird angefragt…</string>
+    <string name="acoustic_mic_error">Das Mikrofon konnte nicht gestartet werden. Prüfe, ob es verfügbar und nicht von einer anderen App belegt ist.</string>
+    <string name="acoustic_export_done">CSV exportiert</string>
+    <string name="acoustic_export_failed">CSV konnte nicht exportiert werden</string>
+    <string name="acoustic_export_unavailable">Noch nichts zu exportieren</string>
+    <string name="acoustic_clear">Leeren</string>
+    <string name="acoustic_export_csv">CSV exportieren</string>
+    <string name="acoustic_analyzing">Analyse läuft…</string>
+    <string name="acoustic_results_empty">Noch keine Ergebnisse.</string>
+    <string name="acoustic_analysis_failed">Analyse fehlgeschlagen: %1$s</string>
+    <string name="acoustic_results_title">Ergebnisse</string>
 </resources>

@@ -1242,4 +1242,16 @@
     <string name="peak_tracking_lost">追跡: ロスト — 再捕捉中…</string>
     <string name="quick_params_peak_tracking">ピーク追跡</string>
     <string name="quick_params_peak_harmonics">追跡の倍音</string>
+    <string name="acoustic_permission_denied">測定にはマイクの権限が必要です。</string>
+    <string name="acoustic_permission_starting">マイクの権限を要求しています…</string>
+    <string name="acoustic_mic_error">マイクを開始できませんでした。他のアプリが使用していないか確認してください。</string>
+    <string name="acoustic_export_done">CSV を書き出しました</string>
+    <string name="acoustic_export_failed">CSV を書き出せませんでした</string>
+    <string name="acoustic_export_unavailable">書き出せる結果がまだありません</string>
+    <string name="acoustic_clear">クリア</string>
+    <string name="acoustic_export_csv">CSV を書き出す</string>
+    <string name="acoustic_analyzing">分析中…</string>
+    <string name="acoustic_results_empty">まだ結果がありません。</string>
+    <string name="acoustic_analysis_failed">分析に失敗しました: %1$s</string>
+    <string name="acoustic_results_title">結果</string>
 </resources>

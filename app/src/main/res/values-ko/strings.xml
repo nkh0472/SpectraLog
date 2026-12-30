@@ -1242,4 +1242,16 @@
     <string name="peak_tracking_lost">추적: 손실 — 재포착 중…</string>
     <string name="quick_params_peak_tracking">피크 추적</string>
     <string name="quick_params_peak_harmonics">추적 고조파</string>
+    <string name="acoustic_permission_denied">측정하려면 마이크 권한이 필요합니다.</string>
+    <string name="acoustic_permission_starting">마이크 권한을 요청하는 중…</string>
+    <string name="acoustic_mic_error">마이크를 시작할 수 없습니다. 다른 앱에서 사용 중이 아닌지 확인하세요.</string>
+    <string name="acoustic_export_done">CSV 내보내기 완료</string>
+    <string name="acoustic_export_failed">CSV를 내보낼 수 없습니다</string>
+    <string name="acoustic_export_unavailable">아직 내보낼 결과가 없습니다</string>
+    <string name="acoustic_clear">지우기</string>
+    <string name="acoustic_export_csv">CSV 내보내기</string>
+    <string name="acoustic_analyzing">분석 중…</string>
+    <string name="acoustic_results_empty">아직 결과가 없습니다.</string>
+    <string name="acoustic_analysis_failed">분석 실패: %1$s</string>
+    <string name="acoustic_results_title">결과</string>
 </resources>

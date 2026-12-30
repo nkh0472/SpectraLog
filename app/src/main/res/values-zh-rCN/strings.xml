@@ -1242,4 +1242,16 @@
     <string name="peak_tracking_lost">峰值追踪：已失锁 — 重新捕获中…</string>
     <string name="quick_params_peak_tracking">峰值追踪</string>
     <string name="quick_params_peak_harmonics">追踪谐波</string>
+    <string name="acoustic_permission_denied">需要麦克风权限才能测量。</string>
+    <string name="acoustic_permission_starting">正在请求麦克风权限…</string>
+    <string name="acoustic_mic_error">无法启动麦克风，请检查麦克风是否可用且未被其他应用占用。</string>
+    <string name="acoustic_export_done">CSV 已导出</string>
+    <string name="acoustic_export_failed">无法导出 CSV</string>
+    <string name="acoustic_export_unavailable">暂无可导出的结果</string>
+    <string name="acoustic_clear">清空</string>
+    <string name="acoustic_export_csv">导出 CSV</string>
+    <string name="acoustic_analyzing">正在分析…</string>
+    <string name="acoustic_results_empty">尚无结果。</string>
+    <string name="acoustic_analysis_failed">分析失败：%1$s</string>
+    <string name="acoustic_results_title">结果</string>
 </resources>

@@ -1242,4 +1242,16 @@
     <string name="peak_tracking_lost">Отслеживание: потеряно — повторный захват…</string>
     <string name="quick_params_peak_tracking">Отслеживание пика</string>
     <string name="quick_params_peak_harmonics">Гармоники отслеживания</string>
+    <string name="acoustic_permission_denied">Для измерения требуется разрешение на использование микрофона.</string>
+    <string name="acoustic_permission_starting">Запрос разрешения на использование микрофона…</string>
+    <string name="acoustic_mic_error">Не удалось запустить микрофон. Проверьте, что он доступен и не занят другим приложением.</string>
+    <string name="acoustic_export_done">CSV экспортирован</string>
+    <string name="acoustic_export_failed">Не удалось экспортировать CSV</string>
+    <string name="acoustic_export_unavailable">Пока нечего экспортировать</string>
+    <string name="acoustic_clear">Очистить</string>
+    <string name="acoustic_export_csv">Экспорт CSV</string>
+    <string name="acoustic_analyzing">Анализ…</string>
+    <string name="acoustic_results_empty">Результатов пока нет.</string>
+    <string name="acoustic_analysis_failed">Ошибка анализа: %1$s</string>
+    <string name="acoustic_results_title">Результаты</string>
 </resources>

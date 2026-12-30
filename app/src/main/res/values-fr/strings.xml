@@ -1242,4 +1242,16 @@
     <string name="peak_tracking_lost">Suivi : perdu — reprise…</string>
     <string name="quick_params_peak_tracking">Suivi de pic</string>
     <string name="quick_params_peak_harmonics">Harmoniques du suivi</string>
+    <string name="acoustic_permission_denied">L’autorisation du microphone est nécessaire pour mesurer.</string>
+    <string name="acoustic_permission_starting">Demande d’autorisation du microphone…</string>
+    <string name="acoustic_mic_error">Impossible de démarrer le microphone. Vérifiez qu’il est disponible et n’est pas utilisé par une autre application.</string>
+    <string name="acoustic_export_done">CSV exporté</string>
+    <string name="acoustic_export_failed">Impossible d’exporter le CSV</string>
+    <string name="acoustic_export_unavailable">Rien à exporter pour l’instant</string>
+    <string name="acoustic_clear">Effacer</string>
+    <string name="acoustic_export_csv">Exporter CSV</string>
+    <string name="acoustic_analyzing">Analyse en cours…</string>
+    <string name="acoustic_results_empty">Aucun résultat pour l’instant.</string>
+    <string name="acoustic_analysis_failed">Échec de l’analyse : %1$s</string>
+    <string name="acoustic_results_title">Résultats</string>
 </resources>
