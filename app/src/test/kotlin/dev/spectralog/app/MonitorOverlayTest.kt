@@ -325,4 +325,66 @@ class MonitorOverlayTest {
         // Large font always wins over the narrow/default split.
         assertEquals(large, MonitorOverlay.rowSpec(availableRowWidthPx = 400, density = 2f, fontScale = 2f))
     }
+
+    @Test
+    fun narrowHostIsDetectedFromTheHostWidth() {
+        // 420 dp freeform window and a 360 dp phone portrait are narrow hosts.
+        assertTrue(MonitorOverlay.isNarrowHost(hostWidthPx = 840, density = 2f))
+        assertTrue(MonitorOverlay.isNarrowHost(hostWidthPx = 720, density = 2f))
+        // A tablet portrait (711 dp) and a landscape phone (960 dp) are not.
+        assertFalse(MonitorOverlay.isNarrowHost(hostWidthPx = 1600, density = 2.25f))
+        assertFalse(MonitorOverlay.isNarrowHost(hostWidthPx = 1920, density = 2f))
+        // Exactly at the threshold the wide baseline still applies.
+        assertFalse(MonitorOverlay.isNarrowHost(hostWidthPx = 960, density = 2f))
+        assertFalse(MonitorOverlay.isNarrowHost(hostWidthPx = 0, density = 2f))
+        assertFalse(MonitorOverlay.isNarrowHost(hostWidthPx = 840, density = 0f))
+    }
+
+    @Test
+    fun narrowHostRowsUseMostOfTheHostHeightInsteadOfFortyFivePercent() {
+        // 420x747 dp freeform: the waterfall host is about 173 dp tall, leaving
+        // about 117 dp (234 px at 2x) for the rows after the header and the
+        // 8 dp bottom margin: 105 dp vs the old 52 dp (three rows).
+        assertEquals(210, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 234, density = 2f, landscape = false, narrowHost = true))
+        assertEquals(105, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 234, density = 2f, landscape = false))
+        // The 300 dp portrait cap still applies on a taller narrow host.
+        assertEquals(600, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 800, density = 2f, landscape = false, narrowHost = true))
+        // Landscape already used the full height and ignores the narrow flag.
+        assertEquals(
+            MonitorOverlay.maxScrollHeightPx(availableHeightPx = 400, density = 2f, landscape = true),
+            MonitorOverlay.maxScrollHeightPx(availableHeightPx = 400, density = 2f, landscape = true, narrowHost = true),
+        )
+        assertEquals(0, MonitorOverlay.maxScrollHeightPx(availableHeightPx = 0, density = 2f, landscape = false, narrowHost = true))
+    }
+
+    @Test
+    fun narrowHostRowsGetCompactVerticalPaddingButKeepLargeFontScales() {
+        val compact = MonitorOverlay.rowSpec(
+            availableRowWidthPx = 488,
+            density = 2f,
+            fontScale = 1f,
+            narrowHost = true,
+        )
+        assertEquals(0.40f, compact.labelWeight)
+        assertEquals(0.60f, compact.valueWeight)
+        assertEquals(3, compact.labelMaxLines)
+        assertEquals(5, compact.valueMaxLines)
+        assertEquals(1, compact.verticalPaddingDp)
+        assertEquals(1f, compact.lineSpacingMultiplier)
+        // The wide baseline keeps its 2 dp padding.
+        assertEquals(
+            2,
+            MonitorOverlay.rowSpec(availableRowWidthPx = 488, density = 2f, fontScale = 1f)
+                .verticalPaddingDp,
+        )
+        // Large fonts keep their extra line spacing and padding on a narrow host.
+        val large = MonitorOverlay.rowSpec(
+            availableRowWidthPx = 488,
+            density = 2f,
+            fontScale = 2f,
+            narrowHost = true,
+        )
+        assertEquals(3, large.verticalPaddingDp)
+        assertEquals(1.15f, large.lineSpacingMultiplier)
+    }
 }

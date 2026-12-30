@@ -46,6 +46,25 @@ internal object MonitorOverlay {
     const val LARGE_FONT_SCALE = 1.5f
 
     /**
+     * Hosts narrower than this (a 420 dp freeform window) are treated as narrow:
+     * the expanded stats window then uses compact row padding, most of the host
+     * height and at least the adaptive window width so the header actions are
+     * not squeezed. Normal phones, tablets and landscape stay on the baseline.
+     */
+    const val NARROW_HOST_WIDTH_DP = 480f
+
+    /** Compact vertical padding of one statistics row on a narrow host. */
+    const val NARROW_ROW_VERTICAL_PADDING_DP = 1
+
+    /**
+     * Share of the remaining host height the rows may use on a narrow host.
+     * The 0.45 share only fit three rows in a 420x747 dp freeform window; most
+     * of the host keeps the default rows visible while the top of the waterfall
+     * (and the panel's bottom margin) stays on screen.
+     */
+    const val NARROW_HOST_MAX_SCROLL_FRACTION = 0.9f
+
+    /**
      * Layout parameters of one statistics row. The baseline spec (0.36/0.64
      * weights, 2/3 lines, 2 dp vertical padding, 1.0 line spacing) is the 1.6.1
      * layout and stays unchanged on ordinary phones at 100% font scale.
@@ -104,6 +123,12 @@ internal object MonitorOverlay {
     fun waterfallHostVisible(waterfall: Boolean, recordOnlyNote: Boolean): Boolean =
         waterfall || recordOnlyNote
 
+    /** True when the stats host is as narrow as a freeform or split-screen window. */
+    fun isNarrowHost(hostWidthPx: Int, density: Float): Boolean {
+        if (hostWidthPx <= 0 || !density.isFinite() || density <= 0f) return false
+        return hostWidthPx / density < NARROW_HOST_WIDTH_DP
+    }
+
     /**
      * Preferred window width for the host width. At 100% font scale the cap is
      * 260 dp, clearly narrower than the former 320 dp panel while still fitting
@@ -143,12 +168,17 @@ internal object MonitorOverlay {
      * long values wrap instead of clipping, and add line spacing so wrapped
      * text stays legible.
      */
-    fun rowSpec(availableRowWidthPx: Int, density: Float, fontScale: Float): HudRowSpec {
+    fun rowSpec(
+        availableRowWidthPx: Int,
+        density: Float,
+        fontScale: Float,
+        narrowHost: Boolean = false,
+    ): HudRowSpec {
         val widthDp = if (density > 0f) availableRowWidthPx / density else 0f
         val narrow = widthDp < NARROW_ROW_WIDTH_DP
         val mediumFont = fontScale >= MEDIUM_FONT_SCALE
         val largeFont = fontScale >= LARGE_FONT_SCALE
-        return when {
+        val spec = when {
             largeFont -> HudRowSpec(
                 labelWeight = 0.40f,
                 valueWeight = 0.60f,
@@ -174,6 +204,11 @@ internal object MonitorOverlay {
                 lineSpacingMultiplier = 1f,
             )
         }
+        return if (narrowHost && !largeFont && spec.verticalPaddingDp > NARROW_ROW_VERTICAL_PADDING_DP) {
+            spec.copy(verticalPaddingDp = NARROW_ROW_VERTICAL_PADDING_DP)
+        } else {
+            spec
+        }
     }
 
     /**
@@ -184,14 +219,27 @@ internal object MonitorOverlay {
      * waterfall. Landscape must use the full remaining height: its waterfall
      * host is only about 160 dp tall at 1080 px height, so another 45% cut left
      * room for just three rows and clipped Cursor / Other peaks below the fold.
+     * A narrow host (420 dp freeform window, whose waterfall host is about
+     * 170 dp tall) uses most of the remaining height instead, which shows the
+     * default rows without scrolling; wide hosts keep the 45% share.
      */
-    fun maxScrollHeightPx(availableHeightPx: Int, density: Float, landscape: Boolean): Int {
+    fun maxScrollHeightPx(
+        availableHeightPx: Int,
+        density: Float,
+        landscape: Boolean,
+        narrowHost: Boolean = false,
+    ): Int {
         val dpCap = (if (landscape) {
             MAX_SCROLL_HEIGHT_DP_LANDSCAPE
         } else {
             MAX_SCROLL_HEIGHT_DP_PORTRAIT
         }) * density
-        val fractionCap = availableHeightPx * if (landscape) 1f else MAX_SCROLL_HEIGHT_FRACTION
+        val fraction = when {
+            landscape -> 1f
+            narrowHost -> NARROW_HOST_MAX_SCROLL_FRACTION
+            else -> MAX_SCROLL_HEIGHT_FRACTION
+        }
+        val fractionCap = availableHeightPx * fraction
         return maxOf(0, minOf(dpCap, fractionCap).toInt())
     }
 }

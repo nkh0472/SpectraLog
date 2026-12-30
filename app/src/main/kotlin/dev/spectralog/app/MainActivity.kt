@@ -1171,6 +1171,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         statusScroll = MaxHeightScrollView(this).apply {
             customHeightPx = statsCustomHeightPx
+            narrowHostProvider = { statsNarrowHost() }
             addView(
                 statusTable,
                 FrameLayout.LayoutParams(
@@ -1886,13 +1887,30 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val margin = dp(MonitorOverlay.STATS_SCREEN_MARGIN_DP.toInt())
         val minWidth = dp(MonitorOverlay.MIN_STATS_WIDTH_DP.toInt())
         val maxWidth = (hostWidthPx - margin).coerceAtLeast(minWidth)
-        if (statsCustomWidthPx > 0) return statsCustomWidthPx.coerceIn(minWidth, maxWidth)
-        return MonitorOverlay.statsWindowWidthPx(
+        val adaptive = MonitorOverlay.statsWindowWidthPx(
             hostWidthPx = hostWidthPx,
             density = resources.displayMetrics.density,
             fontScale = resources.configuration.fontScale,
             collapsed = statsCollapsed,
         ).coerceIn(minWidth, maxWidth)
+        if (statsCustomWidthPx <= 0) return adaptive
+        val custom = statsCustomWidthPx.coerceIn(minWidth, maxWidth)
+        // A width dragged on a wide screen (about 225 dp) squeezes the four
+        // header actions in a narrow window, so narrow hosts never go below the
+        // adaptive width while still honouring a wider remembered size.
+        return if (MonitorOverlay.isNarrowHost(hostWidthPx, resources.displayMetrics.density)) {
+            maxOf(custom, adaptive)
+        } else {
+            custom
+        }
+    }
+
+    /** True when the stats host is narrow enough for the compact row layout. */
+    private fun statsNarrowHost(): Boolean {
+        val host = (if (::waterfallHolder.isInitialized) waterfallHolder.width else 0)
+            .takeIf { it > 0 }
+            ?: return false
+        return MonitorOverlay.isNarrowHost(host, resources.displayMetrics.density)
     }
 
     private fun statsHostHeightPx(): Int =
@@ -1949,11 +1967,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (params.width != width) {
             params.width = width
             statsWindow.layoutParams = params
-            val spec = currentHudRowSpec()
-            if (spec != hudRowSpec) {
-                hudRowSpec = spec
-                applyHudRowSpec(spec)
-            }
+        }
+        // Narrow hosts also change row density, so refresh the spec even when
+        // the width itself did not change (e.g. crossing the 480 dp threshold).
+        val spec = currentHudRowSpec()
+        if (spec != hudRowSpec) {
+            hudRowSpec = spec
+            applyHudRowSpec(spec)
         }
         if (statsCustomHeightPx > 0 && ::statusScroll.isInitialized) {
             val maxScroll = (
@@ -2043,6 +2063,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             availableRowWidthPx = MonitorOverlay.rowAvailableWidthPx(windowWidth, density),
             density = density,
             fontScale = resources.configuration.fontScale,
+            narrowHost = statsNarrowHost(),
         )
     }
 
@@ -7534,6 +7555,8 @@ private class MaxHeightScrollView(context: Context) : ScrollView(context) {
     private val density = resources.displayMetrics.density
     /** User-dragged maximum height in pixels; 0 keeps the adaptive cap. */
     var customHeightPx = 0
+    /** Asked on every measure so the cap follows a narrow/freeform host resize. */
+    var narrowHostProvider: (() -> Boolean)? = null
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         // Activity resources keep the launch orientation when the rotation is
@@ -7552,7 +7575,12 @@ private class MaxHeightScrollView(context: Context) : ScrollView(context) {
         val cap = if (customHeightPx > 0) {
             customHeightPx
         } else {
-            MonitorOverlay.maxScrollHeightPx(available, density, landscape)
+            MonitorOverlay.maxScrollHeightPx(
+                availableHeightPx = available,
+                density = density,
+                landscape = landscape,
+                narrowHost = narrowHostProvider?.invoke() == true,
+            )
         }
         val limited = if (mode == MeasureSpec.UNSPECIFIED) cap else minOf(cap, available)
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limited, MeasureSpec.AT_MOST))
