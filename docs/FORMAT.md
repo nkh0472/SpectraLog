@@ -216,11 +216,11 @@ where `blockStartFrame` is the frame index of the block's first frame in the who
 #### 1.4.3 Write and sync policy (`SplgWriter`)
 
 - The 32-byte file header is written immediately on construction (`FileOutputStream(file, false)`, overwrite mode).
-- `writePcm16(samples, offset, length)` appends samples to an internal buffer of length `blockFrames`; when full, it writes one complete block (`sync = false`).
+- `writePcm16(samples, offset, length)` appends samples to an internal buffer of length `blockFrames`; when full, it writes one complete block. Writing a block increments `blocksWritten` and starts the periodic sync thread once.
 - `writeNormalized(FloatArray, ...)` first converts to PCM16 (sample times 32767, rounded with `roundToInt`, clamped to `[-32768, 32767]`, then converted to Short) and passes through `writePcm16`.
-- `flush(sync = true)` writes out the current partial block.
-- After each block write, if the caller requested `sync`, or more than `syncIntervalMs` (default 1000 ms) has elapsed since the last `fsync`, `FileOutputStream.fd.sync()` (`fsync`) is called. Block writes triggered automatically when the `blockFrames` buffer fills are not forced to sync; they sync only when the time interval is met.
-- `close()`: first writes any remaining partial block with `sync = true`, appends the 12-byte end marker, then `flush()`, `fsync()` and closes the file. Safe to call repeatedly.
+- `flush(sync = true)` writes out the current partial block; when `sync` is true it also does `FileOutputStream.fd.sync()` (`fsync`) synchronously on the calling thread.
+- Periodic sync: after the first block is written, a daemon thread (`splg-sync-<file name>`) wakes every `syncIntervalMs` (default 1000 ms; must be positive) and calls `fsync` only when `blocksWritten > blocksSynced`. If the sync throws, `blocksSynced` is left unchanged and the next tick retries. Block writes triggered when the `blockFrames` buffer fills therefore never fsync on the writer's (capture) thread.
+- `close()`: first writes any remaining partial block, stops and joins the sync thread, then appends the 12-byte end marker under the sync mutex, calls `flush()`, performs a final `fsync()` and closes the file. Safe to call repeatedly.
 
 ### 1.5 End marker (12 bytes)
 

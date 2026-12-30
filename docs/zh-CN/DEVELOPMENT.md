@@ -282,7 +282,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 ./gradlew :core:test :app:testDebugUnitTest
 ```
 
-截至当前树，本地 JVM 套件包含 335 个核心测试与 1099 个应用测试（96 个应用测试套件），全部通过；`:app:lintDebug` 报告 0 个错误。下方段落的计数已按该树更新。
+截至当前树，本地 JVM 套件包含 344 个核心测试（32 个核心测试套件）与 1099 个应用测试（96 个应用测试套件），全部通过；`:app:lintDebug` 报告 0 个错误。下方段落的计数已按该树更新。
 
 测试文件：
 
@@ -317,6 +317,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 - `core/src/test/kotlin/dev/spectralog/core/dsp/BaselineCompatibilityTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/dsp/PartialSpectrumTest.kt`
 - `core/src/test/kotlin/dev/spectralog/core/format/SessionArchiveTest.kt`
+- `core/src/test/kotlin/dev/spectralog/core/format/SplgWriterSyncTest.kt`
 - `app/src/test/kotlin/dev/spectralog/app/ScopeFormatTest.kt`
 - `app/src/test/kotlin/dev/spectralog/app/SpectrumViewTransformTest.kt`
 - `app/src/test/kotlin/dev/spectralog/app/SessionUiStateStoreTest.kt`
@@ -401,6 +402,8 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 
 `MicCorrectionTest` 覆盖修正曲线 CSV 解析、SHA-256 标识、对数频率插值、钳位与写时复制式频谱修正；`SessionArchiveTest` 覆盖固定顺序本地 ZIP 布局、原样条目、确定性时间戳、无效输入拒绝与报告生成。
 
+异步 SPLG 同步已有 JVM 覆盖：同步线程为守护线程（命名并在关闭时停止）、仅在已有新块时周期性 `fsync`、各次同步互不重叠、多个写入器不泄漏线程、阻塞的 `fsync` 不阻塞块写入、同步失败被吞掉并在下一周期重试、`close()` 等待进行中的同步结束后在结束标记之后落盘、`flush(sync = true)` 只在要求时同步，以及较长的同步间隔在关闭时仍恰好同步一次（`SplgWriterSyncTest`，9 个测试）；设备存储卡顿、断电与界面采集路径仍待验证。
+
 基线兼容性已有产生帧的会话来源与实际频率网格、过期/无来源帧、FFT 与频带模式比较规则、回放采样率不同于麦克风设置、滤波/有效跳步/平均/麦克风校正标识、仅显示设置变化、恢复兼容与自减为零的 JVM 覆盖（`BaselineContextTest` 12 个测试、`BaselineCompatibilityTest` 6 个测试）；设备界面、真实回放/麦克风接线与回放期间的实时麦克风校正变化仍待验证。
 
 文件操作已有文件身份与失败分类、暂存导入/导出校验、不覆盖已有文件的发布、孤立零字节目标清理，以及回放缓存校验与重建的 JVM 覆盖（`FileOperationsTest` 9 个测试、`ReplayCacheTest` 6 个测试）；设备上的 SAF 提供方、授权过期与进程终止行为仍待验证。
@@ -468,7 +471,7 @@ A3 单谱线漂移试验已有 JVM 覆盖：40/20/10 dB SNR 静止单音、5–2
 
 - `:core` 是纯 JVM Kotlin 库，不依赖 Android API；`:app` 依赖 `:core`。
 - Android 侧的原生 FFT 通过 JNI 调用内置的 PFFFT；JVM 测试与原生不可用时使用 JTransforms。
-- `:core` 组件：9 种 FFT 窗函数（`WindowFunction`）、`FftEngine` / `JTransformsFft`、`SpectrumAnalyzer`（FFT、1/3 倍频程与 Constant-Q 分析模式）、`SpectrumAverager`、`TruePeakDetector`、`ScopeMath`、`DisplayMap`、`PeakDetector`、`SpectralNoiseFloor`、`BandPowerIntegrator`、`RobustNoiseFloor`、`PitchDetector`、`LevelStats`、`LoudnessMeter`、`SignalFilter` / `FilterPreset`、`TestSignalGenerator`、`SplgFormat` / `SplgWriter` / `SplgReader` / `SplgMetadata`、`SplgAnalysisComparison`、`WavCodec`、`StatsCsvWriter`、`FrameProvenance` 与 `BaselineCompatibility`。
+- `:core` 组件：9 种 FFT 窗函数（`WindowFunction`）、`FftEngine` / `JTransformsFft`、`SpectrumAnalyzer`（FFT、1/3 倍频程与 Constant-Q 分析模式）、`SpectrumAverager`、`TruePeakDetector`、`ScopeMath`、`DisplayMap`、`PeakDetector`、`SpectralNoiseFloor`、`BandPowerIntegrator`、`RobustNoiseFloor`、`PitchDetector`、`LevelStats`、`LoudnessMeter`、`SignalFilter` / `FilterPreset`、`TestSignalGenerator`、`SplgFormat` / `SplgWriter`（周期 `fsync` 由专用守护线程执行） / `SplgReader` / `SplgMetadata`、`SplgAnalysisComparison`、`WavCodec`、`StatsCsvWriter`、`FrameProvenance` 与 `BaselineCompatibility`。
 - `:app` 组件：`AnalysisSession`（监看/录制与回放工作线程，`onFrame` / `onWaveform` / `onLoudness` / `onStatus`，8192 点示波器波形环形缓冲，仅采集分支）、`PcmHopReader`（整跳 PCM 累积）、`SegmentWriter`（分段生命周期、电平与 CSV 写入顺序）、`RecordOnlyAnalysis`（仅采集分析：SPLG-only 跳过分析与 CSV 模式的滤波/环形缓冲/稀疏 FFT 路径）、`ActiveFilePolicy`（文件身份与活动输出操作检查）、`FileFailures` / `ImportNames` / `AtomicFiles` / `SplgFiles` / `FileTaskRunner`（文件失败分类、命名、原子发布、完整 SPLG 校验与后台任务）、`Exports`（暂存导入/导出与清理）、`AudioSourceIdentity` / `AudioSourceResolver`（请求/实际初始化音源身份与回退解析）、`StorageEstimate` / `StorageEstimateUi`（录制容量参考、可用空间快照与设置缓存）、`ReplayPacer`（绝对样本时钟回放节奏与抖动/节奏误差指标）、`ReplayPauseControl` / `ReplayPauseOwner`（跳步边界暂停门控、锁/条件等待与回放归属）、`MainViewModel`（会话 `StateFlow`，主界面会话 UI 状态的单一来源）、`SessionUiStateStore`（`MainViewModel` 使用的不依赖 Android 的状态推导/存储）、`Benchmark`、`LiveDisplayCheck`（实时显示检查状态机）、`PairedTrialTracker`（成对实时实测比较与恢复）、`CaptureMetadata`（录制分析元数据生成与只读对比）、`ReadingCopy` / `ReadingSnapshot` / `ReadingCopyFormat`（单帧读数快照、复制资格与格式化）、`AccessibilitySteps` / `AccessibilityUi`（无障碍步进/导航辅助、状态标签与朗读）、`IntegrityCheck`（按需 SPLG 完整性报告与结果行）、`RecoveryPlan` / `RecoveredCopies`（恢复副本资格、说明、校验与发布）、`PerformanceAction`（共享性能建议决策、告警滞回与绘制窗口跟踪）、`SessionReporting`（会话阶段、通知、输出计划与权限推导）、`SessionStatusUi`（资源化的会话/通知/输出文本）、`CaptureService`、`SpectraLogApplication`、`MemoryBudgetCompat`、`MainActivity`、`SettingsActivity`、`FilesActivity`、`FileListScanner` / `FileListRequestGate` / `FileListEntry` / `FileRowPolicy`（后台列表扫描、请求令牌、行元数据与操作策略）、`SpectrumView`、`ScopeFormat`、`ScopeView`、`Waterfall`（`WaterfallGlView` / `WaterfallCanvasView`，有界 12 级 × 512 行 × 512 列时间金字塔，时间跨度 5 s–1 h 可调，仅渲染原始电平）、`WaterfallGlPaletteState`（可复用 GL 调色板状态、调色板直接缓冲与标脏）、`WaterfallOverlay`、`PreviewViews`、`AudioDecode`、`ReplayCache`、`Playback`、`AppPrefs`、`ColormapData`、`Palettes`、`Ui`、`UiLabels`、`fft/NativeFft`、`fft/PffftNative`、`AnalysisContext`（会话来源与有效跳步）、`BaselineSnapshot`（内存基线帧、身份与网格），`BandPowerQuery` / `BandPowerPlan` / `BandPowerResult` / `BandPowerFormat`（频段选择校验、确认计划、积分结果与格式化），`ConfigSlot` / `ConfigSlotLibrary` / `ConfigSlotCodec` / `ConfigSlotStore` / `SlotSwitchPolicy`（具名本地配置槽位、版本化编码/存储、切换策略与脏状态），`CalibrationWizard` / `MicCorrectionCsvValidator` / `MicCorrectionWizardState` / `ReferenceLevelRecorder` / `SplOffsetWizardState`（校准 CSV 校验与预览、SPL 参考测量门槛、偏移计算与向导状态流），`DisplayFrameCoalescer`（用于显示帧工作的最新值单飞调度、待处理查询与清除），`TunerNeedleMath` / `TunerTargets` / `TunerToneGenerator` / `TunerTonePlayer` / `TunerNeedleView`（指针仪表几何与平滑、Chromatic 与乐器预设、参考音合成与播放及自定义仪表视图），`AppLanguage` / `AppLanguages` / `AppLocales` / `LocalizedActivity` / `LocalizedComponentActivity`（显示语言目录、持久化、Locale 绑定与语言感知 Activity 基类）。
 - 1.7.3 组件：`ThemeMode.kt`（`AppTheme`、`ResolvedTheme`、`ThemeResolution`、`BlackThemeColors`）、`UiTheme`（解析主题、`color`、`wrap`、`applyActivityTheme`）、`LocalizedActivity` 中的 `AppearanceBinding`/`ThemeBinding`、`UiStyle`（设计令牌与辅助函数）、`UiComponents`（`numericField`/`textField`/`makeImeFriendly`、统一样式的按钮与对话框）、`DialogButtonRules`（按钮槽位 → 角色）、`AutoRangeHint`、`LoudnessSplOffset`、`WaterfallHistory` 黑条填充，以及应用层 `PeakTracker` / `PeakTrackText` / `PeakTrackHarmonics` / `TrackOverlayGeometry`。
 - 学习中心（离线文档）：`LearningCenterActivity`（平台 View，`LocalizedActivity`）通过 `MarkdownParser`/`MarkdownInline` 与 `LearningDocs` 列出并渲染五份打包文档（README、USAGE、ALGORITHMS、ARCHITECTURE、FORMAT），并提供**在线仓库**卡片，用于仅保留在仓库中的 VALIDATION、DEVELOPMENT 与 TODO；`SettingsHelpLinks` 为**查看章节**动作把设置 id 映射到文档锚点。`SyncLearningDocsTask`（`app/build.gradle.kts` 中的 `syncLearningDocs`）在每次构建时把仓库中的 `README.md`、`README.zh-CN.md`、`LICENSE`、`NOTICE`、`docs/**/*.md`（排除 VALIDATION、DEVELOPMENT、TODO 的中英文六份文件）与 `docs/images/**` 复制到生成资源 `learning/` 下，并通过 `androidComponents.onVariants` 注册；生成的副本只保留在构建目录中。

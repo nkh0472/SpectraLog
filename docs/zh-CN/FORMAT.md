@@ -181,11 +181,11 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 #### 1.4.3 写入与同步策略（`SplgWriter`）
 
 - 构造时立即写出 32 字节文件头（`FileOutputStream(file, false)`，覆盖模式）。
-- `writePcm16(samples, offset, length)` 把样本追加到长度为 `blockFrames` 的内部缓冲；缓冲满时写一个完整块（`sync = false`）。
+- `writePcm16(samples, offset, length)` 把样本追加到长度为 `blockFrames` 的内部缓冲；缓冲满时写一个完整块。每写一个块都会递增 `blocksWritten`，并在第一次写块时启动周期性同步线程。
 - `writeNormalized(FloatArray, ...)` 先转换为 PCM16（样本乘以 32767，`roundToInt` 四舍五入后钳位到 `[-32768, 32767]` 再转为 Short）再走 `writePcm16`。
-- `flush(sync = true)` 把当前未满块写出。
-- 每个块写完后，若调用方要求 `sync`，或距上次 `fsync` 已超过 `syncIntervalMs`（默认 1000 ms），则调用 `FileOutputStream.fd.sync()`（`fsync`）。读完 `blockFrames` 自动触发的块写不强制同步，只有满足时间间隔才同步。
-- `close()`：先以 `sync = true` 写出剩余未满块，再追加 12 字节结束标记，`flush()`、`fsync()` 并关闭文件。重复调用安全。
+- `flush(sync = true)` 把当前未满块写出；`sync` 为 true 时还会在调用线程上同步执行一次 `FileOutputStream.fd.sync()`（`fsync`）。
+- 周期性同步：写完第一个块后，后台守护线程（`splg-sync-<文件名>`）每隔 `syncIntervalMs`（默认 1000 ms，必须为正数）醒来一次，只有 `blocksWritten > blocksSynced` 时才执行 `fsync`；若同步抛异常，`blocksSynced` 保持不变，下一个周期重试。因此缓冲写满时自动触发的块写不会在写入方（采集）线程上做 `fsync`。
+- `close()`：先写出剩余未满块，停止并等待同步线程结束，然后在同步互斥锁内追加 12 字节结束标记、`flush()`、执行最后一次 `fsync()` 并关闭文件。重复调用安全。
 
 ### 1.5 结束标记（12 字节）
 
