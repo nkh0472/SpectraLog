@@ -10,8 +10,10 @@ import java.util.Locale
 /**
  * Per-second capture statistics. Flushed every line so a crash loses at most
  * the current second.
+ *
+ * Open for test doubles that simulate slow or failing storage.
  */
-class StatsCsvWriter(file: File) : Closeable {
+open class StatsCsvWriter(file: File) : Closeable {
     private val writer = BufferedWriter(OutputStreamWriter(FileOutputStream(file, false), Charsets.UTF_8), 8192)
 
     init {
@@ -20,7 +22,7 @@ class StatsCsvWriter(file: File) : Closeable {
         writer.flush()
     }
 
-    fun write(
+    open fun write(
         timestampMs: Long,
         rmsDb: Float,
         peakDb: Float,
