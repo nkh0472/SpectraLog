@@ -15,7 +15,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.net.Uri
 import android.text.Editable
-import android.text.InputType
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
@@ -292,20 +291,16 @@ class SettingsActivity : LocalizedActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        toolbar.addView(Button(this).apply {
-            text = getString(R.string.action_done)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = null
-            stateListAnimator = null
-            setOnClickListener { finish() }
-        })
+        toolbar.addView(
+            UiComponents.actionButton(
+                this,
+                getString(R.string.action_done),
+                UiComponents.ActionRole.TEXT,
+                textSizeSp = 13f,
+                paddingHDp = 10,
+                paddingVDp = 6,
+            ) { finish() },
+        )
         root.addView(toolbar)
 
         val scroll = ScrollView(this)
@@ -611,28 +606,7 @@ class SettingsActivity : LocalizedActivity() {
         }
         filterMetrics = filterMetricsView
         list.addView(filterMetricsView)
-        val editFilter = Button(this).apply {
-            text = getString(R.string.action_edit_filter)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener { openFilterEditor() }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(6) }
-        }
+        val editFilter = aboutButton(getString(R.string.action_edit_filter)) { openFilterEditor() }
         filterEditButton = editFilter
         list.addView(editFilter)
         registerTier(SettingsTierMap.FILTER, filterView, filterMetricsView, editFilter)
@@ -772,13 +746,8 @@ class SettingsActivity : LocalizedActivity() {
         splOffsetField = numberInput(list, R.string.pref_spl_offset_db, cfg.splOffsetDb, -200f, 200f) { v ->
             update { it.copy(splOffsetDb = v) }
         }
-        val splWizardButton = Button(this).apply {
-            text = getString(R.string.action_spl_offset_wizard)
-            isAllCaps = false
-            minimumHeight = dp(48)
-            setTextColor(color(R.color.accent))
-            setOnClickListener { openSplOffsetWizard() }
-        }
+        val splWizardButton =
+            aboutButton(getString(R.string.action_spl_offset_wizard)) { openSplOffsetWizard() }
         list.addView(splWizardButton)
         registerTier(SettingsTierMap.SHOW_SPL_OFFSET, splWizardButton)
         micCorrectionSwitch = toggle(list, R.string.pref_mic_correction, cfg.micCorrectionEnabled) { v ->
@@ -792,13 +761,10 @@ class SettingsActivity : LocalizedActivity() {
             micCorrectionStatus = this
         }
         list.addView(micStatusView)
-        val editCurveButton = Button(this).apply {
-            text = getString(R.string.action_edit_frequency_response)
-            isAllCaps = false
-            minimumHeight = dp(48)
-            setTextColor(color(R.color.accent))
-            setOnClickListener { openMicCorrectionEditor() }
-        }
+        val editCurveButton =
+            aboutButton(getString(R.string.action_edit_frequency_response)) {
+                openMicCorrectionEditor()
+            }
         list.addView(editCurveButton)
         val micCurveNote = TextView(this).apply {
             text = getString(R.string.calibration_edit_entry_hint)
@@ -807,13 +773,10 @@ class SettingsActivity : LocalizedActivity() {
             setPadding(0, dp(2), 0, 0)
         }
         list.addView(micCurveNote)
-        val frWizardButton = Button(this).apply {
-            text = getString(R.string.action_frequency_response_guided)
-            isAllCaps = false
-            minimumHeight = dp(48)
-            setTextColor(color(R.color.accent))
-            setOnClickListener { openFrequencyResponseWizard() }
-        }
+        val frWizardButton =
+            aboutButton(getString(R.string.action_frequency_response_guided)) {
+                openFrequencyResponseWizard()
+            }
         list.addView(frWizardButton)
         registerTier(
             SettingsTierMap.MIC_CORRECTION,
@@ -948,29 +911,8 @@ class SettingsActivity : LocalizedActivity() {
             setPadding(0, dp(4), 0, dp(6))
         }
         list.addView(capabilityHintView)
-        val capabilityButton = Button(this).apply {
-            text = getString(R.string.capability_settings_button)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener {
-                startActivity(Intent(this@SettingsActivity, CapabilityCheckActivity::class.java))
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
+        val capabilityButton = aboutButton(getString(R.string.capability_settings_button)) {
+            startActivity(Intent(this@SettingsActivity, CapabilityCheckActivity::class.java))
         }
         list.addView(capabilityButton)
         registerTier(SettingsTierMap.CAPABILITY_CHECK, capabilityHintView, capabilityButton)
@@ -981,30 +923,9 @@ class SettingsActivity : LocalizedActivity() {
             setPadding(0, dp(10), 0, dp(6))
         }
         list.addView(liveCheckHintView)
-        val liveCheckButton = Button(this).apply {
-            text = getString(R.string.live_check_start)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener {
-                setResult(RESULT_OK, Intent().putExtra(EXTRA_ACTION, ACTION_LIVE_CHECK))
-                finish()
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
+        val liveCheckButton = aboutButton(getString(R.string.live_check_start)) {
+            setResult(RESULT_OK, Intent().putExtra(EXTRA_ACTION, ACTION_LIVE_CHECK))
+            finish()
         }
         list.addView(liveCheckButton)
         registerTier(SettingsTierMap.LIVE_CHECK, liveCheckHintView, liveCheckButton)
@@ -1189,20 +1110,20 @@ class SettingsActivity : LocalizedActivity() {
         }
         content.addView(typeView)
         addLabel(R.string.filter_frequency_label)
-        val freqField = EditText(this).apply {
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            setTextColor(color(R.color.text_primary))
-            setText(formatSpecNumber(start.frequencyHz))
-        }
+        val freqField = UiComponents.numericField(
+            context = this,
+            initial = formatSpecNumber(start.frequencyHz),
+            signed = false,
+            decimal = true,
+        )
         content.addView(freqField)
         addLabel(R.string.filter_q_label)
-        val qField = EditText(this).apply {
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            setTextColor(color(R.color.text_primary))
-            setText(formatSpecNumber(start.q))
-        }
+        val qField = UiComponents.numericField(
+            context = this,
+            initial = formatSpecNumber(start.q),
+            signed = false,
+            decimal = true,
+        )
         content.addView(qField)
         val errorView = TextView(this).apply {
             setTextColor(color(R.color.record_red))
@@ -1264,7 +1185,7 @@ class SettingsActivity : LocalizedActivity() {
 
         typeView.setOnClickListener {
             val types = BiquadFilter.Type.entries
-            AlertDialog.Builder(this@SettingsActivity)
+            UiComponents.builder(this@SettingsActivity)
                 .setTitle(R.string.filter_type_label)
                 .setSingleChoiceItems(
                     types.map { UiLabels.biquadType(this@SettingsActivity, it) }.toTypedArray(),
@@ -1291,12 +1212,13 @@ class SettingsActivity : LocalizedActivity() {
         qField.addTextChangedListener(watcher)
         syncPreview()
 
-        val dialog = AlertDialog.Builder(this)
+        val dialog = UiComponents.builder(this)
             .setTitle(R.string.filter_edit_title)
-            .setView(ScrollView(this).apply { addView(content) })
+            .setView(UiComponents.scrollContent(this, content))
             .setPositiveButton(R.string.slot_action_save, null)
             .setNegativeButton(R.string.action_cancel, null)
             .create()
+        UiComponents.configureInputWindow(dialog)
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val freq = parseField(freqField)
@@ -1584,21 +1506,18 @@ class SettingsActivity : LocalizedActivity() {
         return view
     }
 
-    private fun calibrationButton(parent: LinearLayout, labelRes: Int, onClick: () -> Unit): Button {
-        val button = Button(this).apply {
-            text = getString(labelRes)
-            isAllCaps = false
-            minimumHeight = dp(48)
-            setTextColor(color(R.color.accent))
-            setOnClickListener { onClick() }
-        }
-        parent.addView(
-            button,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(6) },
-        )
+    /**
+     * Wizard action button in the shared about-button style. [role] marks the
+     * main action (primary, accent filled) versus back/retry/secondary actions.
+     */
+    private fun calibrationButton(
+        parent: LinearLayout,
+        labelRes: Int,
+        role: UiComponents.ActionRole = UiComponents.ActionRole.SECONDARY,
+        onClick: () -> Unit,
+    ): Button {
+        val button = UiComponents.dialogButton(this, getString(labelRes), role, onClick)
+        parent.addView(button)
         return button
     }
 
@@ -1621,12 +1540,11 @@ class SettingsActivity : LocalizedActivity() {
             setPadding(dp(20), dp(8), dp(20), dp(8))
         }
         micWizardContent = content
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.calibration_mic_title)
-            .setView(ScrollView(this).apply { addView(content) })
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-        dialog.setOnDismissListener { handleMicWizardDismissed() }
+        val dialog = UiComponents.showWizardDialog(
+            this,
+            R.string.calibration_mic_title,
+            content,
+        ) { handleMicWizardDismissed() }
         micWizardDialog = dialog
         renderMicWizard()
     }
@@ -1679,6 +1597,11 @@ class SettingsActivity : LocalizedActivity() {
                 R.string.calibration_mic_choose_another
             } else {
                 R.string.calibration_mic_choose_file
+            },
+            if (state.step == MicCorrectionWizardState.Step.INVALID) {
+                UiComponents.ActionRole.SECONDARY
+            } else {
+                UiComponents.ActionRole.PRIMARY
             },
         ) { pickMicCorrectionWizardFile() }
     }
@@ -1780,8 +1703,8 @@ class SettingsActivity : LocalizedActivity() {
                 topPadding = 4,
             )
         }
-        calibrationButton(content, R.string.calibration_mic_apply) { applyMicCorrectionWizard() }
-        calibrationButton(content, R.string.calibration_mic_choose_another) { pickMicCorrectionWizardFile() }
+        calibrationButton(content, R.string.calibration_mic_apply, UiComponents.ActionRole.PRIMARY) { applyMicCorrectionWizard() }
+        calibrationButton(content, R.string.calibration_mic_choose_another, UiComponents.ActionRole.SECONDARY) { pickMicCorrectionWizardFile() }
     }
 
     private fun applyMicCorrectionWizard() {
@@ -1897,12 +1820,11 @@ class SettingsActivity : LocalizedActivity() {
             setPadding(dp(20), dp(8), dp(20), dp(8))
         }
         micEditorContent = content
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.calibration_edit_title)
-            .setView(ScrollView(this).apply { addView(content) })
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-        dialog.setOnDismissListener { handleMicEditorDismissed() }
+        val dialog = UiComponents.showWizardDialog(
+            this,
+            R.string.calibration_edit_title,
+            content,
+        ) { handleMicEditorDismissed() }
         micEditorDialog = dialog
         renderMicEditor()
     }
@@ -2016,7 +1938,7 @@ class SettingsActivity : LocalizedActivity() {
         if (state.editing) {
             renderMicEditorForm(content, state)
         } else {
-            calibrationButton(content, R.string.calibration_edit_add) {
+            calibrationButton(content, R.string.calibration_edit_add, UiComponents.ActionRole.SECONDARY) {
                 micEditorNotice = null
                 if (micEditor?.beginAdd() == true) {
                     renderMicEditor()
@@ -2026,9 +1948,9 @@ class SettingsActivity : LocalizedActivity() {
                 }
             }
         }
-        calibrationButton(content, R.string.calibration_edit_import) { pickMicEditorImportFile() }
-        calibrationButton(content, R.string.calibration_edit_export) { exportMicEditorCsv() }
-        calibrationButton(content, R.string.calibration_edit_apply) { applyMicEditor() }
+        calibrationButton(content, R.string.calibration_edit_import, UiComponents.ActionRole.SECONDARY) { pickMicEditorImportFile() }
+        calibrationButton(content, R.string.calibration_edit_export, UiComponents.ActionRole.SECONDARY) { exportMicEditorCsv() }
+        calibrationButton(content, R.string.calibration_edit_apply, UiComponents.ActionRole.PRIMARY) { applyMicEditor() }
     }
 
     private fun renderMicEditorForm(content: LinearLayout, state: MicCorrectionEditorState) {
@@ -2064,7 +1986,7 @@ class SettingsActivity : LocalizedActivity() {
             visibility = View.GONE
         }
         content.addView(error)
-        calibrationButton(content, R.string.calibration_edit_save) {
+        calibrationButton(content, R.string.calibration_edit_save, UiComponents.ActionRole.PRIMARY) {
             val hz = hzField.text?.toString().orEmpty()
             val gain = gainField.text?.toString().orEmpty()
             if (micEditor?.commit(hz, gain) == true) {
@@ -2075,34 +1997,31 @@ class SettingsActivity : LocalizedActivity() {
                 error.visibility = View.VISIBLE
             }
         }
-        calibrationButton(content, R.string.calibration_edit_cancel_point) {
+        calibrationButton(content, R.string.calibration_edit_cancel_point, UiComponents.ActionRole.SECONDARY) {
             micEditor?.cancelEdit()
             renderMicEditor()
         }
     }
 
     private fun editorField(initial: String, hint: String, signed: Boolean): EditText =
-        EditText(this).apply {
-            setText(initial)
-            this.hint = hint
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                (if (signed) InputType.TYPE_NUMBER_FLAG_SIGNED else 0)
-            setSingleLine(true)
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            setTextColor(color(R.color.text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        }
+        UiComponents.numericField(
+            context = this,
+            initial = initial,
+            hint = hint,
+            signed = signed,
+            decimal = true,
+        )
 
     private fun editorRowButton(labelRes: Int, onClick: () -> Unit): Button =
-        Button(this).apply {
-            text = getString(labelRes)
-            isAllCaps = false
+        UiComponents.compactButton(
+            context = this,
+            label = getString(labelRes),
+            paddingHDp = 6,
+            paddingVDp = 4,
+            onClick = onClick,
+        ).apply {
             minimumHeight = dp(44)
             minimumWidth = dp(48)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setPadding(dp(6), dp(4), dp(6), dp(4))
-            setOnClickListener { onClick() }
         }
 
     private fun micEditorErrorRes(issue: MicCorrectionEditorState.Issue?): Int = when (issue) {
@@ -2270,22 +2189,17 @@ class SettingsActivity : LocalizedActivity() {
             setPadding(dp(20), dp(8), dp(20), dp(8))
         }
         splWizardContent = content
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.calibration_spl_title)
-            .setView(ScrollView(this).apply { addView(content) })
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-        dialog.setOnDismissListener { handleSplWizardDismissed() }
+        val dialog = UiComponents.showWizardDialog(
+            this,
+            R.string.calibration_spl_title,
+            content,
+        ) { handleSplWizardDismissed() }
         splWizardDialog = dialog
         renderSplWizard()
     }
 
     private fun showCalibrationAlert(messageRes: Int) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.calibration_spl_title)
-            .setMessage(messageRes)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+        UiComponents.showMessage(this, R.string.calibration_spl_title, messageRes)
     }
 
     private fun handleSplWizardDismissed() {
@@ -2380,15 +2294,13 @@ class SettingsActivity : LocalizedActivity() {
             ) { index -> state.setReferenceSplDb(levels[index]) }
         } else {
             rowLabel(content, R.string.calibration_spl_reference_level)
-            val field = EditText(this).apply {
-                setText(calibrationHz(state.referenceSplDb))
-                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-                setSingleLine(true)
-                imeOptions = EditorInfo.IME_ACTION_DONE
-                setTextColor(color(R.color.text_primary))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                hint = getString(R.string.calibration_spl_reference_hint)
-            }
+            val field = UiComponents.numericField(
+                context = this,
+                initial = calibrationHz(state.referenceSplDb),
+                hint = getString(R.string.calibration_spl_reference_hint),
+                signed = false,
+                decimal = true,
+            )
             val error = TextView(this).apply {
                 setTextColor(color(R.color.accent))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
@@ -2399,7 +2311,7 @@ class SettingsActivity : LocalizedActivity() {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) {
-                    val parsed = s?.toString()?.trim()?.replace(',', '.')?.toFloatOrNull()
+                    val parsed = parseFrReferenceNumber(s?.toString())
                     if (parsed != null && state.setReferenceSplDb(parsed)) {
                         error.visibility = View.GONE
                     } else {
@@ -2446,7 +2358,7 @@ class SettingsActivity : LocalizedActivity() {
             R.color.text_secondary,
             topPadding = 6,
         )
-        calibrationButton(content, R.string.calibration_spl_start) { beginSplMeasurement() }
+        calibrationButton(content, R.string.calibration_spl_start, UiComponents.ActionRole.PRIMARY) { beginSplMeasurement() }
     }
 
     private fun beginSplMeasurement() {
@@ -2589,28 +2501,27 @@ class SettingsActivity : LocalizedActivity() {
             R.color.text_secondary,
             topPadding = 8,
         )
-        calibrationButton(content, R.string.calibration_spl_apply) { confirmSplApply(result, config) }
-        calibrationButton(content, R.string.calibration_spl_retry) {
+        calibrationButton(content, R.string.calibration_spl_apply, UiComponents.ActionRole.PRIMARY) { confirmSplApply(result, config) }
+        calibrationButton(content, R.string.calibration_spl_retry, UiComponents.ActionRole.SECONDARY) {
             state.retry()
             renderSplWizard()
         }
     }
 
     private fun confirmSplApply(result: SplOffsetResult, config: AnalysisConfig) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.calibration_spl_confirm_title)
-            .setMessage(
-                getString(
-                    R.string.calibration_spl_confirm_message,
-                    calibrationDb(result.offsetDb),
-                    AppPrefs.sourceLabel(this, config.source),
-                    calibrationHz(config.sampleRate.toFloat()),
-                    calibrationDb(config.splOffsetDb),
-                ),
-            )
-            .setPositiveButton(R.string.calibration_spl_confirm_apply) { _, _ -> applySplOffset() }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        UiComponents.showConfirm(
+            context = this,
+            titleRes = R.string.calibration_spl_confirm_title,
+            message = getString(
+                R.string.calibration_spl_confirm_message,
+                calibrationDb(result.offsetDb),
+                AppPrefs.sourceLabel(this, config.source),
+                calibrationHz(config.sampleRate.toFloat()),
+                calibrationDb(config.splOffsetDb),
+            ),
+            positiveRes = R.string.calibration_spl_confirm_apply,
+            negativeRes = android.R.string.cancel,
+        ) { applySplOffset() }
     }
 
     private fun applySplOffset() {
@@ -2637,7 +2548,7 @@ class SettingsActivity : LocalizedActivity() {
         state.failure?.let { failure ->
             calibrationText(content, splFailureText(failure), 14f, topPadding = 6)
         }
-        calibrationButton(content, R.string.calibration_spl_retry) {
+        calibrationButton(content, R.string.calibration_spl_retry, UiComponents.ActionRole.SECONDARY) {
             state.retry()
             renderSplWizard()
         }
@@ -2734,22 +2645,17 @@ class SettingsActivity : LocalizedActivity() {
             setPadding(dp(20), dp(8), dp(20), dp(8))
         }
         frWizardContent = content
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.calibration_fr_title)
-            .setView(ScrollView(this).apply { addView(content) })
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-        dialog.setOnDismissListener { handleFrWizardDismissed() }
+        val dialog = UiComponents.showWizardDialog(
+            this,
+            R.string.calibration_fr_title,
+            content,
+        ) { handleFrWizardDismissed() }
         frWizardDialog = dialog
         renderFrWizard()
     }
 
     private fun showFrequencyResponseAlert(messageRes: Int) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.calibration_fr_title)
-            .setMessage(messageRes)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+        UiComponents.showMessage(this, R.string.calibration_fr_title, messageRes)
     }
 
     private fun handleFrWizardDismissed() {
@@ -2830,7 +2736,7 @@ class SettingsActivity : LocalizedActivity() {
         }
         frCheckBox(content, R.string.calibration_fr_setup_confirm_reference, state.externalReferenceConfirmed) { }
         frCheckBox(content, R.string.calibration_fr_setup_confirm_placement, state.placementConfirmed) { }
-        calibrationButton(content, R.string.calibration_fr_continue) {
+        calibrationButton(content, R.string.calibration_fr_continue, UiComponents.ActionRole.PRIMARY) {
             val external = state.externalReferenceConfirmed
             val placement = state.placementConfirmed
             frWizardNotice = null
@@ -2901,7 +2807,7 @@ class SettingsActivity : LocalizedActivity() {
             }
             setOnClickListener {
                 if (options.isEmpty()) return@setOnClickListener
-                AlertDialog.Builder(this@SettingsActivity)
+                UiComponents.builder(this@SettingsActivity)
                     .setTitle(labelRes)
                     .setSingleChoiceItems(options.toTypedArray(), selected) { dialog, which ->
                         selected = which
@@ -2928,8 +2834,7 @@ class SettingsActivity : LocalizedActivity() {
         FrReferenceMode.CSV_CURVE -> getString(R.string.calibration_fr_reference_mode_csv)
     }
 
-    private fun parseFrNumber(raw: String?): Float? =
-        raw?.trim()?.replace(',', '.')?.toFloatOrNull()
+    private fun parseFrNumber(raw: String?): Float? = parseFrReferenceNumber(raw)
 
     private fun renderFrReference(content: LinearLayout, state: FrequencyResponseWizardState) {
         calibrationText(
@@ -2961,8 +2866,8 @@ class SettingsActivity : LocalizedActivity() {
             FrReferenceMode.BAND_READINGS -> renderFrReferenceReadings(content, state)
             FrReferenceMode.CSV_CURVE -> renderFrReferenceCsv(content, state)
         }
-        calibrationButton(content, R.string.calibration_fr_start) { beginFrequencyResponseMeasurement() }
-        calibrationButton(content, R.string.calibration_fr_back) {
+        calibrationButton(content, R.string.calibration_fr_start, UiComponents.ActionRole.PRIMARY) { beginFrequencyResponseMeasurement() }
+        calibrationButton(content, R.string.calibration_fr_back, UiComponents.ActionRole.SECONDARY) {
             state.backToSetup()
             frWizardNotice = null
             renderFrWizard()
@@ -2995,9 +2900,9 @@ class SettingsActivity : LocalizedActivity() {
             topPadding = 4,
         )
         val field = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or
-                InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                InputType.TYPE_NUMBER_FLAG_SIGNED
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_DONE
             setTextColor(color(R.color.text_primary))
@@ -3040,14 +2945,14 @@ class SettingsActivity : LocalizedActivity() {
             ),
         )
         frReferenceErrors.add(error)
-        val previous = calibrationButton(content, R.string.calibration_fr_reference_previous) {
+        val previous = calibrationButton(content, R.string.calibration_fr_reference_previous, UiComponents.ActionRole.SECONDARY) {
             if (state.previousReferenceBand()) {
                 frWizardNotice = null
                 renderFrWizard()
             }
         }
         previous.isEnabled = index > 0
-        val next = calibrationButton(content, R.string.calibration_fr_reference_next) {
+        val next = calibrationButton(content, R.string.calibration_fr_reference_next, UiComponents.ActionRole.PRIMARY) {
             if (state.nextReferenceBand()) {
                 frWizardNotice = null
                 renderFrWizard()
@@ -3104,7 +3009,7 @@ class SettingsActivity : LocalizedActivity() {
                 )
             }
         }
-        calibrationButton(content, R.string.calibration_fr_reference_choose_csv) { pickFrequencyResponseReferenceFile() }
+        calibrationButton(content, R.string.calibration_fr_reference_choose_csv, UiComponents.ActionRole.SECONDARY) { pickFrequencyResponseReferenceFile() }
     }
 
     private fun pickFrequencyResponseReferenceFile() {
@@ -3269,7 +3174,7 @@ class SettingsActivity : LocalizedActivity() {
         frWizardProgress = bar
         frWizardStatus = calibrationText(content, "", 13f, R.color.text_secondary, topPadding = 6)
         updateFrequencyResponseProgress()
-        calibrationButton(content, R.string.calibration_fr_stop) {
+        calibrationButton(content, R.string.calibration_fr_stop, UiComponents.ActionRole.DANGER) {
             abortFrequencyResponseMeasurement()
             frWizardNotice = getString(R.string.calibration_fr_stopped)
             renderFrWizard()
@@ -3436,8 +3341,8 @@ class SettingsActivity : LocalizedActivity() {
                 dp(160),
             ).apply { topMargin = dp(6) },
         )
-        calibrationButton(content, R.string.calibration_fr_apply) { confirmFrApply() }
-        calibrationButton(content, R.string.calibration_fr_retry) {
+        calibrationButton(content, R.string.calibration_fr_apply, UiComponents.ActionRole.PRIMARY) { confirmFrApply() }
+        calibrationButton(content, R.string.calibration_fr_retry, UiComponents.ActionRole.SECONDARY) {
             state.retry()
             renderFrWizard()
         }
@@ -3448,24 +3353,23 @@ class SettingsActivity : LocalizedActivity() {
         if (state.step != FrStep.RESULT) return
         val result = state.result ?: return
         val bands = result.bands
-        AlertDialog.Builder(this)
-            .setTitle(R.string.calibration_fr_confirm_title)
-            .setMessage(
-                getString(
-                    R.string.calibration_fr_confirm_message,
-                    bands.size,
-                    calibrationHz(bands.first().centerHz),
-                    calibrationHz(bands.last().centerHz),
-                    calibrationDb(result.minCorrectionDb),
-                    calibrationDb(result.maxCorrectionDb),
-                    AppPrefs.sourceLabel(this, result.source),
-                ),
-            )
-            .setPositiveButton(R.string.calibration_fr_confirm_apply) { _, _ ->
+        UiComponents.showConfirm(
+            context = this,
+            titleRes = R.string.calibration_fr_confirm_title,
+            message = getString(
+                R.string.calibration_fr_confirm_message,
+                bands.size,
+                calibrationHz(bands.first().centerHz),
+                calibrationHz(bands.last().centerHz),
+                calibrationDb(result.minCorrectionDb),
+                calibrationDb(result.maxCorrectionDb),
+                AppPrefs.sourceLabel(this, result.source),
+            ),
+            positiveRes = R.string.calibration_fr_confirm_apply,
+            negativeRes = android.R.string.cancel,
+        ) {
                 applyFrequencyResponseResult()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        }
     }
 
     private fun applyFrequencyResponseResult() {
@@ -3497,7 +3401,7 @@ class SettingsActivity : LocalizedActivity() {
         frWizardNotice?.let { notice ->
             calibrationText(content, notice, 13f, R.color.accent, topPadding = 8)
         }
-        calibrationButton(content, R.string.calibration_fr_retry) {
+        calibrationButton(content, R.string.calibration_fr_retry, UiComponents.ActionRole.SECONDARY) {
             state.retry()
             frWizardNotice = null
             renderFrWizard()
@@ -3578,9 +3482,9 @@ class SettingsActivity : LocalizedActivity() {
         content.addView(aboutButton(getString(R.string.about_notice)) {
             openTextAsset("NOTICE")
         })
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(R.string.about_title)
-            .setView(ScrollView(this).apply { addView(content) })
+            .setView(UiComponents.scrollContent(this, content))
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }
@@ -3634,40 +3538,10 @@ class SettingsActivity : LocalizedActivity() {
     }
 
     private fun slotButton(labelRes: Int, onClick: () -> Unit): Button =
-        Button(this).apply {
-            text = getString(labelRes)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(
-                0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                1f,
-            ).apply { marginEnd = dp(6) }
-        }
+        UiComponents.rowButton(this, getString(labelRes), UiComponents.ActionRole.SECONDARY, onClick)
 
     private fun slotNameInput(initial: String): EditText =
-        EditText(this).apply {
-            hint = getString(R.string.slot_name_hint)
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            setTextColor(color(R.color.text_primary))
-            setHintTextColor(color(R.color.text_secondary))
-            setText(initial)
-            if (initial.isNotEmpty()) setSelection(initial.length)
-        }
+        UiComponents.textField(this, initial, getString(R.string.slot_name_hint))
 
     private fun showSlotNameDialog(
         titleRes: Int,
@@ -3675,7 +3549,7 @@ class SettingsActivity : LocalizedActivity() {
         onConfirm: (String, AlertDialog) -> Unit,
     ) {
         val input = slotNameInput(initialName)
-        val dialog = AlertDialog.Builder(this)
+        val dialog = UiComponents.builder(this)
             .setTitle(titleRes)
             .setView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -3685,6 +3559,7 @@ class SettingsActivity : LocalizedActivity() {
             .setPositiveButton(R.string.slot_action_save, null)
             .setNegativeButton(R.string.action_cancel, null)
             .create()
+        UiComponents.configureInputWindow(dialog)
         dialog.setOnShowListener {
             // Override the positive button so a refused name (blank, too long
             // or duplicate) leaves the dialog open for correction.
@@ -3730,24 +3605,24 @@ class SettingsActivity : LocalizedActivity() {
     }
 
     private fun confirmDeleteSlot(slot: ConfigSlot) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.slot_delete_confirm_title)
-            .setMessage(getString(R.string.slot_delete_confirm_message, slot.name))
-            .setPositiveButton(R.string.action_delete) { _, _ ->
-                when (val result = slotLibrary.delete(slot.id)) {
-                    is SlotEditResult.Success -> {
-                        persistSlotLibrary(result.library)
-                        Toast.makeText(
-                            this,
-                            getString(R.string.slot_deleted, slot.name),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                    is SlotEditResult.Failure -> showSlotError(result.error)
+        UiComponents.showConfirm(
+            context = this,
+            titleRes = R.string.slot_delete_confirm_title,
+            message = getString(R.string.slot_delete_confirm_message, slot.name),
+            positiveRes = R.string.action_delete,
+        ) {
+            when (val result = slotLibrary.delete(slot.id)) {
+                is SlotEditResult.Success -> {
+                    persistSlotLibrary(result.library)
+                    Toast.makeText(
+                        this,
+                        getString(R.string.slot_deleted, slot.name),
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
+                is SlotEditResult.Failure -> showSlotError(result.error)
             }
-            .setNegativeButton(R.string.action_cancel, null)
-            .show()
+        }
     }
 
     private fun applySlot(id: String) {
@@ -3803,12 +3678,12 @@ class SettingsActivity : LocalizedActivity() {
             }
         }
         if (cfg != target.config) {
-            AlertDialog.Builder(this)
-                .setTitle(R.string.slot_apply_confirm_title)
-                .setMessage(R.string.slot_apply_confirm_message)
-                .setPositiveButton(R.string.action_apply_slot) { _, _ -> apply() }
-                .setNegativeButton(R.string.action_cancel, null)
-                .show()
+            UiComponents.showConfirm(
+                context = this,
+                titleRes = R.string.slot_apply_confirm_title,
+                message = getString(R.string.slot_apply_confirm_message),
+                positiveRes = R.string.action_apply_slot,
+            ) { apply() }
         } else {
             apply()
         }
@@ -3836,36 +3711,11 @@ class SettingsActivity : LocalizedActivity() {
     }
 
     private fun showSlotMessage(titleRes: Int, messageRes: Int) {
-        AlertDialog.Builder(this)
-            .setTitle(titleRes)
-            .setMessage(messageRes)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+        UiComponents.showMessage(this, titleRes, messageRes)
     }
 
     private fun aboutButton(label: String, onClick: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(6) }
-        }
+        UiComponents.dialogButton(this, label, UiComponents.ActionRole.SECONDARY, onClick)
 
     /** Opens the bundled text asset (license, notices) in the Learning center renderer. */
     private fun openTextAsset(assetName: String) {
@@ -3961,12 +3811,12 @@ class SettingsActivity : LocalizedActivity() {
     }
 
     private fun confirmRestoreDefaults() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.slot_restore_defaults_confirm_title)
-            .setMessage(R.string.slot_restore_defaults_confirm_message)
-            .setPositiveButton(R.string.slot_action_restore_defaults) { _, _ -> restoreDefaults() }
-            .setNegativeButton(R.string.action_cancel, null)
-            .show()
+        UiComponents.showConfirm(
+            context = this,
+            titleRes = R.string.slot_restore_defaults_confirm_title,
+            message = getString(R.string.slot_restore_defaults_confirm_message),
+            positiveRes = R.string.slot_action_restore_defaults,
+        ) { restoreDefaults() }
     }
 
     private fun restoreDefaults() {
@@ -4081,7 +3931,7 @@ class SettingsActivity : LocalizedActivity() {
             }
             setOnClickListener {
                 if (options.isEmpty()) return@setOnClickListener
-                AlertDialog.Builder(this@SettingsActivity)
+                UiComponents.builder(this@SettingsActivity)
                     .setTitle(labelRes)
                     .setSingleChoiceItems(options.toTypedArray(), selected) { dialog, which ->
                         selected = which
@@ -4144,7 +3994,7 @@ class SettingsActivity : LocalizedActivity() {
         onSelected: (Int) -> Unit,
     ) {
         if (options.isEmpty()) return
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(labelRes)
             .setSingleChoiceItems(
                 options.toTypedArray(),
@@ -4350,16 +4200,12 @@ class SettingsActivity : LocalizedActivity() {
         onValue: (Float) -> Unit,
     ): EditText {
         val row = rowLabel(parent, labelRes)
-        val field = EditText(this).apply {
-            setText(value.toString())
-            inputType = InputType.TYPE_CLASS_NUMBER or
-                InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                InputType.TYPE_NUMBER_FLAG_SIGNED
-            setSingleLine(true)
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            setTextColor(color(R.color.text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        }
+        val field = UiComponents.numericField(
+            context = this,
+            initial = value.toString(),
+            signed = true,
+            decimal = true,
+        )
         field.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -4405,14 +4251,12 @@ class SettingsActivity : LocalizedActivity() {
         onValue: (Int) -> Unit,
     ) {
         val row = rowLabel(parent, labelRes)
-        val field = EditText(this).apply {
-            setText(value.toString())
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setSingleLine(true)
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            setTextColor(color(R.color.text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        }
+        val field = UiComponents.numericField(
+            context = this,
+            initial = value.toString(),
+            signed = false,
+            decimal = false,
+        )
         field.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -4479,7 +4323,7 @@ class SettingsActivity : LocalizedActivity() {
                     ),
                 )
             }
-            val builder = AlertDialog.Builder(this@SettingsActivity).setTitle(titleRes)
+            val builder = UiComponents.builder(this@SettingsActivity).setTitle(titleRes)
             if (diagram == null) {
                 builder.setMessage(helpRes)
             } else {

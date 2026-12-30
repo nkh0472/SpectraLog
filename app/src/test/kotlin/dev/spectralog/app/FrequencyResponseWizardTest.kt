@@ -1051,4 +1051,25 @@ class FrequencyResponseWizardTest {
         assertTrue(wizard.confirmSetup(true, true))
         assertEquals(0, wizard.referenceBandIndex)
     }
+
+    @Test
+    fun referenceNumberParsingAcceptsDecimalDotAndComma() {
+        assertEquals(12.5f, parseFrReferenceNumber(" 12.5 ")!!, 0f)
+        assertEquals(-3.5f, parseFrReferenceNumber("-3,5")!!, 0f)
+        assertEquals(40f, parseFrReferenceNumber("40")!!, 0f)
+        assertEquals(0f, parseFrReferenceNumber(".0")!!, 0f)
+        assertNull(parseFrReferenceNumber(""))
+        assertNull(parseFrReferenceNumber("   "))
+        assertNull(parseFrReferenceNumber("abc"))
+        assertNull(parseFrReferenceNumber(null))
+    }
+
+    @Test
+    fun parsedReferenceNumberIsStoredByWizardState() {
+        val wizard = state()
+        assertTrue(wizard.setReferenceReading(0, parseFrReferenceNumber(" -30,5 ")))
+        assertEquals(-30.5f, wizard.referenceReading(0)!!, 0f)
+        assertFalse(wizard.setReferenceReading(1, parseFrReferenceNumber("not a number")))
+        assertNull(wizard.referenceReading(1))
+    }
 }

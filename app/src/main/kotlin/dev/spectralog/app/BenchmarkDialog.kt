@@ -25,7 +25,7 @@ class BenchmarkRunner(private val activity: Activity) {
 
     fun start() {
         if (AnalysisSession.isActive()) {
-            AlertDialog.Builder(activity)
+            UiComponents.builder(activity)
                 .setTitle(R.string.pref_benchmark)
                 .setMessage(R.string.benchmark_stop_first)
                 .setPositiveButton(android.R.string.ok, null)
@@ -47,7 +47,7 @@ class BenchmarkRunner(private val activity: Activity) {
                 setPadding(0, dp(12), 0, 0)
             })
         }
-        val progressDialog = AlertDialog.Builder(activity)
+        val progressDialog = UiComponents.builder(activity)
             .setTitle(R.string.benchmark_running)
             .setView(progressView)
             .setCancelable(false)
@@ -76,7 +76,7 @@ class BenchmarkRunner(private val activity: Activity) {
                 val message = error
                 when {
                     res != null -> showResult(res)
-                    message != null -> AlertDialog.Builder(activity)
+                    message != null -> UiComponents.builder(activity)
                         .setTitle(R.string.benchmark_result_title)
                         .setMessage(activity.getString(R.string.benchmark_error, message))
                         .setPositiveButton(android.R.string.ok, null)
@@ -187,7 +187,7 @@ class BenchmarkRunner(private val activity: Activity) {
             setPadding(dp(20), dp(12), dp(20), dp(8))
         }
         val scroll = ScrollView(activity).apply { addView(view) }
-        AlertDialog.Builder(activity)
+        UiComponents.builder(activity)
             .setTitle(R.string.benchmark_result_title)
             .setView(scroll)
             .setPositiveButton(android.R.string.ok, null)

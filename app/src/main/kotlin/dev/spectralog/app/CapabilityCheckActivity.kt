@@ -102,20 +102,18 @@ class CapabilityCheckActivity : LocalizedActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        toolbar.addView(Button(this).apply {
-            text = getString(R.string.action_done)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            isAllCaps = false
-            minWidth = dp(48)
-            minimumWidth = dp(48)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = null
-            stateListAnimator = null
-            setOnClickListener { finish() }
-        })
+        toolbar.addView(
+            UiComponents.actionButton(
+                this,
+                getString(R.string.action_done),
+                UiComponents.ActionRole.TEXT,
+                textSizeSp = 13f,
+                paddingHDp = 10,
+                paddingVDp = 6,
+                minHeightDp = 48,
+                minWidthDp = 48,
+            ) { finish() },
+        )
         root.addView(toolbar)
 
         val scroll = ScrollView(this)
@@ -380,24 +378,23 @@ class CapabilityCheckActivity : LocalizedActivity() {
         return FrameRateCap.deviceMaxFps(current, modes)
     }
 
-    private fun actionButton(labelRes: Int, onClick: () -> Unit): Button = Button(this).apply {
-        text = getString(labelRes)
-        setTextColor(color(R.color.accent))
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        isAllCaps = false
-        minWidth = dp(48)
-        minimumWidth = dp(48)
-        minHeight = dp(48)
-        minimumHeight = dp(48)
-        setPadding(dp(12), dp(8), dp(12), dp(8))
-        background = GradientDrawable().apply {
-            cornerRadius = dp(6).toFloat()
-            setColor(color(R.color.button_bg))
-            setStroke(dp(1), color(R.color.button_stroke))
+    private fun actionButton(labelRes: Int, onClick: () -> Unit): Button =
+        UiComponents.actionButton(
+            this,
+            getString(labelRes),
+            UiComponents.ActionRole.SECONDARY,
+            textSizeSp = 13f,
+            paddingHDp = 12,
+            paddingVDp = 8,
+            minHeightDp = 48,
+            minWidthDp = 48,
+            onClick = onClick,
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(6) }
         }
-        stateListAnimator = null
-        setOnClickListener { onClick() }
-    }
 
     private fun runChecks() {
         if (running) return

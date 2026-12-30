@@ -901,3 +901,11 @@ class FrequencyResponseWizardState(
             }
     }
 }
+
+/**
+ * Parses one reference dB reading typed by the user. Accepts a dot or comma
+ * decimal separator plus surrounding whitespace; blank or non-numeric text
+ * yields null so the wizard can flag the field instead of storing a value.
+ */
+fun parseFrReferenceNumber(raw: String?): Float? =
+    raw?.trim()?.replace(',', '.')?.toFloatOrNull()

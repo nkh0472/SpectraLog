@@ -9,7 +9,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.util.TypedValue
@@ -196,28 +195,18 @@ class FilesActivity : LocalizedActivity() {
 
     private fun color(res: Int): Int = UiTheme.color(this, res)
 
-    private fun smallButton(text: String, onClick: () -> Unit): Button = Button(this).apply {
-        this.text = text
-        setTextColor(color(R.color.text_primary))
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        isAllCaps = false
-        minWidth = 0
-        minimumWidth = 0
-        minHeight = 0
-        minimumHeight = 0
-        setPadding(dp(10), dp(6), dp(10), dp(6))
-        background = GradientDrawable().apply {
-            cornerRadius = dp(6).toFloat()
-            setColor(color(R.color.button_bg))
-            setStroke(dp(1), color(R.color.button_stroke))
-        }
-        stateListAnimator = null
-        setOnClickListener { onClick() }
+    private fun smallButton(text: String, onClick: () -> Unit): Button =
+        UiComponents.compactButton(
+            this,
+            text,
+            UiComponents.ActionRole.NEUTRAL,
+            onClick = onClick,
+        ).apply {
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { marginStart = dp(6) }
-    }
+        }
 
     override fun onResume() {
         super.onResume()
@@ -599,7 +588,7 @@ class FilesActivity : LocalizedActivity() {
                 )
             }
             FileRowAction.EXPORT_ARCHIVE -> guarded(getString(R.string.action_export_archive)) {
-                AlertDialog.Builder(this)
+                UiComponents.builder(this)
                     .setTitle(R.string.archive_screenshot_title)
                     .setItems(
                         arrayOf(
@@ -636,7 +625,7 @@ class FilesActivity : LocalizedActivity() {
                 )
             }
             FileRowAction.DELETE -> guarded(getString(R.string.action_delete)) {
-                AlertDialog.Builder(this)
+                UiComponents.builder(this)
                     .setMessage(getString(R.string.files_delete_confirm, file.name))
                     .setPositiveButton(R.string.action_delete) { _, _ ->
                         if (revalidate(file, identity)) {
@@ -800,7 +789,7 @@ class FilesActivity : LocalizedActivity() {
         if (isFinishing || isDestroyed) return
         integrityDialog?.dismiss()
         val recoveryPlan = RecoveryPlan.of(report)
-        val builder = AlertDialog.Builder(this)
+        val builder = UiComponents.builder(this)
             .setTitle(file.name)
             .setMessage(IntegrityReportUi.text(this, report))
         if (report.category == IntegrityCategory.READ_FAILURE) {
@@ -828,7 +817,7 @@ class FilesActivity : LocalizedActivity() {
         if (isFinishing || isDestroyed) return
         if (!revalidate(file, identity)) return
         integrityDialog?.dismiss()
-        val builder = AlertDialog.Builder(this)
+        val builder = UiComponents.builder(this)
             .setTitle(R.string.files_recovery_title)
             .setMessage(RecoveryUi.text(this, plan))
             .setPositiveButton(R.string.action_save_recovered_copy) { _, _ ->
@@ -943,13 +932,13 @@ class FilesActivity : LocalizedActivity() {
                     val scroll = ScrollView(this).apply {
                         addView(text)
                     }
-                    AlertDialog.Builder(this)
+                    UiComponents.builder(this)
                         .setTitle(file.name)
                         .setView(scroll)
                         .setPositiveButton(android.R.string.ok, null)
                         .show()
                 }.onFailure {
-                    AlertDialog.Builder(this)
+                    UiComponents.builder(this)
                         .setTitle(file.name)
                         .setMessage(R.string.csv_preview_error)
                         .setPositiveButton(android.R.string.ok, null)
@@ -982,13 +971,13 @@ class FilesActivity : LocalizedActivity() {
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                         setPadding(dp(16), dp(8), dp(16), dp(8))
                     }
-                    AlertDialog.Builder(this)
+                    UiComponents.builder(this)
                         .setTitle(R.string.analysis_compare_title)
                         .setView(ScrollView(this).apply { addView(text) })
                         .setPositiveButton(android.R.string.ok, null)
                         .show()
                 }.onFailure {
-                    AlertDialog.Builder(this)
+                    UiComponents.builder(this)
                         .setTitle(R.string.analysis_compare_title)
                         .setMessage(R.string.analysis_compare_error)
                         .setPositiveButton(android.R.string.ok, null)

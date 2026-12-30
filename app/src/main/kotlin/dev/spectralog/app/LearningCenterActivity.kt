@@ -1,7 +1,6 @@
 package dev.spectralog.app
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
@@ -468,7 +467,7 @@ class LearningCenterActivity : LocalizedActivity() {
         val titles = headings.map { heading ->
             "  ".repeat((heading.level - 1).coerceIn(0, 4)) + MarkdownInline.plainText(heading.text)
         }.toTypedArray()
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(R.string.learning_contents)
             .setItems(titles) { _, which -> jumpToAnchor(headings[which].slug) }
             .setPositiveButton(android.R.string.cancel, null)
@@ -516,7 +515,7 @@ class LearningCenterActivity : LocalizedActivity() {
             }
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
-                AlertDialog.Builder(this)
+                UiComponents.builder(this)
                     .setTitle(path)
                     .setMessage(text ?: getString(R.string.learning_doc_missing))
                     .setPositiveButton(android.R.string.ok, null)

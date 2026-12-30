@@ -1,6 +1,5 @@
 package dev.spectralog.app
 
-import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -188,16 +187,15 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         distributionRow.addView(evenCheck, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         column.addView(distributionRow)
 
-        playButton = Button(context).apply {
-            isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = dp(40)
-            stateListAnimator = null
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            setOnClickListener { togglePlayback() }
+        playButton = UiComponents.actionButton(
+            context,
+            "",
+            UiComponents.ActionRole.SECONDARY,
+            textSizeSp = 15f,
+            paddingHDp = 12,
+            paddingVDp = 6,
+            minHeightDp = 40,
+        ) { togglePlayback() }.apply {
             layoutParams = LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -206,19 +204,18 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         column.addView(playButton)
 
         if (showListeningToggle) {
-            val listening = Button(context).apply {
-                isAllCaps = false
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                minWidth = 0
-                minimumWidth = 0
-                minHeight = 0
-                minimumHeight = dp(40)
-                stateListAnimator = null
-                setPadding(dp(12), dp(6), dp(12), dp(6))
-                setOnClickListener {
+            val listening = UiComponents.actionButton(
+                context,
+                "",
+                UiComponents.ActionRole.SECONDARY,
+                textSizeSp = 14f,
+                paddingHDp = 12,
+                paddingVDp = 6,
+                minHeightDp = 40,
+            ) {
                     listeningPaused = !listeningPaused
                     onListeningToggle?.invoke(listeningPaused)
-                }
+            }.apply {
                 layoutParams = LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -360,15 +357,11 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         setOnClickListener { onClick() }
     }
 
-    private fun controlBackground(filled: Boolean): GradientDrawable = GradientDrawable().apply {
-        cornerRadius = dp(6).toFloat()
-        if (filled) {
-            setColor(color(R.color.accent))
-        } else {
-            setColor(color(R.color.button_bg))
-            setStroke(dp(1), color(R.color.button_stroke))
-        }
-    }
+    private fun controlBackground(filled: Boolean): GradientDrawable = UiStyle.controlBackground(
+        context,
+        fillRes = if (filled) R.color.accent else R.color.button_bg,
+        strokeRes = if (filled) R.color.accent else R.color.button_stroke,
+    )
 
     private fun onInputChanged(input: EditText, action: () -> Unit) {
         input.addTextChangedListener(object : TextWatcher {
@@ -453,7 +446,7 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         onSelected: (Int) -> Unit,
     ) {
         val labels = labelRes.map { getString(it) }.toTypedArray()
-        AlertDialog.Builder(context)
+        UiComponents.builder(context)
             .setTitle(titleRes)
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 dialog.dismiss()

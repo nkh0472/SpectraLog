@@ -258,22 +258,21 @@ class LoudnessMeterActivity : LocalizedActivity() {
         }
         column.addView(statusView)
 
-        startButton = Button(this).apply {
-            isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = dp(48)
-            stateListAnimator = null
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            setOnClickListener {
+        startButton = UiComponents.actionButton(
+            this,
+            "",
+            UiComponents.ActionRole.SECONDARY,
+            textSizeSp = 15f,
+            paddingHDp = 12,
+            paddingVDp = 10,
+            minHeightDp = 48,
+        ) {
                 if (running) {
                     stopMeasurement()
                 } else {
                     requestOrStart()
                 }
-            }
+        }.apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -285,18 +284,15 @@ class LoudnessMeterActivity : LocalizedActivity() {
         optionsGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         column.addView(optionsGrid)
         buildOptionSwitches()
-        weightingButton = Button(this).apply {
-            isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(color(R.color.accent))
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = dp(36)
-            stateListAnimator = null
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-            background = controlBackground(filled = false)
-            setOnClickListener { cycleWeighting() }
+        weightingButton = UiComponents.actionButton(
+            this,
+            "",
+            UiComponents.ActionRole.SECONDARY,
+            textSizeSp = 12f,
+            paddingHDp = 8,
+            paddingVDp = 4,
+            minHeightDp = 36,
+        ) { cycleWeighting() }.apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -558,15 +554,11 @@ class LoudnessMeterActivity : LocalizedActivity() {
         weightingButton.alpha = if (enabled) 1f else 0.4f
     }
 
-    private fun controlBackground(filled: Boolean): GradientDrawable = GradientDrawable().apply {
-        cornerRadius = dp(6).toFloat()
-        if (filled) {
-            setColor(color(R.color.accent))
-        } else {
-            setColor(color(R.color.button_bg))
-            setStroke(dp(1), color(R.color.button_stroke))
-        }
-    }
+    private fun controlBackground(filled: Boolean): GradientDrawable = UiStyle.controlBackground(
+        this,
+        fillRes = if (filled) R.color.accent else R.color.button_bg,
+        strokeRes = if (filled) R.color.accent else R.color.button_stroke,
+    )
 
     private fun clearValues() {
         for ((_, value) in renderedCells) value.text = LoudnessReadout.PLACEHOLDER

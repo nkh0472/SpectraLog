@@ -1669,7 +1669,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             getString(R.string.baseline_clear),
             getString(R.string.action_cancel),
         )
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(R.string.baseline_title)
             .setItems(items) { _, which ->
                 when (which) {
@@ -1952,7 +1952,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     /** Accessible explanation of every exported extended-statistics column. */
     private fun showAdvancedStatsHelp() {
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(R.string.stats_advanced_help_title)
             .setMessage(R.string.stats_advanced_help_message)
             .setPositiveButton(R.string.action_close, null)
@@ -2050,23 +2050,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         toolButtonText(getString(labelRes), accent, onClick)
 
     private fun toolButtonText(text: String, accent: Boolean = false, onClick: () -> Unit): Button =
-        Button(this).apply {
-            this.text = text
-            setTextColor(color(if (accent) R.color.accent else R.color.text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-            setOnClickListener { onClick() }
+        UiComponents.compactButton(
+            this,
+            text,
+            if (accent) UiComponents.ActionRole.SECONDARY else UiComponents.ActionRole.NEUTRAL,
+            onClick = onClick,
+        ).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -2171,23 +2160,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             this.text = text
             setPadding(0, dp(10), 0, dp(2))
         }
-        fun dialogButton(text: String): Button = Button(this@MainActivity).apply {
-            this.text = text
-            setTextColor(color(R.color.text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
-            stateListAnimator = null
-        }
+        fun dialogButton(text: String): Button = UiComponents.compactButton(
+            this@MainActivity,
+            text,
+            UiComponents.ActionRole.NEUTRAL,
+        ) {}
 
         val timeLabel = addLabel("")
         val rangeLabel = addLabel("")
@@ -2338,7 +2315,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             ).apply { topMargin = dp(10) },
         )
 
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(R.string.scope_settings)
             .setView(container)
             .setPositiveButton(R.string.scope_close, null)
@@ -2528,24 +2505,18 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     /** Builds one button of the replay transport row (#25), 48dp touch target. */
-    private fun replayButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
-        text = label
-        setTextColor(color(R.color.accent))
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        isAllCaps = false
-        minWidth = dp(48)
-        minimumWidth = dp(48)
-        minHeight = dp(48)
-        minimumHeight = dp(48)
-        setPadding(dp(6), dp(6), dp(6), dp(6))
-        background = GradientDrawable().apply {
-            cornerRadius = dp(6).toFloat()
-            setColor(color(R.color.button_bg))
-            setStroke(dp(1), color(R.color.button_stroke))
-        }
-        stateListAnimator = null
-        setOnClickListener { onClick() }
-    }
+    private fun replayButton(label: String, onClick: () -> Unit): Button =
+        UiComponents.actionButton(
+            this,
+            label,
+            UiComponents.ActionRole.SECONDARY,
+            textSizeSp = 12f,
+            paddingHDp = 6,
+            paddingVDp = 6,
+            minHeightDp = 48,
+            minWidthDp = 48,
+            onClick = onClick,
+        )
 
     /** Advances the speed preset (0.5x -> 1x -> 1.5x -> 2x -> 0.5x). */
     private fun cycleReplaySpeed() {
@@ -2807,7 +2778,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(6) },
         )
-        val dialog = AlertDialog.Builder(this).setView(content).create()
+        val dialog = UiComponents.builder(this).setView(content).create()
         fun addToolRow(label: String, selected: Boolean, onClick: () -> Unit) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -2866,20 +2837,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         addToolRow(getString(R.string.learning_center_title), selected = false) {
             openLearningCenterFromTools()
         }
-        val cancelButton = Button(this).apply {
-            text = getString(android.R.string.cancel)
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            setTextColor(color(R.color.accent))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = null
-            stateListAnimator = null
-            setOnClickListener { dialog.dismiss() }
-        }
+        val cancelButton = UiComponents.actionButton(
+            this,
+            getString(android.R.string.cancel),
+            UiComponents.ActionRole.TEXT,
+            textSizeSp = 14f,
+            paddingHDp = 14,
+            paddingVDp = 10,
+            minHeightDp = 48,
+            onClick = { dialog.dismiss() },
+        )
         content.addView(
             cancelButton,
             LinearLayout.LayoutParams(
@@ -3311,7 +3278,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private fun showTunerPresetPicker() {
         val presets = TunerPreset.entries
         val labels = presets.map { getString(tunerPresetLabelRes(it)) }.toTypedArray()
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(R.string.tuner_preset_picker_title)
             .setSingleChoiceItems(labels, presets.indexOf(tunerPreset)) { dialog, which ->
                 dialog.dismiss()
@@ -3712,7 +3679,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         pendingLiveCheck = false
         if (liveCheck != null) return
         if (config.tunerMode || blackoutActive) {
-            AlertDialog.Builder(this)
+            UiComponents.builder(this)
                 .setTitle(R.string.live_check_title)
                 .setMessage(R.string.live_check_need_live)
                 .setPositiveButton(android.R.string.ok, null)
@@ -3837,7 +3804,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val other = (report.rows.size - supported - unsupported).coerceAtLeast(0)
         val message = getString(R.string.capability_brief_summary, supported, unsupported, other) +
             "\n\n" + getString(R.string.capability_brief_ok)
-        val dialog = AlertDialog.Builder(this)
+        val dialog = UiComponents.builder(this)
             .setTitle(R.string.capability_brief_title)
             .setMessage(message)
             .setPositiveButton(R.string.capability_brief_continue) { _, _ ->
@@ -3867,7 +3834,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(8))
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = UiComponents.builder(this)
             .setView(ScrollView(this).apply { addView(content) })
             .create()
         onboardingDialog = dialog
@@ -4028,32 +3995,16 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun onboardingButton(label: String, primary: Boolean, onClick: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            stateListAnimator = null
-            if (primary) {
-                setTextColor(color(R.color.bg))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(8).toFloat()
-                    setColor(color(R.color.accent))
-                }
-            } else {
-                setTextColor(color(R.color.accent))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(8).toFloat()
-                    setColor(color(R.color.button_bg))
-                    setStroke(dp(1), color(R.color.button_stroke))
-                }
-            }
-            setOnClickListener { onClick() }
-        }
+        UiComponents.actionButton(
+            this,
+            label,
+            if (primary) UiComponents.ActionRole.PRIMARY else UiComponents.ActionRole.SECONDARY,
+            textSizeSp = 15f,
+            paddingHDp = 12,
+            paddingVDp = 10,
+            minHeightDp = 48,
+            onClick = onClick,
+        )
 
     private fun onboardingButtonParams(bottomMargin: Int = 0): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(
@@ -5367,7 +5318,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         val curves = spectrum.displayedCurves()
         var selected = 0
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(R.string.curve_dialog_title)
             .setSingleChoiceItems(payloads.toTypedArray(), selected) { _, which -> selected = which }
             .setPositiveButton(R.string.action_copy_reading) { _, _ ->
@@ -5489,7 +5440,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun showBandPowerMessage(message: String) {
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(R.string.action_band_power)
             .setMessage(message)
             .setPositiveButton(android.R.string.ok, null)
@@ -6207,7 +6158,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             }
         }
         refresh()
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(R.string.quick_params_title)
             .setView(ScrollView(this).apply { addView(content) })
             .setNegativeButton(R.string.action_close, null)
@@ -6267,7 +6218,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             QuickParamField.CLEAR_MAX_HOLD,
             QuickParamField.BASELINE -> return
         }
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(quickParamLabel(field))
             .setSingleChoiceItems(options.toTypedArray(), currentIndex) { dialog, which ->
                 dialog.dismiss()
@@ -6377,7 +6328,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         val state = viewModel.uiState.value
         if (state.sessionState != AnalysisSession.State.CAPTURING) {
-            AlertDialog.Builder(this)
+            UiComponents.builder(this)
                 .setTitle(R.string.live_check_title)
                 .setMessage(R.string.live_check_need_live)
                 .setPositiveButton(android.R.string.ok, null)
@@ -6386,7 +6337,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         if (config.tunerMode || blackoutActive) return
         if (config.recordOnly && state.isRecording) {
-            AlertDialog.Builder(this)
+            UiComponents.builder(this)
                 .setTitle(R.string.live_check_title)
                 .setMessage(R.string.live_check_record_only)
                 .setPositiveButton(android.R.string.ok, null)
@@ -6571,7 +6522,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         val state = viewModel.uiState.value
         if (state.sessionState != AnalysisSession.State.CAPTURING) {
-            AlertDialog.Builder(this)
+            UiComponents.builder(this)
                 .setTitle(R.string.trigger_preview_title)
                 .setMessage(R.string.trigger_preview_need_live)
                 .setPositiveButton(android.R.string.ok, null)
@@ -6579,7 +6530,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             return
         }
         if (state.isRecording || AnalysisSession.recording) {
-            AlertDialog.Builder(this)
+            UiComponents.builder(this)
                 .setTitle(R.string.trigger_preview_title)
                 .setMessage(R.string.trigger_preview_recording)
                 .setPositiveButton(android.R.string.ok, null)
@@ -6587,7 +6538,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             return
         }
         if (config.tunerMode || blackoutActive) {
-            AlertDialog.Builder(this)
+            UiComponents.builder(this)
                 .setTitle(R.string.trigger_preview_title)
                 .setMessage(R.string.trigger_preview_tuner)
                 .setPositiveButton(android.R.string.ok, null)
@@ -6601,7 +6552,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (triggerPreview != null) return
         val preview = TriggerPreview(TriggerPreviewSettings.from(config))
         if (!preview.start()) {
-            AlertDialog.Builder(this)
+            UiComponents.builder(this)
                 .setTitle(R.string.trigger_preview_title)
                 .setMessage(R.string.trigger_preview_invalid)
                 .setPositiveButton(android.R.string.ok, null)
@@ -6738,7 +6689,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             setPadding(dp(20), dp(12), dp(20), dp(12))
         }
         val scroll = ScrollView(this).apply { addView(text) }
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(R.string.trigger_preview_title)
             .setView(scroll)
             .setPositiveButton(R.string.perf_action_repeat) { _, _ -> onTriggerPreviewClicked() }
@@ -6832,7 +6783,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun showLiveCheckIncomplete() {
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(R.string.live_check_incomplete_title)
             .setMessage(
                 buildString {
@@ -6879,7 +6830,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                     setPadding(dp(20), dp(12), dp(20), dp(12))
                 }
                 val scroll = ScrollView(this).apply { addView(text) }
-                val builder = AlertDialog.Builder(this)
+                val builder = UiComponents.builder(this)
                     .setTitle(R.string.live_check_title)
                     .setView(scroll)
                 withResultButtons(builder, decision).show()
@@ -6949,7 +6900,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             addView(restore)
         }
         val scroll = ScrollView(this).apply { addView(content) }
-        val builder = AlertDialog.Builder(this)
+        val builder = UiComponents.builder(this)
             .setTitle(R.string.live_trial_title)
             .setView(scroll)
         withResultButtons(builder, comparison.after.decision)
@@ -7149,7 +7100,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     private fun confirmRestore(comparison: PairedTrialOutcome.Compared) {
         val change = comparison.change
-        AlertDialog.Builder(this)
+        UiComponents.builder(this)
             .setTitle(R.string.live_trial_restore_title)
             .setMessage(
                 getString(
