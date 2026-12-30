@@ -47,9 +47,10 @@ internal object MonitorOverlay {
 
     /**
      * Hosts narrower than this (a 420 dp freeform window) are treated as narrow:
-     * the expanded stats window then uses compact row padding, most of the host
-     * height and at least the adaptive window width so the header actions are
-     * not squeezed. Normal phones, tablets and landscape stay on the baseline.
+     * the expanded stats window then uses compact row padding and most of the
+     * host height. The adaptive width stays the default for an untouched
+     * window; a width the user dragged is kept whatever the host width is.
+     * Normal phones, tablets and landscape stay on the baseline.
      */
     const val NARROW_HOST_WIDTH_DP = 480f
 
@@ -135,24 +136,45 @@ internal object MonitorOverlay {
      * the compact rows, and never wider than host - 16 dp with a 160 dp floor.
      * Only larger font scales grow the cap (260 dp -> 380 dp at 200%),
      * proportionally per 1.0x so wrapped labels and values stay readable.
-     * Collapsed the window shrinks to the single 48 dp expand button.
+     * Collapsed the window shrinks to the single 48 dp expand button. A positive
+     * [customWidthPx] is a width the user dragged: it is clamped to the same
+     * floor and ceiling as [minStatsWidthPx]/[maxStatsWidthPx] and returned
+     * instead of the adaptive width, so collapsing and expanding the window
+     * never rewrites the manual size.
      */
     fun statsWindowWidthPx(
         hostWidthPx: Int,
         density: Float,
         fontScale: Float,
         collapsed: Boolean = false,
+        customWidthPx: Int = 0,
     ): Int {
         val safeDensity = density.coerceAtLeast(0f)
         val safeScale = fontScale.coerceAtLeast(1f)
+        val availablePx = (hostWidthPx - STATS_SCREEN_MARGIN_DP * safeDensity)
+            .coerceAtLeast(MIN_STATS_WIDTH_DP * safeDensity)
+        if (!collapsed && customWidthPx > 0) {
+            val clamped = customWidthPx.coerceAtLeast((MIN_STATS_WIDTH_DP * safeDensity).toInt())
+            return minOf(clamped.toFloat(), availablePx).toInt()
+        }
         val capDp = if (collapsed) {
             COLLAPSED_BUTTON_DP
         } else {
             DEFAULT_STATS_WIDTH_DP + (safeScale - 1f) * LARGE_FONT_WIDTH_GROWTH_DP
         }
-        val availablePx = (hostWidthPx - STATS_SCREEN_MARGIN_DP * safeDensity)
-            .coerceAtLeast(MIN_STATS_WIDTH_DP * safeDensity)
         return minOf(capDp * safeDensity, availablePx).toInt()
+    }
+
+    /** Smallest expanded window width (the same floor the drag resize clamps to). */
+    fun minStatsWidthPx(density: Float): Int =
+        (MIN_STATS_WIDTH_DP * density.coerceAtLeast(0f)).toInt()
+
+    /** Largest expanded window width for a host (host - 16 dp, never below the floor). */
+    fun maxStatsWidthPx(hostWidthPx: Int, density: Float): Int {
+        val safeDensity = density.coerceAtLeast(0f)
+        return (hostWidthPx - STATS_SCREEN_MARGIN_DP * safeDensity)
+            .coerceAtLeast(MIN_STATS_WIDTH_DP * safeDensity)
+            .toInt()
     }
 
     /** Row width left after the status table's horizontal padding. */

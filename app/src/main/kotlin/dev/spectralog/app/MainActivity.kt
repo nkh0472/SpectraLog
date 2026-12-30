@@ -1884,25 +1884,28 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     /** Width of the stats window, honouring a remembered user-dragged width. */
     private fun statsWindowWidthPx(hostWidthPx: Int): Int {
         if (statsCollapsed) return dp(MonitorOverlay.COLLAPSED_BUTTON_DP.toInt())
-        val margin = dp(MonitorOverlay.STATS_SCREEN_MARGIN_DP.toInt())
-        val minWidth = dp(MonitorOverlay.MIN_STATS_WIDTH_DP.toInt())
-        val maxWidth = (hostWidthPx - margin).coerceAtLeast(minWidth)
-        val adaptive = MonitorOverlay.statsWindowWidthPx(
+        val density = resources.displayMetrics.density
+        val minWidth = MonitorOverlay.minStatsWidthPx(density)
+        val maxWidth = MonitorOverlay.maxStatsWidthPx(hostWidthPx, density)
+        // A remembered manual width always wins: the adaptive width is only the
+        // default for an untouched window, so collapsing and expanding again
+        // never rewrites what the user dragged (a narrow 172 dp panel used to
+        // jump back to the 260 dp adaptive width here).
+        if (statsCustomWidthPx > 0) {
+            return MonitorOverlay.statsWindowWidthPx(
+                hostWidthPx = hostWidthPx,
+                density = density,
+                fontScale = resources.configuration.fontScale,
+                collapsed = statsCollapsed,
+                customWidthPx = statsCustomWidthPx,
+            ).coerceIn(minWidth, maxWidth)
+        }
+        return MonitorOverlay.statsWindowWidthPx(
             hostWidthPx = hostWidthPx,
-            density = resources.displayMetrics.density,
+            density = density,
             fontScale = resources.configuration.fontScale,
             collapsed = statsCollapsed,
         ).coerceIn(minWidth, maxWidth)
-        if (statsCustomWidthPx <= 0) return adaptive
-        val custom = statsCustomWidthPx.coerceIn(minWidth, maxWidth)
-        // A width dragged on a wide screen (about 225 dp) squeezes the four
-        // header actions in a narrow window, so narrow hosts never go below the
-        // adaptive width while still honouring a wider remembered size.
-        return if (MonitorOverlay.isNarrowHost(hostWidthPx, resources.displayMetrics.density)) {
-            maxOf(custom, adaptive)
-        } else {
-            custom
-        }
     }
 
     /** True when the stats host is narrow enough for the compact row layout. */
@@ -1923,8 +1926,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val hostWidth = (
             if (::waterfallHolder.isInitialized) waterfallHolder.width else 0
         ).takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-        val minWidth = dp(MonitorOverlay.MIN_STATS_WIDTH_DP.toInt())
-        val maxWidth = (hostWidth - dp(MonitorOverlay.STATS_SCREEN_MARGIN_DP.toInt())).coerceAtLeast(minWidth)
+        val density = resources.displayMetrics.density
+        val minWidth = MonitorOverlay.minStatsWidthPx(density)
+        val maxWidth = MonitorOverlay.maxStatsWidthPx(hostWidth, density)
         val minScroll = dp(60)
         val maxScroll = (
             statsHostHeightPx() - dp(MonitorOverlay.HEADER_HEIGHT_DP.toInt()) - dp(16)

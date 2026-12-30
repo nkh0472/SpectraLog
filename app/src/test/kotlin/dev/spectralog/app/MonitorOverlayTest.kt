@@ -387,4 +387,62 @@ class MonitorOverlayTest {
         assertEquals(3, large.verticalPaddingDp)
         assertEquals(1.15f, large.lineSpacingMultiplier)
     }
+
+    @Test
+    fun rememberedCustomWidthIsClampedToTheDragFloorAndCeiling() {
+        // 420 dp freeform host at 2x density: the drag resize clamps to
+        // 160 dp .. host - 16 dp, and the window must use the same bounds.
+        assertEquals(320, MonitorOverlay.minStatsWidthPx(density = 2f))
+        assertEquals(808, MonitorOverlay.maxStatsWidthPx(hostWidthPx = 840, density = 2f))
+        // A narrower width (e.g. 172 dp = 344 px dragged on this host) is kept.
+        assertEquals(
+            344,
+            MonitorOverlay.statsWindowWidthPx(
+                hostWidthPx = 840,
+                density = 2f,
+                fontScale = 1f,
+                customWidthPx = 344,
+            ),
+        )
+        // Below the 160 dp floor it clamps up to the floor, never to the 260 dp
+        // adaptive default.
+        assertEquals(
+            320,
+            MonitorOverlay.statsWindowWidthPx(840, 2f, 1f, customWidthPx = 200),
+        )
+        // Above host - 16 dp it clamps to the same ceiling the drag uses.
+        assertEquals(
+            808,
+            MonitorOverlay.statsWindowWidthPx(840, 2f, 1f, customWidthPx = 2000),
+        )
+        assertEquals(
+            808,
+            MonitorOverlay.statsWindowWidthPx(840, 2f, 1f, customWidthPx = 808),
+        )
+    }
+
+    @Test
+    fun adaptiveWidthIsOnlyTheDefaultWithoutACustomWidth() {
+        // The 420 dp narrow host keeps the 260 dp adaptive default when the
+        // window has never been dragged.
+        assertEquals(
+            520,
+            MonitorOverlay.statsWindowWidthPx(hostWidthPx = 840, density = 2f, fontScale = 1f),
+        )
+        // Collapsing shrinks to the 48 dp expand button (96 px) and expanding
+        // again returns the remembered 172 dp width (344 px), not the default.
+        assertEquals(
+            96,
+            MonitorOverlay.statsWindowWidthPx(840, 2f, 1f, collapsed = true, customWidthPx = 344),
+        )
+        assertEquals(
+            344,
+            MonitorOverlay.statsWindowWidthPx(840, 2f, 1f, collapsed = false, customWidthPx = 344),
+        )
+        // Large font growth still applies when there is no custom width.
+        assertEquals(
+            760,
+            MonitorOverlay.statsWindowWidthPx(hostWidthPx = 1600, density = 2f, fontScale = 2f),
+        )
+    }
 }

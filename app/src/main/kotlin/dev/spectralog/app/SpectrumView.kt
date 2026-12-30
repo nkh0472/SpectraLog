@@ -127,6 +127,8 @@ class SpectrumView @JvmOverloads constructor(
     private var traceDb = FloatArray(0)
     private var smoothDb = FloatArray(0)
     private var holdMap: DisplayMap? = null
+    /** Analyzer of the frames the current max-hold columns were accumulated from. */
+    private var holdMode: AnalysisMode? = null
     private var pendingHold: SpectrumHoldSnapshot? = null
     private var palette = Palettes.argb(colormap)
     private var lastHoldFrameMs = 0L
@@ -374,6 +376,7 @@ class SpectrumView @JvmOverloads constructor(
 
     fun clearMaxHold() {
         holdMap = null
+        holdMode = null
         pendingHold = null
         lastHoldFrameMs = 0L
         invalidate()
@@ -385,10 +388,12 @@ class SpectrumView @JvmOverloads constructor(
      */
     internal fun exportHoldState(): SpectrumHoldSnapshot? {
         val holdMap = holdMap ?: return null
+        val holdMode = holdMode ?: return null
         if (width <= 0 || maxHold.isEmpty()) return null
         return SpectrumHoldSnapshot(
             widthPx = width,
             map = holdMap,
+            analysisMode = holdMode,
             maxHold = maxHold.copyOf(),
             lastHoldFrameMs = lastHoldFrameMs,
         )
@@ -429,6 +434,7 @@ class SpectrumView @JvmOverloads constructor(
 
     fun resetView() {
         holdMap = null
+        holdMode = null
         pendingHold = null
         lastHoldFrameMs = 0L
         rangeSelectMode = false
@@ -560,6 +566,7 @@ class SpectrumView @JvmOverloads constructor(
             return false
         }
         holdMap = null
+        holdMode = null
         pendingHold = null
         lastHoldFrameMs = 0L
         // A box selection zooms both axes; a frequency-only selection keeps the
@@ -758,17 +765,29 @@ class SpectrumView @JvmOverloads constructor(
         val drawnCallback = onFrameDrawn
         if (drawnCallback != null && drawnSequence > 0L) drawnCallback(drawnSequence)
         val cols = SpectrumHoldPolicy.columnsForWidth(w, pixelStep)
+        val frameMode = f.analysisMode
         val pending = pendingHold
         if (pending != null) {
             pendingHold = null
-            if (SpectrumHoldPolicy.canRestore(pending, map, w, pixelStep)) {
+            if (SpectrumHoldPolicy.canRestore(pending, map, w, pixelStep, analysisMode = frameMode)) {
                 holdMap = pending.map
+                holdMode = pending.analysisMode
                 maxHold = pending.maxHold
                 lastHoldFrameMs = pending.lastHoldFrameMs
             }
         }
-        if (SpectrumHoldPolicy.resetsHold(holdMap, map, maxHold.size, cols)) {
+        if (
+            SpectrumHoldPolicy.resetsHold(
+                holdMap,
+                map,
+                maxHold.size,
+                cols,
+                holdMode = holdMode,
+                frameMode = frameMode,
+            )
+        ) {
             holdMap = map
+            holdMode = frameMode
             lastHoldFrameMs = 0L
             maxHold = FloatArray(cols) { Float.NEGATIVE_INFINITY }
         }
@@ -1308,6 +1327,7 @@ class SpectrumView @JvmOverloads constructor(
         }
         if (rangeSelectMode) setRangeSelectMode(false)
         holdMap = null
+        holdMode = null
         pendingHold = null
         lastHoldFrameMs = 0L
         map = next

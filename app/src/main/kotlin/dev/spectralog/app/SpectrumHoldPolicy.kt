@@ -1,5 +1,6 @@
 package dev.spectralog.app
 
+import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.DisplayMap
 
 /**
@@ -7,11 +8,15 @@ import dev.spectralog.core.dsp.DisplayMap
  * view instance (for example when the activity is recreated while the system
  * file picker is in front). [widthPx] is the view width the columns were
  * measured for, so a different width restarts the history instead of
- * stretching it across the new axis.
+ * stretching it across the new axis. [analysisMode] is the analyzer that
+ * produced the frames the columns were accumulated from: a 1/3-octave band
+ * envelope and an FFT or CQT frame share the same [DisplayMap] but not the
+ * frequency grid or bandwidth they describe.
  */
 internal class SpectrumHoldSnapshot(
     val widthPx: Int,
     val map: DisplayMap,
+    val analysisMode: AnalysisMode,
     val maxHold: FloatArray,
     val lastHoldFrameMs: Long,
 )
@@ -22,7 +27,11 @@ internal class SpectrumHoldSnapshot(
  * The history is tied to the frequency mapping it was recorded against and to
  * the number of columns it is stored for. A dB range change (including
  * automatic range tracking) and a frame that merely continues the same capture
- * never clear it.
+ * never clear it. It is also tied to the analysis mode of the frames it was
+ * accumulated from: switching between FFT, 1/3-octave bands and CQT changes the
+ * frequency grid and bandwidth even when the display axis does not move, so the
+ * red max-hold trace is restarted instead of mixing two analyzers' envelopes.
+ * The CQT A4 reference only relabels the note-name axis and keeps the hold.
  */
 internal object SpectrumHoldPolicy {
     /** Horizontal pixel step the trace is reduced by before taking the running maximum. */
@@ -46,6 +55,23 @@ internal object SpectrumHoldPolicy {
     }
 
     /**
+     * Mode-aware variant of [resetsHold]: the frame drawn now was produced by
+     * [frameMode], so a history accumulated in another mode (or one that has no
+     * recorded mode yet) cannot be continued.
+     */
+    fun resetsHold(
+        holdMap: DisplayMap?,
+        map: DisplayMap,
+        holdColumns: Int,
+        viewColumns: Int,
+        holdMode: AnalysisMode?,
+        frameMode: AnalysisMode,
+    ): Boolean {
+        if (holdMap == null || holdMode != frameMode) return true
+        return resetsHold(holdMap, map, holdColumns, viewColumns)
+    }
+
+    /**
      * Whether a history carried over from a previous view instance can be
      * reused for [map] at a view width of [widthPx].
      */
@@ -54,11 +80,19 @@ internal object SpectrumHoldPolicy {
         map: DisplayMap,
         widthPx: Int,
         pixelStep: Int = PIXEL_STEP,
+        analysisMode: AnalysisMode = snapshot.analysisMode,
     ): Boolean {
         if (snapshot.widthPx != widthPx) return false
         val columns = columnsForWidth(widthPx, pixelStep)
         if (columns <= 0 || snapshot.maxHold.size != columns) return false
-        return !resetsHold(snapshot.map, map, snapshot.maxHold.size, columns)
+        return !resetsHold(
+            snapshot.map,
+            map,
+            snapshot.maxHold.size,
+            columns,
+            holdMode = snapshot.analysisMode,
+            frameMode = analysisMode,
+        )
     }
 
     /**
