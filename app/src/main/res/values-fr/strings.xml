@@ -1267,6 +1267,8 @@
     <string name="acoustic_rt60_col_r2">R²</string>
     <string name="acoustic_rt60_col_range">Plage (dB)</string>
     <string name="acoustic_rt60_note">« — » signifie que l’ajustement n’est pas disponible (trop de bruit ou décroissance trop courte). Une bande nécessite au moins 10 dB de décroissance au-dessus du bruit.</string>
+    <string name="acoustic_rt60_low_confidence_note">Un ajustement dont le R² est inférieur à %1$s explique moins de la moitié de la décroissance et n’est pas affiché : sa valeur est remplacée par « — » et la bande est listée sous le tableau.</string>
+    <string name="acoustic_rt60_low_confidence_bands">Faible confiance (R² &lt; %1$s) : %2$s</string>
     <string name="acoustic_rt60_too_short">L’enregistrement est trop court pour l’analyse. Enregistrez jusqu’à 10 secondes.</string>
     <string name="tools_item_room_modes">Modes de pièce</string>
     <string name="acoustic_room_description">Diffusez un bruit grave stable (bruit rose ou balayage lent) par un haut-parleur, ou laissez la pièce dans son silence habituel, et gardez le microphone immobile. Pendant la capture, des trames FFT à recouvrement sont moyennées ; touchez Arrêter pour lister les pics graves sous 300 Hz. Avec du bruit rose ou un balayage, les pics révèlent les résonances de la pièce ; dans le silence, seul le bruit de fond est mesuré. Le microphone n’est pas calibré et les niveaux sont relatifs.</string>

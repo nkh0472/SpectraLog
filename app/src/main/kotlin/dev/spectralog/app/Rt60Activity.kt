@@ -50,6 +50,10 @@ class Rt60Activity : AcousticMeasurementActivity() {
     override fun buildContent() {
         descriptionView(R.string.acoustic_rt60_description)
         descriptionView(R.string.acoustic_rt60_note)
+        descriptionView(
+            R.string.acoustic_rt60_low_confidence_note,
+            AcousticReadout.rSquared(Rt60Readout.MIN_R_SQUARED),
+        )
         startButton = actionButton(R.string.tools_start, UiComponents.ActionRole.PRIMARY) {
             onStartStop()
         }
@@ -205,13 +209,25 @@ class Rt60Activity : AcousticMeasurementActivity() {
                 box,
                 listOf(
                     AcousticReadout.bandLabel(band.centerHz),
-                    AcousticReadout.seconds(band.edtSeconds),
-                    AcousticReadout.seconds(band.t20Seconds),
-                    AcousticReadout.seconds(band.t30Seconds),
+                    Rt60Readout.seconds(band.edtSeconds, band.edtRSquared),
+                    Rt60Readout.seconds(band.t20Seconds, band.t20RSquared),
+                    Rt60Readout.seconds(band.t30Seconds, band.t30RSquared),
                     AcousticReadout.rSquared(r2),
                     AcousticReadout.db(band.decayRangeDb),
                 ),
                 weights,
+            )
+        }
+        val lowConfidence = Rt60Readout.lowConfidenceBands(value)
+        if (lowConfidence.isNotEmpty()) {
+            box.addView(
+                metaLine(
+                    getString(
+                        R.string.acoustic_rt60_low_confidence_bands,
+                        AcousticReadout.rSquared(Rt60Readout.MIN_R_SQUARED),
+                        lowConfidence.joinToString(", ") { AcousticReadout.bandLabel(it.centerHz) },
+                    ),
+                ),
             )
         }
     }

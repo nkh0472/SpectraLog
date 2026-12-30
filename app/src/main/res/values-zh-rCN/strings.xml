@@ -1267,6 +1267,8 @@
     <string name="acoustic_rt60_col_r2">R²</string>
     <string name="acoustic_rt60_col_range">衰减范围 (dB)</string>
     <string name="acoustic_rt60_note">“—”表示无法拟合（噪声过大或衰减过短）。频段至少需要高于噪声底 10 dB 的衰减量。</string>
+    <string name="acoustic_rt60_low_confidence_note">R² 低于 %1$s 的拟合只能解释不到一半的衰减，因此不显示：数值以“—”代替，并在表格下方列出该频段。</string>
+    <string name="acoustic_rt60_low_confidence_bands">低置信度（R² &lt; %1$s）：%2$s</string>
     <string name="acoustic_rt60_too_short">录音太短，无法分析。请录制最多 10 秒。</string>
     <string name="tools_item_room_modes">房间驻波</string>
     <string name="acoustic_room_description">通过扬声器播放稳定的低频噪声（粉红噪声或慢速扫频），或让房间保持安静，并保持麦克风不动。采集期间会对重叠的 FFT 帧求平均；点击停止后列出 300 Hz 以下的低频峰。使用粉红噪声或扫频时，峰值反映房间的共振；在安静环境下只测到噪声底。麦克风未经校准，电平为相对值。</string>

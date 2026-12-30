@@ -1268,6 +1268,8 @@
     <string name="acoustic_rt60_col_r2">R²</string>
     <string name="acoustic_rt60_col_range">Range (dB)</string>
     <string name="acoustic_rt60_note">“—” means the fit is unavailable (too noisy or decay too short). A band needs at least 10 dB of decay above the noise floor.</string>
+    <string name="acoustic_rt60_low_confidence_note">A fit whose R² is below %1$s explains less than half of the decay and is not shown: its value is replaced by “—” and the band is listed under the table.</string>
+    <string name="acoustic_rt60_low_confidence_bands">Low confidence (R² &lt; %1$s): %2$s</string>
     <string name="acoustic_rt60_too_short">The recording is too short to analyze. Record up to 10 seconds.</string>
     <string name="tools_item_room_modes">Room modes</string>
     <string name="acoustic_room_description">Play steady low-frequency noise (pink noise or a slow sweep) through a speaker, or leave the room at its normal quiet, and keep the microphone still. While capture runs, overlapping FFT frames are averaged; tap Stop to list low-frequency peaks below 300 Hz. With pink noise or a sweep the peaks show the room’s resonances; with quiet ambience only the noise floor is measured. The microphone is uncalibrated and levels are relative.</string>

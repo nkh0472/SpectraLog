@@ -1267,6 +1267,8 @@
     <string name="acoustic_rt60_col_r2">R²</string>
     <string name="acoustic_rt60_col_range">감쇠 범위 (dB)</string>
     <string name="acoustic_rt60_note">“—”는 피팅할 수 없음(소음이 크거나 감쇠가 너무 짧음)을 뜻합니다. 대역에는 소음 바닥보다 10 dB 이상의 감쇠가 필요합니다.</string>
+    <string name="acoustic_rt60_low_confidence_note">R²가 %1$s 미만인 피팅은 감쇠의 절반도 설명하지 못하므로 표시하지 않습니다. 값은 “—”로 표시되고 해당 대역은 표 아래에 나열됩니다.</string>
+    <string name="acoustic_rt60_low_confidence_bands">낮은 신뢰도(R² &lt; %1$s): %2$s</string>
     <string name="acoustic_rt60_too_short">녹음이 너무 짧아 분석할 수 없습니다. 최대 10초까지 녹음하세요.</string>
     <string name="tools_item_room_modes">룸 모드</string>
     <string name="acoustic_room_description">스피커로 일정한 저역 소음(핑크 노이즈 또는 느린 스윕)을 재생하거나 방을 평소처럼 조용히 둔 채 마이크를 움직이지 마세요. 캡처 중에는 겹치는 FFT 프레임을 평균하며, 멈추기를 누르면 300 Hz 미만의 저역 피크를 나열합니다. 핑크 노이즈나 스윕에서는 피크가 방의 공진을 보여 주고, 조용한 환경에서는 소음 바닥만 측정합니다. 마이크는 보정되지 않았고 레벨은 상대값입니다.</string>

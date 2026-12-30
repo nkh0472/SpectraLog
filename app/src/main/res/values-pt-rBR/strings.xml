@@ -1267,6 +1267,8 @@
     <string name="acoustic_rt60_col_r2">R²</string>
     <string name="acoustic_rt60_col_range">Faixa (dB)</string>
     <string name="acoustic_rt60_note">“—” significa que o ajuste não está disponível (ruído demais ou queda curta). Uma banda precisa de pelo menos 10 dB de queda acima do piso de ruído.</string>
+    <string name="acoustic_rt60_low_confidence_note">Um ajuste com R² abaixo de %1$s explica menos da metade da queda e não é exibido: o valor é substituído por “—” e a banda é listada abaixo da tabela.</string>
+    <string name="acoustic_rt60_low_confidence_bands">Baixa confiança (R² &lt; %1$s): %2$s</string>
     <string name="acoustic_rt60_too_short">A gravação é curta demais para analisar. Grave até 10 segundos.</string>
     <string name="tools_item_room_modes">Modos da sala</string>
     <string name="acoustic_room_description">Reproduza ruído grave constante (ruído rosa ou uma varredura lenta) por um alto-falante, ou deixe a sala no silêncio habitual, e mantenha o microfone parado. Durante a captura, quadros FFT com sobreposição são calculados em média; toque em Parar para listar os picos graves abaixo de 300 Hz. Com ruído rosa ou varredura, os picos mostram as ressonâncias da sala; no silêncio, apenas o piso de ruído é medido. O microfone não é calibrado e os níveis são relativos.</string>

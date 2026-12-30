@@ -1267,6 +1267,8 @@
     <string name="acoustic_rt60_col_r2">R²</string>
     <string name="acoustic_rt60_col_range">Bereich (dB)</string>
     <string name="acoustic_rt60_note">„—“ bedeutet, dass die Anpassung nicht verfügbar ist (zu laut oder zu kurzes Abklingen). Ein Band braucht mindestens 10 dB Abklingen über dem Rauschpegel.</string>
+    <string name="acoustic_rt60_low_confidence_note">Ein Fit mit R² unter %1$s erklärt weniger als die Hälfte des Abklingens und wird nicht angezeigt: Der Wert erscheint als „—“ und das Band wird unter der Tabelle aufgeführt.</string>
+    <string name="acoustic_rt60_low_confidence_bands">Geringe Zuverlässigkeit (R² &lt; %1$s): %2$s</string>
     <string name="acoustic_rt60_too_short">Die Aufnahme ist zu kurz für eine Analyse. Nimm bis zu 10 Sekunden auf.</string>
     <string name="tools_item_room_modes">Raummoden</string>
     <string name="acoustic_room_description">Spiele gleichmäßiges tieffrequentes Rauschen (rosa Rauschen oder einen langsamen Sweep) über einen Lautsprecher ab oder lass den Raum in seiner normalen Ruhe und halte das Mikrofon still. Während der Aufnahme werden überlappende FFT-Frames gemittelt; tippe auf Stopp, um Tieffrequenzspitzen unter 300 Hz aufzulisten. Bei rosa Rauschen oder einem Sweep zeigen die Spitzen die Raumresonanzen; bei leiser Umgebung wird nur der Rauschpegel gemessen. Das Mikrofon ist nicht kalibriert und die Pegel sind relativ.</string>

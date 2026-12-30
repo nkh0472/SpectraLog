@@ -1267,6 +1267,8 @@
     <string name="acoustic_rt60_col_r2">R²</string>
     <string name="acoustic_rt60_col_range">減衰範囲 (dB)</string>
     <string name="acoustic_rt60_note">「—」はフィットできない（雑音が大きい、または減衰が短い）ことを表します。バンドには雑音床より 10 dB 以上の減衰が必要です。</string>
+    <string name="acoustic_rt60_low_confidence_note">R² が %1$s 未満のフィットは減衰の半分も説明できないため表示しません。値は「—」となり、そのバンドは表の下に表示されます。</string>
+    <string name="acoustic_rt60_low_confidence_bands">信頼度が低い（R² &lt; %1$s）：%2$s</string>
     <string name="acoustic_rt60_too_short">録音が短すぎて分析できません。最大 10 秒録音してください。</string>
     <string name="tools_item_room_modes">ルームモード</string>
     <string name="acoustic_room_description">スピーカーから安定した低周波ノイズ（ピンクノイズやゆっくりしたスイープ）を流すか、部屋を普段の静けさのままにして、マイクを動かさずに待ちます。取り込み中は重なり合う FFT フレームを平均し、停止を押すと 300 Hz 未満の低周波ピークを一覧にします。ピンクノイズやスイープではピークが部屋の共鳴を示し、静かな環境では雑音床だけを測ります。マイクは未校正で、レベルは相対値です。</string>
