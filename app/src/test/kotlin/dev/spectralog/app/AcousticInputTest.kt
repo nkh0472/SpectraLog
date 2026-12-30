@@ -9,46 +9,50 @@ class AcousticInputTest {
 
     @Test
     fun fundamentalAcceptsIntegerAndDecimalText() {
-        assertEquals(FundamentalCheck.Ok(1000f), AcousticInput.parseFundamental("1000", 48000))
-        assertEquals(FundamentalCheck.Ok(1000f), AcousticInput.parseFundamental(" 1000 ", 48000))
-        assertEquals(FundamentalCheck.Ok(125.5f), AcousticInput.parseFundamental("125,5", 48000))
-        assertEquals(FundamentalCheck.Ok(20f), AcousticInput.parseFundamental("20", 48000))
-        assertEquals(FundamentalCheck.Ok(20000f), AcousticInput.parseFundamental("20000", 96000))
+        assertEquals(FundamentalCheck.Ok(1000f), AcousticInput.parseFundamental("1000"))
+        assertEquals(FundamentalCheck.Ok(1000f), AcousticInput.parseFundamental(" 1000 "))
+        assertEquals(FundamentalCheck.Ok(125.5f), AcousticInput.parseFundamental("125,5"))
+        assertEquals(FundamentalCheck.Ok(20f), AcousticInput.parseFundamental("20"))
+        assertEquals(FundamentalCheck.Ok(20000f), AcousticInput.parseFundamental("20000"))
     }
 
     @Test
     fun fundamentalRejectsEmptyAndNonNumericText() {
-        assertEquals(FundamentalCheck.Empty, AcousticInput.parseFundamental("", 48000))
-        assertEquals(FundamentalCheck.Empty, AcousticInput.parseFundamental("   ", 48000))
-        assertEquals(FundamentalCheck.NotANumber, AcousticInput.parseFundamental("abc", 48000))
-        assertEquals(FundamentalCheck.NotANumber, AcousticInput.parseFundamental("NaN", 48000))
-        assertEquals(FundamentalCheck.NotANumber, AcousticInput.parseFundamental("Infinity", 48000))
+        assertEquals(FundamentalCheck.Empty, AcousticInput.parseFundamental(""))
+        assertEquals(FundamentalCheck.Empty, AcousticInput.parseFundamental("   "))
+        assertEquals(FundamentalCheck.NotANumber, AcousticInput.parseFundamental("abc"))
+        assertEquals(FundamentalCheck.NotANumber, AcousticInput.parseFundamental("NaN"))
+        assertEquals(FundamentalCheck.NotANumber, AcousticInput.parseFundamental("Infinity"))
     }
 
     @Test
     fun fundamentalRangeIsTwentyToTwentyThousand() {
         assertEquals(
             FundamentalCheck.OutOfRange(20f, 20000f),
-            AcousticInput.parseFundamental("19.9", 48000),
+            AcousticInput.parseFundamental("19.9"),
         )
         assertEquals(
             FundamentalCheck.OutOfRange(20f, 20000f),
-            AcousticInput.parseFundamental("20001", 96000),
+            AcousticInput.parseFundamental("20001"),
         )
         assertEquals(
             FundamentalCheck.OutOfRange(20f, 20000f),
-            AcousticInput.parseFundamental("-100", 48000),
+            AcousticInput.parseFundamental("-100"),
         )
     }
 
     @Test
-    fun fundamentalMustStayBelowNyquist() {
+    fun fundamentalBoundsAreInclusiveAndTheLimitIsRejected() {
+        assertEquals(FundamentalCheck.Ok(19999f), AcousticInput.parseFundamental("19999"))
+        assertEquals(FundamentalCheck.Ok(20000f), AcousticInput.parseFundamental("20000"))
         assertEquals(
-            FundamentalCheck.AboveNyquist(20000f),
-            AcousticInput.parseFundamental("20000", 40000),
+            FundamentalCheck.OutOfRange(20f, 20000f),
+            AcousticInput.parseFundamental("20000.1"),
         )
-        assertEquals(FundamentalCheck.Ok(19999f), AcousticInput.parseFundamental("19999", 48000))
-        assertEquals(FundamentalCheck.Ok(20000f), AcousticInput.parseFundamental("20000", 48000))
+        assertEquals(
+            FundamentalCheck.OutOfRange(20f, 20000f),
+            AcousticInput.parseFundamental("10"),
+        )
     }
 
     @Test

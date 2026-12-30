@@ -6,7 +6,6 @@ internal sealed class FundamentalCheck {
     object Empty : FundamentalCheck()
     object NotANumber : FundamentalCheck()
     data class OutOfRange(val minHz: Float, val maxHz: Float) : FundamentalCheck()
-    data class AboveNyquist(val nyquistHz: Float) : FundamentalCheck()
 }
 
 /**
@@ -25,11 +24,13 @@ internal object AcousticInput {
     const val MAX_ENGINE_ORDER = 32
 
     /**
-     * Validates a THD fundamental: 20–20000 Hz and strictly below the Nyquist
-     * frequency (half the capture sample rate). [minCycles] is checked by the
-     * analyzer afterwards because it also depends on how long the capture ran.
+     * Validates a THD fundamental: 20–20000 Hz. The acoustic screens capture at
+     * 48 kHz (Nyquist 24 kHz), so every value in that range is always below
+     * Nyquist; there is no separate above-Nyquist outcome. [minCycles] is
+     * checked by the analyzer afterwards because it also depends on how long
+     * the capture ran.
      */
-    fun parseFundamental(text: String, sampleRate: Int): FundamentalCheck {
+    fun parseFundamental(text: String): FundamentalCheck {
         val raw = text.trim().replace(',', '.')
         if (raw.isEmpty()) return FundamentalCheck.Empty
         val hz = raw.toFloatOrNull()
@@ -37,8 +38,6 @@ internal object AcousticInput {
         if (hz < MIN_FUNDAMENTAL_HZ || hz > MAX_FUNDAMENTAL_HZ) {
             return FundamentalCheck.OutOfRange(MIN_FUNDAMENTAL_HZ, MAX_FUNDAMENTAL_HZ)
         }
-        val nyquist = sampleRate / 2f
-        if (hz >= nyquist) return FundamentalCheck.AboveNyquist(nyquist)
         return FundamentalCheck.Ok(hz)
     }
 

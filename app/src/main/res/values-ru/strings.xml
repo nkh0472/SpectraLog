@@ -1287,7 +1287,6 @@
     <string name="acoustic_thd_invalid_empty">Введите основную частоту.</string>
     <string name="acoustic_thd_invalid_number">Основная частота должна быть числом.</string>
     <string name="acoustic_thd_invalid_range">Введите основную частоту от %1$s Гц до %2$s Гц.</string>
-    <string name="acoustic_thd_above_nyquist">Основная частота должна быть ниже половины частоты дискретизации (%1$s Гц).</string>
     <string name="acoustic_thd_capturing">Запись… %1$s с / %2$s с. Держите тон ровным.</string>
     <string name="acoustic_thd_summary">Проанализировано %1$d отсчётов при %2$s Гц (%3$d периодов основной частоты).</string>
     <string name="acoustic_thd_result_title">Измерение</string>

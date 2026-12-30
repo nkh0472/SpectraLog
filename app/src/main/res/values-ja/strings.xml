@@ -1287,7 +1287,6 @@
     <string name="acoustic_thd_invalid_empty">基本波周波数を入力してください。</string>
     <string name="acoustic_thd_invalid_number">基本波周波数は数値で入力してください。</string>
     <string name="acoustic_thd_invalid_range">%1$s Hz～%2$s Hz の基本波周波数を入力してください。</string>
-    <string name="acoustic_thd_above_nyquist">基本波はサンプリング周波数の半分（%1$s Hz）未満にしてください。</string>
     <string name="acoustic_thd_capturing">録音中… %1$s 秒 / %2$s 秒。音を安定して鳴らし続けてください。</string>
     <string name="acoustic_thd_summary">%2$s Hz で %1$d サンプルを分析しました（基本波 %3$d 周期）。</string>
     <string name="acoustic_thd_result_title">測定結果</string>

@@ -1287,7 +1287,6 @@
     <string name="acoustic_thd_invalid_empty">Gib die Grundfrequenz ein.</string>
     <string name="acoustic_thd_invalid_number">Die Grundfrequenz muss eine Zahl sein.</string>
     <string name="acoustic_thd_invalid_range">Gib eine Grundfrequenz zwischen %1$s Hz und %2$s Hz ein.</string>
-    <string name="acoustic_thd_above_nyquist">Die Grundfrequenz muss unter der halben Abtastrate (%1$s Hz) liegen.</string>
     <string name="acoustic_thd_capturing">Aufnahme… %1$s s / %2$s s. Halte den Ton gleichmäßig.</string>
     <string name="acoustic_thd_summary">Analysiert: %1$d Samples bei %2$s Hz (%3$d Perioden der Grundwelle).</string>
     <string name="acoustic_thd_result_title">Messung</string>

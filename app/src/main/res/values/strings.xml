@@ -1288,7 +1288,6 @@
     <string name="acoustic_thd_invalid_empty">Enter the fundamental frequency.</string>
     <string name="acoustic_thd_invalid_number">The fundamental frequency must be a number.</string>
     <string name="acoustic_thd_invalid_range">Enter a fundamental between %1$s Hz and %2$s Hz.</string>
-    <string name="acoustic_thd_above_nyquist">The fundamental must be below half the sample rate (%1$s Hz).</string>
     <string name="acoustic_thd_capturing">Recording… %1$s s / %2$s s. Keep the tone steady.</string>
     <string name="acoustic_thd_summary">Analyzed %1$d samples at %2$s Hz (%3$d cycles of the fundamental).</string>
     <string name="acoustic_thd_result_title">Measurement</string>

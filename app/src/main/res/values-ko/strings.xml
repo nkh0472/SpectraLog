@@ -1287,7 +1287,6 @@
     <string name="acoustic_thd_invalid_empty">기본 주파수를 입력하세요.</string>
     <string name="acoustic_thd_invalid_number">기본 주파수는 숫자여야 합니다.</string>
     <string name="acoustic_thd_invalid_range">%1$s Hz에서 %2$s Hz 사이의 기본 주파수를 입력하세요.</string>
-    <string name="acoustic_thd_above_nyquist">기본 주파수는 샘플링 주파수의 절반(%1$s Hz) 미만이어야 합니다.</string>
     <string name="acoustic_thd_capturing">녹음 중… %1$s초 / %2$s초. 소리를 일정하게 유지하세요.</string>
     <string name="acoustic_thd_summary">%2$s Hz에서 %1$d개 샘플을 분석했습니다(기본파 %3$d주기).</string>
     <string name="acoustic_thd_result_title">측정 결과</string>

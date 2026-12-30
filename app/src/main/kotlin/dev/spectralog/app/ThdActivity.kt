@@ -117,7 +117,7 @@ class ThdActivity : AcousticMeasurementActivity() {
 
     /** Parses and validates the field; shows the matching localized error. */
     private fun validateFundamental(): Float? = when (
-        val parsed = AcousticInput.parseFundamental(fundamentalField.text.toString(), SAMPLE_RATE)
+        val parsed = AcousticInput.parseFundamental(fundamentalField.text.toString())
     ) {
         is FundamentalCheck.Ok -> parsed.hz
         FundamentalCheck.Empty -> {
@@ -134,15 +134,6 @@ class ThdActivity : AcousticMeasurementActivity() {
                     R.string.acoustic_thd_invalid_range,
                     AcousticReadout.hz(parsed.minHz, 0),
                     AcousticReadout.hz(parsed.maxHz, 0),
-                ),
-            )
-            null
-        }
-        is FundamentalCheck.AboveNyquist -> {
-            showError(
-                getString(
-                    R.string.acoustic_thd_above_nyquist,
-                    AcousticReadout.hz(parsed.nyquistHz, 0),
                 ),
             )
             null

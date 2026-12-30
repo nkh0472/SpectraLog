@@ -1287,7 +1287,6 @@
     <string name="acoustic_thd_invalid_empty">請輸入基頻。</string>
     <string name="acoustic_thd_invalid_number">基頻必須是數字。</string>
     <string name="acoustic_thd_invalid_range">請輸入 %1$s Hz 到 %2$s Hz 之間的基頻。</string>
-    <string name="acoustic_thd_above_nyquist">基頻必須低於取樣率的一半（%1$s Hz）。</string>
     <string name="acoustic_thd_capturing">正在錄製… %1$s s / %2$s s。請保持聲源穩定。</string>
     <string name="acoustic_thd_summary">已分析 %1$d 個取樣（%2$s Hz，基頻 %3$d 個週期）。</string>
     <string name="acoustic_thd_result_title">量測結果</string>
