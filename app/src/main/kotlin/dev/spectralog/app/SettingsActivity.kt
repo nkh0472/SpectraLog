@@ -2899,17 +2899,13 @@ class SettingsActivity : LocalizedActivity() {
             14f,
             topPadding = 4,
         )
-        val field = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
-                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
-            setSingleLine(true)
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            setTextColor(color(R.color.text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            hint = getString(R.string.calibration_fr_reference_band_hint)
-            state.referenceReading(index)?.let { setText(calibrationHz(it)) }
-        }
+        val field = UiComponents.numericField(
+            context = this,
+            initial = state.referenceReading(index)?.let { calibrationHz(it) },
+            hint = getString(R.string.calibration_fr_reference_band_hint),
+            signed = true,
+            decimal = true,
+        )
         val error = TextView(this).apply {
             setTextColor(color(R.color.accent))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
