@@ -322,7 +322,9 @@ class SignalGeneratorPanel @JvmOverloads constructor(
             decimal = true,
             imeAction = EditorInfo.IME_ACTION_DONE,
         ).apply {
-            filters = arrayOf(InputFilter.LengthFilter(maxLength))
+            // Keep the shared decimal-comma filter installed by numericField and
+            // prepend the length cap so it applies to both separators.
+            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(maxLength)) + filters
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setPadding(dp(4), dp(6), dp(4), dp(6))
             layoutParams = LayoutParams(

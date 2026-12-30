@@ -5,8 +5,10 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.DialogInterface
+import android.text.InputFilter
 import android.text.InputType
 import android.util.TypedValue
+import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
@@ -202,6 +204,7 @@ object UiComponents {
      * working unchanged.
      */
     fun styleDialogButtons(dialog: AlertDialog) {
+        if (dialog.isShowing) allowSoftInput(dialog)
         val context = dialog.context
         styleDialogButton(dialog, context, DialogButtonSlot.POSITIVE, DialogInterface.BUTTON_POSITIVE)
         styleDialogButton(dialog, context, DialogButtonSlot.NEGATIVE, DialogInterface.BUTTON_NEGATIVE)
@@ -318,12 +321,17 @@ object UiComponents {
         dialog.setOnDismissListener { onDismiss() }
         configureInputWindow(dialog)
         dialog.show()
+        // The content is still empty at show() time, so the platform marks the
+        // window FLAG_ALT_FOCUSABLE_IM; input fields are added afterwards by the
+        // wizard render functions and could never raise the keyboard.
+        allowSoftInput(dialog)
         return dialog
     }
 
     /**
      * Makes a dialog with text input resize (instead of panning) when the soft
-     * keyboard opens. Must be called on a dialog that has not been shown yet.
+     * keyboard opens. Call it before [AlertDialog.show]; if the dialog is
+     * already showing it also allows the input method on the dialog window.
      */
     @Suppress("DEPRECATION")
     fun configureInputWindow(dialog: AlertDialog) {
@@ -331,6 +339,18 @@ object UiComponents {
             WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED,
         )
+        if (dialog.isShowing) allowSoftInput(dialog)
+    }
+
+    /**
+     * Clears [WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM] from the dialog
+     * window so text fields inside it can raise the soft keyboard. The platform
+     * sets that flag when a dialog is shown with empty custom content and text
+     * fields are added later (wizard/render-after-show patterns); the flag is
+     * not revisited automatically, so every dialog window must allow input.
+     */
+    fun allowSoftInput(dialog: AlertDialog) {
+        dialog.window?.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
     }
 
     // --- Text inputs --------------------------------------------------------
@@ -349,11 +369,18 @@ object UiComponents {
         decimal: Boolean = true,
         imeAction: Int = EditorInfo.IME_ACTION_DONE,
     ): EditText = EditText(context).apply {
-        setText(initial)
+        setText(if (decimal) initial?.let { NumericInputRules.normalizeDecimal(it) } else initial)
         this.hint = hint
         inputType = InputType.TYPE_CLASS_NUMBER or
             (if (decimal) InputType.TYPE_NUMBER_FLAG_DECIMAL else 0) or
             (if (signed) InputType.TYPE_NUMBER_FLAG_SIGNED else 0)
+        if (decimal) {
+            // Placed before the key listener's own digits filter (TextView
+            // prepends explicit filters), so a comma is rewritten to a dot
+            // before the en-US digits filter can drop it. Integer fields keep
+            // the platform filter untouched.
+            filters = arrayOf(decimalCommaFilter)
+        }
         setSingleLine(true)
         imeOptions = imeAction
         setTextColor(UiStyle.color(context, R.color.text_primary))
@@ -404,8 +431,42 @@ object UiComponents {
         val manager = field.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         field.post {
             if (field.isAttachedToWindow) {
+                // Defensive fallback for any window that still carries the
+                // "alternative focusable" flag: the IME cannot target such a
+                // window regardless of showSoftInput. Normal dialog windows are
+                // cleared by allowSoftInput()/styleDialogButtons().
+                clearAltFocusableIm(field)
                 manager?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
             }
+        }
+    }
+
+    private val decimalCommaFilter = InputFilter { source, start, end, _, _, _ ->
+        var hasComma = false
+        for (index in start until end) {
+            if (source[index] == ',') {
+                hasComma = true
+                break
+            }
+        }
+        if (!hasComma) {
+            null
+        } else {
+            NumericInputRules.normalizeDecimal(source.subSequence(start, end).toString())
+        }
+    }
+
+    private fun clearAltFocusableIm(field: View) {
+        val root = field.rootView
+        val params = root.layoutParams as? WindowManager.LayoutParams ?: return
+        if (params.flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM == 0) return
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM.inv()
+        val windowManager = field.context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            ?: return
+        try {
+            windowManager.updateViewLayout(root, params)
+        } catch (_: RuntimeException) {
+            // Window already detached or not registered; nothing more to clear.
         }
     }
 }
