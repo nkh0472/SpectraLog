@@ -280,6 +280,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private var resumeMonitorAfterReplay = false
     /** Analysis history identity the current waterfall rows belong to. */
     private var captureHistoryKey: CaptureHistoryKey? = null
+    /** Histories parked on a capture grid change so switching back restores their rows. */
+    private val waterfallHistoryCache = WaterfallHistoryCache()
     private val onboardingTour = OnboardingTourState()
     private val onboardingShowing: Boolean get() = onboardingTour.showing
     private var onboardingDialog: AlertDialog? = null
@@ -2771,8 +2773,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         pendingBaselineSave = false
         inspectDb = Float.NaN
         resetRangeOnNextFrame = true
-        waterfall.clear()
-        captureHistoryKey = null
+        switchWaterfallHistory(null)
         spectrum.setDifferenceFrame(null)
         viewModel.syncSession()
         applyConfig(viewModel.uiState.value)
@@ -3491,6 +3492,37 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     /**
+     * Switches the waterfall to the history belonging to [nextKey].
+     *
+     * Rows of different capture grids are never mixed: the outgoing history is
+     * parked in [waterfallHistoryCache] under its key, and a previously parked
+     * history of [nextKey] is restored (for example after switching FFT -> CQT
+     * -> FFT), continuing after the retained rows. Without a parked history a
+     * fresh empty history is installed and the waterfall starts over. A null
+     * [nextKey] (tuner mode, replay) parks the live history and empties the
+     * display. The same key only continues the retained rows.
+     */
+    private fun switchWaterfallHistory(nextKey: CaptureHistoryKey?) {
+        val previous = captureHistoryKey
+        if (previous == nextKey) {
+            waterfall.continueRetainedHistory()
+            return
+        }
+        val displaced = waterfall.handOffHistory()
+        val restored = if (nextKey != null) waterfallHistoryCache.take(nextKey) else null
+        if (previous != null && displaced != null && displaced !== restored) {
+            waterfallHistoryCache.store(previous, displaced)
+        }
+        if (restored != null) {
+            waterfall.adoptHistory(restored)
+            waterfall.continueRetainedHistory()
+        } else {
+            waterfall.adoptHistory(null)
+        }
+        captureHistoryKey = nextKey
+    }
+
+    /**
      * Starts a capture session.
      *
      * [keepDisplayRange] is used when the capture restarts only because the
@@ -3537,10 +3569,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         inspectDb = Float.NaN
         if (sameCaptureGrid) {
             waterfall.continueRetainedHistory()
+            captureHistoryKey = historyKey
         } else {
-            waterfall.clear()
+            switchWaterfallHistory(historyKey)
         }
-        captureHistoryKey = historyKey
         viewModel.syncSession()
         applyConfig()
         CaptureService.start(this, effectiveRecording)
@@ -3663,11 +3695,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 CaptureWaterfallPolicy.shouldClear(captureHistoryKey, historyKey)
             if (clearHistory) {
                 resetRangeOnNextFrame = true
-                waterfall.clear()
+                switchWaterfallHistory(historyKey)
             } else {
                 waterfall.continueRetainedHistory()
+                captureHistoryKey = historyKey
             }
-            captureHistoryKey = historyKey
             CaptureService.start(this, recording)
             viewModel.syncSession()
         }
@@ -4504,8 +4536,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             resetPeakTracking()
             pendingBaselineSave = false
             spectrum.setDifferenceFrame(null)
-            waterfall.clear()
-            captureHistoryKey = null
+            switchWaterfallHistory(null)
             AnalysisSession.playFile(this, file, config)
             viewModel.syncSession()
             updateRunState()
@@ -6434,13 +6465,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             clearPendingDisplayFrames()
             resetPeakTracking()
             if (retention.clearWaterfallHistory) {
-                waterfall.clear()
+                switchWaterfallHistory(CaptureWaterfallPolicy.key(updated))
             } else {
                 waterfall.continueRetainedHistory()
+                captureHistoryKey = CaptureWaterfallPolicy.key(updated)
             }
             if (retention.resetAutoRangeRange) resetRangeOnNextFrame = true
             if (retention.resetAutoRangeStats) autoDbRange.resetStatsKeepingRange()
-            captureHistoryKey = CaptureWaterfallPolicy.key(updated)
             CaptureService.start(this, recording)
             viewModel.syncSession()
         } else if (retention.resetAutoRangeStats) {
@@ -7313,8 +7344,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 resetRangeOnNextFrame = true
                 clearPendingDisplayFrames()
                 resetPeakTracking()
-                waterfall.clear()
-                captureHistoryKey = CaptureWaterfallPolicy.key(restored)
+                switchWaterfallHistory(CaptureWaterfallPolicy.key(restored))
                 CaptureService.start(this, recording)
                 viewModel.syncSession()
             }

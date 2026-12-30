@@ -54,7 +54,9 @@ interface WaterfallSink {
 
     /**
      * Adopts history exported by [handOffHistory] of another instance so a
-     * recreated view keeps showing the retained rows. Returns true when the
+     * recreated view keeps showing the retained rows, or installs a fresh
+     * empty history when [handoff] is null (the previous history object is
+     * left untouched so the caller can park it). Returns true when the
      * history was adopted.
      */
     fun adoptHistory(handoff: Any?): Boolean = false
@@ -505,11 +507,14 @@ class WaterfallCanvasView @JvmOverloads constructor(
     override fun handOffHistory(): Any = history
 
     override fun adoptHistory(handoff: Any?): Boolean {
-        if (handoff !is WaterfallHistory) return false
-        history = handoff
+        if (handoff != null && handoff !is WaterfallHistory) return false
+        val adopted = (handoff as WaterfallHistory?) ?: freshHistory()
+        history = adopted
         invalidate()
         return true
     }
+
+    private fun freshHistory(): WaterfallHistory = WaterfallHistory().also { it.setInterval(intervalMs) }
 
     override fun onDraw(canvas: Canvas) {
         val w = width
@@ -608,9 +613,10 @@ class WaterfallGlView @JvmOverloads constructor(
     override fun handOffHistory(): Any = history
 
     override fun adoptHistory(handoff: Any?): Boolean {
-        if (handoff !is WaterfallHistory) return false
-        history = handoff
-        renderer.setHistory(handoff)
+        if (handoff != null && handoff !is WaterfallHistory) return false
+        val adopted = (handoff as WaterfallHistory?) ?: WaterfallHistory().also { it.setInterval(intervalMs) }
+        history = adopted
+        renderer.setHistory(adopted)
         requestRender()
         return true
     }

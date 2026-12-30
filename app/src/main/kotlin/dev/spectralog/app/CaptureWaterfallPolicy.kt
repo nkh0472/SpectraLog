@@ -37,11 +37,13 @@ internal data class CaptureHistoryKey(
 )
 
 /**
- * Pure policy for deciding whether starting/restarting capture must clear the
- * waterfall. Pausing/resuming monitoring or stopping and restarting a
- * recording with the same configuration and source keeps the existing rows;
- * only a configuration that invalidates the meaning of the history (or a
- * replay session, represented by a null previous key) clears them.
+ * Pure policy for deciding whether starting/restarting capture must switch to
+ * another waterfall history. Pausing/resuming monitoring or stopping and
+ * restarting a recording with the same configuration and source keeps the
+ * existing rows; a configuration that invalidates the meaning of the history
+ * (or a replay session, represented by a null previous key) must not keep
+ * showing them: MainActivity parks the outgoing rows under their key
+ * ([WaterfallHistoryCache]) and restores them when the user switches back.
  */
 internal object CaptureWaterfallPolicy {
     /** Key for a live capture with [config]; null stands for "no history". */
