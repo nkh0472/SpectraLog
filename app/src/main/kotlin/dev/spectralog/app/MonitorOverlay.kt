@@ -59,8 +59,17 @@ internal object MonitorOverlay {
         val lineSpacingMultiplier: Float,
     )
 
-    /** Restores the collapse flag; the window defaults to expanded. */
-    fun restoreCollapsed(saved: Boolean?): Boolean = saved ?: false
+    /** Restores the collapse flag; with no saved value the window starts collapsed. */
+    fun restoreCollapsed(saved: Boolean?): Boolean = saved ?: true
+
+    /**
+     * Resolves the collapse flag when the screen starts. The instance state
+     * (rotation / process recreation) is the freshest, then the persisted
+     * last-exit state; with neither, a fresh install starts collapsed as the
+     * compact icon.
+     */
+    fun restoredCollapsed(instanceState: Boolean?, persisted: Boolean?): Boolean =
+        restoreCollapsed(instanceState ?: persisted)
 
     /** A header tap flips the collapse flag in both directions. */
     fun toggledCollapsed(collapsed: Boolean): Boolean = !collapsed

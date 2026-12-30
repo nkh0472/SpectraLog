@@ -8,10 +8,43 @@ import org.junit.Test
 /** JVM coverage for the floating statistics window and header gating helpers. */
 class MonitorOverlayTest {
     @Test
-    fun statsWindowDefaultsToExpandedAndRestoresSavedState() {
-        assertFalse(MonitorOverlay.restoreCollapsed(null))
+    fun statsWindowDefaultsToCollapsedAndRestoresSavedState() {
+        assertTrue(MonitorOverlay.restoreCollapsed(null))
         assertFalse(MonitorOverlay.restoreCollapsed(false))
         assertTrue(MonitorOverlay.restoreCollapsed(true))
+    }
+
+    @Test
+    fun startPrefersInstanceStateThenPersistedThenCollapsedDefault() {
+        // Fresh install: no instance state and no persisted record.
+        assertTrue(MonitorOverlay.restoredCollapsed(instanceState = null, persisted = null))
+        // The persisted last-exit state is used when there is no instance state.
+        assertTrue(MonitorOverlay.restoredCollapsed(instanceState = null, persisted = true))
+        assertFalse(MonitorOverlay.restoredCollapsed(instanceState = null, persisted = false))
+        // Instance state (rotation / process recreation) is the freshest.
+        assertFalse(MonitorOverlay.restoredCollapsed(instanceState = false, persisted = true))
+        assertTrue(MonitorOverlay.restoredCollapsed(instanceState = true, persisted = false))
+    }
+
+    @Test
+    fun toggleRoundTripsThroughPersistenceAndRestores() {
+        // First run has no record, so the window starts as the compact icon.
+        var persisted: Boolean? = null
+        var collapsed = MonitorOverlay.restoredCollapsed(instanceState = null, persisted = persisted)
+        assertTrue(collapsed)
+        // Expanding immediately persists the new state for the next launch.
+        collapsed = MonitorOverlay.toggledCollapsed(collapsed)
+        persisted = collapsed
+        assertFalse(collapsed)
+        assertFalse(
+            "next launch follows the saved expanded state",
+            MonitorOverlay.restoredCollapsed(instanceState = null, persisted = persisted),
+        )
+        // Collapsing again persists as well and restores the compact icon.
+        collapsed = MonitorOverlay.toggledCollapsed(collapsed)
+        persisted = collapsed
+        assertTrue(collapsed)
+        assertTrue(MonitorOverlay.restoredCollapsed(instanceState = null, persisted = persisted))
     }
 
     @Test

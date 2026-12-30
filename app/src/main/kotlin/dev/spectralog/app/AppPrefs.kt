@@ -221,6 +221,7 @@ object AppPrefs {
     private const val KEY_SHOW_ADVANCED_STATS = "showAdvancedStats"
     private const val KEY_STATS_WINDOW_WIDTH_DP = "statsWindowWidthDp"
     private const val KEY_STATS_WINDOW_HEIGHT_DP = "statsWindowHeightDp"
+    private const val KEY_STATS_WINDOW_COLLAPSED = "statsWindowCollapsed"
     private const val KEY_SIGNAL_WINDOW_WIDTH_DP = "signalWindowWidthDp"
     private const val KEY_SIGNAL_WINDOW_HEIGHT_DP = "signalWindowHeightDp"
     private const val KEY_MAX_FRAME_RATE_HZ = "maxFrameRateHz"
@@ -751,6 +752,24 @@ object AppPrefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putInt(KEY_STATS_WINDOW_WIDTH_DP, widthDp)
             .putInt(KEY_STATS_WINDOW_HEIGHT_DP, heightDp)
+            .apply()
+    }
+
+    /**
+     * Last-exit collapsed state of the main-screen statistics window, or null
+     * when the user has never toggled it (fresh install or cleared data); the
+     * window then starts as the compact icon instead of the expanded panel.
+     * Kept outside [AnalysisConfig] because it is a pure UI preference.
+     */
+    fun statsWindowCollapsed(context: Context): Boolean? {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_STATS_WINDOW_COLLAPSED)) return null
+        return prefs.getBoolean(KEY_STATS_WINDOW_COLLAPSED, true)
+    }
+
+    fun storeStatsWindowCollapsed(context: Context, collapsed: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_STATS_WINDOW_COLLAPSED, collapsed)
             .apply()
     }
 

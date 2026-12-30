@@ -331,8 +331,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         statsCustomWidthPx = dp(AppPrefs.statsWindowWidthDp(this))
         statsCustomHeightPx = dp(AppPrefs.statsWindowHeightDp(this))
         buildUi()
-        statsCollapsed = MonitorOverlay.restoreCollapsed(
-            savedInstanceState?.getBoolean(KEY_STATS_COLLAPSED),
+        statsCollapsed = MonitorOverlay.restoredCollapsed(
+            instanceState = savedInstanceState?.getBoolean(KEY_STATS_COLLAPSED),
+            persisted = AppPrefs.statsWindowCollapsed(this),
         )
         pendingCurveCsv = savedInstanceState?.getString(KEY_PENDING_CURVE_CSV)
         applyStatsCollapsed()
@@ -1786,7 +1787,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun setStatsCollapsed(collapsed: Boolean) {
+        val changed = collapsed != statsCollapsed
         statsCollapsed = collapsed
+        if (changed) AppPrefs.storeStatsWindowCollapsed(this, collapsed)
         applyStatsCollapsed()
     }
 
