@@ -190,6 +190,16 @@ internal class WaterfallHistoryNoticeGate(private val minIntervalMs: Long = 2000
  * taking the per-column maximum. Rendering a different history duration only
  * selects another level/row count, so changing the time span never clears data
  * and memory stays at ~3 MiB regardless of capture length.
+ *
+ * Frame timestamps are wall-clock times taken when the analysis loop handles a
+ * hop, so they jitter by a few milliseconds around the nominal interval. A
+ * jittery frame can land near the end of one bucket while the next lands near
+ * the start of a later bucket, leaving a bucket that received no frame even
+ * though no audio was lost. Such small gaps (at most
+ * [WATERFALL_JITTER_MAX_GAP_INTERVAL_PERCENT] % of one analysis interval) are
+ * filled with the newest valid row so the 5 s view (which draws the finest
+ * bucket level) does not show false black bars. Longer gaps keep their zero
+ * rows, so real missing data and pauses still show as background.
  */
 internal class WaterfallHistory {
     private class Level(
@@ -315,6 +325,7 @@ internal class WaterfallHistory {
             }
         }
         val ts = (rawTs - timeOffsetMs).coerceAtLeast(0L)
+        val previousTimestampMs = lastTimestampMs
         lastTimestampMs = ts
         for (level in levels) {
             val idx = ts / level.bucketMs
@@ -331,11 +342,26 @@ internal class WaterfallHistory {
                 if (steps >= WF_ROWS) {
                     resetLevel(level, idx)
                 } else {
-                    repeat(steps) {
+                    // Hold the previous valid row across buckets that only a
+                    // small scheduling jitter left empty. The source row stays
+                    // untouched because steps < WF_ROWS never wraps back to it.
+                    val previousHead = level.head
+                    val fillJitter = previousTimestampMs >= 0L &&
+                        ts - previousTimestampMs in 1L..jitterMaxGapMs()
+                    repeat(steps - 1) {
                         level.head = (level.head + 1) % WF_ROWS
                         level.filled = (level.filled + 1).coerceAtMost(WF_ROWS)
-                        level.rows[level.head].fill(0)
+                        if (fillJitter) {
+                            System.arraycopy(level.rows[previousHead], 0, level.rows[level.head], 0, WF_WIDTH)
+                        } else {
+                            level.rows[level.head].fill(0)
+                        }
                     }
+                    // The last advanced row belongs to the new bucket and is
+                    // overwritten with the incoming frame just below.
+                    level.head = (level.head + 1) % WF_ROWS
+                    level.filled = (level.filled + 1).coerceAtMost(WF_ROWS)
+                    level.rows[level.head].fill(0)
                 }
                 level.currentIdx = idx
                 level.pending.fill(0)
@@ -352,6 +378,10 @@ internal class WaterfallHistory {
         level.rows[0].fill(0)
         level.pending.fill(0)
     }
+
+    /** Jitter allowance relative to one analysis interval (150 % = 1.5x). */
+    private fun jitterMaxGapMs(): Long =
+        baseIntervalMs * WATERFALL_JITTER_MAX_GAP_INTERVAL_PERCENT / 100L
 
     private fun maxInto(dst: ByteArray, src: ByteArray) {
         for (i in 0 until WF_WIDTH) {
@@ -392,6 +422,13 @@ internal class WaterfallHistory {
         const val LEVELS = 12
     }
 }
+
+/**
+ * Gaps up to this fraction of one analysis interval are treated as timestamp
+ * jitter and filled from the previous row. A genuinely dropped frame doubles
+ * the interval, so real gaps stay visible.
+ */
+internal const val WATERFALL_JITTER_MAX_GAP_INTERVAL_PERCENT = 150
 
 /**
  * CPU/Canvas waterfall fallback. The history bytes are converted with the
