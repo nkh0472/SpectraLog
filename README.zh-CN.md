@@ -17,10 +17,10 @@ Android 8.0+　 / 　离线运行　 / 　10 种界面语言
 ### 1. 界面截图
 
 <p align="center">
-  <img src="docs/images/readme/monitor.webp" width="320" alt="内置 1 kHz 测试信号的实时频谱与瀑布图">
+  <img src="docs/images/readme/monitor.webp" width="320" alt="内置 1 kHz 测试信号的实时频谱与瀑布图（亮色主题，统计窗默认为折叠按钮）">
 </p>
 
-<p align="center"><sub><b>实时分析</b> — 内置 1 kHz 测试信号的频谱、瀑布图与电平读数</sub></p>
+<p align="center"><sub><b>实时分析</b> — 内置 1 kHz 测试信号的频谱、瀑布图与电平读数（亮色主题，统计窗默认折叠）</sub></p>
 
 | 示波器条 | 触发预览 | 调音器模式 |
 | :---: | :---: | :---: |
@@ -30,7 +30,7 @@ Android 8.0+　 / 　离线运行　 / 　10 种界面语言
 
 | 线性 FFT | 1/3 倍频程 | Constant-Q |
 | :---: | :---: | :---: |
-| <img src="docs/images/readme/analysis-fft.webp" width="190" alt="内置 1 kHz 测试信号的线性 FFT：1、2、3 kHz 处为尖锐谱峰，瀑布图呈细窄谱线"><br><sub><b>线性 FFT</b> — 等间隔频点，分辨相近音调，谐波呈尖锐谱峰</sub> | <img src="docs/images/readme/analysis-third-octave.webp" width="190" alt="内置 1 kHz 测试信号的 1/3 倍频程频谱：31 个频带构成平滑曲线，频率轴为 IEC 标称中心频率"><br><sub><b>1/3 倍频程</b> — 31 个标准频带，便于比较宽频噪声与整体电平</sub> | <img src="docs/images/readme/analysis-constantq.webp" width="190" alt="内置 1 kHz 测试信号的 Constant-Q 频谱：对数间隔频带在 1、2、3 kHz 附近出现谱峰，频率轴以音名标注"><br><sub><b>Constant-Q</b> — 对数间隔频带（每倍频程 12、24 或 48 个）与音名频率轴，全频段保留细节</sub> |
+| <img src="docs/images/readme/analysis-fft.webp" width="190" alt="内置 1 kHz 测试信号的线性 FFT：1、2、3 kHz 处为尖锐谱峰，瀑布图呈细窄谱线"><br><sub><b>线性 FFT</b> — 等间隔频点，分辨相近音调，谐波呈尖锐谱峰</sub> | <img src="docs/images/readme/analysis-third-octave.webp" width="190" alt="内置 1 kHz 测试信号的 1/3 倍频程频谱：31 个频带构成平滑曲线，频率轴为 IEC 标称中心频率"><br><sub><b>1/3 倍频程</b> — 31 个标准频带，频率轴为 IEC 标称中心频率，便于比较宽频噪声与整体电平</sub> | <img src="docs/images/readme/analysis-constantq.webp" width="190" alt="内置 1 kHz 测试信号的 Constant-Q 频谱：对数间隔频带在 1、2、3 kHz 附近出现谱峰，频率轴以音名与小字频率标注"><br><sub><b>Constant-Q</b> — 对数间隔频带（每倍频程 12、24 或 48 个），音名轴下方附频率小字，全频段保留细节</sub> |
 
 <p align="center">
   <img src="docs/images/readme/files.webp" width="220" alt="文件列表中的 SPLG 采集与同名 CSV">

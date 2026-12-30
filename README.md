@@ -17,10 +17,10 @@ Android 8.0+　 / 　Offline　 / 　10 languages
 ### 1. Screenshots
 
 <p align="center">
-  <img src="docs/images/readme/monitor.webp" width="320" alt="Live spectrum and waterfall of the built-in 1 kHz test signal">
+  <img src="docs/images/readme/monitor.webp" width="320" alt="Live spectrum and waterfall of the built-in 1 kHz test signal in the Light theme, with the collapsible stats window shown as a small button">
 </p>
 
-<p align="center"><sub><b>Live analyzer</b> — spectrum, waterfall and level readouts of the built-in 1 kHz test signal</sub></p>
+<p align="center"><sub><b>Live analyzer</b> — spectrum, waterfall and level readouts of the built-in 1 kHz test signal, in the Light theme with the stats window collapsed by default</sub></p>
 
 | Oscilloscope strip | Trigger preview | Tuner mode |
 | :---: | :---: | :---: |
@@ -30,7 +30,7 @@ Android 8.0+　 / 　Offline　 / 　10 languages
 
 | Linear FFT | 1/3-octave | Constant-Q |
 | :---: | :---: | :---: |
-| <img src="docs/images/readme/analysis-fft.webp" width="190" alt="Linear FFT of the built-in 1 kHz test signal: sharp peaks at 1, 2 and 3 kHz with narrow waterfall lines"><br><sub><b>Linear FFT</b> — uniformly spaced bins resolve close tones and show harmonics as sharp peaks</sub> | <img src="docs/images/readme/analysis-third-octave.webp" width="190" alt="1/3-octave spectrum of the built-in 1 kHz test signal: a smooth curve across 31 bands, with IEC nominal centre-frequency labels"><br><sub><b>1/3-octave</b> — 31 standard bands make broadband noise and overall level easy to compare</sub> | <img src="docs/images/readme/analysis-constantq.webp" width="190" alt="Constant-Q spectrum of the built-in 1 kHz test signal: logarithmically spaced bands showing peaks near 1, 2 and 3 kHz, with note-name frequency labels"><br><sub><b>Constant-Q</b> — logarithmically spaced bands (12, 24 or 48 per octave) and note-name axis labels keep detail across the whole frequency range</sub> |
+| <img src="docs/images/readme/analysis-fft.webp" width="190" alt="Linear FFT of the built-in 1 kHz test signal: sharp peaks at 1, 2 and 3 kHz with narrow waterfall lines"><br><sub><b>Linear FFT</b> — uniformly spaced bins resolve close tones and show harmonics as sharp peaks</sub> | <img src="docs/images/readme/analysis-third-octave.webp" width="190" alt="1/3-octave spectrum of the built-in 1 kHz test signal: a smooth curve across 31 bands, with IEC nominal centre-frequency labels"><br><sub><b>1/3-octave</b> — 31 standard bands with IEC nominal centre-frequency labels make broadband noise and overall level easy to compare</sub> | <img src="docs/images/readme/analysis-constantq.webp" width="190" alt="Constant-Q spectrum of the built-in 1 kHz test signal: logarithmically spaced bands showing peaks near 1, 2 and 3 kHz, with note names and frequency sub-labels on the axis"><br><sub><b>Constant-Q</b> — logarithmically spaced bands (12, 24 or 48 per octave) and note-name axis labels with frequency sub-labels keep detail across the whole frequency range</sub> |
 
 <p align="center">
   <img src="docs/images/readme/files.webp" width="220" alt="Files list with a recorded SPLG capture and its CSV">
