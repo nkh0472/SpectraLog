@@ -1333,4 +1333,5 @@
     <string name="acoustic_order_chart_caption">Niveles de orden de la última trama (órdenes %1$s–%2$s, RPM %3$s): micrófono sin calibrar</string>
     <string name="acoustic_order_no_data">Aún no hay tramas de órdenes. Pulsa Iniciar y deja que la máquina funcione de forma estable.</string>
     <string name="acoustic_order_col_order">Orden</string>
+    <string name="tools_section_acoustic">Análisis acústico</string>
 </resources>

@@ -1333,4 +1333,5 @@
     <string name="acoustic_order_chart_caption">最新訊框的階次電平（%1$s–%2$s 階，轉速 %3$s）——麥克風未經校準</string>
     <string name="acoustic_order_no_data">尚無階次訊框。按下開始並讓設備穩定運轉。</string>
     <string name="acoustic_order_col_order">階次</string>
+    <string name="tools_section_acoustic">聲學分析</string>
 </resources>

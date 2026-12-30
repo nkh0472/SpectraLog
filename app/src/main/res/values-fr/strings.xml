@@ -1333,4 +1333,5 @@
     <string name="acoustic_order_chart_caption">Niveaux d’ordres de la dernière trame (ordres %1$s–%2$s, tr/min %3$s) — microphone non calibré</string>
     <string name="acoustic_order_no_data">Aucune trame d’ordres pour l’instant. Touchez Démarrer et faites tourner la machine régulièrement.</string>
     <string name="acoustic_order_col_order">Ordre</string>
+    <string name="tools_section_acoustic">Analyse acoustique</string>
 </resources>

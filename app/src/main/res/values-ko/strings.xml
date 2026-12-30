@@ -1333,4 +1333,5 @@
     <string name="acoustic_order_chart_caption">최신 프레임의 차수 레벨(%1$s~%2$s차, RPM %3$s) — 보정되지 않은 마이크</string>
     <string name="acoustic_order_no_data">아직 차수 프레임이 없습니다. 시작을 누르고 기계를 일정하게 돌리세요.</string>
     <string name="acoustic_order_col_order">차수</string>
+    <string name="tools_section_acoustic">음향 분석</string>
 </resources>

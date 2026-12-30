@@ -1333,4 +1333,5 @@
     <string name="acoustic_order_chart_caption">Níveis de ordem do último quadro (ordens %1$s–%2$s, RPM %3$s) — microfone sem calibração</string>
     <string name="acoustic_order_no_data">Ainda não há quadros de ordens. Toque em Iniciar e deixe a máquina rodar de forma estável.</string>
     <string name="acoustic_order_col_order">Ordem</string>
+    <string name="tools_section_acoustic">Análise acústica</string>
 </resources>

@@ -2818,7 +2818,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun showToolsDialog() {
-        val content = LinearLayout(this).apply {
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(12))
             background = UiStyle.controlBackground(
@@ -2828,7 +2828,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 radiusDp = 16,
             )
         }
-        content.addView(
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        panel.addView(
             TextView(this).apply {
                 text = getString(R.string.action_tools)
                 setTextColor(color(R.color.text_primary))
@@ -2840,7 +2843,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(6) },
         )
-        val dialog = UiComponents.builder(this).setView(content).create()
+        val dialog = UiComponents.builder(this).setView(panel).create()
         fun addToolRow(label: String, selected: Boolean, onClick: () -> Unit) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -2885,6 +2888,27 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 ).apply { topMargin = dp(8) },
             )
         }
+        fun addGroupHeader(label: String) {
+            content.addView(
+                View(this).apply { setBackgroundColor(color(R.color.divider)) },
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(1),
+                ).apply { topMargin = dp(14) },
+            )
+            content.addView(
+                TextView(this).apply {
+                    text = label
+                    setTextColor(color(R.color.accent))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    typeface = Typeface.DEFAULT_BOLD
+                },
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(10); bottomMargin = dp(2) },
+            )
+        }
         addToolRow(getString(R.string.action_tuner_mode), selected = false) {
             setTunerMode(true)
         }
@@ -2900,12 +2924,44 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         addToolRow(getString(R.string.learning_center_title), selected = false) {
             openLearningCenterFromTools()
         }
+        addGroupHeader(getString(R.string.tools_section_acoustic))
+        addToolRow(getString(R.string.tools_item_rt60), selected = false) {
+            startActivity(Intent(this, Rt60Activity::class.java))
+        }
+        addToolRow(getString(R.string.tools_item_room_modes), selected = false) {
+            startActivity(Intent(this, RoomModesActivity::class.java))
+        }
+        addToolRow(getString(R.string.tools_item_thd), selected = false) {
+            startActivity(Intent(this, ThdActivity::class.java))
+        }
+        addToolRow(getString(R.string.tools_item_order), selected = false) {
+            startActivity(Intent(this, OrderActivity::class.java))
+        }
         val cancelButton = UiComponents.dialogButton(
             this,
             getString(android.R.string.cancel),
             UiComponents.ActionRole.NEUTRAL,
         ) { dialog.dismiss() }
-        content.addView(
+        val scroll = MaxHeightScrollView(this).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            customHeightPx = (resources.displayMetrics.heightPixels * TOOLS_DIALOG_SCROLL_FRACTION).toInt()
+            addView(
+                content,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+        panel.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        panel.addView(
             cancelButton,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -7547,6 +7603,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         private const val TITLE_MAX_SP = 18
         private const val KEY_STATS_COLLAPSED = "stats_window_collapsed"
         private const val KEY_PENDING_CURVE_CSV = "pending_curve_csv"
+        /** Share of the screen height the tools list may use before it scrolls. */
+        private const val TOOLS_DIALOG_SCROLL_FRACTION = 0.6f
     }
 }
 

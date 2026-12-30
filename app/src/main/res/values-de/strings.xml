@@ -1333,4 +1333,5 @@
     <string name="acoustic_order_chart_caption">Ordnungspegel des letzten Frames (Ordnungen %1$s–%2$s, Drehzahl %3$s) – unkalibriertes Mikrofon</string>
     <string name="acoustic_order_no_data">Noch kein Ordnungs-Frame. Tippe auf Start und lass die Maschine gleichmäßig laufen.</string>
     <string name="acoustic_order_col_order">Ordnung</string>
+    <string name="tools_section_acoustic">Akustikanalyse</string>
 </resources>

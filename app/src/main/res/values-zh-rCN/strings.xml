@@ -1333,4 +1333,5 @@
     <string name="acoustic_order_chart_caption">最新一帧的阶次电平（%1$s–%2$s 阶，转速 %3$s）——麦克风未校准</string>
     <string name="acoustic_order_no_data">尚无阶次帧。点击开始并让设备稳定运转。</string>
     <string name="acoustic_order_col_order">阶次</string>
+    <string name="tools_section_acoustic">声学分析</string>
 </resources>
