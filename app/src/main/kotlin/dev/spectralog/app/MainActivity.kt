@@ -3497,7 +3497,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
      * activity returned to the foreground: the displayed frequency span and
      * the max-hold history drawn against it belong to the same session and
      * must survive the restart. Analyzer settings changes leave it false so
-     * the range is reset to the full band on the next frame.
+     * the range is reset to the full band on the next frame. A restart that
+     * keeps the capture history key (recording start/stop, pause/resume)
+     * also keeps the auto range, its damping progress and the adjusting hint
+     * ([AutoRangeRestartPolicy]).
      */
     private fun beginCapture(recording: Boolean, keepDisplayRange: Boolean = false) {
         if (recording && !config.tunerMode) {
@@ -3514,10 +3517,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         // still passes recording=true (for example after a permission result).
         val effectiveRecording = recording && !config.tunerMode
         resumeMonitorAfterReplay = false
-        if (keepDisplayRange) {
-            autoDbRange.resetStatsKeepingRange()
-        } else {
-            resetRangeOnNextFrame = true
+        val historyKey = CaptureWaterfallPolicy.key(config)
+        val sameCaptureGrid = !CaptureWaterfallPolicy.shouldClear(captureHistoryKey, historyKey)
+        when (AutoRangeRestartPolicy.forBeginCapture(keepDisplayRange, sameCaptureGrid)) {
+            AutoRangeRestart.KEEP -> Unit
+            AutoRangeRestart.HOLD_RANGE_RESET_STATS -> autoDbRange.resetStatsKeepingRange()
+            AutoRangeRestart.RESET -> resetRangeOnNextFrame = true
         }
         lastLevel = null
         lastLoudness = null
@@ -3530,11 +3535,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         pendingBaselineSave = false
         spectrum.setDifferenceFrame(null)
         inspectDb = Float.NaN
-        val historyKey = CaptureWaterfallPolicy.key(config)
-        if (CaptureWaterfallPolicy.shouldClear(captureHistoryKey, historyKey)) {
-            waterfall.clear()
-        } else {
+        if (sameCaptureGrid) {
             waterfall.continueRetainedHistory()
+        } else {
+            waterfall.clear()
         }
         captureHistoryKey = historyKey
         viewModel.syncSession()
