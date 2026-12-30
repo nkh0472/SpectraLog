@@ -2874,25 +2874,17 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         addToolRow(getString(R.string.learning_center_title), selected = false) {
             openLearningCenterFromTools()
         }
-        val cancelButton = UiComponents.actionButton(
+        val cancelButton = UiComponents.dialogButton(
             this,
             getString(android.R.string.cancel),
-            UiComponents.ActionRole.TEXT,
-            textSizeSp = 14f,
-            paddingHDp = 14,
-            paddingVDp = 10,
-            minHeightDp = 48,
-            onClick = { dialog.dismiss() },
-        )
+            UiComponents.ActionRole.NEUTRAL,
+        ) { dialog.dismiss() }
         content.addView(
             cancelButton,
             LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = dp(8)
-                gravity = Gravity.END
-            },
+            ).apply { topMargin = dp(8) },
         )
         dialog.setOnShowListener {
             val window = dialog.window ?: return@setOnShowListener
