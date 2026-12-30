@@ -1,6 +1,7 @@
 package dev.spectralog.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,7 +35,17 @@ class PeakTrackTextTest {
         assertEquals("+0.0 Hz/s", PeakTrackText.formatRate(0f))
         assertEquals("—", PeakTrackText.formatRate(Float.NaN))
         assertEquals("—", PeakTrackText.formatRate(Float.POSITIVE_INFINITY))
-        assertTrue(PeakTrackText.formatRate(-0.04f).startsWith("-"))
+    }
+
+    @Test
+    fun negativeZeroRateIsNormalizedToPositiveZero() {
+        assertEquals("+0.0 Hz/s", PeakTrackText.formatRate(-0.0f))
+        // Values that round to 0.0 must not print as "-0.0 Hz/s".
+        assertEquals("+0.0 Hz/s", PeakTrackText.formatRate(-0.04f))
+        assertEquals("+0.0 Hz/s", PeakTrackText.formatRate(-0.001f))
+        assertFalse(PeakTrackText.formatRate(-0.04f).startsWith("-"))
+        // A value that actually rounds away from zero keeps its sign.
+        assertEquals("-0.1 Hz/s", PeakTrackText.formatRate(-0.06f))
     }
 
     @Test

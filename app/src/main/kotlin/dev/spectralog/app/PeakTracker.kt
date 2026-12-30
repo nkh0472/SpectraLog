@@ -516,7 +516,10 @@ object PeakTrackText {
     /** Signed rate of change with one decimal and the Hz/s unit, or "—" when unknown. */
     fun formatRate(rateHzPerSec: Float): String =
         if (rateHzPerSec.isFinite()) {
-            String.format(Locale.US, "%+.1f Hz/s", rateHzPerSec)
+            // Values that round to zero must not print a negative sign ("-0.0 Hz/s"),
+            // which looks like a real downward drift; normalize to "+0.0 Hz/s".
+            val formatted = String.format(Locale.US, "%+.1f Hz/s", rateHzPerSec)
+            if (formatted == "-0.0 Hz/s") "+0.0 Hz/s" else formatted
         } else {
             "—"
         }
