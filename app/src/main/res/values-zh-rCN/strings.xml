@@ -65,6 +65,7 @@
     <string name="pref_filter">信号滤波器</string>
     <string name="pref_log_scale">对数频率轴</string>
     <string name="pref_auto_range">自动 dB 范围</string>
+    <string name="auto_range_adjusting">自动范围调节中…</string>
     <string name="pref_max_hold">最大保持曲线</string>
     <string name="pref_show_peaks">峰值标记</string>
     <string name="pref_show_harmonics">在检视频点显示谐波标记</string>

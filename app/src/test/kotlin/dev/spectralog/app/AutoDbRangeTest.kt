@@ -1,8 +1,10 @@
 package dev.spectralog.app
 
 import dev.spectralog.core.dsp.SpectrumFrame
+import kotlin.math.abs
 import kotlin.math.pow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -239,8 +241,22 @@ class AutoDbRangeTest {
         val second = auto.update(louder, 100f, 5000f, 1150L)
         assertEquals(-34f, second.topDb, 0.001f)
         val third = auto.update(louder, 100f, 5000f, 1175L)
-        assertEquals(-14f, third.topDb, 0.001f)
+        // The median has switched to the louder peak, but the first-10s
+        // damping allows only one bounded step toward the new fit.
+        assertEquals(-32f, third.topDb, 0.001f)
         assertEquals(-96f, third.bottomDb, 0.001f)
+        // The step limit converges to the new fit well inside the window.
+        var previousTop = third.topDb
+        var now = 1200L
+        while (auto.range.topDb < -14f - 0.001f && now <= 1500L) {
+            val range = auto.update(louder, 100f, 5000f, now)
+            assertTrue("top jumped by ${range.topDb - previousTop}", range.topDb - previousTop <= 2f + 0.001f)
+            assertTrue("top fell while the target was higher", range.topDb >= previousTop - 0.001f)
+            previousTop = range.topDb
+            now += 25L
+        }
+        assertEquals(-14f, auto.range.topDb, 0.001f)
+        assertEquals(-96f, auto.range.bottomDb, 0.001f)
     }
 
     @Test
@@ -507,8 +523,113 @@ class AutoDbRangeTest {
         assertEquals(-14f, auto.range.topDb, 0.001f)
 
         // A stronger peak still raises the water mark.
-        auto.feed(bandFrame(noiseDb = -90f, peakDb = -10f), frames = 5, startMs = now)
+        // Inside the first 10 s the rise is spread over bounded steps.
+        val louder = bandFrame(noiseDb = -90f, peakDb = -10f)
+        var previousTop = auto.range.topDb
+        var t = now
+        repeat(12) {
+            val range = auto.update(louder, 100f, 5000f, t)
+            assertTrue("top step must be bounded", range.topDb - previousTop <= 2f + 0.001f)
+            assertTrue("top fell while the target was higher", range.topDb >= previousTop - 0.001f)
+            previousTop = range.topDb
+            t += 25L
+        }
         assertEquals(-4f, auto.range.topDb, 0.001f)
+    }
+
+    @Test
+    fun dampingBoundsEachStepWithoutOscillatingAndStillConverges() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(bandFrame(noiseDb = -90f, peakDb = -40f), frames = 5, startMs = 1000L)
+        assertEquals(-34f, auto.range.topDb, 0.001f)
+        val louder = bandFrame(noiseDb = -90f, peakDb = -10f)
+        var previous = auto.range
+        var now = 1125L
+        repeat(40) {
+            val range = auto.update(louder, 100f, 5000f, now)
+            val topStep = range.topDb - previous.topDb
+            val bottomStep = range.bottomDb - previous.bottomDb
+            assertTrue("top step $topStep exceeds the damping limit", topStep <= 2f + 0.001f)
+            assertTrue("top moved backwards", topStep >= -0.001f)
+            assertTrue("bottom step $bottomStep exceeds the damping limit", abs(bottomStep) <= 2f + 0.001f)
+            assertTrue(range.topDb - range.bottomDb >= 30f - 0.001f)
+            assertTrue(range.topDb - range.bottomDb <= 120f + 0.001f)
+            previous = range
+            now += 25L
+        }
+        assertEquals(-4f, auto.range.topDb, 0.001f)
+        assertEquals(-96f, auto.range.bottomDb, 0.001f)
+        // Once converged the displayed range no longer moves with the same
+        // input, so the damping does not introduce oscillation.
+        repeat(5) { i ->
+            val range = auto.update(louder, 100f, 5000f, now + i * 25L)
+            assertEquals("steady input oscillated at frame $i", previous, range)
+        }
+    }
+
+    @Test
+    fun smallFluctuationsInsideDampingWindowAreIgnored() {
+        val auto = AutoDbRange().apply { reset(0L) }
+        auto.feed(bandFrame(noiseDb = -90f, peakDb = -40f), frames = 5, startMs = 1000L)
+        val base = auto.range
+        assertEquals(-34f, base.topDb, 0.001f)
+        val slightlyLouder = bandFrame(noiseDb = -90f, peakDb = -39.5f)
+        var now = 1125L
+        repeat(10) { i ->
+            val range = auto.update(slightlyLouder, 100f, 5000f, now + i * 25L)
+            assertEquals("frame $i moved the range for a 0.5 dB change", base, range)
+        }
+        // After the damping window the target is applied in full.
+        val settled = auto.update(slightlyLouder, 100f, 5000f, 10_000L)
+        assertEquals(-33.5f, settled.topDb, 0.001f)
+        assertEquals(-96f, settled.bottomDb, 0.001f)
+    }
+
+    @Test
+    fun isAdjustingTracksWarmupWindowAndConvergence() {
+        val auto = AutoDbRange()
+        assertFalse("a fresh range is not adjusting", auto.isAdjusting)
+        auto.reset(0L)
+        assertTrue("waiting for the first fit is adjusting", auto.isAdjusting)
+
+        val steady = bandFrame(noiseDb = -90f, peakDb = -40f)
+        auto.feed(steady, frames = 5, startMs = 1000L)
+        assertEquals(-34f, auto.range.topDb, 0.001f)
+        assertTrue("the hint stays during the damping window", auto.isAdjusting)
+
+        val loud = bandFrame(noiseDb = -90f, peakDb = -10f)
+        // The first two louder frames do not yet flip the peak median.
+        auto.update(loud, 100f, 5000f, 9500L)
+        auto.update(loud, 100f, 5000f, 9600L)
+        assertEquals(-34f, auto.range.topDb, 0.001f)
+        // The third louder frame changes the target, but damping moves only
+        // one step, so the range is still not converged.
+        val damped = auto.update(loud, 100f, 5000f, 9700L)
+        assertEquals(-32f, damped.topDb, 0.001f)
+        assertTrue(auto.isAdjusting)
+        // Once the window has passed the full target is applied and the hint
+        // can hide.
+        val settled = auto.update(loud, 100f, 5000f, 10_000L)
+        assertEquals(-4f, settled.topDb, 0.001f)
+        assertFalse("converged range must not report adjusting", auto.isAdjusting)
+
+        // Clearing the statistics after the window shows the hint again until
+        // a fresh full window has been fitted.
+        auto.resetStats()
+        assertTrue("refitting after resetStats is adjusting", auto.isAdjusting)
+        auto.feed(bandFrame(noiseDb = -110f, peakDb = -70f), frames = 5, startMs = 10_100L)
+        assertEquals(-64f, auto.range.topDb, 0.001f)
+        assertFalse(auto.isAdjusting)
+    }
+
+    @Test
+    fun autoRangeHintVisibilityFollowsAllGates() {
+        assertTrue(AutoRangeHint.shouldShow(true, false, false, false, true))
+        assertFalse("disabled auto range hides the hint", AutoRangeHint.shouldShow(false, false, false, false, true))
+        assertFalse("tuner mode hides the hint", AutoRangeHint.shouldShow(true, true, false, false, true))
+        assertFalse("pinch suspension hides the hint", AutoRangeHint.shouldShow(true, false, true, false, true))
+        assertFalse("a paused monitor hides the hint", AutoRangeHint.shouldShow(true, false, false, true, true))
+        assertFalse("a settled range hides the hint", AutoRangeHint.shouldShow(true, false, false, false, false))
     }
 
     @Test

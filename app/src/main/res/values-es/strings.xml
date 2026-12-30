@@ -362,6 +362,7 @@
     <string name="scope_readout">Vpp %1$s · RMS %2$s · %3$s</string>
     <string name="scope_cursor_readout">ΔT %1$s · 1/ΔT %2$s</string>
     <string name="pref_auto_range">Rango automático de dB</string>
+    <string name="auto_range_adjusting">Ajustando rango automático…</string>
     <string name="diagram_off">Desactivado</string>
     <string name="diagram_on">Activado</string>
     <string name="diagram_fixed">Fijo</string>

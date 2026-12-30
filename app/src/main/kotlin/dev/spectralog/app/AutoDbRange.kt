@@ -1,6 +1,7 @@
 package dev.spectralog.app
 
 import dev.spectralog.core.dsp.SpectrumFrame
+import kotlin.math.abs
 
 internal data class DbRange(val topDb: Float, val bottomDb: Float)
 
@@ -51,6 +52,16 @@ internal data class DbRange(val topDb: Float, val bottomDb: Float)
  * only thing observed; changing the frequency window clears the history via
  * [resetStats] without restarting the warm-up, and a double-tap / auto-range
  * toggle uses [reset] to restore the default range and warm up again.
+ *
+ * During the first [dampingWindowMs] after the clock starts, every fit after
+ * the first moves the displayed top/bottom toward the fitted target by at
+ * most [dampingMaxStepDb] per update and ignores changes of
+ * [dampingHysteresisDb] or less. Rapid level fluctuations therefore cannot
+ * flicker the axis; the step is a rate limit toward the target, so the range
+ * still converges (and once the window has passed the full target is applied
+ * immediately). The very first fit is not damped because it moves away from
+ * the default range rather than oscillating around a fit. [isAdjusting]
+ * reports whether the range is still settling so the UI can show its hint.
  */
 internal class AutoDbRange(
     private val minSpanDb: Float = 30f,
@@ -59,6 +70,9 @@ internal class AutoDbRange(
     private val warmupMs: Long = 1000L,
     private val historySize: Int = 5,
     private val floorLockMs: Long = FLOOR_LOCK_MS,
+    private val dampingWindowMs: Long = DAMPING_WINDOW_MS,
+    private val dampingMaxStepDb: Float = DAMPING_MAX_STEP_DB,
+    private val dampingHysteresisDb: Float = DAMPING_HYSTERESIS_DB,
 ) {
     private data class FrameLevels(val floorDb: Float, val peakDb: Float)
 
@@ -66,13 +80,28 @@ internal class AutoDbRange(
         require(historySize >= 1) { "historySize must be at least 1" }
         require(minSpanDb > 0f) { "minSpanDb must be positive" }
         require(maxSpanDb >= minSpanDb) { "maxSpanDb must not be smaller than minSpanDb" }
+        require(dampingWindowMs >= 0L) { "dampingWindowMs must not be negative" }
+        require(dampingMaxStepDb > 0f) { "dampingMaxStepDb must be positive" }
+        require(dampingHysteresisDb >= 0f) { "dampingHysteresisDb must not be negative" }
     }
 
     var range: DbRange = DbRange(DEFAULT_TOP_DB, DEFAULT_BOTTOM_DB)
         private set
 
+    /**
+     * True while the automatic range is still settling: during the initial
+     * damping window, or while the last fitted target has not been reached
+     * yet. The UI shows its "auto range adjusting" hint while this is true
+     * and auto range is active.
+     */
+    val isAdjusting: Boolean
+        get() = started &&
+            (lastUpdateMs - startedAtMs < dampingWindowMs || lastTarget != range)
+
     private var startedAtMs = 0L
     private var started = false
+    private var lastUpdateMs = 0L
+    private var lastTarget: DbRange? = null
     private var requireFullHistory = false
     private var topWaterMarkDb: Float? = null
     private var floorSamples = FloatArray(0)
@@ -90,6 +119,8 @@ internal class AutoDbRange(
     fun reset(nowMs: Long = 0L) {
         started = true
         startedAtMs = nowMs
+        lastUpdateMs = nowMs
+        lastTarget = null
         history.clear()
         requireFullHistory = false
         topWaterMarkDb = null
@@ -102,6 +133,7 @@ internal class AutoDbRange(
         history.clear()
         requireFullHistory = false
         topWaterMarkDb = null
+        lastTarget = null
         resetFloorEstimate()
     }
 
@@ -116,6 +148,7 @@ internal class AutoDbRange(
         history.clear()
         requireFullHistory = true
         topWaterMarkDb = null
+        lastTarget = null
         resetFloorEstimate()
     }
 
@@ -130,6 +163,7 @@ internal class AutoDbRange(
             started = true
             startedAtMs = nowMs
         }
+        lastUpdateMs = nowMs
         if (nowMs - startedAtMs < warmupMs) return range
         val levels = measure(frame, minHz, maxHz) ?: return range
         history.addLast(levels)
@@ -139,8 +173,37 @@ internal class AutoDbRange(
         requireFullHistory = false
         val floor = currentFloorDb()
         val peak = median(history, { it.peakDb }, medianScratchPeak)
-        range = fitWithWaterMark(floor, peak)
+        val firstFit = topWaterMarkDb == null
+        val target = fitWithWaterMark(floor, peak)
+        lastTarget = target
+        range = if (!firstFit && nowMs - startedAtMs < dampingWindowMs) {
+            dampTowards(range, target)
+        } else {
+            target
+        }
         return range
+    }
+
+    /**
+     * Moves the displayed range toward [target] with a bounded step and a
+     * small hysteresis. Both endpoints move monotonically toward the target, so
+     * the result stays between the current and target ranges and cannot
+     * oscillate around a fixed target.
+     */
+    private fun dampTowards(current: DbRange, target: DbRange): DbRange {
+        val top = damp(current.topDb, target.topDb)
+        val bottom = damp(current.bottomDb, target.bottomDb)
+        return if (top == current.topDb && bottom == current.bottomDb) {
+            current
+        } else {
+            DbRange(top, bottom)
+        }
+    }
+
+    private fun damp(currentDb: Float, targetDb: Float): Float {
+        val delta = targetDb - currentDb
+        if (abs(delta) <= dampingHysteresisDb) return currentDb
+        return currentDb + delta.coerceIn(-dampingMaxStepDb, dampingMaxStepDb)
     }
 
     private fun fitWithWaterMark(floorDb: Float, peakDb: Float): DbRange {
@@ -304,10 +367,34 @@ internal class AutoDbRange(
         /** How long the lower bound keeps collecting samples before freezing. */
         const val FLOOR_LOCK_MS = 10_000L
 
+        /** Initial period after which fitted range changes are rate-limited. */
+        const val DAMPING_WINDOW_MS = 10_000L
+
+        /** Largest change of the displayed range per fit inside the damping window. */
+        const val DAMPING_MAX_STEP_DB = 2f
+
+        /** Changes at or below this are ignored inside the damping window. */
+        const val DAMPING_HYSTERESIS_DB = 1f
+
         /** Hard cap on retained noise-floor samples (several minutes at 50 Hz). */
         const val MAX_FLOOR_SAMPLES = 16384
 
         /** Upper display bound: full scale in dBFS. */
         const val MAX_TOP_DB = 0f
     }
+}
+
+/**
+ * Pure visibility rule for the "auto range adjusting" hint below the
+ * spectrum. The hint is only shown while auto range is enabled, the spectrum
+ * is actually being auto-ranged, and the range is still settling.
+ */
+internal object AutoRangeHint {
+    fun shouldShow(
+        autoRangeEnabled: Boolean,
+        tunerMode: Boolean,
+        suspended: Boolean,
+        paused: Boolean,
+        adjusting: Boolean,
+    ): Boolean = autoRangeEnabled && !tunerMode && !suspended && !paused && adjusting
 }

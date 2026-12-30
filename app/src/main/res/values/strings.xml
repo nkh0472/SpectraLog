@@ -107,6 +107,7 @@
     <string name="pref_average_tau">Exponential time constant</string>
     <string name="pref_log_scale">Logarithmic frequency axis</string>
     <string name="pref_auto_range">Auto dB range</string>
+    <string name="auto_range_adjusting">Auto range adjusting…</string>
     <string name="pref_max_hold">Max hold trace</string>
     <string name="pref_smooth_curve">Smooth display curve (visual only)</string>
     <string name="pref_show_peaks">Peak markers</string>

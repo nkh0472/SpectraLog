@@ -94,6 +94,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var toolsAction: View
     private lateinit var recordControlAction: View
     private lateinit var pausedOverlay: TextView
+    private lateinit var autoRangeHint: TextView
     private lateinit var scope: ScopeView
     private lateinit var divider: FrameLayout
     private lateinit var dividerPeakFrequency: TextView
@@ -593,6 +594,22 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             (1f - config.waterfallFraction).coerceAtLeast(0.3f) * 1000f,
         )
         root.addView(spectrumHolder, spectrumLp)
+        // Small status line under the spectrum, shown only while auto range is
+        // still settling; see AutoRangeHint.
+        autoRangeHint = TextView(this).apply {
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setPadding(dp(10), dp(2), dp(10), dp(2))
+            text = getString(R.string.auto_range_adjusting)
+            visibility = View.GONE
+        }
+        root.addView(
+            autoRangeHint,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
         spectrumHolder.addView(
             spectrum,
             FrameLayout.LayoutParams(
@@ -4823,6 +4840,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 applyWaterfallMap(viewMap)
             }
         }
+        updateAutoRangeHint()
         val frame = display.frame
         val sequence = display.sequence
         lastLevel = display.level
@@ -5601,10 +5619,24 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
     }
 
+    /** Shows the "auto range adjusting" hint only while auto range is settling. */
+    private fun updateAutoRangeHint() {
+        if (!::autoRangeHint.isInitialized) return
+        val show = AutoRangeHint.shouldShow(
+            autoRangeEnabled = config.autoRange,
+            tunerMode = config.tunerMode,
+            suspended = spectrumAutoRangeSuspended,
+            paused = monitorPaused,
+            adjusting = autoDbRange.isAdjusting,
+        )
+        autoRangeHint.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
     private fun updateFooter(state: MainUiState = viewModel.uiState.value) {
         if (::spectrum.isInitialized) {
             spectrum.baselineStatus = baselineStatusLine().takeIf { it.isNotBlank() }
         }
+        updateAutoRangeHint()
         val peaks = currentDisplayPeaks()
         updateDividerPeak(peaks)
         val base = when (config.analysisMode) {
