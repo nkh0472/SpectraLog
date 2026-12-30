@@ -3,8 +3,10 @@ package dev.spectralog.app
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
+import dev.spectralog.R
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -23,6 +25,16 @@ internal class OrderSpectrumChart(
     private val gridColor: Int,
     private val labelColor: Int,
 ) : View(context) {
+
+    /** XML-inflation path: uses the current theme colors. */
+    @Suppress("unused")
+    constructor(context: Context, attrs: AttributeSet?) : this(
+        context,
+        UiTheme.color(context, R.color.accent),
+        UiTheme.color(context, R.color.peak),
+        UiTheme.color(context, R.color.divider),
+        UiTheme.color(context, R.color.text_secondary),
+    )
 
     private var levels: List<Float> = emptyList()
     private var firstOrder = 1f

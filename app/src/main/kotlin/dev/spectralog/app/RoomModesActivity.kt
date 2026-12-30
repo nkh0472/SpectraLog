@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -283,6 +284,9 @@ class RoomModesActivity : AcousticMeasurementActivity() {
  * Redrawn from the last [RoomModeResult]; clears to an empty grid when null.
  */
 private class RoomSpectrumView(context: Context) : View(context) {
+    @Suppress("unused")
+    constructor(context: Context, attrs: AttributeSet?) : this(context)
+
     private val density = resources.displayMetrics.density
     private var result: RoomModeResult? = null
     private var searchMinHz = 20f
@@ -313,6 +317,7 @@ private class RoomSpectrumView(context: Context) : View(context) {
         color = UiTheme.color(context, R.color.text_secondary)
         textSize = 10f * density
     }
+    private val tracePath = Path()
 
     fun update(value: RoomModeResult?, minHz: Float, maxHz: Float) {
         result = value
@@ -374,7 +379,8 @@ private class RoomSpectrumView(context: Context) : View(context) {
         fun yOf(levelDb: Float): Float =
             plotBottom - (levelDb - low) / (high - low) * (plotBottom - plotTop)
 
-        val path = Path()
+        val path = tracePath
+        path.reset()
         var started = false
         for (i in firstBin..lastBin) {
             val v = spectrum[i]
