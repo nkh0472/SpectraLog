@@ -511,6 +511,8 @@ For each band the samples pass a fourth-order Butterworth band-pass built from R
 
 Limits: the band filters are practical RBJ approximations, not IEC class-1 filters; the microphone is uncalibrated; T20/T30 need enough decay above the room and microphone noise, and stationary noise yields no usable bands; content before the decay start is excluded; the tail flatness test can misclassify a short recording of a long decay. The app shows **—** for unavailable bands.
 
+Display layer (1.7.4): `Rt60Readout` (`app/src/main/kotlin/dev/spectralog/app/Rt60Readout.kt`) hides a fitted EDT/T20/T30 whose R² is missing, non-finite or below `MIN_R_SQUARED = 0.5` (a fit explaining less than half of the decay variance): the value renders as **—** and `lowConfidenceBands` lists the affected bands under the table. The core analyzer is unchanged and CSV export still carries the raw value and R² column.
+
 ### 10.2 Room modes (`RoomModes` / `RoomModeAccumulator`)
 
 `RoomModeAccumulator` performs Welch averaging. `RoomModeOptions` defaults: FFT size 16384 (power of two, at least 8), VON_HANN window, 50 % overlap (`overlapFraction = 0.5`, range 0–0.9), search range 20–300 Hz, `minProminenceDb = 4`, `prominenceNeighborhoodHz = 30`, `minLevelAboveNoiseDb = 10`, `maxModes = 20`. Segment hop is `fftSize × (1 − overlapFraction)`; the bin width is `fs/fftSize` (2.9 Hz at 48 kHz). Each segment is windowed, transformed, DC removed, coherent-gain compensated into an amplitude spectrum, converted to linear power and averaged over segments; the averaged spectrum is converted back to dBFS.

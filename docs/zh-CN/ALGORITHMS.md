@@ -511,6 +511,8 @@ CSV 的 `noiseFloorDb` 列是频谱中 40 Hz 到奈奎斯特之间所有频点�
 
 局限：频带滤波器是实用的 RBJ 近似而非 IEC 1 级滤波器；麦克风未校准；T20/T30 需要足够的衰减高出房间与麦克风噪声，平稳噪声得不到可用频带；衰减起点之前的内容被排除；尾部平坦性检测在长衰减的短录音上可能误判。应用对不可用频带显示 **—**。
 
+展示层（1.7.4）：`Rt60Readout`（`app/src/main/kotlin/dev/spectralog/app/Rt60Readout.kt`）会隐藏拟合 R² 缺失、非有限或低于 `MIN_R_SQUARED = 0.5`（拟合只能解释不到一半的衰减方差）的 EDT/T20/T30：该值显示为 **—**，并由 `lowConfidenceBands` 在表格下方列出受影响频段。核心分析器未变，CSV 导出仍包含原始数值与 R² 列。
+
 ### 10.2 房间驻波（`RoomModes` / `RoomModeAccumulator`）
 
 `RoomModeAccumulator` 做 Welch 平均。`RoomModeOptions` 默认值：FFT 长度 16384（2 的幂，至少 8）、VON_HANN 窗、50 % 重叠（`overlapFraction = 0.5`，范围 0–0.9）、搜索范围 20–300 Hz、`minProminenceDb = 4`、`prominenceNeighborhoodHz = 30`、`minLevelAboveNoiseDb = 10`、`maxModes = 20`。段间步进为 `fftSize × (1 − overlapFraction)`；频点宽度为 `fs/fftSize`（48 kHz 时为 2.9 Hz）。每段加窗、变换、去掉直流、相干增益补偿为幅度谱，转为线性功率后跨段平均；平均谱再换算回 dBFS。

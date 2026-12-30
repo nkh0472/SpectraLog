@@ -272,7 +272,7 @@ before drawing conclusions.
    continues while recording; the foreground service keeps capture running with the screen off.
    **Record-only mode** hides the spectrum, waterfall and scope while recording but still writes
    the SPLG and CSV.
-3. Tap the record control again to close the files. Open **Files**. The list shows only SPLG, WAV and
+3. Tap the record control again to close the files. Open **Files**; its toolbar starts with a **←** back button that closes the screen. The list shows only SPLG, WAV and
    CSV files from the app's captures folder, newest first. A normal recording is
    `capture-YYYYMMDD-HHMMSS.splg` with a matching `.csv` when CSV saving is enabled. Large folders load in the background and rows are reused while scrolling; each action rechecks the current file before running.
 4. On an SPLG row, **Play** sends the file to the analyzer, **Export WAV** writes a WAV, **Export SPLG**
@@ -528,7 +528,7 @@ measurements in the background.
    quiet; capture stops automatically at 10 s (**Stop** ends it earlier). The decay start is
    detected automatically (falling back to the loudest point), and EDT, T20 and T30 are fitted
    from the Schroeder decay curve for the 125 Hz–4 kHz octave bands. A band whose decay does
-   not extend at least 10 dB above the noise floor shows **—**. The table lists the band,
+   not extend at least 10 dB above the noise floor shows **—**. A fitted EDT/T20/T30 whose R² is missing, non-finite or below 0.5 is also shown as **—**: the page states this threshold and names the low-confidence bands under the table, while CSV export keeps the raw value and its R² column. The table lists the band,
    EDT/T20/T30, R² and decay range. CSV columns:
    `band,center_hz,lower_hz,upper_hz,edt_s,t20_s,t30_s,edt_r2,t20_r2,t30_r2,decay_range_db,noise_floor_db`.
 2. **Room modes.** Play steady low-frequency noise (pink noise or a slow sweep) through a
@@ -545,7 +545,7 @@ measurements in the background.
    periodic source, set the tone frequency (20–20000 Hz, default 1000 Hz), tap **Start** and
    keep the source steady for about a second (**Stop** ends capture earlier; capture also
    stops at 1 s). Harmonics H2–H10 are measured with a flat-top window, and THD and THD+N are
-   shown in % and dB with a harmonic table. At least 8 cycles of the fundamental must be
+   shown in % and dB with a harmonic table. THD+N includes ambient noise and hum, so measure in a quiet environment and make sure the entered frequency matches the actual tone; a mismatched fundamental inflates THD+N. At least 8 cycles of the fundamental must be
    recorded; a weak fundamental or a too-short capture shows **—**. **Add to sweep** appends
    the current result to a sweep table (up to 200 points), and **Export CSV** exports that
    table with
