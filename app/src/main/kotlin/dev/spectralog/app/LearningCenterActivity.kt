@@ -108,7 +108,7 @@ class LearningCenterActivity : LocalizedActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (recreateIfLocaleStale()) return
+        if (recreateIfAppearanceStale()) return
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

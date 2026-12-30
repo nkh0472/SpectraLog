@@ -34,10 +34,10 @@ class FilterResponseView(context: Context) : View(context) {
 
     private val density = resources.displayMetrics.density
     private val scaledDensity = resources.displayMetrics.scaledDensity
-    private val background = context.getColor(R.color.panel)
-    private val gridColor = context.getColor(R.color.grid)
-    private val accent = context.getColor(R.color.accent)
-    private val labelColor = context.getColor(R.color.text_secondary)
+    private val background = UiTheme.color(context, R.color.panel)
+    private val gridColor = UiTheme.color(context, R.color.grid)
+    private val accent = UiTheme.color(context, R.color.accent)
+    private val labelColor = UiTheme.color(context, R.color.text_secondary)
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = background }
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = gridColor

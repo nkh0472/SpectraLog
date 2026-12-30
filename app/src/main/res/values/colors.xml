@@ -27,4 +27,10 @@
     <color name="chart_weight_l90">#FF4527A0</color>
     <color name="chart_weight_crest">#FF37474F</color>
     <color name="chart_weight_lra">#FF00838F</color>
+    <!-- Black theme (AppTheme.BLACK): pure-black main background, near-black surfaces. -->
+    <color name="black_bg">#FF000000</color>
+    <color name="black_panel">#FF121212</color>
+    <color name="black_button_bg">#FF1A1A1A</color>
+    <color name="black_button_stroke">#FF2E2E2E</color>
+    <color name="black_divider">#FF2A2A2A</color>
 </resources>

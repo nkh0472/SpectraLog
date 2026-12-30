@@ -26,6 +26,7 @@ object SettingsHelpLinks {
     private val LINKS: Map<String, LearningTarget> = mapOf(
         // General / getting started
         "language" to usage("6-recommended-starting-settings", "6-推荐的起始设置"),
+        "theme" to usage("6-recommended-starting-settings", "6-推荐的起始设置"),
         "slots" to usage("6-recommended-starting-settings", "6-推荐的起始设置"),
         "capability_check" to usage("6-recommended-starting-settings", "6-推荐的起始设置"),
         "live_check" to usage("3-interpreting-the-current-benchmark", "3-如何解读现有基准测试"),

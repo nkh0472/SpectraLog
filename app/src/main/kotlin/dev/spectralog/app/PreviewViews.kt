@@ -27,9 +27,9 @@ import kotlin.math.sin
 class WindowPreviewView(context: Context) : View(context) {
     private var window = WindowFunction.VON_HANN
     private val density = resources.displayMetrics.density
-    private val background = context.getColor(R.color.panel)
-    private val grid = context.getColor(R.color.grid)
-    private val accent = context.getColor(R.color.accent)
+    private val background = UiTheme.color(context, R.color.panel)
+    private val grid = UiTheme.color(context, R.color.grid)
+    private val accent = UiTheme.color(context, R.color.accent)
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = background }
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = grid
@@ -113,7 +113,7 @@ class ColormapPreviewView(context: Context) : View(context) {
     private var colormap = Colormap.ROSEUS
     private var palette = Palettes.argb(colormap)
     private val density = resources.displayMetrics.density
-    private val background = context.getColor(R.color.panel)
+    private val background = UiTheme.color(context, R.color.panel)
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = background }
     private val cellPaint = Paint()
     private val rampPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -190,9 +190,9 @@ class ColormapPreviewView(context: Context) : View(context) {
 class CorrectionCurvePreviewView(context: Context) : View(context) {
     private var curve: MicCorrectionCurve? = null
     private val density = resources.displayMetrics.density
-    private val background = context.getColor(R.color.panel)
-    private val grid = context.getColor(R.color.grid)
-    private val accent = context.getColor(R.color.accent)
+    private val background = UiTheme.color(context, R.color.panel)
+    private val grid = UiTheme.color(context, R.color.grid)
+    private val accent = UiTheme.color(context, R.color.accent)
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = background }
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = grid

@@ -1232,4 +1232,9 @@
     <string name="capability_frame_rate_scale_min">15 fps</string>
     <string name="capability_frame_rate_expanded">Configurações visíveis</string>
     <string name="capability_frame_rate_collapsed">Configurações ocultas</string>
+    <string name="pref_theme">Tema</string>
+    <string name="theme_system">Seguir o sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Escuro</string>
+    <string name="theme_black">Preto (preto puro)</string>
 </resources>

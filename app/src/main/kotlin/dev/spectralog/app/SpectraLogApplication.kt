@@ -10,7 +10,7 @@ import dev.spectralog.BuildConfig
  */
 class SpectraLogApplication : Application() {
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(AppLocales.wrap(base))
+        super.attachBaseContext(UiTheme.wrap(AppLocales.wrap(base)))
     }
 
     override fun onCreate() {

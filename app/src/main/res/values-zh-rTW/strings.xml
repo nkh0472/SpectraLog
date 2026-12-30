@@ -1232,4 +1232,9 @@
     <string name="capability_frame_rate_scale_min">15 fps</string>
     <string name="capability_frame_rate_expanded">設定已展開</string>
     <string name="capability_frame_rate_collapsed">設定已收合</string>
+    <string name="pref_theme">主題</string>
+    <string name="theme_system">跟隨系統</string>
+    <string name="theme_light">亮色</string>
+    <string name="theme_dark">暗色</string>
+    <string name="theme_black">暗黑（純黑）</string>
 </resources>

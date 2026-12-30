@@ -39,12 +39,12 @@ internal class HelpDiagramView(
     private val density = resources.displayMetrics.density
     private val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = context.getColor(R.color.panel)
+        color = UiTheme.color(context, R.color.panel)
     }
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1f * density
-        color = context.getColor(R.color.grid)
+        color = UiTheme.color(context, R.color.grid)
     }
     private val tracePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -55,13 +55,13 @@ internal class HelpDiagramView(
     private val secondaryPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.4f * density
-        color = context.getColor(R.color.text_secondary)
+        color = UiTheme.color(context, R.color.text_secondary)
     }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
     private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.text_secondary)
+        color = UiTheme.color(context, R.color.text_secondary)
         textSize = 10f * resources.displayMetrics.scaledDensity
     }
     private val path = Path()
@@ -202,7 +202,7 @@ internal class HelpDiagramView(
     }
 
     private fun drawWindow(canvas: Canvas, left: RectF, right: RectF) {
-        tracePaint.color = context.getColor(R.color.trace)
+        tracePaint.color = UiTheme.color(context, R.color.trace)
         val rectValues = listOf(0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.85f)
         drawCurve(canvas, left, rectValues)
         val hann = List(17) { i ->
@@ -213,7 +213,7 @@ internal class HelpDiagramView(
     }
 
     private fun drawScale(canvas: Canvas, left: RectF, right: RectF) {
-        secondaryPaint.color = context.getColor(R.color.text_secondary)
+        secondaryPaint.color = UiTheme.color(context, R.color.text_secondary)
         for (i in 0..4) {
             val x = left.left + left.width() * i / 4f
             canvas.drawLine(x, left.top + 4f * density, x, left.bottom - 4f * density, secondaryPaint)
@@ -232,9 +232,9 @@ internal class HelpDiagramView(
         val held = listOf(0.45f, 0.58f, 0.57f, 0.74f, 0.72f, 0.84f, 0.8f, 0.86f)
         drawCurve(canvas, left, now)
         drawCurve(canvas, right, now)
-        tracePaint.color = context.getColor(R.color.peak)
+        tracePaint.color = UiTheme.color(context, R.color.peak)
         drawCurve(canvas, right, held, tracePaint)
-        tracePaint.color = context.getColor(R.color.trace)
+        tracePaint.color = UiTheme.color(context, R.color.trace)
     }
 
     private fun drawSmooth(canvas: Canvas, left: RectF, right: RectF) {
@@ -248,7 +248,7 @@ internal class HelpDiagramView(
         val values = listOf(0.2f, 0.34f, 0.3f, 0.58f, 0.45f, 0.8f, 0.5f, 0.68f, 0.55f, 0.72f)
         drawCurve(canvas, left, values)
         drawCurve(canvas, right, values)
-        fillPaint.color = context.getColor(R.color.peak)
+        fillPaint.color = UiTheme.color(context, R.color.peak)
         for (index in listOf(3, 5, 7, 9)) {
             val x = right.left + right.width() * index / (values.size - 1).toFloat()
             val y = right.bottom - right.height() * values[index] * 0.88f - right.height() * 0.06f
@@ -260,14 +260,14 @@ internal class HelpDiagramView(
         val values = listOf(0.2f, 0.3f, 0.8f, 0.35f, 0.28f, 0.42f, 0.3f, 0.35f, 0.28f, 0.2f)
         drawCurve(canvas, left, values)
         drawCurve(canvas, right, values)
-        secondaryPaint.color = context.getColor(R.color.harmonic)
+        secondaryPaint.color = UiTheme.color(context, R.color.harmonic)
         secondaryPaint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(4f * density, 3f * density), 0f)
         for (fraction in listOf(0.3f, 0.5f, 0.7f, 0.9f)) {
             val x = right.left + right.width() * fraction
             canvas.drawLine(x, right.top + 3f * density, x, right.bottom - 3f * density, secondaryPaint)
         }
         secondaryPaint.pathEffect = null
-        secondaryPaint.color = context.getColor(R.color.text_secondary)
+        secondaryPaint.color = UiTheme.color(context, R.color.text_secondary)
     }
 
     private fun drawScope(canvas: Canvas, left: RectF, right: RectF) {
@@ -326,7 +326,7 @@ internal class HelpDiagramView(
             val y = rect.bottom - rect.height() * fraction
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        tracePaint.color = context.getColor(R.color.accent)
+        tracePaint.color = UiTheme.color(context, R.color.accent)
         canvas.drawPath(path, tracePaint)
         val topLabel = formatDb(filterMaxDb)
         val bottomLabel = formatDb(filterMinDb)

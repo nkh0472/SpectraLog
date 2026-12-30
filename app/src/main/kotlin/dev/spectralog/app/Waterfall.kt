@@ -459,7 +459,7 @@ class WaterfallCanvasView @JvmOverloads constructor(
     private val paint = Paint().apply { isFilterBitmap = false }
     private val src = Rect()
     private val dst = Rect()
-    private val backgroundColor = context.getColor(R.color.waterfall_bg)
+    private val backgroundColor = UiTheme.color(context, R.color.waterfall_bg)
 
     override var timeSpanSeconds: Float = 30f
         set(value) {
@@ -557,7 +557,7 @@ class WaterfallGlView @JvmOverloads constructor(
         preserveEGLContextOnPause = true
         setRenderer(renderer)
         renderMode = RENDERMODE_WHEN_DIRTY
-        renderer.setBackground(context.getColor(R.color.waterfall_bg))
+        renderer.setBackground(UiTheme.color(context, R.color.waterfall_bg))
     }
 
     override var colormap: Int = Colormap.ROSEUS

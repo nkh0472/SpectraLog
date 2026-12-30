@@ -46,29 +46,29 @@ class LoudnessChartView @JvmOverloads constructor(
     private val scaledDensity = resources.displayMetrics.scaledDensity
 
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.panel)
+        color = UiTheme.color(context, R.color.panel)
         style = Paint.Style.FILL
     }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.button_stroke)
+        color = UiTheme.color(context, R.color.button_stroke)
         style = Paint.Style.STROKE
         strokeWidth = dp(1f)
     }
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.grid)
+        color = UiTheme.color(context, R.color.grid)
         style = Paint.Style.STROKE
         strokeWidth = dp(1f)
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.text_secondary)
+        color = UiTheme.color(context, R.color.text_secondary)
         textSize = 9f * scaledDensity
     }
     private val legendPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.text_primary)
+        color = UiTheme.color(context, R.color.text_primary)
         textSize = 10f * scaledDensity
     }
     private val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.text_secondary)
+        color = UiTheme.color(context, R.color.text_secondary)
         textSize = 11f * scaledDensity
         textAlign = Paint.Align.CENTER
     }

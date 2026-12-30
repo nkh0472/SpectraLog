@@ -33,14 +33,14 @@ internal class OnboardingIllustrationView(
     enum class Kind { SPECTRUM, WATERFALL, DEVICE_CHECK, CALIBRATION, MODES, TOOLS }
 
     private val density = resources.displayMetrics.density
-    private val panelColor = context.getColor(R.color.panel)
-    private val buttonBgColor = context.getColor(R.color.button_bg)
-    private val buttonStrokeColor = context.getColor(R.color.button_stroke)
-    private val accentColor = context.getColor(R.color.accent)
-    private val traceColor = context.getColor(R.color.trace)
-    private val secondaryColor = context.getColor(R.color.text_secondary)
-    private val redColor = context.getColor(R.color.record_red)
-    private val dividerColor = context.getColor(R.color.divider)
+    private val panelColor = UiTheme.color(context, R.color.panel)
+    private val buttonBgColor = UiTheme.color(context, R.color.button_bg)
+    private val buttonStrokeColor = UiTheme.color(context, R.color.button_stroke)
+    private val accentColor = UiTheme.color(context, R.color.accent)
+    private val traceColor = UiTheme.color(context, R.color.trace)
+    private val secondaryColor = UiTheme.color(context, R.color.text_secondary)
+    private val redColor = UiTheme.color(context, R.color.record_red)
+    private val dividerColor = UiTheme.color(context, R.color.divider)
 
     private val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -48,7 +48,7 @@ internal class OnboardingIllustrationView(
     }
     private val waterfallBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = context.getColor(R.color.waterfall_bg)
+        color = UiTheme.color(context, R.color.waterfall_bg)
     }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -58,7 +58,7 @@ internal class OnboardingIllustrationView(
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1f * density
-        color = context.getColor(R.color.grid)
+        color = UiTheme.color(context, R.color.grid)
     }
     private val tracePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE

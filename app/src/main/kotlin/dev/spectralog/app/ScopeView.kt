@@ -59,53 +59,53 @@ class ScopeView @JvmOverloads constructor(
         15f,
         resources.displayMetrics,
     )
-    private val bgPaint = Paint().apply { color = context.getColor(R.color.waterfall_bg) }
+    private val bgPaint = Paint().apply { color = UiTheme.color(context, R.color.waterfall_bg) }
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.grid)
+        color = UiTheme.color(context, R.color.grid)
         strokeWidth = 0.75f * density
         style = Paint.Style.STROKE
     }
     private val tracePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.trace)
+        color = UiTheme.color(context, R.color.trace)
         strokeWidth = 1.4f * density
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
     }
     private val triggerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.peak)
+        color = UiTheme.color(context, R.color.peak)
         style = Paint.Style.FILL
     }
     private val levelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.peak)
+        color = UiTheme.color(context, R.color.peak)
         alpha = 130
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
     }
     private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent)
+        color = UiTheme.color(context, R.color.accent)
         strokeWidth = 1.2f * density
         style = Paint.Style.STROKE
     }
     private val readoutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.text_primary)
+        color = UiTheme.color(context, R.color.text_primary)
         textSize = readoutSize
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         isSubpixelText = true
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.text_secondary)
+        color = UiTheme.color(context, R.color.text_secondary)
         textSize = textSize
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         isSubpixelText = true
     }
     private val holdPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.peak)
+        color = UiTheme.color(context, R.color.peak)
         textSize = textSize
         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         isSubpixelText = true
     }
     private val cursorLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent)
+        color = UiTheme.color(context, R.color.accent)
         textSize = cursorLabelSize
         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         isSubpixelText = true

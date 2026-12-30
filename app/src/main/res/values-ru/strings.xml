@@ -1232,4 +1232,9 @@
     <string name="capability_frame_rate_scale_min">15 кадр/с</string>
     <string name="capability_frame_rate_expanded">Настройки показаны</string>
     <string name="capability_frame_rate_collapsed">Настройки скрыты</string>
+    <string name="pref_theme">Тема</string>
+    <string name="theme_system">Как в системе</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_black">Чёрная (чистый чёрный)</string>
 </resources>

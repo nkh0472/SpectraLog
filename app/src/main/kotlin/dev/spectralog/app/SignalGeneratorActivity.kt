@@ -36,6 +36,11 @@ class SignalGeneratorActivity : LocalizedActivity() {
         registerBackCallback()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (recreateIfAppearanceStale()) return
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         panel.saveState(outState)

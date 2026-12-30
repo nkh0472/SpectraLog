@@ -79,12 +79,12 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
     private var selectionEndDb = Float.NaN
     private var selectionRect = FloatArray(4)
     private val selectionFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent)
+        color = UiTheme.color(context, R.color.accent)
         alpha = 50
         style = Paint.Style.FILL
     }
     private val selectionEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent)
+        color = UiTheme.color(context, R.color.accent)
         strokeWidth = 1.5f * resources.displayMetrics.density
         style = Paint.Style.STROKE
     }
@@ -98,18 +98,18 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
     private val density = resources.displayMetrics.density
     private val axisLock = GestureAxisLock(lockThresholdPx = 10f * density, forcedLockPx = 28f * density)
     private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.harmonic)
+        color = UiTheme.color(context, R.color.harmonic)
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
         pathEffect = DashPathEffect(floatArrayOf(5f * density, 4f * density), 0f)
     }
     private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.inspect)
+        color = UiTheme.color(context, R.color.inspect)
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
     }
     private val cursorHandlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.inspect)
+        color = UiTheme.color(context, R.color.inspect)
         style = Paint.Style.FILL
     }
     private val cursorHalfGap = 4f * density
@@ -117,11 +117,11 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
     private val cursorHandleY = 12f * density
     private val cursorLines = FloatArray(2)
     private val axisTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.waterfall_axis)
+        color = UiTheme.color(context, R.color.waterfall_axis)
         textSize = 10f * resources.displayMetrics.scaledDensity
     }
     private val axisLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.waterfall_axis)
+        color = UiTheme.color(context, R.color.waterfall_axis)
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
     }

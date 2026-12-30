@@ -29,7 +29,7 @@ class CaptureService : Service() {
     private val triggerObserver: (TriggerPhase) -> Unit = { refreshNotification() }
 
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(AppLocales.wrap(base))
+        super.attachBaseContext(UiTheme.wrap(AppLocales.wrap(base)))
     }
 
     override fun onCreate() {

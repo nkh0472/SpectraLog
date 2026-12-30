@@ -67,6 +67,7 @@ class SettingsModeTest {
 
     private val basicOnlyIds = listOf(
         SettingsTierMap.LANGUAGE,
+        SettingsTierMap.THEME,
         SettingsTierMap.SLOTS,
         SettingsTierMap.ANALYSIS_MODE,
         SettingsTierMap.FFT_SIZE,
@@ -80,7 +81,7 @@ class SettingsModeTest {
     @Test
     fun everyIdHasATierAndListsAreDisjoint() {
         val ids = SettingsTierMap.ids
-        assertEquals(59, ids.size)
+        assertEquals(60, ids.size)
         assertEquals(
             ids,
             (displayIds + advancedIds + basicOnlyIds).toSet(),

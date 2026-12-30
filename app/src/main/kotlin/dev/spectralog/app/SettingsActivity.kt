@@ -159,6 +159,7 @@ class SettingsActivity : LocalizedActivity() {
     }
     private val tierKeys: Map<Int, String> = mapOf(
         R.string.pref_language to SettingsTierMap.LANGUAGE,
+        R.string.pref_theme to SettingsTierMap.THEME,
         R.string.pref_source to SettingsTierMap.SOURCE,
         R.string.pref_input_device to SettingsTierMap.INPUT_DEVICE,
         R.string.pref_input_channel to SettingsTierMap.INPUT_CHANNEL,
@@ -669,6 +670,23 @@ class SettingsActivity : LocalizedActivity() {
         applyAveragingMode()
 
         section(list, R.string.section_display, expanded = true)
+        val themes = AppTheme.entries
+        spinner(
+            list,
+            R.string.pref_theme,
+            themes.map { theme ->
+                when (theme) {
+                    AppTheme.SYSTEM -> getString(R.string.theme_system)
+                    AppTheme.LIGHT -> getString(R.string.theme_light)
+                    AppTheme.DARK -> getString(R.string.theme_dark)
+                    AppTheme.BLACK -> getString(R.string.theme_black)
+                }
+            },
+            themes.indexOf(AppPrefs.storedAppTheme(this)).coerceAtLeast(0),
+        ) { index ->
+            AppPrefs.storeAppTheme(this, themes[index])
+            recreate()
+        }
         toggle(list, R.string.pref_log_scale, cfg.logScale) { v -> update { it.copy(logScale = v) } }
         toggle(list, R.string.pref_auto_range, cfg.autoRange) { v ->
             update { it.copy(autoRange = v) }
@@ -1003,7 +1021,7 @@ class SettingsActivity : LocalizedActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (recreateIfLocaleStale()) return
+        if (recreateIfAppearanceStale()) return
         if (initialResumeDone && !loading) {
             // Re-read the destination when returning to this screen so a
             // volume change before starting a recording is not shown stale.

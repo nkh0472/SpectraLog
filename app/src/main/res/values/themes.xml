@@ -15,4 +15,40 @@
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+
+    <!--
+        Black theme: dark Material base with a pure-black main background and
+        near-black surfaces. Applied by UiTheme.applyActivityTheme() when the
+        user selects AppTheme.BLACK; the activity resources are forced to night
+        so every night color stays readable on the black background.
+    -->
+    <style name="Theme.SpectraLog.Black" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/black_bg</item>
+        <item name="android:colorBackground">@color/black_bg</item>
+        <item name="android:colorPrimary">@color/black_panel</item>
+        <item name="android:colorPrimaryDark">@color/black_bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorControlActivated">@color/accent</item>
+        <item name="android:colorControlNormal">@color/text_secondary</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:alertDialogTheme">@style/Theme.SpectraLog.Black.Dialog</item>
+    </style>
+
+    <!-- Alert dialogs under the black theme: near-black panel instead of #424242. -->
+    <style name="Theme.SpectraLog.Black.Dialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorBackground">@color/black_panel</item>
+        <item name="android:colorPrimary">@color/black_panel</item>
+        <item name="android:colorPrimaryDark">@color/black_bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorControlActivated">@color/accent</item>
+        <item name="android:colorControlNormal">@color/text_secondary</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

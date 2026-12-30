@@ -1232,4 +1232,9 @@
     <string name="capability_frame_rate_scale_min">15 fps</string>
     <string name="capability_frame_rate_expanded">설정 표시됨</string>
     <string name="capability_frame_rate_collapsed">설정 숨김</string>
+    <string name="pref_theme">테마</string>
+    <string name="theme_system">시스템 설정 따르기</string>
+    <string name="theme_light">라이트</string>
+    <string name="theme_dark">다크</string>
+    <string name="theme_black">블랙(순수 검정)</string>
 </resources>

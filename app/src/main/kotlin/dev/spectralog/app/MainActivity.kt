@@ -3594,7 +3594,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     override fun onResume() {
         super.onResume()
-        if (recreateIfLocaleStale()) return
+        if (recreateIfAppearanceStale()) return
         AnalysisSession.setListener(this)
         clearPerformanceEvidence()
         waterfall.onHostResume()

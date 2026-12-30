@@ -221,7 +221,7 @@ class FilesActivity : LocalizedActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (recreateIfLocaleStale()) return
+        if (recreateIfAppearanceStale()) return
         resumed = true
         AnalysisSession.addOutputObserver(outputObserver)
         refresh()

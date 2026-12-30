@@ -20,6 +20,7 @@ enum class SettingsTier { BASIC, ADVANCED }
  */
 object SettingsTierMap {
     const val LANGUAGE = "language"
+    const val THEME = "theme"
     const val SLOTS = "slots"
 
     const val SOURCE = "source"
@@ -86,6 +87,7 @@ object SettingsTierMap {
 
     private val TIERS: Map<String, SettingsTier> = mapOf(
         LANGUAGE to SettingsTier.BASIC,
+        THEME to SettingsTier.BASIC,
         SLOTS to SettingsTier.BASIC,
         SOURCE to SettingsTier.ADVANCED,
         INPUT_DEVICE to SettingsTier.ADVANCED,

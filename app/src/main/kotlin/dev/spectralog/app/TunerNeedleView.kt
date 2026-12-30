@@ -28,13 +28,13 @@ class TunerNeedleView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
     private val density = resources.displayMetrics.density
-    private val accentColor = context.getColor(R.color.accent)
-    private val textPrimaryColor = context.getColor(R.color.text_primary)
-    private val textSecondaryColor = context.getColor(R.color.text_secondary)
-    private val dividerColor = context.getColor(R.color.divider)
-    private val peakColor = context.getColor(R.color.peak)
-    private val farColor = context.getColor(R.color.max_hold)
-    private val bgColor = context.getColor(R.color.bg)
+    private val accentColor = UiTheme.color(context, R.color.accent)
+    private val textPrimaryColor = UiTheme.color(context, R.color.text_primary)
+    private val textSecondaryColor = UiTheme.color(context, R.color.text_secondary)
+    private val dividerColor = UiTheme.color(context, R.color.divider)
+    private val peakColor = UiTheme.color(context, R.color.peak)
+    private val farColor = UiTheme.color(context, R.color.max_hold)
+    private val bgColor = UiTheme.color(context, R.color.bg)
 
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE

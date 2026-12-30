@@ -134,24 +134,24 @@ class SpectrumView @JvmOverloads constructor(
     private val scaledDensity = resources.displayMetrics.scaledDensity
     private val axisLock = GestureAxisLock(lockThresholdPx = 8f * density, forcedLockPx = 24f * density)
     private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent)
+        color = UiTheme.color(context, R.color.accent)
         alpha = 50
         style = Paint.Style.FILL
     }
     private val selectionEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent)
+        color = UiTheme.color(context, R.color.accent)
         strokeWidth = 1.5f * density
         style = Paint.Style.STROKE
     }
 
-    private val bgPaint = Paint().apply { color = context.getColor(R.color.bg) }
+    private val bgPaint = Paint().apply { color = UiTheme.color(context, R.color.bg) }
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.grid)
+        color = UiTheme.color(context, R.color.grid)
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.label)
+        color = UiTheme.color(context, R.color.label)
         textSize = 10f * scaledDensity
     }
     private val dbLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -162,49 +162,49 @@ class SpectrumView @JvmOverloads constructor(
         textSize = 8f * scaledDensity
     }
     private val tracePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.trace)
+        color = UiTheme.color(context, R.color.trace)
         strokeWidth = 2f * density
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
     }
     private val differencePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.baseline)
+        color = UiTheme.color(context, R.color.baseline)
         strokeWidth = 1.8f * density
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
     }
     private val holdPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.max_hold)
+        color = UiTheme.color(context, R.color.max_hold)
         strokeWidth = 1.5f * density
         style = Paint.Style.STROKE
     }
     private val peakPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.peak)
+        color = UiTheme.color(context, R.color.peak)
         textSize = 10f * scaledDensity
     }
     private val peakDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.peak)
+        color = UiTheme.color(context, R.color.peak)
         style = Paint.Style.FILL
     }
     private val inspectPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.inspect)
+        color = UiTheme.color(context, R.color.inspect)
         strokeWidth = 1.2f * density
         style = Paint.Style.STROKE
     }
     private val inspectDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.inspect)
+        color = UiTheme.color(context, R.color.inspect)
         style = Paint.Style.FILL
     }
     private val harmonicLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.harmonic)
+        color = UiTheme.color(context, R.color.harmonic)
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
         pathEffect = android.graphics.DashPathEffect(floatArrayOf(5f * density, 4f * density), 0f)
     }
     private val harmonicTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.harmonic)
+        color = UiTheme.color(context, R.color.harmonic)
         textSize = 10f * scaledDensity
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         isSubpixelText = true

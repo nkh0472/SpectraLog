@@ -217,6 +217,7 @@ object AppPrefs {
     private const val KEY_TUNER_PRESET = "tunerPreset"
     private const val KEY_TUNER_TARGET = "tunerTarget"
     private const val KEY_APP_LANGUAGE = "appLanguage"
+    private const val KEY_APP_THEME = "appTheme"
     private const val KEY_SETTINGS_MODE = "settingsMode"
     private const val KEY_SHOW_ADVANCED_STATS = "showAdvancedStats"
     private const val KEY_STATS_WINDOW_WIDTH_DP = "statsWindowWidthDp"
@@ -708,6 +709,19 @@ object AppPrefs {
     fun storeLanguageCode(context: Context, code: String) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString(KEY_APP_LANGUAGE, code)
+            .apply()
+    }
+
+    /** Persisted theme choice; a missing or unknown value follows the system theme. */
+    fun storedAppTheme(context: Context): AppTheme =
+        ThemeResolution.decode(
+            context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+                .getString(KEY_APP_THEME, AppTheme.SYSTEM.code),
+        )
+
+    fun storeAppTheme(context: Context, theme: AppTheme) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_APP_THEME, ThemeResolution.encode(theme))
             .apply()
     }
 
