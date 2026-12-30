@@ -286,7 +286,7 @@ before drawing conclusions.
    written as the recording runs. `rms_dbfs` and `peak_dbfs` are time-domain levels;
    `noise_floor_dbfs` is the 20th percentile of spectrum bins from 40 Hz to Nyquist; `peak_hz`
    and `peak_db` are the top spectrum peak. Spectrum averaging, the signal filter and Subtract
-   DC (FFT only) affect these spectrum-derived columns; microphone correction shifts them when enabled.
+   DC (FFT only) affect these spectrum-derived columns; microphone correction shifts them when enabled. Row statistics are computed on a background thread so recording does not stall the capture loop; if that thread falls behind, new rows are dropped rather than blocking capture, while segment rotation and Stop still write and flush queued rows.
 7. **Extended statistics**: first enable **Extended statistics export** in Settings → Recording.
    Then on an SPLG row press **Extended stats**, choose a destination, and the app writes
    `<stem>-extended.csv`. It has one header and one data row (`schema_version` 1): Leq,

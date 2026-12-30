@@ -304,6 +304,8 @@ argument still produces that byte-identical legacy layout.
 - Each row is flushed immediately after writing; as designed, one row is written per second, so crash data loss is manageable.
 - The line terminator is determined by `BufferedWriter.newLine()` (`\n` on Android/Linux).
 
+On the Android writer, per-second row evaluation (peak search, noise-floor scan and the `StatsCsvWriter` write + flush) runs on a dedicated daemon thread `segment-csv-writer`. The capture thread only snapshots the levels and enqueues the row; a full 64-row queue drops new rows (counted in `droppedCsvRows`) instead of delaying capture, and write or close failures are counted in `failedCsvRows` while later rows continue. Segment rotation and `close()` wait for queued rows and the CSV close, so missing rows can mean the worker fell behind; timestamps still come from the capture-time sample.
+
 ### 2.1 Interpreting a row from the Android writer
 
 | Fields | Sampling and limits |

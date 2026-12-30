@@ -267,6 +267,8 @@ timestampMillis = startTimeMillis + blockStartFrame * 1000 / sampleRate
 - 每写一行立即 `flush()`；按设计以一秒为间隔写入一行，因此崩溃数据损失可控。
 - 行结束符由 `BufferedWriter.newLine()` 决定（在 Android/Linux 上为 `\n`）。
 
+在 Android 写入端，逐秒行的计算（峰值搜索、底噪扫描与 `StatsCsvWriter` 写行 + flush）在专用守护线程 `segment-csv-writer` 上执行。采集线程只快照电平并入队行任务；64 行队列满时丢弃新行（计入 `droppedCsvRows`）而不拖慢采集，写行或关闭失败计入 `failedCsvRows`，后续行继续处理。分段轮转与 `close()` 会等待队列中的行和 CSV 关闭，因此缺行可能表示工作线程落后；时间戳仍取自采集时的采样。
+
 ### 2.1 Android 写入端的行语义
 
 | 字段 | 取样方式 |
