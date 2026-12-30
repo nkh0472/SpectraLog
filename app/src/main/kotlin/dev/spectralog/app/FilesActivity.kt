@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -73,13 +74,31 @@ class FilesActivity : LocalizedActivity() {
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(8), dp(8))
+            setPadding(dp(4), dp(8), dp(8), dp(8))
         }
+        // Same back control as the other secondary screens (acoustic tools,
+        // loudness meter, signal generator): 48 dp touch target, accent "←".
+        toolbar.addView(TextView(this).apply {
+            text = "←"
+            textSize = 22f
+            setTextColor(color(R.color.accent))
+            gravity = Gravity.CENTER
+            contentDescription = getString(R.string.tools_back)
+            isClickable = true
+            isFocusable = true
+            minimumWidth = dp(48)
+            minimumHeight = dp(48)
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            setOnClickListener { finish() }
+        })
         toolbar.addView(TextView(this).apply {
             text = getString(R.string.files_title)
             setTextColor(color(R.color.text_primary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(4), 0, dp(4), 0)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         toolbar.addView(smallButton(getString(R.string.action_import)) {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
