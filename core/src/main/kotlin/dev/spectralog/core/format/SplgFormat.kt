@@ -9,9 +9,12 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
 import java.util.zip.CRC32
 import java.util.zip.Deflater
 import java.util.zip.Inflater
+import kotlin.concurrent.withLock
 import kotlin.math.roundToInt
 
 /**
@@ -643,15 +646,30 @@ data class SplgBlock(
     val flags: Int = 0,
 )
 
-class SplgWriter(
+class SplgWriter internal constructor(
     val file: File,
     sampleRate: Int,
-    val codec: SplgFormat.Codec = SplgFormat.Codec.PCM16_RAW,
-    blockFrames: Int = 4096,
-    startTimeMillis: Long = System.currentTimeMillis(),
-    private val syncIntervalMs: Long = 1000L,
-    val metadata: SplgMetadata? = null,
+    val codec: SplgFormat.Codec,
+    blockFrames: Int,
+    startTimeMillis: Long,
+    private val syncIntervalMs: Long,
+    val metadata: SplgMetadata?,
+    /**
+     * Test seam replacing the real fsync. Production uses `null`, which calls
+     * [java.io.FileDescriptor.sync].
+     */
+    private val syncAction: (() -> Unit)?,
 ) : Closeable {
+    constructor(
+        file: File,
+        sampleRate: Int,
+        codec: SplgFormat.Codec = SplgFormat.Codec.PCM16_RAW,
+        blockFrames: Int = 4096,
+        startTimeMillis: Long = System.currentTimeMillis(),
+        syncIntervalMs: Long = 1000L,
+        metadata: SplgMetadata? = null,
+    ) : this(file, sampleRate, codec, blockFrames, startTimeMillis, syncIntervalMs, metadata, null)
+
     val header: SplgFormat.Header
     private val metadataBytes: ByteArray? = metadata?.let { SplgFormat.encodeMetadata(it) }
     private val out = FileOutputStream(file, false)
@@ -659,8 +677,23 @@ class SplgWriter(
     private var pendingCount = 0
     private var blockStartFrame = 0L
     private var totalFrames = 0L
-    private var lastSyncMs = 0L
     private var closed = false
+
+    /** Completed blocks, and how many of them are covered by a finished fsync. */
+    @Volatile
+    private var blocksWritten = 0L
+
+    @Volatile
+    private var blocksSynced = 0L
+
+    /** Serializes explicit/close fsyncs with the background periodic fsync. */
+    private val syncMutex = Any()
+    private val syncStateLock = ReentrantLock()
+    private val syncWake = syncStateLock.newCondition()
+
+    @Volatile
+    private var syncThread: Thread? = null
+    private var syncStopped = false
 
     var bytesWritten: Long = 0
         private set
@@ -670,6 +703,7 @@ class SplgWriter(
     init {
         require(sampleRate > 0) { "sampleRate must be positive" }
         require(blockFrames in 1..65535) { "blockFrames out of range" }
+        require(syncIntervalMs > 0L) { "syncIntervalMs must be positive" }
         header = SplgFormat.Header(
             version = SplgFormat.VERSION,
             codec = codec,
@@ -687,7 +721,6 @@ class SplgWriter(
             out.write(encodedMetadata)
             bytesWritten += encodedMetadata.size
         }
-        lastSyncMs = System.currentTimeMillis()
     }
 
     fun writePcm16(samples: ShortArray, offset: Int = 0, length: Int = samples.size - offset) {
@@ -701,7 +734,7 @@ class SplgWriter(
             pendingCount += n
             totalFrames += n
             done += n
-            if (pendingCount == pending.size) flushBlock(sync = false)
+            if (pendingCount == pending.size) flushBlock()
         }
     }
 
@@ -716,14 +749,13 @@ class SplgWriter(
     }
 
     fun flush(sync: Boolean = true) {
-        if (!closed) flushBlock(sync)
+        if (closed) return
+        flushBlock()
+        if (sync) syncNow()
     }
 
-    private fun flushBlock(sync: Boolean) {
-        if (pendingCount == 0) {
-            if (sync) out.fd.sync()
-            return
-        }
+    private fun flushBlock() {
+        if (pendingCount == 0) return
         val raw = ByteBuffer.allocate(pendingCount * 2).order(ByteOrder.LITTLE_ENDIAN)
         for (i in 0 until pendingCount) raw.putShort(pending[i])
         val rawBytes = raw.array()
@@ -750,25 +782,107 @@ class SplgWriter(
         out.write(payload)
         bytesWritten += SplgFormat.BLOCK_HEADER_SIZE + payload.size
         pendingCount = 0
-        val now = System.currentTimeMillis()
-        if (sync || now - lastSyncMs >= syncIntervalMs) {
-            out.fd.sync()
-            lastSyncMs = now
+        blocksWritten += 1
+        // A slow fsync must never run on the thread that produces captures.
+        if (!closed) startPeriodicSync()
+    }
+
+    private fun startPeriodicSync() {
+        if (syncThread != null) return
+        syncStateLock.withLock {
+            if (syncStopped || syncThread != null) return
+            val thread = Thread({ syncLoop() }, "splg-sync-${file.name}")
+            thread.isDaemon = true
+            syncThread = thread
+            thread.start()
         }
+    }
+
+    /**
+     * Background periodic fsync: wakes every [syncIntervalMs] and syncs only
+     * when blocks were written since the last successful sync. A failure is
+     * swallowed here (never thrown at the capture thread) and retried on the
+     * next tick; [close] performs the authoritative final sync.
+     */
+    private fun syncLoop() {
+        while (true) {
+            syncStateLock.withLock {
+                if (syncStopped) return
+                try {
+                    syncWake.await(syncIntervalMs, TimeUnit.MILLISECONDS)
+                } catch (_: InterruptedException) {
+                    // Treated as a regular wakeup; stop is signalled via syncStopped.
+                }
+                if (syncStopped) return
+            }
+            val target = blocksWritten
+            if (target <= blocksSynced) continue
+            try {
+                syncBlocks(target)
+            } catch (_: Exception) {
+                // Keep blocksSynced unchanged so the next tick retries.
+            }
+        }
+    }
+
+    /**
+     * Runs fsync on the calling thread for everything written up to [target],
+     * serialized with the background sync.
+     */
+    private fun syncBlocks(target: Long) {
+        synchronized(syncMutex) {
+            val action = syncAction
+            if (action != null) action() else out.fd.sync()
+            if (target > blocksSynced) blocksSynced = target
+        }
+    }
+
+    private fun syncNow() {
+        syncBlocks(blocksWritten)
+    }
+
+    /** Stops the periodic sync thread and waits for an in-flight fsync to finish. */
+    private fun stopPeriodicSync() {
+        val thread = syncStateLock.withLock {
+            syncStopped = true
+            syncWake.signalAll()
+            syncThread
+        }
+        if (thread == null || thread === Thread.currentThread()) return
+        var interrupted = false
+        while (thread.isAlive) {
+            try {
+                thread.join()
+            } catch (_: InterruptedException) {
+                interrupted = true
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt()
     }
 
     override fun close() {
         if (closed) return
-        flushBlock(sync = true)
-        val end = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
-        end.put(SplgFormat.END_MAGIC)
-        end.putLong(totalFrames)
-        out.write(end.array())
-        bytesWritten += 12
-        out.flush()
-        out.fd.sync()
-        out.close()
         closed = true
+        try {
+            flushBlock()
+            // Wait for any in-flight background fsync before writing the end
+            // marker and closing the descriptor.
+            stopPeriodicSync()
+            synchronized(syncMutex) {
+                val end = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
+                end.put(SplgFormat.END_MAGIC)
+                end.putLong(totalFrames)
+                out.write(end.array())
+                bytesWritten += 12
+                out.flush()
+                val action = syncAction
+                if (action != null) action() else out.fd.sync()
+                blocksSynced = maxOf(blocksSynced, blocksWritten)
+            }
+        } finally {
+            stopPeriodicSync()
+            out.close()
+        }
     }
 
     private fun deflate(data: ByteArray): ByteArray {
