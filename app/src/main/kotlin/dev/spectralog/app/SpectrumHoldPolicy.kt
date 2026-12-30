@@ -2,21 +2,50 @@ package dev.spectralog.app
 
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.DisplayMap
+import dev.spectralog.core.dsp.FrequencyGrid
+import dev.spectralog.core.dsp.SpectrumFrame
+
+/**
+ * Identity of the analyzer output a max-hold history belongs to: the analysis
+ * mode and the actual frequency grid of the frames (the uniform FFT bin layout,
+ * or the band centres of 1/3-octave and CQT analyses).
+ *
+ * The grid is part of the identity because the same display axis can be filled
+ * with very different band envelopes: CQT at 24 and 12 bins per octave, or
+ * band analyses at another sample rate, produce different centre frequencies
+ * (or band counts) while the [DisplayMap] stays identical. Session frames carry
+ * that grid in their provenance; frames without provenance (synthetic inputs,
+ * tests) fall back to deriving it from the frame itself.
+ *
+ * The CQT A4 reference and the display dB range are deliberately not part of
+ * the key: they relabel the note-name axis or rescale the view without
+ * changing the frequency grid, so the hold is kept.
+ */
+internal data class SpectrumHoldKey(
+    val analysisMode: AnalysisMode,
+    val grid: FrequencyGrid,
+) {
+    companion object {
+        fun of(frame: SpectrumFrame): SpectrumHoldKey =
+            SpectrumHoldKey(frame.analysisMode, frame.provenance?.grid ?: FrequencyGrid.of(frame))
+    }
+}
 
 /**
  * A copy of the spectrum's max-hold history that can be carried over to a new
  * view instance (for example when the activity is recreated while the system
  * file picker is in front). [widthPx] is the view width the columns were
  * measured for, so a different width restarts the history instead of
- * stretching it across the new axis. [analysisMode] is the analyzer that
- * produced the frames the columns were accumulated from: a 1/3-octave band
- * envelope and an FFT or CQT frame share the same [DisplayMap] but not the
- * frequency grid or bandwidth they describe.
+ * stretching it across the new axis. [owner] is the analyzer that produced the
+ * frames the columns were accumulated from: a 1/3-octave band envelope and an
+ * FFT or CQT frame share the same [DisplayMap] but not the frequency grid or
+ * bandwidth they describe, and neither do two CQT bin-per-octave settings or
+ * two sample rates.
  */
 internal class SpectrumHoldSnapshot(
     val widthPx: Int,
     val map: DisplayMap,
-    val analysisMode: AnalysisMode,
+    val owner: SpectrumHoldKey,
     val maxHold: FloatArray,
     val lastHoldFrameMs: Long,
 )
@@ -31,6 +60,10 @@ internal class SpectrumHoldSnapshot(
  * accumulated from: switching between FFT, 1/3-octave bands and CQT changes the
  * frequency grid and bandwidth even when the display axis does not move, so the
  * red max-hold trace is restarted instead of mixing two analyzers' envelopes.
+ * Beyond the mode, the actual frequency grid of the frames is part of that
+ * ownership: changing the CQT bins per octave, the FFT size or the sample rate
+ * changes the bin/band centres the trace is sampled from, so the history is
+ * restarted for a grid change while the same grid keeps it.
  * The CQT A4 reference only relabels the note-name axis and keeps the hold.
  */
 internal object SpectrumHoldPolicy {
@@ -55,32 +88,34 @@ internal object SpectrumHoldPolicy {
     }
 
     /**
-     * Mode-aware variant of [resetsHold]: the frame drawn now was produced by
-     * [frameMode], so a history accumulated in another mode (or one that has no
-     * recorded mode yet) cannot be continued.
+     * Ownership-aware variant of [resetsHold]: the frame drawn now was produced
+     * by [frameKey], so a history accumulated from frames with another analysis
+     * mode or another frequency grid (or one that has no recorded owner yet)
+     * cannot be continued.
      */
     fun resetsHold(
         holdMap: DisplayMap?,
         map: DisplayMap,
         holdColumns: Int,
         viewColumns: Int,
-        holdMode: AnalysisMode?,
-        frameMode: AnalysisMode,
+        holdOwner: SpectrumHoldKey?,
+        frameKey: SpectrumHoldKey,
     ): Boolean {
-        if (holdMap == null || holdMode != frameMode) return true
+        if (holdMap == null || holdOwner != frameKey) return true
         return resetsHold(holdMap, map, holdColumns, viewColumns)
     }
 
     /**
      * Whether a history carried over from a previous view instance can be
-     * reused for [map] at a view width of [widthPx].
+     * reused for [map] at a view width of [widthPx] for the frame drawn now
+     * ([frameKey], defaulting to the snapshot's own analyzer).
      */
     fun canRestore(
         snapshot: SpectrumHoldSnapshot,
         map: DisplayMap,
         widthPx: Int,
         pixelStep: Int = PIXEL_STEP,
-        analysisMode: AnalysisMode = snapshot.analysisMode,
+        frameKey: SpectrumHoldKey = snapshot.owner,
     ): Boolean {
         if (snapshot.widthPx != widthPx) return false
         val columns = columnsForWidth(widthPx, pixelStep)
@@ -90,8 +125,8 @@ internal object SpectrumHoldPolicy {
             map,
             snapshot.maxHold.size,
             columns,
-            holdMode = snapshot.analysisMode,
-            frameMode = analysisMode,
+            holdOwner = snapshot.owner,
+            frameKey = frameKey,
         )
     }
 
