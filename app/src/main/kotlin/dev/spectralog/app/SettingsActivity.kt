@@ -7,7 +7,6 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -1102,11 +1101,7 @@ class SettingsActivity : LocalizedActivity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
             isClickable = true
             isFocusable = true
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
+            background = UiStyle.controlBackground(this@SettingsActivity)
         }
         content.addView(typeView)
         addLabel(R.string.filter_frequency_label)
@@ -2800,11 +2795,7 @@ class SettingsActivity : LocalizedActivity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
             isClickable = true
             isFocusable = true
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
+            background = UiStyle.controlBackground(this@SettingsActivity)
             setOnClickListener {
                 if (options.isEmpty()) return@setOnClickListener
                 UiComponents.builder(this@SettingsActivity)
@@ -3920,11 +3911,7 @@ class SettingsActivity : LocalizedActivity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
             isClickable = true
             isFocusable = true
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
+            background = UiStyle.controlBackground(this@SettingsActivity)
             setOnClickListener {
                 if (options.isEmpty()) return@setOnClickListener
                 UiComponents.builder(this@SettingsActivity)
@@ -3967,11 +3954,7 @@ class SettingsActivity : LocalizedActivity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
             isClickable = true
             isFocusable = true
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
+            background = UiStyle.controlBackground(this@SettingsActivity)
             setOnClickListener { onClick(this) }
         }
         val lp = LinearLayout.LayoutParams(

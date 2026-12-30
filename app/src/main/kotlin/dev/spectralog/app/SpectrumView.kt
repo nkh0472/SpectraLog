@@ -180,7 +180,7 @@ class SpectrumView @JvmOverloads constructor(
         textSize = 10f * scaledDensity
     }
     private val subLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.text_secondary)
+        color = UiTheme.color(context, R.color.text_secondary)
         textSize = 8f * scaledDensity
     }
     private val tracePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -232,29 +232,29 @@ class SpectrumView @JvmOverloads constructor(
         isSubpixelText = true
     }
     private val trackLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.peak_track)
+        color = UiTheme.color(context, R.color.peak_track)
         alpha = 140
         strokeWidth = 1.2f * density
         style = Paint.Style.STROKE
     }
     private val trackDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.peak_track)
+        color = UiTheme.color(context, R.color.peak_track)
         style = Paint.Style.FILL
     }
     private val trackRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.peak_track)
+        color = UiTheme.color(context, R.color.peak_track)
         strokeWidth = 1.2f * density
         style = Paint.Style.STROKE
     }
     private val trackHarmonicPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.peak_track)
+        color = UiTheme.color(context, R.color.peak_track)
         alpha = 150
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
         pathEffect = android.graphics.DashPathEffect(floatArrayOf(3f * density, 3f * density), 0f)
     }
     private val trackTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.peak_track)
+        color = UiTheme.color(context, R.color.peak_track)
         textSize = 10f * scaledDensity
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         isSubpixelText = true

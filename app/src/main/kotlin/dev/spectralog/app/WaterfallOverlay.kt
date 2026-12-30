@@ -145,7 +145,7 @@ class WaterfallGestureOverlay @JvmOverloads constructor(
         style = Paint.Style.STROKE
     }
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.peak_track)
+        color = UiTheme.color(context, R.color.peak_track)
         strokeWidth = 1.8f * density
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND

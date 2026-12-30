@@ -78,6 +78,22 @@ object UiStyle {
         setStroke(dp(context, strokeDp), strokeColor)
     }
 
+    /**
+     * Same as [controlBackgroundColors], for callers whose corner radius is
+     * already computed as a fractional dp value (e.g. overlay corner radii).
+     */
+    fun controlBackgroundColors(
+        context: Context,
+        fillColor: Int,
+        strokeColor: Int,
+        radiusDp: Float,
+        strokeDp: Int = 1,
+    ): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = radiusDp * context.resources.displayMetrics.density
+        setColor(fillColor)
+        setStroke(dp(context, strokeDp), strokeColor)
+    }
+
     fun textView(
         context: Context,
         sizeSp: Float,

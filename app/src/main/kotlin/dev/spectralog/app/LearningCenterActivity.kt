@@ -267,11 +267,12 @@ class LearningCenterActivity : LocalizedActivity() {
             isFocusable = true
             minimumHeight = dp(48)
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(8).toFloat()
-                setColor(color(R.color.panel))
-                setStroke(dp(1), color(R.color.divider))
-            }
+            background = UiStyle.controlBackground(
+                this@LearningCenterActivity,
+                fillRes = R.color.panel,
+                strokeRes = R.color.divider,
+                radiusDp = 8,
+            )
             contentDescription = "$titleText. $descText"
             setOnClickListener { onClick() }
         }
@@ -644,11 +645,11 @@ class LearningCenterActivity : LocalizedActivity() {
     private fun listParams(): AbsListView.LayoutParams =
         AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
-    private fun rowDividerBackground(): GradientDrawable = GradientDrawable().apply {
-        cornerRadius = dp(6).toFloat()
-        setColor(color(R.color.panel))
-        setStroke(dp(1), color(R.color.divider))
-    }
+    private fun rowDividerBackground(): GradientDrawable = UiStyle.controlBackground(
+        this,
+        fillRes = R.color.panel,
+        strokeRes = R.color.divider,
+    )
 
     // ------------------------------------------------------------- Adapter
 
@@ -724,11 +725,7 @@ class LearningCenterActivity : LocalizedActivity() {
             dp(LearningSpacing.paragraphBottomDp(quote)),
         )
         tv.background = if (quote) {
-            GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.panel))
-                setStroke(dp(1), color(R.color.divider))
-            }
+            UiStyle.controlBackground(this, fillRes = R.color.panel, strokeRes = R.color.divider)
         } else {
             null
         }
@@ -788,11 +785,7 @@ class LearningCenterActivity : LocalizedActivity() {
         }
         hsv.setPadding(dp(2), dp(LearningSpacing.CODE_TOP_DP), dp(2), dp(LearningSpacing.CODE_BOTTOM_DP))
         val tv = hsv.getChildAt(0) as TextView
-        tv.background = GradientDrawable().apply {
-            cornerRadius = dp(6).toFloat()
-            setColor(color(R.color.panel))
-            setStroke(dp(1), color(R.color.divider))
-        }
+        tv.background = UiStyle.controlBackground(this, fillRes = R.color.panel, strokeRes = R.color.divider)
         tv.text = row.code
         return hsv
     }
@@ -901,11 +894,11 @@ class LearningCenterActivity : LocalizedActivity() {
             if (sb.isNotEmpty()) {
                 sb.setSpan(StyleSpan(Typeface.BOLD), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-            tv.background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
-                setColor(color(R.color.button_bg))
-                setStroke(dp(1), color(R.color.divider))
-            }
+            tv.background = UiStyle.controlBackground(
+                this,
+                fillRes = R.color.button_bg,
+                strokeRes = R.color.divider,
+            )
         } else {
             cells.forEachIndexed { index, cell ->
                 if (index > 0) sb.append('\n')
@@ -922,9 +915,7 @@ class LearningCenterActivity : LocalizedActivity() {
                 }
                 sb.append(spannable(cell))
             }
-            tv.background = rowDividerBackground().apply {
-                setColor(color(R.color.panel))
-            }
+            tv.background = rowDividerBackground()
         }
         tv.text = sb
         applyMovement(tv, sb)

@@ -673,12 +673,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(10), dp(16), dp(10))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
-                setColor(color(R.color.panel))
-                setStroke(dp(1), color(R.color.button_stroke))
-                alpha = 0xD9
-            }
+            background = UiStyle.controlBackground(
+                this@MainActivity,
+                fillRes = R.color.panel,
+                strokeRes = R.color.button_stroke,
+                radiusDp = 10,
+            ).apply { alpha = 0xD9 }
             visibility = View.GONE
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
@@ -728,11 +728,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setPadding(dp(6), dp(3), dp(6), dp(3))
             maxWidth = dp(220)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(4).toFloat()
-                setColor(color(R.color.panel))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
+            background = UiStyle.controlBackground(
+                this@MainActivity,
+                fillRes = R.color.panel,
+                strokeRes = R.color.button_stroke,
+                radiusDp = 4,
+            )
             visibility = View.GONE
         }
         triggerPreviewOverlay.addView(
@@ -758,11 +759,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setPadding(dp(6), dp(3), dp(6), dp(3))
             maxWidth = dp(320)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(4).toFloat()
-                setColor(color(R.color.panel))
-                setStroke(dp(1), color(R.color.button_stroke))
-            }
+            background = UiStyle.controlBackground(
+                this@MainActivity,
+                fillRes = R.color.panel,
+                strokeRes = R.color.button_stroke,
+                radiusDp = 4,
+            )
             isClickable = true
             isFocusable = true
             visibility = View.GONE
@@ -1118,10 +1120,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             ),
         )
         val handle = View(this).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = dp(1).toFloat()
-                setColor(color(R.color.accent))
-            }
+            background = UiStyle.controlBackground(
+                this@MainActivity,
+                fillRes = R.color.accent,
+                strokeRes = R.color.accent,
+                radiusDp = 1,
+                strokeDp = 0,
+            )
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         divider.addView(
@@ -1769,11 +1774,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     /** Panel background for the expanded window or the compact collapsed button. */
     private fun statsWindowBackground(collapsed: Boolean): GradientDrawable {
         val alpha = MonitorOverlay.statsBackgroundAlpha(collapsed)
-        return GradientDrawable().apply {
-            cornerRadius = MonitorOverlay.statsCornerRadiusDp(collapsed) * resources.displayMetrics.density
-            setColor(withAlpha(color(R.color.panel), alpha))
-            setStroke(dp(1), withAlpha(color(R.color.button_stroke), alpha))
-        }
+        return UiStyle.controlBackgroundColors(
+            this,
+            fillColor = withAlpha(color(R.color.panel), alpha),
+            strokeColor = withAlpha(color(R.color.button_stroke), alpha),
+            radiusDp = MonitorOverlay.statsCornerRadiusDp(collapsed),
+        )
     }
 
     /**
@@ -2789,11 +2795,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(12))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(color(R.color.panel))
-                setStroke(dp(1), color(R.color.divider))
-            }
+            background = UiStyle.controlBackground(
+                this@MainActivity,
+                fillRes = R.color.panel,
+                strokeRes = R.color.divider,
+                radiusDp = 16,
+            )
         }
         content.addView(
             TextView(this).apply {
@@ -2816,11 +2823,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 setPadding(dp(14), dp(10), dp(14), dp(10))
                 isClickable = true
                 isFocusable = true
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(10).toFloat()
-                    setColor(color(R.color.bg))
-                    setStroke(dp(1), color(R.color.button_stroke))
-                }
+                background = UiStyle.controlBackground(
+                    this@MainActivity,
+                    fillRes = R.color.bg,
+                    strokeRes = R.color.button_stroke,
+                    radiusDp = 10,
+                )
                 setOnClickListener {
                     dialog.dismiss()
                     onClick()
@@ -3096,11 +3104,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (monitorPaused) resumeMonitoringFromPause()
     }
 
-    private fun signalGeneratorBackground(): GradientDrawable = GradientDrawable().apply {
-        cornerRadius = dp(10).toFloat()
-        setColor(color(R.color.panel))
-        setStroke(dp(1), color(R.color.button_stroke))
-    }
+    private fun signalGeneratorBackground(): GradientDrawable = UiStyle.controlBackground(
+        this,
+        fillRes = R.color.panel,
+        strokeRes = R.color.button_stroke,
+        radiusDp = 10,
+    )
 
     private fun handleSignalGeneratorResizeTouch(view: View, event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -3339,10 +3348,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private fun styleTunerChoiceButton(button: Button, label: String, selected: Boolean) {
         button.isSelected = selected
         button.setTextColor(color(if (selected) R.color.accent else R.color.text_primary))
-        (button.background as? GradientDrawable)?.apply {
-            setColor(color(R.color.button_bg))
-            setStroke(dp(1), color(if (selected) R.color.accent else R.color.button_stroke))
-        }
+        button.background = UiStyle.controlBackground(
+            this,
+            fillRes = R.color.button_bg,
+            strokeRes = if (selected) R.color.accent else R.color.button_stroke,
+        )
         button.setAccessibleLabelAndState(
             label,
             if (selected) getString(R.string.a11y_selected) else null,
@@ -4101,11 +4111,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         setPadding(dp(8), dp(10), dp(8), dp(10))
         isClickable = true
         isFocusable = true
-        background = GradientDrawable().apply {
-            cornerRadius = dp(8).toFloat()
-            setColor(color(R.color.button_bg))
-            setStroke(dp(if (selected) 2 else 1), color(if (selected) R.color.accent else R.color.button_stroke))
-        }
+        background = UiStyle.controlBackground(
+            this@MainActivity,
+            fillRes = R.color.button_bg,
+            strokeRes = if (selected) R.color.accent else R.color.button_stroke,
+            radiusDp = 8,
+            strokeDp = if (selected) 2 else 1,
+        )
         addView(TextView(this@MainActivity).apply {
             text = glyph
             setTextColor(color(if (selected) R.color.accent else R.color.text_primary))
@@ -6171,11 +6183,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = dp(36)
                     setPadding(dp(8), dp(4), dp(8), dp(4))
-                    background = GradientDrawable().apply {
-                        cornerRadius = dp(6).toFloat()
-                        setColor(color(R.color.button_bg))
-                        setStroke(dp(1), color(R.color.button_stroke))
-                    }
+                    background = UiStyle.controlBackground(this@MainActivity)
                     isClickable = true
                     isFocusable = true
                     setOnClickListener {
@@ -6308,11 +6316,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = dp(36)
                     setPadding(dp(8), dp(4), dp(8), dp(4))
-                    background = GradientDrawable().apply {
-                        cornerRadius = dp(6).toFloat()
-                        setColor(color(R.color.button_bg))
-                        setStroke(dp(1), color(R.color.button_stroke))
-                    }
+                    background = UiStyle.controlBackground(this@MainActivity)
                     isClickable = true
                     isFocusable = true
                     setOnClickListener { openQuickParamsChoice(field, refresh) }

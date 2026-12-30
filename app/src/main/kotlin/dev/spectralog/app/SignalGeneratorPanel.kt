@@ -6,7 +6,6 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputFilter
-import android.text.InputType
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
@@ -132,7 +131,6 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         column.addView(fieldLabel(R.string.tools_signal_frequency_label))
         frequencyInput = buildInput(
             initial = DEFAULT_FREQUENCY_TEXT,
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL,
             maxLength = 7,
         )
         column.addView(frequencyInput)
@@ -316,14 +314,15 @@ class SignalGeneratorPanel @JvmOverloads constructor(
         setPadding(0, dp(2), 0, 0)
     }
 
-    private fun buildInput(initial: String, inputType: Int, maxLength: Int): EditText =
-        EditText(context).apply {
-            setText(initial)
-            this.inputType = inputType
+    private fun buildInput(initial: String, maxLength: Int): EditText =
+        UiComponents.numericField(
+            context = context,
+            initial = initial,
+            signed = false,
+            decimal = true,
+            imeAction = EditorInfo.IME_ACTION_DONE,
+        ).apply {
             filters = arrayOf(InputFilter.LengthFilter(maxLength))
-            setSingleLine(true)
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            setTextColor(color(R.color.text_primary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setPadding(dp(4), dp(6), dp(4), dp(6))
             layoutParams = LayoutParams(
