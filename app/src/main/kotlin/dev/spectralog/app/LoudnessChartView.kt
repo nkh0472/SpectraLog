@@ -27,12 +27,17 @@ class LoudnessChartView @JvmOverloads constructor(
 
     enum class LineStyle { SOLID, DASHED, DOTTED, DASH_DOT }
 
-    /** A visible line: [valueIndex] selects the slot in the appended sample arrays. */
+    /**
+     * A visible line: [valueIndex] selects the slot in the appended sample
+     * arrays and [offsetDb] is the display-only SPL offset added before
+     * drawing (zero for LUFS/LU values and level differences).
+     */
     class Series(
         val label: String,
         val color: Int,
         val style: LineStyle,
         val valueIndex: Int,
+        val offsetDb: Float = 0f,
     )
 
     private class Sample(val timeSec: Float, val values: FloatArray)
@@ -168,7 +173,8 @@ class LoudnessChartView @JvmOverloads constructor(
             var started = false
             for (sample in samples) {
                 if (sample.timeSec < windowStart || sample.timeSec > windowEnd) continue
-                val sampleValue = sample.values.getOrNull(entry.valueIndex) ?: continue
+                val rawValue = sample.values.getOrNull(entry.valueIndex) ?: continue
+                val sampleValue = LoudnessSplOffset.shift(rawValue, entry.offsetDb)
                 if (!sampleValue.isFinite()) {
                     started = false
                     continue
@@ -235,7 +241,8 @@ class LoudnessChartView @JvmOverloads constructor(
         var high = Float.NEGATIVE_INFINITY
         for (entry in series) {
             for (sample in samples) {
-                val value = sample.values.getOrNull(entry.valueIndex) ?: continue
+                val rawValue = sample.values.getOrNull(entry.valueIndex) ?: continue
+                val value = LoudnessSplOffset.shift(rawValue, entry.offsetDb)
                 if (value.isFinite()) {
                     if (value < low) low = value
                     if (value > high) high = value

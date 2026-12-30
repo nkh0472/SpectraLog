@@ -383,7 +383,7 @@
     <string name="footer_weighting">%1$s-взвеш. (dBFS, не SPL): Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · пик-фактор %6$s · тип LRA %7$s</string>
     <string name="pref_show_spl_offset">Прибл. dB SPL (не откалибровано)</string>
     <string name="pref_spl_offset_db">Калибровочное смещение (дБ)</string>
-    <string name="help_spl_offset">Приблизительное показание dB SPL путём прибавления введённого смещения к уровням dBFS. Сырой dBFS, звук SPLG и данные CSV не меняются; смещение сохраняется в метаданных заголовка SPLG.</string>
+    <string name="help_spl_offset">Приблизительное показание dB SPL путём прибавления введённого смещения к уровням, отсчитываемым от dBFS. При показе смещения измеритель громкости отображает уровни RMS, истинного пика, взвешенные Leq и L10/L50/L90 как приблизительные dB SPL; громкость LUFS/LU, LRA и крест-фактор сохраняют собственные единицы. Сырой dBFS, звук SPLG и данные CSV не меняются; смещение сохраняется в метаданных заголовка SPLG.</string>
     <string name="footer_spl_offset">Прибл. dB SPL (не откалибровано, смещение %1$.1f дБ): RMS %2$.1f · пик %3$.1f · %4$.0f Гц %5$.1f</string>
     <string name="footer_spl_offset_none">Прибл. dB SPL (не откалибровано, смещение %1$.1f дБ): —</string>
     <string name="action_baseline">Базовая линия</string>
@@ -492,7 +492,7 @@
     <string name="calibration_spl_result_summary">Эталон %1$s дБ SPL − измерено %2$s dBFS (%3$s) = смещение %4$s дБ</string>
     <string name="calibration_spl_result_details">Пик %1$s dBFS · запас %2$s дБ · разброс уровня %3$s дБ · измерено %4$s с</string>
     <string name="calibration_spl_result_true_peak">Истинный пик %1$s dBFS</string>
-    <string name="calibration_spl_caveat">Это смещение применяется только к выбранной конфигурации: %1$s, частота дискретизации %2$s Гц (полоса до %3$s Гц), коррекция %4$s, фильтр %5$s, и текущим акустическим условиям. Смена устройства, микрофона, источника, частоты дискретизации, усиления, коррекции или фильтра может изменить требуемое смещение. Оно сдвигает только приблизительные показания dB SPL; исходные записи, файлы, громкость и взвешенные измерители не меняются, и это не метрологическая калибровка.</string>
+    <string name="calibration_spl_caveat">Это смещение применяется только к выбранной конфигурации: %1$s, частота дискретизации %2$s Гц (полоса до %3$s Гц), коррекция %4$s, фильтр %5$s, и текущим акустическим условиям. Смена устройства, микрофона, источника, частоты дискретизации, усиления, коррекции или фильтра может изменить требуемое смещение. Оно сдвигает только отображаемые приблизительные показания dB SPL в измерителе громкости; громкость LUFS/LU, LRA, крест-фактор, исходные записи, файлы, звук SPLG и данные CSV не меняются, и это не метрологическая калибровка.</string>
     <string name="calibration_spl_apply">Сохранить смещение…</string>
     <string name="calibration_spl_confirm_title">Сохранить это смещение SPL?</string>
     <string name="calibration_spl_confirm_message">Применить измеренное смещение %1$s дБ к приблизительным показаниям dB SPL для %2$s на %3$s Гц? Оно действует только для этой конфигурации и текущих условий. Отмена сохранит прежнее смещение (%4$s дБ).</string>
@@ -1140,7 +1140,7 @@
     <string name="tools_loudness_short_term">Кратковременный (3 с)</string>
     <string name="tools_loudness_true_peak">Истинный пик</string>
     <string name="tools_loudness_integrated_rms">RMS (интегральный)</string>
-    <string name="tools_loudness_not_certified">Это не сертифицированный шумомер. Значения указаны относительно полной шкалы, а не калиброванного SPL.</string>
+    <string name="tools_loudness_not_certified">Это не сертифицированный шумомер. Приблизительные значения dB SPL — уровни относительно полной шкалы со смещением пользователя; это не калиброванное измерение.</string>
     <string name="about_feedback">Отправить отзыв</string>
     <string name="replay_seek_back">−5 s</string>
     <string name="replay_seek_forward">+5 s</string>
@@ -1211,6 +1211,7 @@
     <string name="action_expand_signal_generator">Развернуть генератор сигналов</string>
     <string name="signal_resize_handle">Потяните, чтобы изменить размер панели генератора сигналов</string>
     <string name="tools_loudness_chart_title">История (30 с, дБ / LUFS)</string>
+    <string name="tools_loudness_chart_title_spl">История (30 с, прибл. dB SPL / LUFS)</string>
     <string name="tools_loudness_chart_a11y">График истории измерений громкости. Показано: %1$s</string>
     <string name="tools_loudness_chart_empty">Запустите измеритель, чтобы построить историю.</string>
     <string name="tools_loudness_l10">L10</string>

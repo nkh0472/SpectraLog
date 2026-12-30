@@ -35,7 +35,9 @@ import java.util.Locale
  * Simplified loudness meter: reads the microphone with [AudioRecord], feeds
  * 16-bit PCM into [LoudnessSession] (core BS.1770 meter) and shows the key
  * Integrated / Momentary / Short-term / True peak / integrated RMS values.
- * This is not a certified sound level meter; all values are relative to full scale.
+ * This is not a certified sound level meter; raw values are relative to full
+ * scale. When the SPL offset option is enabled, dBFS-referenced levels are
+ * shown as approximate dB SPL by adding the user-entered calibration offset.
  */
 class LoudnessMeterActivity : LocalizedActivity() {
 
@@ -45,6 +47,7 @@ class LoudnessMeterActivity : LocalizedActivity() {
     private lateinit var optionsGrid: LinearLayout
     private lateinit var metricsGrid: LinearLayout
     private lateinit var weightingButton: Button
+    private lateinit var chartTitle: TextView
     private lateinit var chartView: LoudnessChartView
 
     private lateinit var config: AnalysisConfig
@@ -65,6 +68,8 @@ class LoudnessMeterActivity : LocalizedActivity() {
         val labelRes: Int,
         val colorRes: Int,
         val style: LoudnessChartView.LineStyle,
+        /** True for dBFS-referenced levels that follow the SPL offset. */
+        val splOffset: Boolean = false,
         val value: (LoudnessSnapshot) -> Float,
     )
 
@@ -82,28 +87,28 @@ class LoudnessMeterActivity : LocalizedActivity() {
         ChartSeries(OptionGroup.LUFS, R.string.tools_loudness_short_term, R.color.baseline, LoudnessChartView.LineStyle.DOTTED) {
             it.shortTermLufs
         },
-        ChartSeries(OptionGroup.RMS, R.string.tools_loudness_integrated_rms, R.color.trace, LoudnessChartView.LineStyle.SOLID) {
+        ChartSeries(OptionGroup.RMS, R.string.tools_loudness_integrated_rms, R.color.trace, LoudnessChartView.LineStyle.SOLID, splOffset = true) {
             it.rmsIntegratedDb
         },
-        ChartSeries(OptionGroup.RMS, R.string.tools_loudness_rms_momentary, R.color.peak, LoudnessChartView.LineStyle.DASHED) {
+        ChartSeries(OptionGroup.RMS, R.string.tools_loudness_rms_momentary, R.color.peak, LoudnessChartView.LineStyle.DASHED, splOffset = true) {
             it.rmsMomentaryDb
         },
-        ChartSeries(OptionGroup.RMS, R.string.tools_loudness_rms_short_term, R.color.chart_rms_short_term, LoudnessChartView.LineStyle.DOTTED) {
+        ChartSeries(OptionGroup.RMS, R.string.tools_loudness_rms_short_term, R.color.chart_rms_short_term, LoudnessChartView.LineStyle.DOTTED, splOffset = true) {
             it.rmsShortTermDb
         },
-        ChartSeries(OptionGroup.TRUE_PEAK, R.string.tools_loudness_true_peak, R.color.record_red, LoudnessChartView.LineStyle.SOLID) {
+        ChartSeries(OptionGroup.TRUE_PEAK, R.string.tools_loudness_true_peak, R.color.record_red, LoudnessChartView.LineStyle.SOLID, splOffset = true) {
             it.truePeakDb
         },
-        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_weighted_leq, R.color.harmonic, LoudnessChartView.LineStyle.SOLID) {
+        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_weighted_leq, R.color.harmonic, LoudnessChartView.LineStyle.SOLID, splOffset = true) {
             it.weighting?.leqDb ?: Float.NaN
         },
-        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_l10, R.color.chart_weight_l10, LoudnessChartView.LineStyle.DASHED) {
+        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_l10, R.color.chart_weight_l10, LoudnessChartView.LineStyle.DASHED, splOffset = true) {
             it.weighting?.l10Db ?: Float.NaN
         },
-        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_l50, R.color.chart_weight_l50, LoudnessChartView.LineStyle.DASH_DOT) {
+        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_l50, R.color.chart_weight_l50, LoudnessChartView.LineStyle.DASH_DOT, splOffset = true) {
             it.weighting?.l50Db ?: Float.NaN
         },
-        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_l90, R.color.chart_weight_l90, LoudnessChartView.LineStyle.DOTTED) {
+        ChartSeries(OptionGroup.WEIGHTING, R.string.tools_loudness_l90, R.color.chart_weight_l90, LoudnessChartView.LineStyle.DOTTED, splOffset = true) {
             it.weighting?.l90Db ?: Float.NaN
         },
         ChartSeries(OptionGroup.WEIGHTING, R.string.hud_row_crest, R.color.chart_weight_crest, LoudnessChartView.LineStyle.DASHED) {
@@ -306,7 +311,8 @@ class LoudnessMeterActivity : LocalizedActivity() {
         rebuildMetrics()
         refreshWeightingButton()
 
-        column.addView(sectionTitle(R.string.tools_loudness_chart_title))
+        chartTitle = sectionTitle(R.string.tools_loudness_chart_title)
+        column.addView(chartTitle)
         chartView = LoudnessChartView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -404,32 +410,30 @@ class LoudnessMeterActivity : LocalizedActivity() {
             LoudnessReadout.lufs(it.shortTermLufs)
         }
         metricCells += MetricCell(OptionGroup.RMS, R.string.tools_loudness_integrated_rms) {
-            LoudnessReadout.dbfs(it.rmsIntegratedDb)
+            LoudnessReadout.dbfs(it.rmsIntegratedDb, displayOffsetDb())
         }
         metricCells += MetricCell(OptionGroup.RMS, R.string.tools_loudness_rms_momentary) {
-            LoudnessReadout.dbfs(it.rmsMomentaryDb)
+            LoudnessReadout.dbfs(it.rmsMomentaryDb, displayOffsetDb())
         }
         metricCells += MetricCell(OptionGroup.RMS, R.string.tools_loudness_rms_short_term) {
-            LoudnessReadout.dbfs(it.rmsShortTermDb)
+            LoudnessReadout.dbfs(it.rmsShortTermDb, displayOffsetDb())
         }
         metricCells += MetricCell(OptionGroup.TRUE_PEAK, R.string.tools_loudness_true_peak) {
-            LoudnessReadout.dbtp(it.truePeakDb)
+            LoudnessReadout.dbtp(it.truePeakDb, displayOffsetDb())
         }
         metricCells += MetricCell(OptionGroup.WEIGHTING, R.string.tools_loudness_weighted_leq) {
-            val stats = it.weighting
-            if (stats == null || !stats.leqDb.isFinite()) LoudnessReadout.PLACEHOLDER
-            else String.format(Locale.US, "%.1f dBFS", stats.leqDb)
+            LoudnessReadout.weightedLeq(it.weighting?.leqDb, displayOffsetDb())
         }
         metricCells += MetricCell(OptionGroup.WEIGHTING, R.string.tools_loudness_weighted_percentiles) {
             val stats = it.weighting
             if (stats == null) {
                 LoudnessReadout.PLACEHOLDER
             } else {
-                "%s / %s / %s".format(
-                    Locale.US,
-                    LoudnessReadout.dbOrPlaceholder(stats.l10Db),
-                    LoudnessReadout.dbOrPlaceholder(stats.l50Db),
-                    LoudnessReadout.dbOrPlaceholder(stats.l90Db),
+                LoudnessReadout.weightedPercentiles(
+                    stats.l10Db,
+                    stats.l50Db,
+                    stats.l90Db,
+                    displayOffsetDb(),
                 )
             }
         }
@@ -438,11 +442,7 @@ class LoudnessMeterActivity : LocalizedActivity() {
             if (stats == null) {
                 LoudnessReadout.PLACEHOLDER
             } else {
-                "%s dB / %s dB".format(
-                    Locale.US,
-                    LoudnessReadout.dbOrPlaceholder(stats.crestDb),
-                    LoudnessReadout.dbOrPlaceholder(stats.lraLikeDb),
-                )
+                LoudnessReadout.weightedCrest(stats.crestDb, stats.lraLikeDb)
             }
         }
         metricCells += MetricCell(OptionGroup.SPL_OFFSET, R.string.tools_loudness_spl_offset) {
@@ -488,14 +488,19 @@ class LoudnessMeterActivity : LocalizedActivity() {
             metricsGrid.addView(row)
             index += 2
         }
-        if (::statusView.isInitialized && renderedCells.isNotEmpty() && !running) {
-            clearValues()
+        if (::statusView.isInitialized && renderedCells.isNotEmpty()) {
+            if (running) showSnapshot(session.snapshot()) else clearValues()
         }
         if (::chartView.isInitialized) refreshChart()
     }
 
+    /** Display-only offset: non-null while the SPL offset option is enabled. */
+    private fun displayOffsetDb(): Float? =
+        LoudnessSplOffset.displayOffset(optionState[OptionGroup.SPL_OFFSET] == true, config.splOffsetDb)
+
     /** Mirrors the visible option groups in the overlay chart and its description. */
     private fun refreshChart() {
+        val splOffsetDb = displayOffsetDb()
         val visible = chartSeries.mapIndexedNotNull { index, entry ->
             if (optionState[entry.group] != true) {
                 null
@@ -505,12 +510,21 @@ class LoudnessMeterActivity : LocalizedActivity() {
                     color = color(entry.colorRes),
                     style = entry.style,
                     valueIndex = index,
+                    offsetDb = if (entry.splOffset && splOffsetDb != null) splOffsetDb else 0f,
                 )
             }
         }
         chartView.setSeries(visible)
+        val titleRes = if (splOffsetDb != null) {
+            R.string.tools_loudness_chart_title_spl
+        } else {
+            R.string.tools_loudness_chart_title
+        }
+        if (::chartTitle.isInitialized) {
+            chartTitle.text = getString(titleRes)
+        }
         chartView.contentDescription = if (visible.isEmpty()) {
-            getString(R.string.tools_loudness_chart_title)
+            getString(titleRes)
         } else {
             getString(
                 R.string.tools_loudness_chart_a11y,

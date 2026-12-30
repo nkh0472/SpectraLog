@@ -383,7 +383,7 @@
     <string name="footer_weighting">%1$s-bewertet (dBFS, nicht SPL): Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · Crest %6$s · LRA-ähnlich %7$s</string>
     <string name="pref_show_spl_offset">Ungefähre dB SPL (unkalibriert)</string>
     <string name="pref_spl_offset_db">Kalibrierungsversatz (dB)</string>
-    <string name="help_spl_offset">Ungefähre dB-SPL-Anzeige durch Addition eines benutzerdefinierten Offsets zu dBFS-Pegeln. Rohes dBFS, SPLG-Audio und CSV-Daten bleiben unverändert; der Offset wird in den SPLG-Header-Metadaten gespeichert.</string>
+    <string name="help_spl_offset">Ungefähre dB-SPL-Anzeige durch Addition eines benutzerdefinierten Offsets zu dBFS-basierten Pegeln. Wenn der Offset angezeigt wird, zeigt der Lautheitsmesser RMS-, True-Peak-, gewichtete Leq- und L10/L50/L90-Pegel als ungefähre dB SPL an; LUFS/LU-Lautheit, LRA und Crest behalten ihre eigenen Einheiten. Rohes dBFS, SPLG-Audio und CSV-Daten bleiben unverändert; der Offset wird in den SPLG-Header-Metadaten gespeichert.</string>
     <string name="footer_spl_offset">Ungefähre dB SPL (unkalibriert, Versatz %1$.1f dB): RMS %2$.1f · Spitze %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">Ungefähre dB SPL (unkalibriert, Versatz %1$.1f dB): —</string>
     <string name="action_baseline">Basislinie</string>
@@ -492,7 +492,7 @@
     <string name="calibration_spl_result_summary">Referenz %1$s dB SPL − gemessen %2$s dBFS (%3$s) = Versatz %4$s dB</string>
     <string name="calibration_spl_result_details">Spitze %1$s dBFS · Reserve %2$s dB · Pegelschwankung %3$s dB · %4$s s gemessen</string>
     <string name="calibration_spl_result_true_peak">True Peak %1$s dBFS</string>
-    <string name="calibration_spl_caveat">Dieser Versatz gilt nur für die ausgewählte Konfiguration: %1$s, %2$s Hz Abtastrate (Bandbreite bis %3$s Hz), Bewertung %4$s, Filter %5$s und die aktuellen akustischen Bedingungen. Ein Wechsel von Gerät, Mikrofon, Quelle, Abtastrate, Verstärkung, Bewertung oder Filter kann den erforderlichen Versatz ändern. Er verschiebt nur die approximativen dB-SPL-Anzeigen; Rohaufnahmen, Dateien, Lautheits- und Bewertungsmesser bleiben unverändert, und dies ist keine messgerätetaugliche Kalibrierung.</string>
+    <string name="calibration_spl_caveat">Dieser Versatz gilt nur für die ausgewählte Konfiguration: %1$s, %2$s Hz Abtastrate (Bandbreite bis %3$s Hz), Bewertung %4$s, Filter %5$s und die aktuellen akustischen Bedingungen. Ein Wechsel von Gerät, Mikrofon, Quelle, Abtastrate, Verstärkung, Bewertung oder Filter kann den erforderlichen Versatz ändern. Er verschiebt nur die im Lautheitsmesser angezeigten approximativen dB-SPL-Werte; LUFS/LU-Lautheit, LRA, Crest, Rohaufnahmen, Dateien, SPLG-Audio und CSV-Daten bleiben unverändert, und dies ist keine messgerätetaugliche Kalibrierung.</string>
     <string name="calibration_spl_apply">Versatz speichern…</string>
     <string name="calibration_spl_confirm_title">Diesen SPL-Versatz speichern?</string>
     <string name="calibration_spl_confirm_message">Den gemessenen Versatz von %1$s dB auf die approximative dB-SPL-Anzeige für %2$s bei %3$s Hz anwenden? Er gilt nur für diese Konfiguration und die aktuellen Bedingungen. Abbrechen behält den vorherigen Versatz (%4$s dB).</string>
@@ -1140,7 +1140,7 @@
     <string name="tools_loudness_short_term">Kurzzeit (3 s)</string>
     <string name="tools_loudness_true_peak">True Peak</string>
     <string name="tools_loudness_integrated_rms">RMS (integriert)</string>
-    <string name="tools_loudness_not_certified">Kein zertifiziertes Schallpegelmessgerät. Die Werte beziehen sich auf den Vollausschlag, nicht auf einen kalibrierten Schalldruckpegel.</string>
+    <string name="tools_loudness_not_certified">Kein zertifiziertes Schallpegelmessgerät. Ungefähre dB-SPL-Werte sind um den Benutzer-Offset verschobene Vollausschlagswerte; sie sind keine kalibrierte Messung.</string>
     <string name="about_feedback">Feedback senden</string>
     <string name="replay_seek_back">−5 s</string>
     <string name="replay_seek_forward">+5 s</string>
@@ -1211,6 +1211,7 @@
     <string name="action_expand_signal_generator">Signalgenerator ausklappen</string>
     <string name="signal_resize_handle">Ziehen, um die Größe des Signalgenerator-Panels zu ändern</string>
     <string name="tools_loudness_chart_title">Verlauf (30 s, dB / LUFS)</string>
+    <string name="tools_loudness_chart_title_spl">Verlauf (30 s, ungefähre dB SPL / LUFS)</string>
     <string name="tools_loudness_chart_a11y">Verlaufsdiagramm der Lautstärkemessungen. Angezeigt: %1$s</string>
     <string name="tools_loudness_chart_empty">Starte das Messgerät, um einen Verlauf aufzuzeichnen.</string>
     <string name="tools_loudness_l10">L10</string>

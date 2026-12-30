@@ -383,7 +383,7 @@
     <string name="footer_weighting">%1$s 计权（dBFS，非 SPL）：Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · 峰值因数 %6$s · 类 LRA %7$s</string>
     <string name="pref_show_spl_offset">近似 dB SPL（未校准）</string>
     <string name="pref_spl_offset_db">校准偏移（dB）</string>
-    <string name="help_spl_offset">将用户输入的偏移加到 dBFS 电平上，得到近似 dB SPL 读数。原始 dBFS、SPLG 音频与 CSV 数据保持不变；偏移保存在 SPLG 头部元数据中。</string>
+    <string name="help_spl_offset">将用户输入的偏移加到 dBFS 参考电平上，得到近似 dB SPL 读数。显示偏移时，响度计会把 RMS、真峰值、计权 Leq 及 L10/L50/L90 电平显示为近似 dB SPL；LUFS/LU 响度、LRA 与峰值因数保留各自单位。原始 dBFS、SPLG 音频与 CSV 数据保持不变；偏移保存在 SPLG 头部元数据中。</string>
     <string name="footer_spl_offset">近似 dB SPL（未校准，偏移 %1$.1f dB）：RMS %2$.1f · 峰值 %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">近似 dB SPL（未校准，偏移 %1$.1f dB）：—</string>
     <string name="action_baseline">基线</string>
@@ -492,7 +492,7 @@
     <string name="calibration_spl_result_summary">参考 %1$s dB SPL − 测得 %2$s dBFS（%3$s）= 偏移 %4$s dB</string>
     <string name="calibration_spl_result_details">峰值 %1$s dBFS · 余量 %2$s dB · 电平波动 %3$s dB · 测量 %4$s 秒</string>
     <string name="calibration_spl_result_true_peak">真峰值 %1$s dBFS</string>
-    <string name="calibration_spl_caveat">此偏移仅适用于所选配置：%1$s、采样率 %2$s Hz（带宽最高 %3$s Hz）、计权 %4$s、滤波器 %5$s，以及当前声学条件。更换设备、麦克风、输入源、采样率、增益、计权或滤波器后，所需的偏移可能改变。它只平移近似的 dB SPL 读数；原始录音、文件、响度和计权电平表不受影响，且这不属于计量级校准。</string>
+    <string name="calibration_spl_caveat">此偏移仅适用于所选配置：%1$s、采样率 %2$s Hz（带宽最高 %3$s Hz）、计权 %4$s、滤波器 %5$s，以及当前声学条件。更换设备、麦克风、输入源、采样率、增益、计权或滤波器后，所需的偏移可能改变。它只平移响度计中显示的近似 dB SPL 读数；LUFS/LU 响度、LRA、峰值因数、原始录音、文件、SPLG 音频和 CSV 数据保持不变，且这不属于计量级校准。</string>
     <string name="calibration_spl_apply">保存偏移…</string>
     <string name="calibration_spl_confirm_title">保存此 SPL 偏移？</string>
     <string name="calibration_spl_confirm_message">将测得的 %1$s dB 偏移应用于 %2$s（%3$s Hz）的近似 dB SPL 读数？它仅适用于此配置和当前条件。取消将保留之前的偏移（%4$s dB）。</string>
@@ -1140,7 +1140,7 @@
     <string name="tools_loudness_short_term">短期 (3 s)</string>
     <string name="tools_loudness_true_peak">真峰值</string>
     <string name="tools_loudness_integrated_rms">RMS（综合）</string>
-    <string name="tools_loudness_not_certified">非认证声级计。数值相对于满刻度，并非校准后的 SPL。</string>
+    <string name="tools_loudness_not_certified">非认证声级计。近似 dB SPL 数值是加上用户偏移后的满刻度电平，并非校准后的测量值。</string>
     <string name="about_feedback">发送反馈</string>
     <string name="replay_seek_back">−5 s</string>
     <string name="replay_seek_forward">+5 s</string>
@@ -1211,6 +1211,7 @@
     <string name="action_expand_signal_generator">展开信号发生器</string>
     <string name="signal_resize_handle">拖动以调整信号发生器面板大小</string>
     <string name="tools_loudness_chart_title">历史曲线（30 秒，dB / LUFS）</string>
+    <string name="tools_loudness_chart_title_spl">历史曲线（30 秒，近似 dB SPL / LUFS）</string>
     <string name="tools_loudness_chart_a11y">响度测量历史曲线图。显示：%1$s</string>
     <string name="tools_loudness_chart_empty">启动测量后将绘制历史曲线。</string>
     <string name="tools_loudness_l10">L10</string>

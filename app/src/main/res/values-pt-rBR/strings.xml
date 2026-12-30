@@ -383,7 +383,7 @@
     <string name="footer_weighting">%1$s ponderado (dBFS, não SPL): Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · crista %6$s · tipo LRA %7$s</string>
     <string name="pref_show_spl_offset">dB SPL aprox. (não calibrado)</string>
     <string name="pref_spl_offset_db">Deslocamento de calibração (dB)</string>
-    <string name="help_spl_offset">Leitura aproximada de dB SPL somando um deslocamento informado pelo usuário aos níveis dBFS. dBFS bruto, áudio SPLG e dados CSV permanecem inalterados; o deslocamento é salvo nos metadados do cabeçalho SPLG.</string>
+    <string name="help_spl_offset">Leitura aproximada de dB SPL somando um deslocamento informado pelo usuário aos níveis referenciados em dBFS. Quando o deslocamento é exibido, o medidor de loudness mostra os níveis RMS, de pico real, Leq ponderado e L10/L50/L90 como dB SPL aproximados; o loudness LUFS/LU, o LRA e o fator de crista mantêm suas próprias unidades. O dBFS bruto, o áudio SPLG e os dados CSV não mudam; o deslocamento é salvo nos metadados do cabeçalho SPLG.</string>
     <string name="footer_spl_offset">dB SPL aprox. (não calibrado, deslocamento %1$.1f dB): RMS %2$.1f · pico %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">dB SPL aprox. (não calibrado, deslocamento %1$.1f dB): —</string>
     <string name="action_baseline">Linha de base</string>
@@ -492,7 +492,7 @@
     <string name="calibration_spl_result_summary">Referência %1$s dB SPL − medido %2$s dBFS (%3$s) = deslocamento %4$s dB</string>
     <string name="calibration_spl_result_details">Pico %1$s dBFS · margem %2$s dB · variação de nível %3$s dB · %4$s s medidos</string>
     <string name="calibration_spl_result_true_peak">Pico real %1$s dBFS</string>
-    <string name="calibration_spl_caveat">Este deslocamento se aplica apenas à configuração selecionada: %1$s, taxa de amostragem %2$s Hz (largura de banda até %3$s Hz), ponderação %4$s, filtro %5$s, e às condições acústicas atuais. Alterar o dispositivo, o microfone, a fonte, a taxa de amostragem, o ganho, a ponderação ou o filtro pode mudar o deslocamento necessário. Ele só desloca as leituras aproximadas em dB SPL; gravações brutas, arquivos, loudness e medidores ponderados não mudam, e não é uma calibração de grau metrológico.</string>
+    <string name="calibration_spl_caveat">Este deslocamento se aplica apenas à configuração selecionada: %1$s, taxa de amostragem %2$s Hz (largura de banda até %3$s Hz), ponderação %4$s, filtro %5$s, e às condições acústicas atuais. Alterar o dispositivo, o microfone, a fonte, a taxa de amostragem, o ganho, a ponderação ou o filtro pode mudar o deslocamento necessário. Ele só desloca as leituras aproximadas em dB SPL exibidas no medidor de loudness; o loudness LUFS/LU, o LRA, o fator de crista, as gravações brutas, os arquivos, o áudio SPLG e os dados CSV não mudam, e não é uma calibração de grau metrológico.</string>
     <string name="calibration_spl_apply">Salvar deslocamento…</string>
     <string name="calibration_spl_confirm_title">Salvar este deslocamento SPL?</string>
     <string name="calibration_spl_confirm_message">Aplicar o deslocamento medido de %1$s dB à leitura aproximada em dB SPL para %2$s em %3$s Hz? Ele se aplica apenas a esta configuração e às condições atuais. Cancelar mantém o deslocamento anterior (%4$s dB).</string>
@@ -1140,7 +1140,7 @@
     <string name="tools_loudness_short_term">Curto prazo (3 s)</string>
     <string name="tools_loudness_true_peak">Pico real</string>
     <string name="tools_loudness_integrated_rms">RMS (integrado)</string>
-    <string name="tools_loudness_not_certified">Não é um medidor de nível sonoro certificado. Os valores são relativos à escala completa, não a SPL calibrado.</string>
+    <string name="tools_loudness_not_certified">Não é um medidor de nível sonoro certificado. Os valores aproximados em dB SPL são níveis de escala completa deslocados pelo deslocamento do usuário; não são uma medição calibrada.</string>
     <string name="about_feedback">Enviar feedback</string>
     <string name="replay_seek_back">−5 s</string>
     <string name="replay_seek_forward">+5 s</string>
@@ -1211,6 +1211,7 @@
     <string name="action_expand_signal_generator">Expandir gerador de sinais</string>
     <string name="signal_resize_handle">Arraste para redimensionar o painel do gerador de sinais</string>
     <string name="tools_loudness_chart_title">Histórico (30 s, dB / LUFS)</string>
+    <string name="tools_loudness_chart_title_spl">Histórico (30 s, dB SPL aprox. / LUFS)</string>
     <string name="tools_loudness_chart_a11y">Gráfico de histórico das medições de sonoridade. Exibido: %1$s</string>
     <string name="tools_loudness_chart_empty">Inicie o medidor para traçar um histórico.</string>
     <string name="tools_loudness_l10">L10</string>

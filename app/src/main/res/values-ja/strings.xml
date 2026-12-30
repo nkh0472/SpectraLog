@@ -383,7 +383,7 @@
     <string name="footer_weighting">%1$s 重み付け（dBFS、SPL ではありません）：Leq %2$s · L10 %3$s · L50 %4$s · L90 %5$s · クレスト %6$s · LRA 風 %7$s</string>
     <string name="pref_show_spl_offset">概算 dB SPL（未校正）</string>
     <string name="pref_spl_offset_db">校正オフセット（dB）</string>
-    <string name="help_spl_offset">ユーザー入力のオフセットを dBFS レベルに加えておおよその dB SPL を表示します。生の dBFS、SPLG 音声、CSV データは変わらず、オフセットは SPLG ヘッダのメタデータに保存されます。</string>
+    <string name="help_spl_offset">ユーザー入力のオフセットを dBFS 基準のレベルに加えて、おおよその dB SPL を表示します。オフセット表示時、ラウドネスメーターは RMS、トゥルーピーク、重み付け Leq、L10/L50/L90 の各レベルを概算 dB SPL として表示します。LUFS/LU ラウドネス、LRA、クレストはそれぞれの単位のままです。生の dBFS、SPLG 音声、CSV データは変わらず、オフセットは SPLG ヘッダのメタデータに保存されます。</string>
     <string name="footer_spl_offset">概算 dB SPL（未校正、オフセット %1$.1f dB）：RMS %2$.1f · ピーク %3$.1f · %4$.0f Hz %5$.1f</string>
     <string name="footer_spl_offset_none">概算 dB SPL（未校正、オフセット %1$.1f dB）：—</string>
     <string name="action_baseline">ベースライン</string>
@@ -492,7 +492,7 @@
     <string name="calibration_spl_result_summary">基準 %1$s dB SPL − 測定値 %2$s dBFS (%3$s) = オフセット %4$s dB</string>
     <string name="calibration_spl_result_details">ピーク %1$s dBFS · ヘッドルーム %2$s dB · レベル変動 %3$s dB · %4$s 秒測定</string>
     <string name="calibration_spl_result_true_peak">トゥルーピーク %1$s dBFS</string>
-    <string name="calibration_spl_caveat">このオフセットは選択した設定にのみ適用されます：%1$s、サンプルレート %2$s Hz（帯域幅 %3$s Hz まで）、重み付け %4$s、フィルター %5$s、および現在の音響環境。デバイス、マイク、音源、サンプルレート、ゲイン、重み付け、フィルターを変更すると必要なオフセットが変わる可能性があります。これはおおよその dB SPL 表示をシフトするだけで、生の録音、ファイル、ラウドネス、重み付けメーターは変更されません。また、計測器グレードの校正ではありません。</string>
+    <string name="calibration_spl_caveat">このオフセットは選択した設定にのみ適用されます：%1$s、サンプルレート %2$s Hz（帯域幅 %3$s Hz まで）、重み付け %4$s、フィルター %5$s、および現在の音響環境。デバイス、マイク、音源、サンプルレート、ゲイン、重み付け、フィルターを変更すると必要なオフセットが変わる可能性があります。これはラウドネスメーターに表示されるおおよその dB SPL 値だけをシフトし、LUFS/LU ラウドネス、LRA、クレスト、生の録音、ファイル、SPLG 音声、CSV データは変更されません。また、計測器グレードの校正ではありません。</string>
     <string name="calibration_spl_apply">オフセットを保存…</string>
     <string name="calibration_spl_confirm_title">この SPL オフセットを保存しますか？</string>
     <string name="calibration_spl_confirm_message">測定した %1$s dB のオフセットを、%2$s・%3$s Hz のおおよその dB SPL 表示に適用しますか？これはこの設定と現在の環境にのみ適用されます。キャンセルすると以前のオフセット（%4$s dB）が維持されます。</string>
@@ -1140,7 +1140,7 @@
     <string name="tools_loudness_short_term">ショートターム (3 s)</string>
     <string name="tools_loudness_true_peak">トゥルーピーク</string>
     <string name="tools_loudness_integrated_rms">RMS（統合）</string>
-    <string name="tools_loudness_not_certified">認定された騒音計ではありません。値はフルスケールに対する相対値であり、校正された SPL ではありません。</string>
+    <string name="tools_loudness_not_certified">認定された騒音計ではありません。概算 dB SPL 値はフルスケールのレベルにユーザーオフセットを加えたもので、校正された測定値ではありません。</string>
     <string name="about_feedback">フィードバックを送る</string>
     <string name="replay_seek_back">−5 s</string>
     <string name="replay_seek_forward">+5 s</string>
@@ -1211,6 +1211,7 @@
     <string name="action_expand_signal_generator">信号発生器を展開</string>
     <string name="signal_resize_handle">ドラッグして信号発生器パネルのサイズを調整</string>
     <string name="tools_loudness_chart_title">履歴（30 秒、dB / LUFS）</string>
+    <string name="tools_loudness_chart_title_spl">履歴（30 秒、概算 dB SPL / LUFS）</string>
     <string name="tools_loudness_chart_a11y">音量測定の履歴グラフ。表示: %1$s</string>
     <string name="tools_loudness_chart_empty">メーターを開始すると履歴が描画されます。</string>
     <string name="tools_loudness_l10">L10</string>
