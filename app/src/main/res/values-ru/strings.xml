@@ -1281,4 +1281,33 @@
     <string name="acoustic_room_col_bandwidth">Шир. (Гц)</string>
     <string name="acoustic_room_col_note">Примечание</string>
     <string name="acoustic_room_res_limited">Ограничено</string>
+    <string name="tools_item_thd">THD / THD+N</string>
+    <string name="acoustic_thd_description" formatted="false">Подайте через колонку ровный синусоидальный тон (подойдёт встроенный генератор сигналов) или измерьте другой периодический источник. Задайте частоту тона ниже, нажмите «Старт», держите тон ровным одну секунду и нажмите «Стоп»; запись анализируется только после остановки. Микрофон не откалиброван, и результат включает колонку, комнату и микрофон. Гармоники H2–H10 измеряются окном Flat-Top; THD и THD+N показываются в % и дБ, а «—» означает, что значение измерить не удалось (основная слишком слаба или запись слишком коротка). Само приложение звук не воспроизводит.</string>
+    <string name="acoustic_thd_fundamental_label">Основная частота (Гц)</string>
+    <string name="acoustic_thd_invalid_empty">Введите основную частоту.</string>
+    <string name="acoustic_thd_invalid_number">Основная частота должна быть числом.</string>
+    <string name="acoustic_thd_invalid_range">Введите основную частоту от %1$s Гц до %2$s Гц.</string>
+    <string name="acoustic_thd_above_nyquist">Основная частота должна быть ниже половины частоты дискретизации (%1$s Гц).</string>
+    <string name="acoustic_thd_capturing">Запись… %1$s с / %2$s с. Держите тон ровным.</string>
+    <string name="acoustic_thd_summary">Проанализировано %1$d отсчётов при %2$s Гц (%3$d периодов основной частоты).</string>
+    <string name="acoustic_thd_result_title">Измерение</string>
+    <string name="acoustic_thd_fundamental_line">Основная: %1$s Гц · уровень %2$s дБ · амплитуда %3$s</string>
+    <string name="acoustic_thd_line">%1$s: %2$s</string>
+    <string name="acoustic_thd_harmonic_title">Гармоники</string>
+    <string name="acoustic_thd_col_harmonic">H</string>
+    <string name="acoustic_thd_col_frequency">Частота (Гц)</string>
+    <string name="acoustic_thd_col_amplitude">Амплитуда</string>
+    <string name="acoustic_thd_unmeasurable_note">«—» означает, что значение не удалось измерить (основная слишком слаба, менее 8 периодов или вне измеренного диапазона).</string>
+    <string name="acoustic_thd_add_to_sweep">Добавить в свип</string>
+    <string name="acoustic_thd_need_result">Сначала измерьте тон, затем добавьте результат в таблицу свипа.</string>
+    <string name="acoustic_thd_added">%1$s Гц добавлено в таблицу свипа.</string>
+    <string name="acoustic_thd_sweep_title">Таблица свипа</string>
+    <string name="acoustic_thd_sweep_empty">Точек свипа пока нет.</string>
+    <string name="acoustic_thd_sweep_summary">Точек свипа: %1$d</string>
+    <string name="acoustic_thd_sweep_col_thd" formatted="false">THD (%)</string>
+    <string name="acoustic_thd_sweep_col_thdn" formatted="false">THD+N (%)</string>
+    <string name="acoustic_thd_cleared">Результаты и таблица свипа очищены.</string>
+    <string name="acoustic_thd_sweep_full">Таблица свипа заполнена (%1$d точек). Очистите её перед добавлением.</string>
+    <string name="acoustic_thd_too_short">Запись слишком коротка для анализа. Записывайте полную секунду.</string>
+    <string name="acoustic_thd_harmonic_label">H%1$d</string>
 </resources>

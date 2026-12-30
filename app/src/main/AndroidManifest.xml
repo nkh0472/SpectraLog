@@ -74,6 +74,11 @@
             android:exported="false"
             android:label="@string/tools_item_room_modes" />
 
+        <activity
+            android:name="dev.spectralog.app.ThdActivity"
+            android:exported="false"
+            android:label="@string/tools_item_thd" />
+
         <service
             android:name="dev.spectralog.app.CaptureService"
             android:exported="false"

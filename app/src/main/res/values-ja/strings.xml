@@ -1281,4 +1281,33 @@
     <string name="acoustic_room_col_bandwidth">帯域幅 (Hz)</string>
     <string name="acoustic_room_col_note">注記</string>
     <string name="acoustic_room_res_limited">制限あり</string>
+    <string name="tools_item_thd">THD / THD+N</string>
+    <string name="acoustic_thd_description" formatted="false">スピーカーから安定した正弦波を鳴らす（内蔵の信号発生器でも可）か、他の周期音源を測定してください。下で音の周波数を設定し、開始を押してから 1 秒間音を安定させ、停止を押します。録音は停止後にだけ分析されます。マイクは未校正で、結果にはスピーカー・部屋・マイクの特性が含まれます。2～10 次高調波はフラットトップ窓で測定し、THD と THD+N を % と dB で表示します。「—」は測定できなかった値（基本波が弱い、または録音が短い）を表します。アプリ自体は音を出しません。</string>
+    <string name="acoustic_thd_fundamental_label">基本波周波数 (Hz)</string>
+    <string name="acoustic_thd_invalid_empty">基本波周波数を入力してください。</string>
+    <string name="acoustic_thd_invalid_number">基本波周波数は数値で入力してください。</string>
+    <string name="acoustic_thd_invalid_range">%1$s Hz～%2$s Hz の基本波周波数を入力してください。</string>
+    <string name="acoustic_thd_above_nyquist">基本波はサンプリング周波数の半分（%1$s Hz）未満にしてください。</string>
+    <string name="acoustic_thd_capturing">録音中… %1$s 秒 / %2$s 秒。音を安定して鳴らし続けてください。</string>
+    <string name="acoustic_thd_summary">%2$s Hz で %1$d サンプルを分析しました（基本波 %3$d 周期）。</string>
+    <string name="acoustic_thd_result_title">測定結果</string>
+    <string name="acoustic_thd_fundamental_line">基本波: %1$s Hz · レベル %2$s dB · 振幅 %3$s</string>
+    <string name="acoustic_thd_line">%1$s: %2$s</string>
+    <string name="acoustic_thd_harmonic_title">高調波</string>
+    <string name="acoustic_thd_col_harmonic">H</string>
+    <string name="acoustic_thd_col_frequency">周波数 (Hz)</string>
+    <string name="acoustic_thd_col_amplitude">振幅</string>
+    <string name="acoustic_thd_unmeasurable_note">「—」は測定できなかった値（基本波が弱い、8 周期未満、または測定範囲外）を表します。</string>
+    <string name="acoustic_thd_add_to_sweep">スイープに追加</string>
+    <string name="acoustic_thd_need_result">先に音を測定してから、結果をスイープ表に追加してください。</string>
+    <string name="acoustic_thd_added">%1$s Hz をスイープ表に追加しました。</string>
+    <string name="acoustic_thd_sweep_title">スイープ表</string>
+    <string name="acoustic_thd_sweep_empty">スイープ点はまだありません。</string>
+    <string name="acoustic_thd_sweep_summary">スイープ点数: %1$d</string>
+    <string name="acoustic_thd_sweep_col_thd" formatted="false">THD (%)</string>
+    <string name="acoustic_thd_sweep_col_thdn" formatted="false">THD+N (%)</string>
+    <string name="acoustic_thd_cleared">結果とスイープ表をクリアしました。</string>
+    <string name="acoustic_thd_sweep_full">スイープ表が満杯です（%1$d 点）。追加する前にクリアしてください。</string>
+    <string name="acoustic_thd_too_short">録音が短すぎて分析できません。1 秒間録音してください。</string>
+    <string name="acoustic_thd_harmonic_label">H%1$d</string>
 </resources>

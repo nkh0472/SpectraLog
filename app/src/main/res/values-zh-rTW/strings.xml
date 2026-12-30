@@ -1281,4 +1281,33 @@
     <string name="acoustic_room_col_bandwidth">頻寬 (Hz)</string>
     <string name="acoustic_room_col_note">備註</string>
     <string name="acoustic_room_res_limited">受限</string>
+    <string name="tools_item_thd">THD / THD+N</string>
+    <string name="acoustic_thd_description" formatted="false">透過喇叭播放穩定的正弦訊號（內建訊號產生器即可），或量測其他週期性聲源。在下方設定基頻，按下開始，保持聲源穩定約 1 秒後按下停止；錄音只在停止後分析。麥克風未經校準，結果包含喇叭、房間與麥克風的綜合影響。使用 flat-top 窗量測 2–10 次諧波，THD 與 THD+N 以百分比和 dB 顯示；「—」表示無法量測該值（基波過弱或擷取過短）。應用程式本身不會發出聲音。</string>
+    <string name="acoustic_thd_fundamental_label">基頻 (Hz)</string>
+    <string name="acoustic_thd_invalid_empty">請輸入基頻。</string>
+    <string name="acoustic_thd_invalid_number">基頻必須是數字。</string>
+    <string name="acoustic_thd_invalid_range">請輸入 %1$s Hz 到 %2$s Hz 之間的基頻。</string>
+    <string name="acoustic_thd_above_nyquist">基頻必須低於取樣率的一半（%1$s Hz）。</string>
+    <string name="acoustic_thd_capturing">正在錄製… %1$s s / %2$s s。請保持聲源穩定。</string>
+    <string name="acoustic_thd_summary">已分析 %1$d 個取樣（%2$s Hz，基頻 %3$d 個週期）。</string>
+    <string name="acoustic_thd_result_title">量測結果</string>
+    <string name="acoustic_thd_fundamental_line">基波：%1$s Hz · 電平 %2$s dB · 幅度 %3$s</string>
+    <string name="acoustic_thd_line">%1$s：%2$s</string>
+    <string name="acoustic_thd_harmonic_title">諧波</string>
+    <string name="acoustic_thd_col_harmonic">H</string>
+    <string name="acoustic_thd_col_frequency">頻率 (Hz)</string>
+    <string name="acoustic_thd_col_amplitude">幅度</string>
+    <string name="acoustic_thd_unmeasurable_note">「—」表示無法量測該值（基波過弱、不足 8 個週期或超出量測範圍）。</string>
+    <string name="acoustic_thd_add_to_sweep">加入掃頻表</string>
+    <string name="acoustic_thd_need_result">請先量測聲源，再把結果加入掃頻表。</string>
+    <string name="acoustic_thd_added">已將 %1$s Hz 加入掃頻表。</string>
+    <string name="acoustic_thd_sweep_title">掃頻表</string>
+    <string name="acoustic_thd_sweep_empty">尚無掃頻點。</string>
+    <string name="acoustic_thd_sweep_summary">掃頻點：%1$d</string>
+    <string name="acoustic_thd_sweep_col_thd" formatted="false">THD (%)</string>
+    <string name="acoustic_thd_sweep_col_thdn" formatted="false">THD+N (%)</string>
+    <string name="acoustic_thd_cleared">結果和掃頻表已清除。</string>
+    <string name="acoustic_thd_sweep_full">掃頻表已滿（%1$d 個點）。請先清除再新增。</string>
+    <string name="acoustic_thd_too_short">錄音太短，無法分析。請錄製滿 1 秒。</string>
+    <string name="acoustic_thd_harmonic_label">H%1$d</string>
 </resources>

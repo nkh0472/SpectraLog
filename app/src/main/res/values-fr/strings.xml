@@ -1281,4 +1281,33 @@
     <string name="acoustic_room_col_bandwidth">LB (Hz)</string>
     <string name="acoustic_room_col_note">Note</string>
     <string name="acoustic_room_res_limited">Limité</string>
+    <string name="tools_item_thd">THD / THD+N</string>
+    <string name="acoustic_thd_description" formatted="false">Diffusez un son sinusoïdal stable par un haut-parleur (le générateur de signaux intégré convient) ou mesurez une autre source périodique. Saisissez la fréquence du son ci-dessous, touchez Démarrer, gardez le son stable une seconde puis touchez Arrêter ; l’enregistrement n’est analysé qu’à la fin. Le microphone n’est pas calibré et le résultat englobe le haut-parleur, la pièce et le microphone. Les harmoniques H2–H10 sont mesurés avec une fenêtre flat-top ; THD et THD+N sont affichés en % et en dB, et « — » signifie que la valeur n’a pas pu être mesurée (fondamentale trop faible ou capture trop courte). L’application n’émet aucun son.</string>
+    <string name="acoustic_thd_fundamental_label">Fréquence fondamentale (Hz)</string>
+    <string name="acoustic_thd_invalid_empty">Saisissez la fréquence fondamentale.</string>
+    <string name="acoustic_thd_invalid_number">La fréquence fondamentale doit être un nombre.</string>
+    <string name="acoustic_thd_invalid_range">Saisissez une fréquence fondamentale entre %1$s Hz et %2$s Hz.</string>
+    <string name="acoustic_thd_above_nyquist">La fondamentale doit être inférieure à la moitié de la fréquence d’échantillonnage (%1$s Hz).</string>
+    <string name="acoustic_thd_capturing">Capture… %1$s s / %2$s s. Gardez le son stable.</string>
+    <string name="acoustic_thd_summary">%1$d échantillons à %2$s Hz analysés (%3$d cycles de la fondamentale).</string>
+    <string name="acoustic_thd_result_title">Mesure</string>
+    <string name="acoustic_thd_fundamental_line">Fondamentale : %1$s Hz · niveau %2$s dB · amplitude %3$s</string>
+    <string name="acoustic_thd_line">%1$s : %2$s</string>
+    <string name="acoustic_thd_harmonic_title">Harmoniques</string>
+    <string name="acoustic_thd_col_harmonic">H</string>
+    <string name="acoustic_thd_col_frequency">Fréquence (Hz)</string>
+    <string name="acoustic_thd_col_amplitude">Amplitude</string>
+    <string name="acoustic_thd_unmeasurable_note">« — » signifie que la valeur n’a pas pu être mesurée (fondamentale trop faible, moins de 8 cycles ou hors de la plage mesurée).</string>
+    <string name="acoustic_thd_add_to_sweep">Ajouter au balayage</string>
+    <string name="acoustic_thd_need_result">Mesurez d’abord le son, puis ajoutez le résultat au tableau de balayage.</string>
+    <string name="acoustic_thd_added">%1$s Hz ajouté au tableau de balayage.</string>
+    <string name="acoustic_thd_sweep_title">Tableau de balayage</string>
+    <string name="acoustic_thd_sweep_empty">Aucun point de balayage pour l’instant.</string>
+    <string name="acoustic_thd_sweep_summary">Points de balayage : %1$d</string>
+    <string name="acoustic_thd_sweep_col_thd" formatted="false">THD (%)</string>
+    <string name="acoustic_thd_sweep_col_thdn" formatted="false">THD+N (%)</string>
+    <string name="acoustic_thd_cleared">Résultats et tableau de balayage effacés.</string>
+    <string name="acoustic_thd_sweep_full">Le tableau de balayage est plein (%1$d points). Effacez-le avant d’en ajouter.</string>
+    <string name="acoustic_thd_too_short">L’enregistrement est trop court pour l’analyse. Enregistrez une seconde complète.</string>
+    <string name="acoustic_thd_harmonic_label">H%1$d</string>
 </resources>

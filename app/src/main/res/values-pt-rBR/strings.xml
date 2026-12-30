@@ -1281,4 +1281,33 @@
     <string name="acoustic_room_col_bandwidth">Larg. (Hz)</string>
     <string name="acoustic_room_col_note">Nota</string>
     <string name="acoustic_room_res_limited">Limitado</string>
+    <string name="tools_item_thd">THD / THD+N</string>
+    <string name="acoustic_thd_description" formatted="false">Reproduza um tom senoidal estável por um alto-falante (o gerador de sinais integrado serve) ou meça outra fonte periódica. Ajuste a frequência do tom abaixo, toque em Iniciar, mantenha o tom estável por um segundo e toque em Parar; a gravação é analisada só depois. O microfone não é calibrado e o resultado inclui alto-falante, sala e microfone. Os harmônicos H2–H10 são medidos com janela flat-top; THD e THD+N aparecem em % e dB, e “—” significa que o valor não pôde ser medido (fundamental fraca ou captura curta). O app não reproduz nenhum som.</string>
+    <string name="acoustic_thd_fundamental_label">Frequência fundamental (Hz)</string>
+    <string name="acoustic_thd_invalid_empty">Informe a frequência fundamental.</string>
+    <string name="acoustic_thd_invalid_number">A frequência fundamental deve ser um número.</string>
+    <string name="acoustic_thd_invalid_range">Informe uma frequência fundamental entre %1$s Hz e %2$s Hz.</string>
+    <string name="acoustic_thd_above_nyquist">A fundamental deve ficar abaixo da metade da taxa de amostragem (%1$s Hz).</string>
+    <string name="acoustic_thd_capturing">Gravando… %1$s s / %2$s s. Mantenha o tom estável.</string>
+    <string name="acoustic_thd_summary">%1$d amostras a %2$s Hz analisadas (%3$d ciclos da fundamental).</string>
+    <string name="acoustic_thd_result_title">Medição</string>
+    <string name="acoustic_thd_fundamental_line">Fundamental: %1$s Hz · nível %2$s dB · amplitude %3$s</string>
+    <string name="acoustic_thd_line">%1$s: %2$s</string>
+    <string name="acoustic_thd_harmonic_title">Harmônicos</string>
+    <string name="acoustic_thd_col_harmonic">H</string>
+    <string name="acoustic_thd_col_frequency">Frequência (Hz)</string>
+    <string name="acoustic_thd_col_amplitude">Amplitude</string>
+    <string name="acoustic_thd_unmeasurable_note">“—” significa que o valor não pôde ser medido (fundamental fraca, menos de 8 ciclos ou fora da faixa medida).</string>
+    <string name="acoustic_thd_add_to_sweep">Adicionar à varredura</string>
+    <string name="acoustic_thd_need_result">Meça o tom primeiro e depois adicione o resultado à tabela de varredura.</string>
+    <string name="acoustic_thd_added">%1$s Hz adicionado à tabela de varredura.</string>
+    <string name="acoustic_thd_sweep_title">Tabela de varredura</string>
+    <string name="acoustic_thd_sweep_empty">Ainda não há pontos de varredura.</string>
+    <string name="acoustic_thd_sweep_summary">Pontos de varredura: %1$d</string>
+    <string name="acoustic_thd_sweep_col_thd" formatted="false">THD (%)</string>
+    <string name="acoustic_thd_sweep_col_thdn" formatted="false">THD+N (%)</string>
+    <string name="acoustic_thd_cleared">Resultados e tabela de varredura limpos.</string>
+    <string name="acoustic_thd_sweep_full">A tabela de varredura está cheia (%1$d pontos). Limpe-a antes de adicionar mais.</string>
+    <string name="acoustic_thd_too_short">A gravação é curta demais para analisar. Grave um segundo inteiro.</string>
+    <string name="acoustic_thd_harmonic_label">H%1$d</string>
 </resources>

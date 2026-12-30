@@ -1282,4 +1282,33 @@
     <string name="acoustic_room_col_bandwidth">BW (Hz)</string>
     <string name="acoustic_room_col_note">Note</string>
     <string name="acoustic_room_res_limited">Limited</string>
+    <string name="tools_item_thd">THD / THD+N</string>
+    <string name="acoustic_thd_description" formatted="false">Play a steady sine tone through a speaker (the built-in signal generator works) or measure another periodic source. Set the tone frequency below, tap Start, keep the tone steady for one second and tap Stop; the recording is analyzed only after it ends. The microphone is uncalibrated and the result includes the speaker, room and microphone. Harmonics H2–H10 are measured with a flat-top window; THD and THD+N are shown in % and dB, and “—” means the value could not be measured (the fundamental is too weak or the capture is too short). The app itself plays no sound.</string>
+    <string name="acoustic_thd_fundamental_label">Fundamental frequency (Hz)</string>
+    <string name="acoustic_thd_invalid_empty">Enter the fundamental frequency.</string>
+    <string name="acoustic_thd_invalid_number">The fundamental frequency must be a number.</string>
+    <string name="acoustic_thd_invalid_range">Enter a fundamental between %1$s Hz and %2$s Hz.</string>
+    <string name="acoustic_thd_above_nyquist">The fundamental must be below half the sample rate (%1$s Hz).</string>
+    <string name="acoustic_thd_capturing">Recording… %1$s s / %2$s s. Keep the tone steady.</string>
+    <string name="acoustic_thd_summary">Analyzed %1$d samples at %2$s Hz (%3$d cycles of the fundamental).</string>
+    <string name="acoustic_thd_result_title">Measurement</string>
+    <string name="acoustic_thd_fundamental_line">Fundamental: %1$s Hz · level %2$s dB · amplitude %3$s</string>
+    <string name="acoustic_thd_line">%1$s: %2$s</string>
+    <string name="acoustic_thd_harmonic_title">Harmonics</string>
+    <string name="acoustic_thd_col_harmonic">H</string>
+    <string name="acoustic_thd_col_frequency">Frequency (Hz)</string>
+    <string name="acoustic_thd_col_amplitude">Amplitude</string>
+    <string name="acoustic_thd_unmeasurable_note">“—” means the value could not be measured (fundamental too weak, fewer than 8 cycles, or outside the measured range).</string>
+    <string name="acoustic_thd_add_to_sweep">Add to sweep</string>
+    <string name="acoustic_thd_need_result">Measure the tone first, then add the result to the sweep table.</string>
+    <string name="acoustic_thd_added">Added %1$s Hz to the sweep table.</string>
+    <string name="acoustic_thd_sweep_title">Sweep table</string>
+    <string name="acoustic_thd_sweep_empty">No sweep points yet.</string>
+    <string name="acoustic_thd_sweep_summary">Sweep points: %1$d</string>
+    <string name="acoustic_thd_sweep_col_thd" formatted="false">THD (%)</string>
+    <string name="acoustic_thd_sweep_col_thdn" formatted="false">THD+N (%)</string>
+    <string name="acoustic_thd_cleared">Results and sweep table cleared.</string>
+    <string name="acoustic_thd_sweep_full">The sweep table is full (%1$d points). Clear it before adding more.</string>
+    <string name="acoustic_thd_too_short">The recording is too short to analyze. Record for a full second.</string>
+    <string name="acoustic_thd_harmonic_label">H%1$d</string>
 </resources>
