@@ -230,4 +230,89 @@ class PeakLabelLayoutTest {
         layout.clearObstacles()
         assertEquals(0, layout.obstacleCount)
     }
+
+    @Test
+    fun labelLimitKeepsOnlyTheStrongestLabelsOnNarrowPlots() {
+        // 420 dp freeform window: the spectrum view is about 340 dp wide.
+        assertEquals(3, PeakLabelLayout.labelLimit(plotWidthPx = 745f, density = 2.2f, requested = 6))
+        // 320 dp phone portrait: two labels.
+        assertEquals(2, PeakLabelLayout.labelLimit(plotWidthPx = 640f, density = 2f, requested = 6))
+        // Wide plots keep every requested label.
+        assertEquals(6, PeakLabelLayout.labelLimit(plotWidthPx = 1422f, density = 2f, requested = 6))
+        assertEquals(4, PeakLabelLayout.labelLimit(plotWidthPx = 1000f, density = 2.25f, requested = 6))
+        assertEquals(0, PeakLabelLayout.labelLimit(plotWidthPx = 745f, density = 2.2f, requested = 0))
+        assertEquals(1, PeakLabelLayout.labelLimit(plotWidthPx = 745f, density = 2.2f, requested = 1))
+        assertEquals(2, PeakLabelLayout.labelLimit(plotWidthPx = Float.NaN, density = 2f, requested = 6))
+    }
+
+    @Test
+    fun peaksBeyondTheLabelLimitKeepTheirDotButNoLabel() {
+        val layout = PeakLabelLayout()
+        val xs = floatArrayOf(80f, 200f, 320f, 440f, 560f)
+        val ys = floatArrayOf(100f, 120f, 140f, 160f, 180f)
+        val widths = floatArrayOf(100f, 100f, 100f, 100f, 100f)
+        layout.place(
+            width = 640f,
+            height = 400f,
+            density = 1f,
+            textAscent = 10f,
+            textDescent = 3f,
+            topInset = 16f,
+            peakXs = xs,
+            peakYs = ys,
+            peakWidths = widths,
+            peakCount = xs.size,
+            labelLimit = 2,
+        )
+        assertEquals(2, layout.placedCount)
+        assertTrue(layout.labelPlaced[0])
+        assertTrue(layout.labelPlaced[1])
+        assertFalse(layout.labelPlaced[2])
+        assertFalse(layout.labelPlaced[3])
+        assertFalse(layout.labelPlaced[4])
+        assertEquals(5, layout.labelPlaced.size)
+    }
+
+    @Test
+    fun leaderIsOnlyNeededWhenTheLabelLeavesTheAdjacentRow() {
+        val layout = PeakLabelLayout()
+        val xs = floatArrayOf(300f)
+        val ys = floatArrayOf(200f)
+        val widths = floatArrayOf(120f)
+        place(layout, 640f, 400f, 2f, 20f, 6f, 32f, xs, ys, widths)
+        assertTrue(layout.labelPlaced[0])
+        val baseline = layout.labelBaselines[0]
+        val top = baseline - 20f
+        val bottom = baseline + 6f
+        // 2.5 dp dot radius and 1.5 dp label gap at density 2.
+        assertFalse(PeakLabelLayout.needsLeader(200f, top, bottom, dotRadius = 5f, labelGap = 3f))
+        // The row above the preferred one is far enough to need a leader.
+        assertTrue(PeakLabelLayout.needsLeader(200f, top - 20f, bottom - 20f, dotRadius = 5f, labelGap = 3f))
+        assertFalse(PeakLabelLayout.needsLeader(Float.NaN, top, bottom, dotRadius = 5f, labelGap = 3f))
+    }
+
+    @Test
+    fun leaderAnchorClampsToTheLabelBox() {
+        assertEquals(100f, PeakLabelLayout.leaderAnchorX(dotX = 10f, labelLeft = 100f, labelRight = 200f), 0f)
+        assertEquals(150f, PeakLabelLayout.leaderAnchorX(dotX = 150f, labelLeft = 100f, labelRight = 200f), 0f)
+        assertEquals(200f, PeakLabelLayout.leaderAnchorX(dotX = 300f, labelLeft = 100f, labelRight = 200f), 0f)
+        assertEquals(60f, PeakLabelLayout.leaderAnchorY(dotY = 10f, labelTop = 60f, labelBottom = 90f), 0f)
+        assertEquals(75f, PeakLabelLayout.leaderAnchorY(dotY = 75f, labelTop = 60f, labelBottom = 90f), 0f)
+        assertEquals(90f, PeakLabelLayout.leaderAnchorY(dotY = 200f, labelTop = 60f, labelBottom = 90f), 0f)
+    }
+
+    @Test
+    fun peakDotObstaclesKeepALabelOffANeighbouringMarker() {
+        val layout = PeakLabelLayout()
+        // A neighbouring marker sitting next to the second peak's preferred row.
+        val dot = Rect(140f, 180f, 150f, 190f)
+        layout.addObstacle(dot.left, dot.top, dot.right, dot.bottom)
+        val xs = floatArrayOf(145f, 300f)
+        val ys = floatArrayOf(185f, 200f)
+        val widths = floatArrayOf(100f, 100f)
+        place(layout, 640f, 400f, 2f, 20f, 6f, 32f, xs, ys, widths)
+        assertEquals(2, layout.placedCount)
+        val rects = placedRects(layout, widths, 20f, 6f)
+        assertNoOverlap(rects, listOf(dot))
+    }
 }

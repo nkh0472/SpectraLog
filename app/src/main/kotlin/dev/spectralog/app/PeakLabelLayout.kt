@@ -11,7 +11,11 @@ package dev.spectralog.app
  * that cannot fit anywhere are skipped rather than drawn on top of something.
  *
  * All coordinates are pixels. [place] is allocation-free so it can run on every
- * frame of the spectrum view.
+ * frame of the spectrum view. [labelLimit] caps how many peaks are even offered
+ * a label: a narrow plot keeps only the strongest few readouts so the trace
+ * stays visible, while [needsLeader] tells the caller when a label ended up
+ * more than one row away from its dot and needs a leader line to stay
+ * unambiguous.
  */
 internal class PeakLabelLayout {
     private var obstacleLefts = FloatArray(0)
@@ -72,7 +76,9 @@ internal class PeakLabelLayout {
      * Places up to [peakCount] labels. [textAscent] and [textDescent] are
      * positive pixel magnitudes; [topInset] is the first y coordinate labels
      * may occupy (below the frequency-axis strip). Results are written to
-     * [labelLefts], [labelBaselines] and [labelPlaced].
+     * [labelLefts], [labelBaselines] and [labelPlaced]. Only the first
+     * [labelLimit] peaks (the strongest ones) are offered a label; the rest
+     * keep their dot but are marked as not placed.
      */
     fun place(
         width: Float,
@@ -85,11 +91,13 @@ internal class PeakLabelLayout {
         peakYs: FloatArray,
         peakWidths: FloatArray,
         peakCount: Int,
+        labelLimit: Int = peakCount,
     ) {
         val count = minOf(peakCount, peakXs.size, peakYs.size, peakWidths.size)
         ensureLabelCapacity(count)
         for (i in labelPlaced.indices) labelPlaced[i] = false
         placedCount = 0
+        val attempts = minOf(count, labelLimit.coerceAtLeast(0))
         if (count <= 0 || !width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return
         if (!textAscent.isFinite() || !textDescent.isFinite()) return
         if (textAscent <= 0f && textDescent <= 0f) return
@@ -109,7 +117,7 @@ internal class PeakLabelLayout {
         val sideOffset = 4f * d
         val maxLeft = width - edgeMargin
         val baselines = baselineScratch
-        for (i in 0 until count) {
+        for (i in 0 until attempts) {
             val textWidth = peakWidths[i]
             if (!textWidth.isFinite() || textWidth <= 0f || textWidth > width - 2f * edgeMargin) continue
             val dotX = peakXs[i]
@@ -220,9 +228,63 @@ internal class PeakLabelLayout {
 
     companion object {
         const val EDGE_MARGIN_DP = 2f
-        private const val LABEL_GAP_DP = 1.5f
-        private const val DOT_RADIUS_DP = 2.5f
+        const val LABEL_GAP_DP = 1.5f
+        const val DOT_RADIUS_DP = 2.5f
         private const val MAX_ROW_OFFSETS = 6
         private const val OBSTACLE_INITIAL_CAPACITY = 24
+
+        /** Horizontal budget per peak label: about one and a half label widths. */
+        const val PLOT_WIDTH_DP_PER_LABEL = 110f
+
+        /** Even the narrowest plot keeps the two strongest readouts. */
+        const val MIN_LABELS = 2
+
+        /** Pixel slack so float rounding never turns an adjacent row into a leader. */
+        private const val LEADER_SLACK_PX = 0.25f
+
+        /**
+         * Number of peak labels a plot of [plotWidthPx] should show. Labels are
+         * about 70 dp wide; on a 420 dp freeform window the spectrum is roughly
+         * 340 dp wide, where six labels crowded the trace, so the budget drops
+         * to the strongest three. Full-width plots keep every requested label.
+         */
+        fun labelLimit(plotWidthPx: Float, density: Float, requested: Int): Int {
+            if (requested <= 0) return 0
+            if (!plotWidthPx.isFinite() || plotWidthPx <= 0f) return minOf(requested, MIN_LABELS)
+            val safeDensity = if (density.isFinite() && density > 0f) density else 1f
+            val widthDp = plotWidthPx / safeDensity
+            val fit = (widthDp / PLOT_WIDTH_DP_PER_LABEL).toInt().coerceAtLeast(MIN_LABELS)
+            return minOf(requested, fit)
+        }
+
+        /**
+         * True when the placed label box sits further from the dot than the
+         * adjacent preferred row (by more than [dotRadius] + [labelGap]), so a
+         * leader line is needed to tie the readout to its peak.
+         */
+        fun needsLeader(
+            dotY: Float,
+            labelTop: Float,
+            labelBottom: Float,
+            dotRadius: Float,
+            labelGap: Float,
+        ): Boolean {
+            if (!dotY.isFinite() || !labelTop.isFinite() || !labelBottom.isFinite()) return false
+            if (!dotRadius.isFinite() || !labelGap.isFinite()) return false
+            val gap = when {
+                dotY < labelTop -> labelTop - dotY
+                dotY > labelBottom -> dotY - labelBottom
+                else -> 0f
+            }
+            return gap > dotRadius + labelGap + LEADER_SLACK_PX
+        }
+
+        /** Nearest x on the label box to the dot, the leader line endpoint. */
+        fun leaderAnchorX(dotX: Float, labelLeft: Float, labelRight: Float): Float =
+            dotX.coerceIn(labelLeft, labelRight)
+
+        /** Nearest y on the label box to the dot, the leader line endpoint. */
+        fun leaderAnchorY(dotY: Float, labelTop: Float, labelBottom: Float): Float =
+            dotY.coerceIn(labelTop, labelBottom)
     }
 }

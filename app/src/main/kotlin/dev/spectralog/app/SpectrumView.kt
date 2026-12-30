@@ -210,6 +210,12 @@ class SpectrumView @JvmOverloads constructor(
         color = UiTheme.color(context, R.color.peak)
         style = Paint.Style.FILL
     }
+    private val peakLeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = UiTheme.color(context, R.color.peak)
+        alpha = 140
+        strokeWidth = 1f * density
+        style = Paint.Style.STROKE
+    }
     private val inspectPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = UiTheme.color(context, R.color.inspect)
         strokeWidth = 1.2f * density
@@ -944,20 +950,40 @@ class SpectrumView @JvmOverloads constructor(
             gridCache.obstacleCount,
         )
         addOverlayObstacles(peakLayout, w, h)
+        val dotRadius = PeakLabelLayout.DOT_RADIUS_DP * density
+        val labelGap = PeakLabelLayout.LABEL_GAP_DP * density
+        // Shrink the dots by the label gap the collision test already pads with,
+        // so a label cannot cover a neighbouring peak marker while the preferred
+        // adjacent row stays collision-free.
+        val dotObstacleRadius = (dotRadius - labelGap).coerceAtLeast(0f)
+        if (dotObstacleRadius > 0f) {
+            for (i in 0 until visible) {
+                val x = visibleXs[i]
+                val y = visibleYs[i]
+                peakLayout.addObstacle(
+                    x - dotObstacleRadius,
+                    y - dotObstacleRadius,
+                    x + dotObstacleRadius,
+                    y + dotObstacleRadius,
+                )
+            }
+        }
+        val textAscent = -peakMetrics.ascent
+        val textDescent = peakMetrics.descent
         peakLayout.place(
             width = w.toFloat(),
             height = h.toFloat(),
             density = density,
-            textAscent = -peakMetrics.ascent,
-            textDescent = peakMetrics.descent,
+            textAscent = textAscent,
+            textDescent = textDescent,
             topInset = gridCache.topInset,
             peakXs = visibleXs,
             peakYs = visibleYs,
             peakWidths = visibleWidths,
             peakCount = visible,
+            labelLimit = PeakLabelLayout.labelLimit(w.toFloat(), density, visible),
         )
         peakLabelsReady = true
-        val dotRadius = 2.5f * density
         for (i in 0 until visible) {
             val x = visibleXs[i]
             val y = visibleYs[i]
@@ -966,6 +992,17 @@ class SpectrumView @JvmOverloads constructor(
             val peakIndex = visibleIndices[i]
             val tx = peakLayout.labelLefts[i]
             val ty = peakLayout.labelBaselines[i]
+            val top = ty - textAscent
+            val bottom = ty + textDescent
+            if (PeakLabelLayout.needsLeader(y, top, bottom, dotRadius, labelGap)) {
+                canvas.drawLine(
+                    x,
+                    y,
+                    PeakLabelLayout.leaderAnchorX(x, tx, tx + visibleWidths[i]),
+                    PeakLabelLayout.leaderAnchorY(y, top, bottom),
+                    peakLeaderPaint,
+                )
+            }
             val fallback = peakLabelFallbacks[peakIndex]
             if (fallback != null) {
                 canvas.drawText(fallback, tx, ty, peakPaint)
