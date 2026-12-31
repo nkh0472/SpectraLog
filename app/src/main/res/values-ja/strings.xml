@@ -1297,7 +1297,7 @@
     <string name="acoustic_room_export_wav_failed">励起 WAV を書き出せませんでした</string>
     <string name="acoustic_room_weak_excitation">ヒント（測定は妨げません）：検出されたモードが少なく、低域のエネルギーが弱いようです。ヘッドホンや外部スピーカーを試す、音源をマイクから離す、書き出した WAV を別の機器で再生するなどしてください。</string>
     <string name="tools_item_thd">THD / THD+N</string>
-    <string name="acoustic_thd_description" formatted="false">スピーカーから安定した正弦波を鳴らす（内蔵の信号発生器でも可）か、他の周期音源を測定してください。下で音の周波数を設定し、開始を押してから 1 秒間音を安定させ、停止を押します。録音は停止後にだけ分析されます。マイクは未校正で、結果にはスピーカー・部屋・マイクの特性が含まれます。2～10 次高調波はフラットトップ窓で測定し、THD と THD+N を % と dB で表示します。「—」は測定できなかった値（基本波が弱い、または録音が短い）を表します。アプリ自体は音を出しません。</string>
+    <string name="acoustic_thd_description" formatted="false">スピーカーから安定した正弦波を鳴らす（内蔵の信号発生器でも可）か、他の周期音源を測定してください。下で音の周波数を設定し、開始を押してから 1 秒間音を安定させ、停止を押します。録音は停止後にだけ分析されます。マイクは未校正で、結果にはスピーカー・部屋・マイクの特性が含まれます。2～10 次高調波はフラットトップ窓で測定し、THD と THD+N を %% と dB で表示します。「—」は測定できなかった値（基本波が弱い、または録音が短い）を表します。アプリ自体は音を出しません。</string>
     <string name="acoustic_thd_fundamental_label">基本波周波数 (Hz)</string>
     <string name="acoustic_thd_invalid_empty">基本波周波数を入力してください。</string>
     <string name="acoustic_thd_invalid_number">基本波周波数は数値で入力してください。</string>

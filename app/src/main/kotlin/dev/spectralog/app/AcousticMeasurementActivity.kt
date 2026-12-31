@@ -172,10 +172,22 @@ abstract class AcousticMeasurementActivity : LocalizedActivity() {
 
     protected fun color(res: Int): Int = UiTheme.color(this, res)
 
-    /** Secondary explanation text at the top of a screen. */
+    /**
+     * Secondary explanation text at the top of a screen.
+     *
+     * Plain descriptions must not go through [Resources.getString] with format
+     * arguments: a literal percent sign in a translated description would be
+     * parsed as a format specifier and crash the screen. Description strings
+     * that may be formatted escape literal `%` as `%%`; the plain path
+     * unescapes them so both paths render the same text.
+     */
     protected fun descriptionView(resId: Int, vararg formatArgs: Any): TextView =
         TextView(this).apply {
-            text = getString(resId, *formatArgs)
+            text = if (formatArgs.isEmpty()) {
+                getString(resId).replace("%%", "%")
+            } else {
+                getString(resId, *formatArgs)
+            }
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(color(R.color.text_secondary))
             setLineSpacing(dp(2).toFloat(), 1.15f)
