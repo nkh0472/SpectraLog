@@ -620,16 +620,18 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
-        // Optional peak-tracking readout: one compact line between the spectrum
-        // and the divider. GONE while the feature is off, so the existing layout
-        // is unchanged by default.
+        // Optional peak-tracking readout between the spectrum and the divider. Waiting / lost
+        // prompts are full sentences and wrap on narrow screens; the row always reserves two
+        // lines while visible so state changes do not bounce the spectrum and waterfall, and
+        // it is GONE while the feature is off, so the existing layout is unchanged by default.
         peakTrackerReadout = TextView(this).apply {
             setTextColor(color(R.color.text_secondary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
             typeface = Typeface.MONOSPACE
             setPadding(dp(10), dp(1), dp(10), dp(2))
-            isSingleLine = true
-            maxLines = 1
+            isSingleLine = false
+            minLines = 2
+            maxLines = 3
             ellipsize = TextUtils.TruncateAt.END
             visibility = View.GONE
         }
