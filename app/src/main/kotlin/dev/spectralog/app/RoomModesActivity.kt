@@ -1,6 +1,8 @@
 package dev.spectralog.app
 
 import android.content.Context
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -9,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import dev.spectralog.R
 import dev.spectralog.core.acoustics.RoomModeOptions
@@ -44,6 +47,11 @@ class RoomModesActivity : AcousticMeasurementActivity() {
     private var resultContainer: LinearLayout? = null
     private var chartView: RoomSpectrumView? = null
     private lateinit var startButton: Button
+    private lateinit var excitationButton: Button
+    private lateinit var signalButton: Button
+    private val excitationPlayer = PcmStreamPlayer(SAMPLE_RATE, "RoomModesExcitation")
+    private var excitationSignal = RoomExcitationSignal.PINK_NOISE
+    private var pendingWavSignal: RoomExcitationSignal? = null
 
     private val progressRunnable = object : Runnable {
         override fun run() {
@@ -65,8 +73,20 @@ class RoomModesActivity : AcousticMeasurementActivity() {
         val export = actionButton(R.string.acoustic_export_csv, UiComponents.ActionRole.SECONDARY) {
             exportResult()
         }
+        excitationButton = actionButton(R.string.acoustic_room_excitation_play, UiComponents.ActionRole.SECONDARY) {
+            onExcitationToggle()
+        }
+        signalButton = actionButton(R.string.acoustic_room_excitation_signal_pink, UiComponents.ActionRole.NEUTRAL) {
+            onSignalToggle()
+        }
+        val exportWav = actionButton(R.string.acoustic_room_export_wav, UiComponents.ActionRole.SECONDARY) {
+            exportExcitationWav()
+        }
         addButtonRow(startButton)
         addButtonRow(clear, export)
+        addButtonRow(excitationButton, exportWav)
+        addButtonRow(signalButton)
+        descriptionView(R.string.acoustic_room_excitation_note)
         addStatusLine()
         descriptionView(R.string.acoustic_room_chart_caption)
         val chart = RoomSpectrumView(this).apply {
@@ -92,6 +112,110 @@ class RoomModesActivity : AcousticMeasurementActivity() {
 
     override fun onReady() {
         showStatus(getString(R.string.acoustic_results_empty))
+    }
+
+    override fun onPause() {
+        stopExcitation()
+        super.onPause()
+    }
+
+    private fun onExcitationToggle() {
+        if (excitationPlayer.isPlaying) {
+            stopExcitation()
+        } else {
+            startExcitation()
+        }
+    }
+
+    private fun startExcitation() {
+        val played = excitationPlayer.play { RoomExcitation.renderer(excitationSignal, SAMPLE_RATE) }
+        if (played) {
+            excitationButton.setText(R.string.acoustic_room_excitation_stop)
+        } else {
+            excitationButton.setText(R.string.acoustic_room_excitation_play)
+            Toast.makeText(this, R.string.acoustic_room_excitation_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun stopExcitation() {
+        excitationPlayer.stop()
+        excitationButton.setText(R.string.acoustic_room_excitation_play)
+    }
+
+    private fun onSignalToggle() {
+        excitationSignal = if (excitationSignal == RoomExcitationSignal.PINK_NOISE) {
+            RoomExcitationSignal.SWEEP
+        } else {
+            RoomExcitationSignal.PINK_NOISE
+        }
+        signalButton.setText(
+            if (excitationSignal == RoomExcitationSignal.PINK_NOISE) {
+                R.string.acoustic_room_excitation_signal_pink
+            } else {
+                R.string.acoustic_room_excitation_signal_sweep
+            },
+        )
+        if (excitationPlayer.isPlaying) {
+            excitationPlayer.stop()
+            startExcitation()
+        }
+    }
+
+    private fun exportExcitationWav() {
+        pendingWavSignal = excitationSignal
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("audio/wav")
+            .putExtra(Intent.EXTRA_TITLE, RoomExcitation.wavFileName(System.currentTimeMillis()))
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_EXPORT_WAV)
+        } catch (e: ActivityNotFoundException) {
+            pendingWavSignal = null
+            Toast.makeText(this, R.string.acoustic_room_export_wav_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_EXPORT_WAV) return
+        val signal = pendingWavSignal
+        pendingWavSignal = null
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data
+        if (signal == null || uri == null || !SafUris.isAllowed(uri)) {
+            Toast.makeText(this, R.string.acoustic_room_export_wav_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val resolver = contentResolver
+        val thread = Thread({
+            val written = try {
+                val out = SafUris.openOutput(resolver, uri)
+                if (out == null) {
+                    false
+                } else {
+                    out.use { RoomExcitation.writeWav(it, signal) }
+                    true
+                }
+            } catch (e: Exception) {
+                false
+            }
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                Toast.makeText(
+                    this@RoomModesActivity,
+                    if (written) {
+                        R.string.acoustic_room_export_wav_done
+                    } else {
+                        R.string.acoustic_room_export_wav_failed
+                    },
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }, "RoomExcitationWav")
+        thread.isDaemon = true
+        thread.start()
     }
 
     private fun onStartStop() {
@@ -134,6 +258,7 @@ class RoomModesActivity : AcousticMeasurementActivity() {
     }
 
     override fun onCaptureStopped(analyze: Boolean) {
+        stopExcitation()
         mainHandler.removeCallbacks(progressRunnable)
         startButton.setText(R.string.tools_start)
         val acc = accumulator
@@ -201,8 +326,12 @@ class RoomModesActivity : AcousticMeasurementActivity() {
         box.addView(metaLine(summary))
         if (value.modes.isEmpty()) {
             box.addView(metaLine(getString(R.string.acoustic_room_no_modes)))
-            return
+        } else {
+            renderModeTable(box, value)
         }
+    }
+
+    private fun renderModeTable(box: LinearLayout, value: RoomModeResult) {
         val weights = listOf(1f, 1f, 0.7f, 0.9f, 1.1f)
         addTableRow(
             box,
@@ -266,6 +395,8 @@ class RoomModesActivity : AcousticMeasurementActivity() {
     }
 
     override fun onDestroyCleanup() {
+        stopExcitation()
+        excitationPlayer.close()
         mainHandler.removeCallbacks(progressRunnable)
         generation++
         busy = false
@@ -275,6 +406,7 @@ class RoomModesActivity : AcousticMeasurementActivity() {
 
     private companion object {
         const val PROGRESS_INTERVAL_MS = 250L
+        const val REQUEST_EXPORT_WAV = 4110
     }
 }
 

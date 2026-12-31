@@ -1283,6 +1283,15 @@
     <string name="acoustic_room_col_bandwidth">带宽 (Hz)</string>
     <string name="acoustic_room_col_note">备注</string>
     <string name="acoustic_room_res_limited">受限</string>
+    <string name="acoustic_room_excitation_play">播放激励</string>
+    <string name="acoustic_room_excitation_stop">停止激励</string>
+    <string name="acoustic_room_excitation_signal_pink">信号：粉红噪声（20–300 Hz）</string>
+    <string name="acoustic_room_excitation_signal_sweep">信号：对数扫频（20–300 Hz）</string>
+    <string name="acoustic_room_excitation_note">播放使用系统媒体输出，保持当前音量。播放期间可以同时测量；停止测量会停止播放。</string>
+    <string name="acoustic_room_excitation_failed">无法开始播放激励</string>
+    <string name="acoustic_room_export_wav">导出激励 WAV</string>
+    <string name="acoustic_room_export_wav_done">激励 WAV 已导出（30 秒，48 kHz，16 位单声道）</string>
+    <string name="acoustic_room_export_wav_failed">无法导出激励 WAV</string>
     <string name="tools_item_thd">THD / THD+N</string>
     <string name="acoustic_thd_description" formatted="false">通过扬声器播放稳定的正弦信号（内置信号发生器即可），或测量其他周期性声源。在下方设置基频，点击开始，保持声源稳定约 1 秒后点击停止；录音只在停止后分析。麦克风未经校准，结果包含扬声器、房间和麦克风的综合影响。使用 flat-top 窗测量 2–10 次谐波，THD 与 THD+N 以百分比和 dB 显示；“—”表示无法测得该值（基波过弱或采集过短）。应用本身不会发声。</string>
     <string name="acoustic_thd_fundamental_label">基频 (Hz)</string>

@@ -1283,6 +1283,15 @@
     <string name="acoustic_room_col_bandwidth">BW (Hz)</string>
     <string name="acoustic_room_col_note">Hinweis</string>
     <string name="acoustic_room_res_limited">Begrenzt</string>
+    <string name="acoustic_room_excitation_play">Anregung abspielen</string>
+    <string name="acoustic_room_excitation_stop">Anregung stoppen</string>
+    <string name="acoustic_room_excitation_signal_pink">Signal: Rosa Rauschen (20–300 Hz)</string>
+    <string name="acoustic_room_excitation_signal_sweep">Signal: Logarithmischer Sweep (20–300 Hz)</string>
+    <string name="acoustic_room_excitation_note">Die Wiedergabe nutzt die Medienausgabe des Systems mit der aktuellen Lautstärke. Während der Anregung kannst du die Messung starten; das Stoppen der Messung beendet die Wiedergabe.</string>
+    <string name="acoustic_room_excitation_failed">Anregung konnte nicht gestartet werden</string>
+    <string name="acoustic_room_export_wav">Anregung als WAV exportieren</string>
+    <string name="acoustic_room_export_wav_done">Anregungs-WAV exportiert (30 s, 48 kHz, 16 Bit mono)</string>
+    <string name="acoustic_room_export_wav_failed">Anregungs-WAV konnte nicht exportiert werden</string>
     <string name="tools_item_thd">THD / THD+N</string>
     <string name="acoustic_thd_description" formatted="false">Spiele einen gleichmäßigen Sinuston über einen Lautsprecher ab (der eingebaute Signalgenerator funktioniert dafür) oder miss eine andere periodische Quelle. Stelle die Tonfrequenz unten ein, tippe auf Start, halte den Ton eine Sekunde lang gleichmäßig und tippe auf Stopp; die Aufnahme wird erst danach analysiert. Das Mikrofon ist nicht kalibriert und das Ergebnis umfasst Lautsprecher, Raum und Mikrofon. Die Oberschwingungen H2–H10 werden mit einem Flat-Top-Fenster gemessen; THD und THD+N werden in % und dB angezeigt, und „—“ bedeutet, dass der Wert nicht messbar war (Grundwelle zu schwach oder Aufnahme zu kurz). Die App selbst spielt keinen Ton ab.</string>
     <string name="acoustic_thd_fundamental_label">Grundfrequenz (Hz)</string>

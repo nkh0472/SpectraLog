@@ -1284,6 +1284,15 @@
     <string name="acoustic_room_col_bandwidth">BW (Hz)</string>
     <string name="acoustic_room_col_note">Note</string>
     <string name="acoustic_room_res_limited">Limited</string>
+    <string name="acoustic_room_excitation_play">Play excitation</string>
+    <string name="acoustic_room_excitation_stop">Stop excitation</string>
+    <string name="acoustic_room_excitation_signal_pink">Signal: pink noise (20–300 Hz)</string>
+    <string name="acoustic_room_excitation_signal_sweep">Signal: log sweep (20–300 Hz)</string>
+    <string name="acoustic_room_excitation_note">Playback uses the system media output at the current volume. You can start measuring while the excitation plays; stopping the measurement stops playback.</string>
+    <string name="acoustic_room_excitation_failed">Could not start excitation playback</string>
+    <string name="acoustic_room_export_wav">Export excitation WAV</string>
+    <string name="acoustic_room_export_wav_done">Excitation WAV exported (30 s, 48 kHz, 16-bit mono)</string>
+    <string name="acoustic_room_export_wav_failed">Could not export excitation WAV</string>
     <string name="tools_item_thd">THD / THD+N</string>
     <string name="acoustic_thd_description" formatted="false">Play a steady sine tone through a speaker (the built-in signal generator works) or measure another periodic source. Set the tone frequency below, tap Start, keep the tone steady for one second and tap Stop; the recording is analyzed only after it ends. The microphone is uncalibrated and the result includes the speaker, room and microphone. Harmonics H2–H10 are measured with a flat-top window; THD and THD+N are shown in % and dB, and “—” means the value could not be measured (the fundamental is too weak or the capture is too short). The app itself plays no sound.</string>
     <string name="acoustic_thd_fundamental_label">Fundamental frequency (Hz)</string>

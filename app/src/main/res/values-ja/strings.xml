@@ -1283,6 +1283,15 @@
     <string name="acoustic_room_col_bandwidth">帯域幅 (Hz)</string>
     <string name="acoustic_room_col_note">注記</string>
     <string name="acoustic_room_res_limited">制限あり</string>
+    <string name="acoustic_room_excitation_play">励起を再生</string>
+    <string name="acoustic_room_excitation_stop">励起を停止</string>
+    <string name="acoustic_room_excitation_signal_pink">信号：ピンクノイズ（20–300 Hz）</string>
+    <string name="acoustic_room_excitation_signal_sweep">信号：対数スイープ（20–300 Hz）</string>
+    <string name="acoustic_room_excitation_note">再生は現在の音量でシステムのメディア出力を使用します。励起の再生中に測定を開始できます。測定を停止すると再生も停止します。</string>
+    <string name="acoustic_room_excitation_failed">励起の再生を開始できませんでした</string>
+    <string name="acoustic_room_export_wav">励起 WAV を書き出す</string>
+    <string name="acoustic_room_export_wav_done">励起 WAV を書き出しました（30 秒、48 kHz、16 ビット モノラル）</string>
+    <string name="acoustic_room_export_wav_failed">励起 WAV を書き出せませんでした</string>
     <string name="tools_item_thd">THD / THD+N</string>
     <string name="acoustic_thd_description" formatted="false">スピーカーから安定した正弦波を鳴らす（内蔵の信号発生器でも可）か、他の周期音源を測定してください。下で音の周波数を設定し、開始を押してから 1 秒間音を安定させ、停止を押します。録音は停止後にだけ分析されます。マイクは未校正で、結果にはスピーカー・部屋・マイクの特性が含まれます。2～10 次高調波はフラットトップ窓で測定し、THD と THD+N を % と dB で表示します。「—」は測定できなかった値（基本波が弱い、または録音が短い）を表します。アプリ自体は音を出しません。</string>
     <string name="acoustic_thd_fundamental_label">基本波周波数 (Hz)</string>

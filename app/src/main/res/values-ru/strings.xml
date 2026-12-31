@@ -1283,6 +1283,15 @@
     <string name="acoustic_room_col_bandwidth">Шир. (Гц)</string>
     <string name="acoustic_room_col_note">Примечание</string>
     <string name="acoustic_room_res_limited">Ограничено</string>
+    <string name="acoustic_room_excitation_play">Воспроизвести возбуждение</string>
+    <string name="acoustic_room_excitation_stop">Остановить возбуждение</string>
+    <string name="acoustic_room_excitation_signal_pink">Сигнал: розовый шум (20–300 Гц)</string>
+    <string name="acoustic_room_excitation_signal_sweep">Сигнал: логарифмический свип (20–300 Гц)</string>
+    <string name="acoustic_room_excitation_note">Воспроизведение идёт через системный медиа-выход с текущей громкостью. Можно запустить измерение во время воспроизведения; остановка измерения также останавливает воспроизведение.</string>
+    <string name="acoustic_room_excitation_failed">Не удалось запустить воспроизведение возбуждения</string>
+    <string name="acoustic_room_export_wav">Экспорт возбуждения в WAV</string>
+    <string name="acoustic_room_export_wav_done">WAV возбуждения экспортирован (30 с, 48 кГц, 16 бит моно)</string>
+    <string name="acoustic_room_export_wav_failed">Не удалось экспортировать WAV возбуждения</string>
     <string name="tools_item_thd">THD / THD+N</string>
     <string name="acoustic_thd_description" formatted="false">Подайте через колонку ровный синусоидальный тон (подойдёт встроенный генератор сигналов) или измерьте другой периодический источник. Задайте частоту тона ниже, нажмите «Старт», держите тон ровным одну секунду и нажмите «Стоп»; запись анализируется только после остановки. Микрофон не откалиброван, и результат включает колонку, комнату и микрофон. Гармоники H2–H10 измеряются окном Flat-Top; THD и THD+N показываются в % и дБ, а «—» означает, что значение измерить не удалось (основная слишком слаба или запись слишком коротка). Само приложение звук не воспроизводит.</string>
     <string name="acoustic_thd_fundamental_label">Основная частота (Гц)</string>
