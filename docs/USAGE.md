@@ -263,7 +263,7 @@ before drawing conclusions.
     show the 2×–5× harmonics. A locked peak is held for at most 12 frames or 600 ms before it is
     reported lost, and a target that leaves the visible frequency range (zoom or pan) is lost
     immediately; the readout then asks you to tap a peak again, and tracking never jumps to a
-    different peak. The waterfall draws the tracked peak's history as a trail. Both switches are
+    different peak. On narrow screens the waiting and lost prompts wrap over about two lines so the whole sentence stays visible. The waterfall draws the tracked peak's history as a trail. Both switches are
     UI-only and are not stored in configuration slots or files.
 
 ### 7.2 (b) Record and export SPLG, CSV, extended statistics and session ZIP
