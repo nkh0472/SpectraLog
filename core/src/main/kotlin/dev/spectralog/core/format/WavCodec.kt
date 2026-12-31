@@ -165,6 +165,38 @@ object WavCodec {
         RandomAccessFile(file, "r").use { parse(it, strict) }
 
     /**
+     * Write an in-memory mono PCM16 WAV file (RIFF, or RF64 when the payload exceeds 4 GiB).
+     * The header reuses [buildHeader] so the layout matches [export]; samples are streamed in
+     * small little-endian blocks. The caller keeps ownership of [out] (not closed here).
+     */
+    fun writePcm16Mono(
+        out: OutputStream,
+        sampleRate: Int,
+        samples: ShortArray,
+        listInfo: ListInfo? = null,
+    ) {
+        require(sampleRate > 0) { "sampleRate must be positive, was $sampleRate" }
+        val dataBytes = samples.size.toLong() * 2L
+        val buffered = BufferedOutputStream(out, 64 * 1024)
+        buffered.write(buildHeader(sampleRate, 1, samples.size.toLong(), dataBytes, listInfo))
+        val chunk = ByteArray(PCM16_CHUNK_SAMPLES * 2)
+        var offset = 0
+        while (offset < samples.size) {
+            val n = minOf(PCM16_CHUNK_SAMPLES, samples.size - offset)
+            for (i in 0 until n) {
+                val value = samples[offset + i].toInt()
+                chunk[i * 2] = (value and 0xff).toByte()
+                chunk[i * 2 + 1] = ((value ushr 8) and 0xff).toByte()
+            }
+            buffered.write(chunk, 0, n * 2)
+            offset += n
+        }
+        buffered.flush()
+    }
+
+    private const val PCM16_CHUNK_SAMPLES = 8192
+
+    /**
      * Write a PCM16 WAV (or RF64 when the payload or, with [listInfo], the RIFF size would
      * exceed 4 GiB). Streams blocks from the SPLG file; the input is never loaded completely
      * into memory.
