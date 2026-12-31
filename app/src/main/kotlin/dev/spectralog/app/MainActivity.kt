@@ -94,6 +94,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private lateinit var filesAction: View
     private lateinit var toolsAction: View
     private lateinit var recordControlAction: View
+    private lateinit var actionRowScroll: HorizontalScrollView
+    private lateinit var actionRowPrimary: LinearLayout
+    private lateinit var actionRowSecondary: LinearLayout
+    private var actionRowsAssignment: List<List<View>> = emptyList()
     private lateinit var pausedOverlay: TextView
     private lateinit var autoRangeHint: TextView
     /** Compact readout of the tracked peak (frequency, note, dB, Hz/s); gone while tracking is off. */
@@ -398,6 +402,53 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             actionButtonRequiredWidth(R.string.action_files) +
             actionButtonRequiredWidth(R.string.action_tools)
 
+    /**
+     * Splits the visible header actions into one row when they fit and two rows otherwise,
+     * preserving the record, quick-params, settings, files, tools order. The required widths
+     * are conservative (widest label plus a small slack), so the split is stable before and
+     * after the first measure; when even two rows overflow, the second row keeps the remaining
+     * actions and the horizontal scroll view reveals them.
+     */
+    private fun updateActionRows() {
+        if (!::actionRowScroll.isInitialized || !::actionRowPrimary.isInitialized) return
+        val entries = listOf(
+            recordControlAction to recordControlRequiredWidth(),
+            quickParamsAction to quickParamsRequiredWidth(),
+            settingsAction to actionButtonRequiredWidth(R.string.action_settings),
+            filesAction to actionButtonRequiredWidth(R.string.action_files),
+            toolsAction to actionButtonRequiredWidth(R.string.action_tools),
+        )
+        val visible = entries.filter { (view, _) -> view.visibility == View.VISIBLE }
+        val padding = actionRowScroll.paddingLeft + actionRowScroll.paddingRight
+        val available = actionRowScroll.width.takeIf { it > 0 }?.minus(padding)
+            ?: (resources.displayMetrics.widthPixels - padding)
+        val rows = HeaderActionLayout.rows(available, visible.map { it.second })
+        val rowOfVisible = IntArray(visible.size)
+        rows.forEachIndexed { rowIndex, indices ->
+            indices.forEach { rowOfVisible[it] = rowIndex }
+        }
+        val primary = mutableListOf<View>()
+        val secondary = mutableListOf<View>()
+        var visibleIndex = 0
+        for ((view, _) in entries) {
+            if (view.visibility != View.VISIBLE) {
+                // Hidden actions keep their place in the first row without taking width; they
+                // are placed again when applyConfig shows them.
+                primary.add(view)
+            } else {
+                if (rowOfVisible[visibleIndex] == 0) primary.add(view) else secondary.add(view)
+                visibleIndex++
+            }
+        }
+        if (listOf(primary, secondary) == actionRowsAssignment) return
+        actionRowsAssignment = listOf(primary, secondary)
+        actionRowPrimary.removeAllViews()
+        actionRowSecondary.removeAllViews()
+        primary.forEach { actionRowPrimary.addView(it) }
+        secondary.forEach { actionRowSecondary.addView(it) }
+        actionRowSecondary.visibility = if (secondary.isEmpty()) View.GONE else View.VISIBLE
+    }
+
     private fun recordControlRequiredWidth(): Int {
         val mono = Typeface.MONOSPACE
         val labelWidth = maxOf(
@@ -443,16 +494,40 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         filesAction = compactTouchTarget(filesButton)
         toolsAction = compactTouchTarget(toolsEntryButton)
         recordControlAction = compactTouchTarget(recordControl)
-        val actions = LinearLayout(this).apply {
+        val primaryActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL or Gravity.END
         }
-        // Record sits at the start of the action row, to the left of the menu.
-        actions.addView(recordControlAction)
-        actions.addView(quickParamsAction)
-        actions.addView(settingsAction)
-        actions.addView(filesAction)
-        actions.addView(toolsAction)
+        val secondaryActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL or Gravity.END
+            visibility = View.GONE
+        }
+        // Record sits at the start of the action row, to the left of the menu. Both rows keep
+        // that order; updateActionRows() moves the visible actions between them so narrow
+        // windows and long localized labels wrap instead of pushing buttons off-screen.
+        listOf(recordControlAction, quickParamsAction, settingsAction, filesAction, toolsAction).forEach {
+            primaryActions.addView(it)
+        }
+        val rowsHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        rowsHost.addView(
+            primaryActions,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        rowsHost.addView(
+            secondaryActions,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        actionRowPrimary = primaryActions
+        actionRowSecondary = secondaryActions
         // No title header: the app name lives as a translucent watermark at the
         // bottom-left of the spectrum, and only the action row stays at the top.
         val actionRow = HorizontalScrollView(this).apply {
@@ -460,8 +535,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             isFillViewport = true
             setPadding(dp(12), dp(4), dp(8), dp(4))
         }
+        actionRowScroll = actionRow
+        actionRow.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) updateActionRows()
+        }
         actionRow.addView(
-            actions,
+            rowsHost,
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -474,6 +553,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
+        updateActionRows()
 
         // Replay transport (#25): pause, seek step, speed and a progress bar.
         // The whole panel is hidden unless a replay is active and tuner mode
@@ -4313,6 +4393,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         filesAction.visibility = normalVisibility
         recordControlAction.visibility = normalVisibility
         toolsAction.visibility = normalVisibility
+        updateActionRows()
         statsWindow.visibility = if (MonitorOverlay.statsWindowVisible(visibility.footer)) {
             View.VISIBLE
         } else {
