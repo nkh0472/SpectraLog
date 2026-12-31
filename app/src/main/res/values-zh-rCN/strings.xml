@@ -1283,6 +1283,9 @@
     <string name="acoustic_room_col_bandwidth">带宽 (Hz)</string>
     <string name="acoustic_room_col_note">备注</string>
     <string name="acoustic_room_res_limited">受限</string>
+    <string name="acoustic_room_guide">手机扬声器通常无法还原 200 Hz 以下的声音。请连接耳机或外置音箱，或用“导出激励 WAV”在另一台设备上播放；声源与麦克风请分开放置。此处显示当前测得的模式数与噪声底。</string>
+    <string name="acoustic_room_guide_no_result">当前：尚未测量</string>
+    <string name="acoustic_room_guide_measured">当前：%1$d 个模式 · 噪声底 %2$s dB</string>
     <string name="acoustic_room_excitation_play">播放激励</string>
     <string name="acoustic_room_excitation_stop">停止激励</string>
     <string name="acoustic_room_excitation_signal_pink">信号：粉红噪声（20–300 Hz）</string>
@@ -1292,6 +1295,7 @@
     <string name="acoustic_room_export_wav">导出激励 WAV</string>
     <string name="acoustic_room_export_wav_done">激励 WAV 已导出（30 秒，48 kHz，16 位单声道）</string>
     <string name="acoustic_room_export_wav_failed">无法导出激励 WAV</string>
+    <string name="acoustic_room_weak_excitation">提示（不阻断测量）：检测到的模式很少且低频能量偏弱。可尝试耳机或外置音箱、将声源远离麦克风，或在另一台设备上播放导出的 WAV。</string>
     <string name="tools_item_thd">THD / THD+N</string>
     <string name="acoustic_thd_description" formatted="false">通过扬声器播放稳定的正弦信号（内置信号发生器即可），或测量其他周期性声源。在下方设置基频，点击开始，保持声源稳定约 1 秒后点击停止；录音只在停止后分析。麦克风未经校准，结果包含扬声器、房间和麦克风的综合影响。使用 flat-top 窗测量 2–10 次谐波，THD 与 THD+N 以百分比和 dB 显示；“—”表示无法测得该值（基波过弱或采集过短）。应用本身不会发声。</string>
     <string name="acoustic_thd_fundamental_label">基频 (Hz)</string>

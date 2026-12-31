@@ -1283,6 +1283,9 @@
     <string name="acoustic_room_col_bandwidth">頻寬 (Hz)</string>
     <string name="acoustic_room_col_note">備註</string>
     <string name="acoustic_room_res_limited">受限</string>
+    <string name="acoustic_room_guide">手機喇叭通常無法還原 200 Hz 以下聲音。請連接耳機或外接喇叭，或使用「匯出激勵 WAV」在另一台裝置播放；音源與麥克風請分開放。此處顯示目前測得的模式數與底噪。</string>
+    <string name="acoustic_room_guide_no_result">目前：尚未測量</string>
+    <string name="acoustic_room_guide_measured">目前：%1$d 個模式 · 底噪 %2$s dB</string>
     <string name="acoustic_room_excitation_play">播放激勵</string>
     <string name="acoustic_room_excitation_stop">停止激勵</string>
     <string name="acoustic_room_excitation_signal_pink">訊號：粉紅雜訊（20–300 Hz）</string>
@@ -1292,6 +1295,7 @@
     <string name="acoustic_room_export_wav">匯出激勵 WAV</string>
     <string name="acoustic_room_export_wav_done">激勵 WAV 已匯出（30 秒，48 kHz，16 位元單聲道）</string>
     <string name="acoustic_room_export_wav_failed">無法匯出激勵 WAV</string>
+    <string name="acoustic_room_weak_excitation">提示（不阻斷測量）：偵測到的模式很少且低頻能量偏弱。可嘗試耳機或外接喇叭、將音源遠離麥克風，或在另一台裝置播放匯出的 WAV。</string>
     <string name="tools_item_thd">THD / THD+N</string>
     <string name="acoustic_thd_description" formatted="false">透過喇叭播放穩定的正弦訊號（內建訊號產生器即可），或量測其他週期性聲源。在下方設定基頻，按下開始，保持聲源穩定約 1 秒後按下停止；錄音只在停止後分析。麥克風未經校準，結果包含喇叭、房間與麥克風的綜合影響。使用 flat-top 窗量測 2–10 次諧波，THD 與 THD+N 以百分比和 dB 顯示；「—」表示無法量測該值（基波過弱或擷取過短）。應用程式本身不會發出聲音。</string>
     <string name="acoustic_thd_fundamental_label">基頻 (Hz)</string>

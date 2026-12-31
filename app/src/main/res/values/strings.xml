@@ -1284,6 +1284,9 @@
     <string name="acoustic_room_col_bandwidth">BW (Hz)</string>
     <string name="acoustic_room_col_note">Note</string>
     <string name="acoustic_room_res_limited">Limited</string>
+    <string name="acoustic_room_guide">Phone speakers usually cannot reproduce sound below 200 Hz. Connect headphones or an external speaker, or use “Export excitation WAV” and play it on another device. Keep the sound source away from the microphone. The mode count and noise floor measured so far are shown here.</string>
+    <string name="acoustic_room_guide_no_result">Current: no measurement yet</string>
+    <string name="acoustic_room_guide_measured">Current: %1$d modes · noise floor %2$s dB</string>
     <string name="acoustic_room_excitation_play">Play excitation</string>
     <string name="acoustic_room_excitation_stop">Stop excitation</string>
     <string name="acoustic_room_excitation_signal_pink">Signal: pink noise (20–300 Hz)</string>
@@ -1293,6 +1296,7 @@
     <string name="acoustic_room_export_wav">Export excitation WAV</string>
     <string name="acoustic_room_export_wav_done">Excitation WAV exported (30 s, 48 kHz, 16-bit mono)</string>
     <string name="acoustic_room_export_wav_failed">Could not export excitation WAV</string>
+    <string name="acoustic_room_weak_excitation">Hint (does not block measurement): few modes were found and low-frequency energy is weak. Try headphones or an external speaker, keep the source away from the microphone, or play the exported WAV on another device.</string>
     <string name="tools_item_thd">THD / THD+N</string>
     <string name="acoustic_thd_description" formatted="false">Play a steady sine tone through a speaker (the built-in signal generator works) or measure another periodic source. Set the tone frequency below, tap Start, keep the tone steady for one second and tap Stop; the recording is analyzed only after it ends. The microphone is uncalibrated and the result includes the speaker, room and microphone. Harmonics H2–H10 are measured with a flat-top window; THD and THD+N are shown in % and dB, and “—” means the value could not be measured (the fundamental is too weak or the capture is too short). The app itself plays no sound.</string>
     <string name="acoustic_thd_fundamental_label">Fundamental frequency (Hz)</string>

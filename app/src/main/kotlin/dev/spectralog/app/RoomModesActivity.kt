@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -49,6 +50,7 @@ class RoomModesActivity : AcousticMeasurementActivity() {
     private lateinit var startButton: Button
     private lateinit var excitationButton: Button
     private lateinit var signalButton: Button
+    private lateinit var guideStatusView: TextView
     private val excitationPlayer = PcmStreamPlayer(SAMPLE_RATE, "RoomModesExcitation")
     private var excitationSignal = RoomExcitationSignal.PINK_NOISE
     private var pendingWavSignal: RoomExcitationSignal? = null
@@ -64,6 +66,7 @@ class RoomModesActivity : AcousticMeasurementActivity() {
 
     override fun buildContent() {
         descriptionView(R.string.acoustic_room_description)
+        addGuidePanel()
         startButton = actionButton(R.string.tools_start, UiComponents.ActionRole.PRIMARY) {
             onStartStop()
         }
@@ -117,6 +120,56 @@ class RoomModesActivity : AcousticMeasurementActivity() {
     override fun onPause() {
         stopExcitation()
         super.onPause()
+    }
+
+    /** Prominent prep guidance: phone speakers rarely cover <200 Hz; source/mic placement. */
+    private fun addGuidePanel() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = UiStyle.controlBackground(
+                this@RoomModesActivity,
+                fillRes = R.color.panel,
+                strokeRes = R.color.divider,
+                radiusDp = 10,
+            )
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        val guide = TextView(this).apply {
+            text = getString(R.string.acoustic_room_guide)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(color(R.color.text_primary))
+            setLineSpacing(dp(2).toFloat(), 1.15f)
+        }
+        guideStatusView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(color(R.color.text_secondary))
+            setPadding(0, dp(4), 0, 0)
+            text = getString(R.string.acoustic_room_guide_no_result)
+        }
+        panel.addView(guide)
+        panel.addView(guideStatusView)
+        column.addView(
+            panel,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(4)
+                bottomMargin = dp(6)
+            },
+        )
+    }
+
+    private fun updateGuideStatus(value: RoomModeResult?) {
+        guideStatusView.text = if (value == null) {
+            getString(R.string.acoustic_room_guide_no_result)
+        } else {
+            getString(
+                R.string.acoustic_room_guide_measured,
+                value.modeCount,
+                AcousticReadout.db(value.noiseFloorDb),
+            )
+        }
     }
 
     private fun onExcitationToggle() {
@@ -313,6 +366,7 @@ class RoomModesActivity : AcousticMeasurementActivity() {
 
     private fun renderResult(value: RoomModeResult?) {
         chartView?.update(value, options.searchMinHz, options.searchMaxHz)
+        updateGuideStatus(value)
         val box = resultContainer ?: return
         box.removeAllViews()
         if (value == null) return
@@ -328,6 +382,11 @@ class RoomModesActivity : AcousticMeasurementActivity() {
             box.addView(metaLine(getString(R.string.acoustic_room_no_modes)))
         } else {
             renderModeTable(box, value)
+        }
+        if (RoomExcitationHint.shouldHint(value)) {
+            val hint = metaLine(getString(R.string.acoustic_room_weak_excitation))
+            hint.setTextColor(color(R.color.max_hold))
+            box.addView(hint)
         }
     }
 

@@ -1283,6 +1283,9 @@
     <string name="acoustic_room_col_bandwidth">AB (Hz)</string>
     <string name="acoustic_room_col_note">Nota</string>
     <string name="acoustic_room_res_limited">Limitado</string>
+    <string name="acoustic_room_guide">Los altavoces de teléfono suelen no reproducir sonidos por debajo de 200 Hz. Conecta auriculares o un altavoz externo, o usa «Exportar WAV de excitación» y reprodúcelo en otro dispositivo. Coloca la fuente de sonido lejos del micrófono. Aquí se muestran el número de modos y el ruido de fondo medidos hasta ahora.</string>
+    <string name="acoustic_room_guide_no_result">Actual: aún sin medición</string>
+    <string name="acoustic_room_guide_measured">Actual: %1$d modos · ruido de fondo %2$s dB</string>
     <string name="acoustic_room_excitation_play">Reproducir excitación</string>
     <string name="acoustic_room_excitation_stop">Detener excitación</string>
     <string name="acoustic_room_excitation_signal_pink">Señal: ruido rosa (20–300 Hz)</string>
@@ -1292,6 +1295,7 @@
     <string name="acoustic_room_export_wav">Exportar WAV de excitación</string>
     <string name="acoustic_room_export_wav_done">WAV de excitación exportado (30 s, 48 kHz, 16 bits mono)</string>
     <string name="acoustic_room_export_wav_failed">No se pudo exportar el WAV de excitación</string>
+    <string name="acoustic_room_weak_excitation">Aviso (no bloquea la medición): se encontraron pocos modos y la energía en graves es débil. Prueba con auriculares o un altavoz externo, aleja la fuente del micrófono o reproduce el WAV exportado en otro dispositivo.</string>
     <string name="tools_item_thd">THD / THD+N</string>
     <string name="acoustic_thd_description" formatted="false">Reproduce un tono sinusoidal estable por un altavoz (el generador de señales integrado sirve) o mide otra fuente periódica. Ajusta la frecuencia del tono abajo, pulsa Iniciar, mantén el tono estable un segundo y pulsa Detener; la grabación se analiza solo al terminar. El micrófono no está calibrado y el resultado incluye altavoz, sala y micrófono. Los armónicos H2–H10 se miden con una ventana flat-top; THD y THD+N se muestran en % y dB, y «—» significa que el valor no se pudo medir (fundamental demasiado débil o captura demasiado corta). La app no reproduce ningún sonido.</string>
     <string name="acoustic_thd_fundamental_label">Frecuencia fundamental (Hz)</string>

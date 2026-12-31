@@ -1283,6 +1283,9 @@
     <string name="acoustic_room_col_bandwidth">Larg. (Hz)</string>
     <string name="acoustic_room_col_note">Nota</string>
     <string name="acoustic_room_res_limited">Limitado</string>
+    <string name="acoustic_room_guide">Alto-falantes de celular geralmente não reproduzem sons abaixo de 200 Hz. Conecte fones de ouvido ou uma caixa externa, ou use “Exportar WAV de excitação” e reproduza em outro dispositivo. Mantenha a fonte sonora longe do microfone. A contagem de modos e o piso de ruído medidos aparecem aqui.</string>
+    <string name="acoustic_room_guide_no_result">Atual: ainda sem medição</string>
+    <string name="acoustic_room_guide_measured">Atual: %1$d modos · piso de ruído %2$s dB</string>
     <string name="acoustic_room_excitation_play">Reproduzir excitação</string>
     <string name="acoustic_room_excitation_stop">Parar excitação</string>
     <string name="acoustic_room_excitation_signal_pink">Sinal: ruído rosa (20–300 Hz)</string>
@@ -1292,6 +1295,7 @@
     <string name="acoustic_room_export_wav">Exportar WAV de excitação</string>
     <string name="acoustic_room_export_wav_done">WAV de excitação exportado (30 s, 48 kHz, 16 bits mono)</string>
     <string name="acoustic_room_export_wav_failed">Não foi possível exportar o WAV de excitação</string>
+    <string name="acoustic_room_weak_excitation">Dica (não bloqueia a medição): poucos modos foram encontrados e a energia em graves está fraca. Tente fones de ouvido ou uma caixa externa, afaste a fonte do microfone ou reproduza o WAV exportado em outro dispositivo.</string>
     <string name="tools_item_thd">THD / THD+N</string>
     <string name="acoustic_thd_description" formatted="false">Reproduza um tom senoidal estável por um alto-falante (o gerador de sinais integrado serve) ou meça outra fonte periódica. Ajuste a frequência do tom abaixo, toque em Iniciar, mantenha o tom estável por um segundo e toque em Parar; a gravação é analisada só depois. O microfone não é calibrado e o resultado inclui alto-falante, sala e microfone. Os harmônicos H2–H10 são medidos com janela flat-top; THD e THD+N aparecem em % e dB, e “—” significa que o valor não pôde ser medido (fundamental fraca ou captura curta). O app não reproduz nenhum som.</string>
     <string name="acoustic_thd_fundamental_label">Frequência fundamental (Hz)</string>

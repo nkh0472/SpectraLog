@@ -1283,6 +1283,9 @@
     <string name="acoustic_room_col_bandwidth">대역폭 (Hz)</string>
     <string name="acoustic_room_col_note">비고</string>
     <string name="acoustic_room_res_limited">제한됨</string>
+    <string name="acoustic_room_guide">휴대폰 스피커는 보통 200 Hz 이하의 소리를 재생하지 못합니다. 헤드폰이나 외부 스피커를 연결하거나 ‘여기 WAV 내보내기’로 저장해 다른 기기에서 재생하세요. 음원은 마이크에서 떨어뜨려 두세요. 현재 측정된 모드 수와 노이즈 플로어가 여기에 표시됩니다.</string>
+    <string name="acoustic_room_guide_no_result">현재: 아직 측정 없음</string>
+    <string name="acoustic_room_guide_measured">현재: 모드 %1$d개 · 노이즈 플로어 %2$s dB</string>
     <string name="acoustic_room_excitation_play">여기 재생</string>
     <string name="acoustic_room_excitation_stop">여기 정지</string>
     <string name="acoustic_room_excitation_signal_pink">신호: 핑크 노이즈(20–300 Hz)</string>
@@ -1292,6 +1295,7 @@
     <string name="acoustic_room_export_wav">여기 WAV 내보내기</string>
     <string name="acoustic_room_export_wav_done">여기 WAV를 내보냈습니다(30초, 48 kHz, 16비트 모노)</string>
     <string name="acoustic_room_export_wav_failed">여기 WAV를 내보내지 못했습니다</string>
+    <string name="acoustic_room_weak_excitation">힌트(측정을 막지 않음): 검출된 모드가 적고 저역 에너지가 약합니다. 헤드폰이나 외부 스피커를 사용하거나 음원을 마이크에서 멀리 두거나, 내보낸 WAV를 다른 기기에서 재생해 보세요.</string>
     <string name="tools_item_thd">THD / THD+N</string>
     <string name="acoustic_thd_description" formatted="false">스피커로 일정한 사인파를 재생하거나(내장 신호 발생기 사용 가능) 다른 주기 신호원을 측정하세요. 아래에서 주파수를 설정하고 시작을 누른 뒤 1초 동안 소리를 일정하게 유지하고 멈추기를 누르세요. 녹음은 멈춘 뒤에만 분석됩니다. 마이크는 보정되지 않았고 결과에는 스피커, 방, 마이크 특성이 포함됩니다. 2~10차 고조파는 플랫탑 창으로 측정하며 THD와 THD+N을 %와 dB로 표시합니다. “—”는 측정할 수 없는 값(기본파가 약하거나 캡처가 짧음)을 뜻합니다. 앱 자체는 소리를 내지 않습니다.</string>
     <string name="acoustic_thd_fundamental_label">기본 주파수 (Hz)</string>

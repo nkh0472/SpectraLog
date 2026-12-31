@@ -1283,6 +1283,9 @@
     <string name="acoustic_room_col_bandwidth">LB (Hz)</string>
     <string name="acoustic_room_col_note">Note</string>
     <string name="acoustic_room_res_limited">Limité</string>
+    <string name="acoustic_room_guide">Les haut-parleurs de téléphone ne restituent généralement pas les sons sous 200 Hz. Branchez un casque ou une enceinte externe, ou utilisez « Exporter l’excitation en WAV » et lisez-le sur un autre appareil. Placez la source sonore loin du micro. Le nombre de modes et le bruit de fond mesurés s’affichent ici.</string>
+    <string name="acoustic_room_guide_no_result">Actuel : aucune mesure</string>
+    <string name="acoustic_room_guide_measured">Actuel : %1$d modes · bruit de fond %2$s dB</string>
     <string name="acoustic_room_excitation_play">Lire l’excitation</string>
     <string name="acoustic_room_excitation_stop">Arrêter l’excitation</string>
     <string name="acoustic_room_excitation_signal_pink">Signal : bruit rose (20–300 Hz)</string>
@@ -1292,6 +1295,7 @@
     <string name="acoustic_room_export_wav">Exporter l’excitation en WAV</string>
     <string name="acoustic_room_export_wav_done">Excitation WAV exportée (30 s, 48 kHz, 16 bits mono)</string>
     <string name="acoustic_room_export_wav_failed">Impossible d’exporter l’excitation WAV</string>
+    <string name="acoustic_room_weak_excitation">Indication (non bloquante) : peu de modes détectés et l’énergie dans le grave est faible. Essayez un casque ou une enceinte externe, éloignez la source du micro ou lisez l’excitation WAV exportée sur un autre appareil.</string>
     <string name="tools_item_thd">THD / THD+N</string>
     <string name="acoustic_thd_description" formatted="false">Diffusez un son sinusoïdal stable par un haut-parleur (le générateur de signaux intégré convient) ou mesurez une autre source périodique. Saisissez la fréquence du son ci-dessous, touchez Démarrer, gardez le son stable une seconde puis touchez Arrêter ; l’enregistrement n’est analysé qu’à la fin. Le microphone n’est pas calibré et le résultat englobe le haut-parleur, la pièce et le microphone. Les harmoniques H2–H10 sont mesurés avec une fenêtre flat-top ; THD et THD+N sont affichés en % et en dB, et « — » signifie que la valeur n’a pas pu être mesurée (fondamentale trop faible ou capture trop courte). L’application n’émet aucun son.</string>
     <string name="acoustic_thd_fundamental_label">Fréquence fondamentale (Hz)</string>
