@@ -1238,8 +1238,8 @@
     <string name="theme_dark">暗色</string>
     <string name="theme_black">暗黑（纯黑）</string>
     <string name="peak_tracking_readout">%1$s · %2$s · %3$s · %4$s</string>
-    <string name="peak_tracking_searching">峰值追踪：正在搜索峰值…</string>
-    <string name="peak_tracking_lost">峰值追踪：已失锁 — 重新捕获中…</string>
+    <string name="peak_tracking_searching">峰值追踪：点击频谱图上的峰以指定跟踪目标</string>
+    <string name="peak_tracking_lost">峰值追踪：目标丢失，点击频谱图上的峰重新指定</string>
     <string name="quick_params_peak_tracking">峰值追踪</string>
     <string name="quick_params_peak_harmonics">追踪谐波</string>
     <string name="acoustic_permission_denied">需要麦克风权限才能测量。</string>

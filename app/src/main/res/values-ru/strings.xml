@@ -1238,8 +1238,8 @@
     <string name="theme_dark">Тёмная</string>
     <string name="theme_black">Чёрная (чистый чёрный)</string>
     <string name="peak_tracking_readout">%1$s · %2$s · %3$s · %4$s</string>
-    <string name="peak_tracking_searching">Отслеживание: поиск пика…</string>
-    <string name="peak_tracking_lost">Отслеживание: потеряно — повторный захват…</string>
+    <string name="peak_tracking_searching">Отслеживание пика: коснитесь пика на спектре, чтобы выбрать цель</string>
+    <string name="peak_tracking_lost">Отслеживание пика: цель потеряна — коснитесь пика на спектре, чтобы выбрать её снова</string>
     <string name="quick_params_peak_tracking">Отслеживание пика</string>
     <string name="quick_params_peak_harmonics">Гармоники отслеживания</string>
     <string name="acoustic_permission_denied">Для измерения требуется разрешение на использование микрофона.</string>

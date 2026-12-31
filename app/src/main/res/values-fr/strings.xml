@@ -1238,8 +1238,8 @@
     <string name="theme_dark">Sombre</string>
     <string name="theme_black">Noir (noir pur)</string>
     <string name="peak_tracking_readout">%1$s · %2$s · %3$s · %4$s</string>
-    <string name="peak_tracking_searching">Suivi : recherche d\'un pic…</string>
-    <string name="peak_tracking_lost">Suivi : perdu — reprise…</string>
+    <string name="peak_tracking_searching">Suivi de pic : touchez un pic sur le spectre pour choisir une cible</string>
+    <string name="peak_tracking_lost">Suivi de pic : cible perdue — touchez un pic sur le spectre pour la choisir à nouveau</string>
     <string name="quick_params_peak_tracking">Suivi de pic</string>
     <string name="quick_params_peak_harmonics">Harmoniques du suivi</string>
     <string name="acoustic_permission_denied">L’autorisation du microphone est nécessaire pour mesurer.</string>

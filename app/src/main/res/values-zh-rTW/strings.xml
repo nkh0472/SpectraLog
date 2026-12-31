@@ -1238,8 +1238,8 @@
     <string name="theme_dark">暗色</string>
     <string name="theme_black">暗黑（純黑）</string>
     <string name="peak_tracking_readout">%1$s · %2$s · %3$s · %4$s</string>
-    <string name="peak_tracking_searching">峰值追蹤：正在搜尋峰值…</string>
-    <string name="peak_tracking_lost">峰值追蹤：已失鎖 — 重新擷取中…</string>
+    <string name="peak_tracking_searching">峰值追蹤：點擊頻譜圖上的峰以指定追蹤目標</string>
+    <string name="peak_tracking_lost">峰值追蹤：目標遺失，點擊頻譜圖上的峰重新指定</string>
     <string name="quick_params_peak_tracking">峰值追蹤</string>
     <string name="quick_params_peak_harmonics">追蹤諧波</string>
     <string name="acoustic_permission_denied">需要麥克風權限才能測量。</string>

@@ -5809,6 +5809,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (!::peakTrackerReadout.isInitialized) return
         if (!peakTrackingEnabled) {
             peakTrackerReadout.visibility = View.GONE
+            peakTrackerReadout.contentDescription = null
             return
         }
         val text = if (mark == null || mark.status == TrackStatus.SEARCHING) {
@@ -5826,6 +5827,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             )
         }
         peakTrackerReadout.text = text
+        // TalkBack reads the waiting / lost prompt (or the tracking readout) without needing
+        // to focus the row; mirrors the visible text so both stay in sync.
+        peakTrackerReadout.contentDescription = text
         peakTrackerReadout.visibility = View.VISIBLE
     }
 

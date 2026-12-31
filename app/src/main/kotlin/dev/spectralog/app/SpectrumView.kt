@@ -109,8 +109,10 @@ class SpectrumView @JvmOverloads constructor(
             }
         }
     /**
-     * Single-tap callback that re-targets peak tracking to the tapped frequency.
-     * Null while tracking is off, so taps keep their existing inspect behavior.
+     * Single-tap callback that selects or re-targets the peak-tracking target at the tapped
+     * frequency (mapped with the current display map). Fires whether or not a target is locked,
+     * but never for double taps (reset view), long presses, drags or range-selection mode.
+     * Null while tracking is off, so taps keep their existing behavior.
      */
     var onTrackSelect: ((Float) -> Unit)? = null
 
@@ -1204,6 +1206,24 @@ class SpectrumView @JvmOverloads constructor(
                 ),
             )
             rangeSelectMode -> parts.add(context.getString(R.string.a11y_range_selecting))
+        }
+        if (onTrackSelect != null) {
+            // Peak tracking is on: expose the waiting prompt / lost prompt / locked target so
+            // accessibility users get the same guidance as the visible readout row.
+            val mark = trackMark
+            parts.add(
+                when (mark?.status) {
+                    TrackStatus.TRACKING, TrackStatus.HOLDING -> context.getString(
+                        R.string.peak_tracking_readout,
+                        PeakLabel.formatFrequency(mark.frequencyHz),
+                        PeakTrackText.noteName(mark.frequencyHz, a4ReferenceHz) ?: "—",
+                        PeakLabel.formatLevel(mark.db),
+                        PeakTrackText.formatRate(mark.rateHzPerSec),
+                    )
+                    TrackStatus.LOST -> context.getString(R.string.peak_tracking_lost)
+                    TrackStatus.SEARCHING, null -> context.getString(R.string.peak_tracking_searching)
+                },
+            )
         }
         baselineStatus?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
         return parts.joinToString(" · ")

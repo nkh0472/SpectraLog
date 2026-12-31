@@ -1238,8 +1238,8 @@
     <string name="theme_dark">다크</string>
     <string name="theme_black">블랙(순수 검정)</string>
     <string name="peak_tracking_readout">%1$s · %2$s · %3$s · %4$s</string>
-    <string name="peak_tracking_searching">추적: 피크 검색 중…</string>
-    <string name="peak_tracking_lost">추적: 손실 — 재포착 중…</string>
+    <string name="peak_tracking_searching">피크 추적: 스펙트럼에서 피크를 탭하여 추적 대상을 선택하세요</string>
+    <string name="peak_tracking_lost">피크 추적: 대상을 잃었습니다 — 스펙트럼에서 피크를 탭하여 다시 선택하세요</string>
     <string name="quick_params_peak_tracking">피크 추적</string>
     <string name="quick_params_peak_harmonics">추적 고조파</string>
     <string name="acoustic_permission_denied">측정하려면 마이크 권한이 필요합니다.</string>

@@ -1239,8 +1239,8 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_black">Black (pure black)</string>
     <string name="peak_tracking_readout">%1$s · %2$s · %3$s · %4$s</string>
-    <string name="peak_tracking_searching">Tracking: searching for a peak…</string>
-    <string name="peak_tracking_lost">Tracking: lost — re-acquiring…</string>
+    <string name="peak_tracking_searching">Peak tracking: tap a peak on the spectrum to select a target</string>
+    <string name="peak_tracking_lost">Peak tracking: target lost — tap a peak on the spectrum to select it again</string>
     <string name="quick_params_peak_tracking">Peak tracking</string>
     <string name="quick_params_peak_harmonics">Tracking harmonics</string>
     <string name="acoustic_permission_denied">Microphone permission is required to measure.</string>

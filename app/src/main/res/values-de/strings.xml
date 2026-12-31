@@ -1238,8 +1238,8 @@
     <string name="theme_dark">Dunkel</string>
     <string name="theme_black">Schwarz (reines Schwarz)</string>
     <string name="peak_tracking_readout">%1$s · %2$s · %3$s · %4$s</string>
-    <string name="peak_tracking_searching">Verfolgung: Peak wird gesucht…</string>
-    <string name="peak_tracking_lost">Verfolgung: verloren – Suche läuft…</string>
+    <string name="peak_tracking_searching">Peak-Verfolgung: Tippe einen Peak im Spektrum an, um ein Ziel zu wählen</string>
+    <string name="peak_tracking_lost">Peak-Verfolgung: Ziel verloren – tippe einen Peak im Spektrum an, um es neu zu wählen</string>
     <string name="quick_params_peak_tracking">Peak-Verfolgung</string>
     <string name="quick_params_peak_harmonics">Oberwellen verfolgen</string>
     <string name="acoustic_permission_denied">Zum Messen ist die Mikrofonberechtigung erforderlich.</string>

@@ -1238,8 +1238,8 @@
     <string name="theme_dark">Oscuro</string>
     <string name="theme_black">Negro (negro puro)</string>
     <string name="peak_tracking_readout">%1$s · %2$s · %3$s · %4$s</string>
-    <string name="peak_tracking_searching">Rastreo: buscando un pico…</string>
-    <string name="peak_tracking_lost">Rastreo: perdido; recapturando…</string>
+    <string name="peak_tracking_searching">Rastreo de picos: toca un pico en el espectro para elegir un objetivo</string>
+    <string name="peak_tracking_lost">Rastreo de picos: objetivo perdido; toca un pico en el espectro para elegirlo de nuevo</string>
     <string name="quick_params_peak_tracking">Rastreo de picos</string>
     <string name="quick_params_peak_harmonics">Armónicos del rastreo</string>
     <string name="acoustic_permission_denied">Se requiere permiso de micrófono para medir.</string>
