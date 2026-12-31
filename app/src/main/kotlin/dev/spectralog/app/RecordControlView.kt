@@ -142,3 +142,25 @@ internal class RecordControlView(context: Context) : LinearLayout(context) {
         const val BLINK_INTERVAL_MS = 500L
     }
 }
+
+/**
+ * Pure width arithmetic for the header recording control, kept free of Android
+ * view types so the fixed-width budget can be checked on the JVM. Widths are in
+ * px; the caller passes the widest label across every state so the control keeps
+ * one width whether it shows the idle label, a replay label, or an elapsed time.
+ */
+internal object RecordControlLayout {
+    fun requiredWidthPx(
+        minimumWidthPx: Int,
+        paddingStartPx: Int,
+        indicatorPx: Int,
+        indicatorGapPx: Int,
+        paddingEndPx: Int,
+        slackPx: Int,
+        labelWidthsPx: List<Int>,
+    ): Int = maxOf(
+        minimumWidthPx,
+        paddingStartPx + indicatorPx + indicatorGapPx +
+            (labelWidthsPx.maxOrNull() ?: 0) + paddingEndPx + slackPx,
+    )
+}

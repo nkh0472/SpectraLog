@@ -451,15 +451,23 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     private fun recordControlRequiredWidth(): Int {
         val mono = Typeface.MONOSPACE
-        val labelWidth = maxOf(
-            measuredTextWidth(getString(R.string.record_state_not_recording), 12f, mono),
-            measuredTextWidth(getString(R.string.record_state_replay), 12f, mono),
-            measuredTextWidth("00:00:00", 12f, mono),
-        )
         // 4+6 dp padding, 14 dp indicator + 4 dp gap, label, 2 dp slack; the
         // wrapper guarantees at least a 48 dp touch target without making the
-        // visible control taller.
-        return maxOf(dp(48), dp(4) + dp(14) + dp(4) + labelWidth + dp(6) + dp(2))
+        // visible control taller. The widest label keeps the control width fixed
+        // across the idle, replaying and recording states.
+        return RecordControlLayout.requiredWidthPx(
+            minimumWidthPx = dp(48),
+            paddingStartPx = dp(4),
+            indicatorPx = dp(14),
+            indicatorGapPx = dp(4),
+            paddingEndPx = dp(6),
+            slackPx = dp(2),
+            labelWidthsPx = listOf(
+                measuredTextWidth(getString(R.string.record_state_not_recording), 12f, mono),
+                measuredTextWidth(getString(R.string.record_state_replay), 12f, mono),
+                measuredTextWidth("00:00:00", 12f, mono),
+            ),
+        )
     }
 
     private fun buildUi() {
@@ -494,6 +502,19 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         filesAction = compactTouchTarget(filesButton)
         toolsAction = compactTouchTarget(toolsEntryButton)
         recordControlAction = compactTouchTarget(recordControl)
+        // The recording control's label changes width between states ("Not recorded" →
+        // "0:04"). Pin both the control and its touch-target wrapper to the widest state so
+        // the end-aligned action row keeps every button at the same pixel position and the
+        // stop button stays under the user's finger.
+        val recordWidth = recordControlRequiredWidth()
+        recordControlAction.layoutParams =
+            (recordControlAction.layoutParams as LinearLayout.LayoutParams).apply {
+                width = recordWidth
+            }
+        recordControl.layoutParams =
+            (recordControl.layoutParams as FrameLayout.LayoutParams).apply {
+                width = recordWidth
+            }
         val primaryActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL or Gravity.END
