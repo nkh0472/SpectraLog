@@ -253,13 +253,18 @@ before drawing conclusions.
 10. Check the "?" help beside any setting, and the window preview (coherent gain and ENBW), when
     you change the window or FFT size.
 11. Optional **peak tracking** (Quick parameters → **Peak tracking**, off by default) follows one
-    spectral peak: the strongest dominant local peak in view with at least 6 dB of prominence
-    (40 Hz upward) is locked, marked on the spectrum by a vertical line, dot and label; the readout
-    shows the note, frequency, level and rate of change in Hz/s. With **Tracking harmonics** on,
-    dashed markers show the 2×–5× harmonics. A locked peak is held for at most 12 frames or 600 ms
-    before it is reported lost and re-acquired; tapping the spectrum retargets tracking to the
-    nearest dominant peak, and the waterfall draws the tracked peak's history as a trail. Both
-    switches are UI-only and are not stored in configuration slots or files.
+    spectral peak that you select. With tracking enabled and no target, the readout shows
+    "Peak tracking: tap a peak on the spectrum to select a target" — it never locks onto the
+    strongest peak by itself. Tap a peak on the spectrum to select it: the tap snaps to the
+    nearest significant local peak within
+    ±max(5 %, 25 Hz) of the tapped frequency, otherwise the nearest bin is used. The locked peak
+    is marked on the spectrum by a vertical line, dot and label; the readout shows the note,
+    frequency, level and rate of change in Hz/s. With **Tracking harmonics** on, dashed markers
+    show the 2×–5× harmonics. A locked peak is held for at most 12 frames or 600 ms before it is
+    reported lost, and a target that leaves the visible frequency range (zoom or pan) is lost
+    immediately; the readout then asks you to tap a peak again, and tracking never jumps to a
+    different peak. The waterfall draws the tracked peak's history as a trail. Both switches are
+    UI-only and are not stored in configuration slots or files.
 
 ### 7.2 (b) Record and export SPLG, CSV, extended statistics and session ZIP
 
@@ -514,7 +519,8 @@ System Back dismisses the front-most transient view in this order: black screen 
 
 The four acoustic pages open from **Tools → Acoustic analysis**. All capture from the phone
 microphone (16-bit mono, 48 kHz) on a background thread, ask for microphone permission when
-first used and play no sound of their own. Each page has **Start**/**Stop** (capture and
+first used; only the Room modes page plays a built-in excitation, the others play no sound of
+their own. Each page has **Start**/**Stop** (capture and
 analysis stop, then the result appears), **Clear**, and **Export CSV** (system save dialog,
 suggested name `spectralog-<kind>-<timestamp>.csv`, LF line endings, decimal points, `# key:
 value` metadata comment lines and empty cells for unavailable values). Pausing the app stops
@@ -541,6 +547,17 @@ measurements in the background.
    bins is marked **Limited**. The chart shows the averaged spectrum from 20 to 300 Hz. CSV
    columns: `frequency_hz,level_db,bandwidth_hz,q,resolution_limited`. At least about one
    second of complete FFT frames is needed.
+   The page has a built-in low-frequency excitation: **Play excitation**/**Stop excitation**
+   plays pink noise (20–300 Hz) or a logarithmic ping-pong sweep (20→300 Hz, 6 s each way) through
+   the system media output at the current volume. Playback never starts automatically, never
+   changes the device volume, and stops when measurement stops, the app pauses or the page closes.
+   You can start measuring while the excitation plays.
+   **Export excitation WAV** saves a 30 s 48 kHz/16-bit mono WAV (with LIST INFO metadata) that
+   can be played on another device. The guide notes that phone speakers usually cannot reproduce
+   sound below 200 Hz and suggests headphones, an external speaker or playing the exported WAV on
+   another device, keeping the sound source away from the microphone. If a shown result has at
+   most one mode and the 20–120 Hz median level more than 6 dB below the 120–300 Hz median, a
+   non-blocking weak-excitation hint appears in the result area; it never changes the result.
 3. **THD / THD+N.** Play a steady sine (the built-in signal generator works) or another
    periodic source, set the tone frequency (20–20000 Hz, default 1000 Hz), tap **Start** and
    keep the source steady for about a second (**Stop** ends capture earlier; capture also

@@ -21,7 +21,7 @@ Only pending work is listed. Completed items and their evidence were removed; co
 
 Deferred: additional SPLG codecs (Opus / FLAC) remain a desktop study only; without demonstrated benefit retain PCM16 and Deflate and reserve no new format identifiers.
 
-The 1.7.4 acoustic analysis tools (RT60, room modes, THD / THD+N, order analysis Beta) await device verification of microphone capture, permissions and CSV export.
+The 1.7.4 acoustic analysis tools (RT60, room modes, THD / THD+N, order analysis Beta) await device verification of microphone capture, permissions and CSV export. The 1.7.5 room-modes additions (built-in 20–300 Hz excitation playback, 30 s excitation WAV export and the phone-speaker/weak-excitation hints) and manual peak-tracking target selection await device verification.
 
 ## 3. Long-term roadmap
 
