@@ -67,8 +67,12 @@ class PeakTrackOverlayTest {
 
         val tracker = PeakTracker()
         tracker.historyRetentionMs = 300_000L
-        // 10 frames, 20 ms apart, moving up 10 Hz per frame from 1000 Hz.
-        for (i in 0..9) {
+        // 10 frames, 20 ms apart, moving up 10 Hz per frame from 1000 Hz. The user taps the
+        // 1000 Hz peak on the first frame; the remaining 9 frames follow it (10 Hz per 20 ms is
+        // well inside the ±3.5 % search window).
+        val firstT = ANCHOR_MS - 9 * 20L
+        assertTrue(tracker.selectFrequency(movingFrame(firstT, 1_000f), 1_000f, 100f, 10_000f, firstT) != null)
+        for (i in 1..9) {
             val t = ANCHOR_MS - (9 - i) * 20L
             tracker.update(
                 movingFrame(t, 1000f + 10f * i),

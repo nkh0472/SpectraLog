@@ -12,13 +12,13 @@ import kotlin.math.roundToInt
 
 /** Lifecycle of the single-peak follower. */
 enum class TrackStatus {
-    /** No lock yet: looking for the strongest visible peak to seed on. */
+    /** Enabled, but no target has been chosen yet: waiting for the user to tap a peak. */
     SEARCHING,
     /** Locked and following the peak every frame. */
     TRACKING,
     /** Locked, but the peak could not be found in the search window; waiting a few frames. */
     HOLDING,
-    /** Lock lost; the next frames re-acquire the strongest visible peak (or wait for a tap). */
+    /** Target lost; waiting for the user to tap a peak again. Never re-acquires on its own. */
     LOST,
 }
 
@@ -50,18 +50,22 @@ data class TrackSample(
  * the current [SpectrumFrame] and the visible frequency range, and keeps a short trail history.
  *
  * Behaviour:
- *  - With no lock, the strongest dominant local peak inside the visible range (at or above
- *    [MIN_SEED_HZ], which avoids the DC / sub-bass noise bins) becomes the seed, provided it stands
- *    at least [MIN_PROMINENCE_DB] above the median of its surrounding bins.
+ *  - The target is always chosen by the user with [selectFrequency] (a tap on the spectrum).
+ *    [update] never auto-locks a peak: with no target it stays [TrackStatus.SEARCHING], and
+ *    after a lost target it stays [TrackStatus.LOST], regardless of how strong the visible
+ *    peaks are.
  *  - While locked, only local peaks inside a small window around the previous frequency are
  *    considered ([SEARCH_HALF_WINDOW_FRACTION], at least [SEARCH_HALF_WINDOW_MIN_HZ]); the peak
  *    nearest to the previous frequency wins, so the follower stays on the same peak even when a
  *    neighbouring peak is stronger.
  *  - A frame without a valid peak in the window enters [TrackStatus.HOLDING]; after
  *    [HOLD_FRAMES] frames or [HOLD_MAX_MS] the lock is declared [TrackStatus.LOST], a lost sample
- *    breaks the trail, and later frames re-acquire the strongest visible peak.
- *  - A locked frequency that leaves the visible range (zoom / pan) drops the lock and the trail.
- *  - [selectFrequency] retargets the lock to the dominant local peak nearest to a tapped frequency.
+ *    breaks the trail, and the follower waits for the next tap (it does not jump to another peak).
+ *  - A locked frequency that leaves the visible range (zoom / pan) drops the lock and the trail
+ *    and enters [TrackStatus.LOST]; the user re-selects a target with a tap.
+ *  - [selectFrequency] locks the target to the dominant local peak nearest to a tapped frequency
+ *    inside a small snap window; taps far from any peak lock the nearest bin instead of jumping
+ *    to a distant peak.
  *
  * The tracker is single-threaded (UI thread) and allocation-light apart from one small mark and
  * one sample per tracked frame. Not thread-safe.
@@ -123,12 +127,14 @@ class PeakTracker {
         if (!usableRange) return publish(miss(timestampMs))
 
         if (lockedHz.isFinite() && (lockedHz < visibleLo || lockedHz > visibleHi)) {
-            // The tracked peak left the visible range (zoom / pan): drop lock and trail together.
+            // The tracked peak left the visible range (zoom / pan): drop lock and trail together
+            // and wait for the user to pick a new target; never jump to another visible peak.
             lockedHz = Float.NaN
             lockedDb = Float.NaN
             holdFrames = 0
-            status = TrackStatus.SEARCHING
+            status = TrackStatus.LOST
             clearTrail()
+            return publish(TrackMark(TrackStatus.LOST, timestampMs = timestampMs))
         }
 
         if (lockedHz.isFinite()) {
@@ -147,23 +153,20 @@ class PeakTracker {
             )
         }
 
-        // SEARCHING or LOST: (re-)acquire the strongest peak of the visible range.
-        val seedLo = max(visibleLo, MIN_SEED_HZ)
-        val seed = if (seedLo <= visibleHi) findStrongestPeak(frame, seedLo, visibleHi) else null
-        if (seed == null) return publish(miss(timestampMs))
-        lockedHz = seed.frequencyHz.coerceIn(visibleLo, visibleHi)
-        lockedDb = seed.db
-        holdFrames = 0
-        status = TrackStatus.TRACKING
-        appendSample(TrackSample(timestampMs, lockedHz, lost = false))
-        return publish(TrackMark(TrackStatus.TRACKING, lockedHz, lockedDb, Float.NaN, timestampMs))
+        // SEARCHING or LOST without a target: wait for the user to tap a peak. Never auto-lock
+        // the strongest visible peak, so quiet environments cannot make the follower wander.
+        return publish(TrackMark(status, timestampMs = timestampMs))
     }
 
     /**
      * Retargets the lock to the dominant local peak of [frame] nearest to [frequencyHz] (a tap on
-     * the spectrum). Prefers peaks that stand [MIN_PROMINENCE_DB] above their background, falls
-     * back to the nearest local peak and finally to the nearest bin. Restarts the trail and rate
-     * estimate at the new target. Returns null (state unchanged) when there is nothing to lock.
+     * the spectrum), searching only inside a small snap window around the tap
+     * ([SNAP_HALF_WINDOW_FRACTION], at least [SNAP_HALF_WINDOW_MIN_HZ]). Prefers peaks that stand
+     * [MIN_PROMINENCE_DB] above their background, falls back to the nearest local peak in the
+     * window and finally to the bin nearest to the tap. A tap far from any meaningful peak
+     * therefore locks where the user tapped instead of jumping to another peak. Restarts the
+     * trail and rate estimate at the new target. Returns null (state unchanged) when there is
+     * nothing to lock.
      */
     fun selectFrequency(
         frame: SpectrumFrame,
@@ -181,7 +184,10 @@ class PeakTracker {
         val n = frame.binCount
         if (!(visibleHi > visibleLo) || n < 3) return null
         val target = frequencyHz.coerceIn(visibleLo, visibleHi)
-        val range = frame.binsForRange(visibleLo, visibleHi)
+        val snapHalf = max(target * SNAP_HALF_WINDOW_FRACTION, SNAP_HALF_WINDOW_MIN_HZ)
+        val snapLo = max(visibleLo, target - snapHalf)
+        val snapHi = min(visibleHi, target + snapHalf)
+        val range = if (snapHi > snapLo) frame.binsForRange(snapLo, snapHi) else null
         var chosen: PeakCandidate? = null
         if (range != null) {
             val db = frame.binsDb
@@ -194,7 +200,7 @@ class PeakTracker {
             for (b in lo..hi) {
                 if (!isDominantPeak(db, b)) continue
                 val candidate = candidate(frame, b) ?: continue
-                if (candidate.frequencyHz < visibleLo || candidate.frequencyHz > visibleHi) continue
+                if (candidate.frequencyHz < snapLo || candidate.frequencyHz > snapHi) continue
                 val distance = abs(candidate.frequencyHz - target)
                 if (distance < nearestAnyDistance) {
                     nearestAnyDistance = distance
@@ -336,26 +342,6 @@ class PeakTracker {
         return (numerator / denominator).toFloat()
     }
 
-    /** Strongest dominant local peak in [loHz, hiHz] that is prominent enough, or null. */
-    private fun findStrongestPeak(frame: SpectrumFrame, loHz: Float, hiHz: Float): PeakCandidate? {
-        val range = frame.binsForRange(loHz, hiHz) ?: return null
-        val db = frame.binsDb
-        val n = db.size
-        val lo = max(1, range.first)
-        val hi = min(range.last, n - 2)
-        if (lo > hi) return null
-        var best: PeakCandidate? = null
-        for (b in lo..hi) {
-            if (!isDominantPeak(db, b)) continue
-            val candidate = candidate(frame, b) ?: continue
-            if (candidate.frequencyHz < loHz || candidate.frequencyHz > hiHz) continue
-            if (best != null && candidate.db <= best.db) continue
-            if (prominenceDb(frame, b) < MIN_PROMINENCE_DB) continue
-            best = candidate
-        }
-        return best
-    }
-
     /**
      * Dominant local peak in [loHz, hiHz] nearest to [centerHz] that is prominent enough, or null.
      * Only peaks inside the window are considered, so the follower stays on its own peak.
@@ -456,11 +442,14 @@ class PeakTracker {
     private data class PeakCandidate(val frequencyHz: Float, val db: Float)
 
     companion object {
-        /** Seed search ignores bins below this frequency (DC / sub-bass noise). */
-        const val MIN_SEED_HZ = 40f
-
         /** Accept only peaks standing at least this far above their local background (6 dB SNR). */
         const val MIN_PROMINENCE_DB = 6f
+
+        /** Tap-to-select snap window half-width around the tapped frequency: ±5 %. */
+        const val SNAP_HALF_WINDOW_FRACTION = 0.05f
+
+        /** Lower floor of the tap-to-select snap half-width so low-frequency taps still snap. */
+        const val SNAP_HALF_WINDOW_MIN_HZ = 25f
 
         /** Search window half-width around the locked frequency: ±3.5 %. */
         const val SEARCH_HALF_WINDOW_FRACTION = 0.035f
