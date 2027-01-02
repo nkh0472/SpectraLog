@@ -14,8 +14,6 @@ target_include_directories(spectralog_fft PRIVATE
     "${PFFFT_ROOT}/src"
 )
 
-target_compile_options(spectralog_fft PRIVATE -O3)
-
 target_link_libraries(spectralog_fft log m)
 
 set_target_properties(spectralog_fft PROPERTIES
