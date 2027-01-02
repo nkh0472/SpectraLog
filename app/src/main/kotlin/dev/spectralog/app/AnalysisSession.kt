@@ -71,14 +71,21 @@ object AnalysisSession {
         fun onPitch(pitch: PitchResult) {}
         /** Latest input level in the tuner-only path (no spectrum frames are produced there). */
         fun onLevel(level: LevelSnapshot) {}
-        /** Smoothed analysis load and delivered display rate. */
+        /** Smoothed analysis load, delivered display rate and drawn rate. */
         fun onPerformance(performance: PerformanceSnapshot) {}
         fun onStatus(state: State, message: String?)
     }
 
     data class PerformanceSnapshot(
         val analysisLoadPercent: Int,
-        val fps: Float,
+        /** Frames delivered to the UI per second; not the drawn rate. */
+        val deliveryFps: Float,
+        /**
+         * Worker pressure by the shared [PerformanceThresholds] rule (5% of hops
+         * over budget or three consecutive overruns). The live warning uses
+         * [decidePerformanceAction]; this legacy flag never adds a second
+         * threshold set.
+         */
         val overloaded: Boolean,
         /** Elapsed window for the delivery and draw counts in this snapshot. */
         val windowNs: Long = 0L,
@@ -100,7 +107,15 @@ object AnalysisSession {
         val effectiveIntervalNs: Long = 0L,
         /** Timestamp of the window end (elapsedRealtimeNanos). */
         val windowEndNs: Long = 0L,
-    )
+        /** Distinct frames drawn by the spectrum view in the same window. */
+        val drawCount: Int = 0,
+        /** Distinct drawn frames per second; 0 until the UI reports draws. */
+        val drawFps: Float = 0f,
+    ) {
+        /** Legacy name for [deliveryFps]; the drawn rate is [drawFps]. */
+        @Deprecated("Use deliveryFps for the delivery rate and drawFps for drawn frames")
+        val fps: Float get() = deliveryFps
+    }
 
     private val main = Handler(Looper.getMainLooper())
     private val observers = ArrayList<(State, String?) -> Unit>()
@@ -202,7 +217,6 @@ object AnalysisSession {
 
     private data class PendingPerformance(
         val analysisLoadPercent: Int,
-        val budgetMs: Float,
         val effectiveIntervalNs: Long = 0L,
         val producerWindowNs: Long = 0L,
         val hops: Int = 0,
@@ -757,7 +771,7 @@ object AnalysisSession {
             perfLongestDeliveryGapNs = 0L
             return
         }
-        val fps = frames * 1000f / elapsedMs
+        val deliveryFps = frames * 1000f / elapsedMs
         val endGapNs = if (frames == 0) {
             windowNs
         } else {
@@ -765,16 +779,18 @@ object AnalysisSession {
         }
         val longestDeliveryGapNs = maxOf(perfLongestDeliveryGapNs, endGapNs)
         perfLongestDeliveryGapNs = 0L
-        // A 10 ms analysis interval asks for 100 rows/s, but a 60 Hz display
-        // coalesces them. Do not warn merely because the panel caps the rate;
-        // only treat missing display updates below 60 fps as a lag signal.
-        val expectedFps = (1000f / perf.budgetMs.coerceAtLeast(1f)).coerceAtMost(60f)
-        val overloaded = perf.analysisLoadPercent >= 85 ||
-            (frames > 0 && fps < expectedFps * 0.7f)
+        // Legacy flag: the same worker-pressure rule as the live-display
+        // decision. Delivery and draw shortfalls are judged by MainActivity
+        // through decidePerformanceAction, not here.
+        val overloaded = isWorkerPressure(
+            perf.overruns,
+            perf.hops,
+            perf.maxConsecutiveOverruns,
+        )
         l.onPerformance(
             PerformanceSnapshot(
                 analysisLoadPercent = perf.analysisLoadPercent,
-                fps = fps,
+                deliveryFps = deliveryFps,
                 overloaded = overloaded,
                 windowNs = windowNs,
                 producerWindowNs = perf.producerWindowNs,
@@ -1213,7 +1229,6 @@ object AnalysisSession {
                     pendingPerformance.set(
                         PendingPerformance(
                             analysisLoadPercent = load,
-                            budgetMs = periodNs / 1_000_000f,
                             effectiveIntervalNs = periodNs,
                             producerWindowNs = producerWindowNs,
                             hops = perfHops,

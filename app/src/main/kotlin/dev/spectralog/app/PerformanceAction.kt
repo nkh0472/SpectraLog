@@ -160,6 +160,19 @@ fun visibleGapThresholdNs(visibleTargetPerSecond: Double): Long {
     return max(PerformanceThresholds.VISIBLE_GAP_MIN_NS.toDouble(), targetGapNs).toLong()
 }
 
+/**
+ * The shared worker-pressure rule: 5% of hops over budget or three consecutive
+ * overruns. Used by [decidePerformanceAction] and by the session snapshot's
+ * legacy [AnalysisSession.PerformanceSnapshot.overloaded] flag so both report
+ * the same condition.
+ */
+fun isWorkerPressure(overrunCount: Int, hops: Int, maxConsecutiveOverruns: Int): Boolean {
+    if (hops <= 0) return false
+    val overrunFraction = overrunCount.toDouble() / hops
+    return overrunFraction >= PerformanceThresholds.WORKER_OVERRUN_FRACTION ||
+        maxConsecutiveOverruns >= PerformanceThresholds.WORKER_CONSECUTIVE_OVERRUNS
+}
+
 /** A count over one elapsed window, in events per second. */
 fun ratePerSecond(count: Int, windowNs: Long): Double {
     if (windowNs <= 0L) return 0.0
@@ -257,9 +270,11 @@ fun decidePerformanceAction(evidence: PerformanceActionEvidence): PerformanceDec
     val producedRate = ratePerSecond(evidence.spectraProduced, producedWindowNs)
     val deliveredRate = ratePerSecond(evidence.deliveries, evidence.windowNs)
     val drawnRate = ratePerSecond(evidence.distinctDraws, evidence.windowNs)
-    val overrunFraction = evidence.overrunCount.toDouble() / evidence.hops
-    val workerPressure = overrunFraction >= PerformanceThresholds.WORKER_OVERRUN_FRACTION ||
-        evidence.maxConsecutiveOverruns >= PerformanceThresholds.WORKER_CONSECUTIVE_OVERRUNS
+    val workerPressure = isWorkerPressure(
+        evidence.overrunCount,
+        evidence.hops,
+        evidence.maxConsecutiveOverruns,
+    )
     val writesMeasured = evidence.writeP95Ns != null || evidence.writeMaxNs != null
     val writeP95ThresholdNs =
         (evidence.effectiveHopNs * PerformanceThresholds.SLOW_WRITE_P95_FRACTION).toLong()
@@ -365,6 +380,116 @@ fun decidePerformanceAction(evidence: PerformanceActionEvidence): PerformanceDec
         RecommendedAction.KEEP_SETTINGS,
         ActionHint.OPTIONAL_SHORTER_INTERVAL,
     )
+}
+
+/** Why a window was flagged, so warning copy can name the trigger. */
+enum class PerformanceReason {
+    WORKER_OVERRUNS,
+    SLOW_WRITES,
+    LOW_PRODUCTION,
+    DELIVERY_BELOW_TARGET,
+    DRAWS_BELOW_TARGET,
+}
+
+/**
+ * A trigger plus its measured and target values for the matching
+ * `perf_reason_*` string, in placeholder order. Values are already in the
+ * unit the string prints (fps, spectra/s, ms, percent as 0..100).
+ */
+data class PerformanceReasonDetail(
+    val reason: PerformanceReason,
+    val args: List<Any>,
+)
+
+/**
+ * Explains an affected [decision] from the same evidence window that produced
+ * it. Returns null for stable/incomplete decisions. The branch, not the
+ * numeric thresholds, decides the reason, so the text always matches the
+ * recommended action.
+ */
+fun performanceReason(
+    decision: PerformanceDecision,
+    evidence: PerformanceActionEvidence,
+): PerformanceReasonDetail? {
+    if (!decision.affected) return null
+    val windowNs = evidence.windowNs
+    val hops = evidence.hops
+    if (windowNs <= 0L || hops <= 0) return null
+    val producedWindowNs = if (evidence.producerWindowNs > 0L) {
+        evidence.producerWindowNs
+    } else {
+        windowNs
+    }
+    val overrunPercent = evidence.overrunCount * 100.0 / hops
+    val overrunTargetPercent = PerformanceThresholds.WORKER_OVERRUN_FRACTION * 100.0
+    val analysisLoadPercent = (evidence.workerOccupancy ?: 0.0) * 100.0
+    val hopMs = evidence.effectiveHopNs / 1_000_000.0
+    return when (decision.branch) {
+        DecisionBranch.SLOW_WRITES_WITH_OVERRUNS -> PerformanceReasonDetail(
+            PerformanceReason.SLOW_WRITES,
+            listOf(
+                evidence.overrunCount,
+                hops,
+                overrunPercent,
+                overrunTargetPercent,
+                (evidence.writeP95Ns ?: 0L) / 1_000_000.0,
+                hopMs * PerformanceThresholds.SLOW_WRITE_P95_FRACTION,
+                (evidence.writeMaxNs ?: 0L) / 1_000_000.0,
+                hopMs * PerformanceThresholds.SLOW_WRITE_MAX_HOP_FRACTION,
+                analysisLoadPercent,
+            ),
+        )
+        DecisionBranch.WORKER_OVERRUNS -> PerformanceReasonDetail(
+            PerformanceReason.WORKER_OVERRUNS,
+            listOf(
+                evidence.overrunCount,
+                hops,
+                overrunPercent,
+                overrunTargetPercent,
+                evidence.maxConsecutiveOverruns,
+                PerformanceThresholds.WORKER_CONSECUTIVE_OVERRUNS,
+                evidence.processP95Ns / 1_000_000.0,
+                hopMs,
+                analysisLoadPercent,
+            ),
+        )
+        DecisionBranch.LOW_PRODUCTION -> PerformanceReasonDetail(
+            PerformanceReason.LOW_PRODUCTION,
+            listOf(
+                ratePerSecond(evidence.spectraProduced, producedWindowNs),
+                evidence.targetUpdatesPerSecond,
+                PerformanceThresholds.PRODUCTION_NEAR_TARGET_FRACTION * 100.0,
+            ),
+        )
+        DecisionBranch.DELIVERY_BELOW_VISIBLE_TARGET -> {
+            val visibleTarget = decision.visibleTargetPerSecond ?: return null
+            PerformanceReasonDetail(
+                PerformanceReason.DELIVERY_BELOW_TARGET,
+                listOf(
+                    ratePerSecond(evidence.deliveries, windowNs),
+                    visibleTarget,
+                    ratePerSecond(evidence.distinctDraws, windowNs),
+                ),
+            )
+        }
+        DecisionBranch.IRREGULAR_VISIBLE_UPDATES -> {
+            val visibleTarget = decision.visibleTargetPerSecond ?: return null
+            PerformanceReasonDetail(
+                PerformanceReason.DRAWS_BELOW_TARGET,
+                listOf(
+                    ratePerSecond(evidence.distinctDraws, windowNs),
+                    visibleTarget,
+                    PerformanceThresholds.VISIBLE_RATE_FRACTION * 100.0,
+                    ratePerSecond(evidence.deliveries, windowNs),
+                    evidence.longestDrawGapNs / 1_000_000.0,
+                    visibleGapThresholdNs(visibleTarget) / 1_000_000.0,
+                ),
+            )
+        }
+        DecisionBranch.INCOMPLETE,
+        DecisionBranch.STABLE,
+        -> null
+    }
 }
 
 /** Map a completed live-display check onto the shared evidence. */

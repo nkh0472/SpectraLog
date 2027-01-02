@@ -286,8 +286,15 @@
     <string name="help_cache_files">Les fichiers de lecture décodés vivent dans le cache de l’application et sont réutilisés quand une source correspond par chemin, taille et date de modification. Les anciennes entrées sont supprimées automatiquement et Android peut vider le cache à tout moment.</string>
     <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
     <string name="loudness_rms">RMS (dBFS non pondéré)</string>
-    <string name="perf_warning_fft">Impossible de suivre le rythme (analyse %1$d%% · affichage %2$.0f fps).</string>
-    <string name="perf_warning_band">Impossible de suivre le rythme (analyse %1$d%% · affichage %2$.0f fps).</string>
+    <string name="perf_warning_fft">Impossible de suivre le rythme (analyse %1$d%% · envoi %2$.0f fps · dessin %3$.0f fps).</string>
+    <string name="perf_warning_band">Impossible de suivre le rythme (analyse %1$d%% · envoi %2$.0f fps · dessin %3$.0f fps).</string>
+    <string name="perf_reason_label">Déclencheur</string>
+    <string name="perf_reason_worker_overruns">Dépassement de hop : %1$d sur %2$d hops hors budget (%3$.0f%%, cible sous %4$.0f%%) ; série la plus longue %5$d hops (limite %6$d) ; processus p95 %7$.1f ms (hop %8$.1f ms) ; charge analyse %9$.0f%%</string>
+    <string name="perf_reason_slow_writes">Dépassement de hop avec écritures lentes : %1$d sur %2$d hops hors budget (%3$.0f%%, cible sous %4$.0f%%) ; écriture p95 %5$.1f ms (cible sous %6$.1f ms), max %7$.1f ms (limite %8$.1f ms) ; charge analyse %9$.0f%%</string>
+    <string name="perf_reason_low_production">Production faible : %1$.1f spectres/s contre cible %2$.1f/s (au moins %3$.0f%% requis)</string>
+    <string name="perf_reason_delivery_below_target">Envoi insuffisant : %1$.1f fps envoyés contre cible visible %2$.1f fps ; dessinés %3$.1f fps</string>
+    <string name="perf_reason_draws_below_target">Dessin insuffisant : %1$.1f fps dessinés contre cible visible %2$.1f fps (au moins %3$.0f%% requis) ; envoyés %4$.1f fps ; plus grand écart %5$.0f ms (limite %6$.0f ms)</string>
+
     <string name="benchmark_note">Mesure le coût d’analyse par saut sur un audio synthétique, pour la configuration sélectionnée et des cas à forte charge. Il rapporte le temps d’analyse, pas l’usage du processeur, le rendu ni la stabilité d’enregistrement.</string>
     <string name="benchmark_run">Lancer le benchmark</string>
     <string name="benchmark_running">Benchmark en cours…</string>

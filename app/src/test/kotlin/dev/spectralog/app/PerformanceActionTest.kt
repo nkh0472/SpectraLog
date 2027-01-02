@@ -951,4 +951,156 @@ class PerformanceActionTest {
         // Start 100 ms, between 200 ms, end 700 ms.
         assertEquals(700_000_000L, window.longestGapNs)
     }
+
+    // ---- delivery vs draw rate and trigger reasons ------------------------
+
+    @Test
+    fun drawCapOfThirtyFpsOnSixtyHzPanelIsStableAndNeverWarns() {
+        val window = evidence(
+            deliveries = 40,
+            distinctDraws = 30,
+            displayHz = 60f,
+            appDrawCapHz = 30f,
+        )
+        val decision = decidePerformanceAction(window)
+        assertEquals(DecisionBranch.STABLE, decision.branch)
+        assertFalse(decision.affected)
+        assertNull(performanceReason(decision, window))
+        val gate = PerformanceWarningGate()
+        repeat(10) { assertFalse(gate.onDecision(decision)) }
+        assertFalse(gate.warningVisible)
+    }
+
+    @Test
+    fun deliveredFortyDrawnThirtyWithoutCapWarnsAboutDelivery() {
+        // 15 ms hop -> 60 updates/s; the panel is 60 Hz, nothing capped.
+        val window = evidence(
+            effectiveHopNs = 16_666_667L,
+            hops = 60,
+            spectraProduced = 60,
+            deliveries = 40,
+            distinctDraws = 30,
+            longestDeliveryGapNs = 50_000_000L,
+            longestDrawGapNs = 33_333_333L,
+            intervalMs = 15,
+        )
+        val decision = decidePerformanceAction(window)
+        assertEquals(DecisionBranch.DELIVERY_BELOW_VISIBLE_TARGET, decision.branch)
+        val detail = performanceReason(decision, window)!!
+        assertEquals(PerformanceReason.DELIVERY_BELOW_TARGET, detail.reason)
+        assertEquals(3, detail.args.size)
+        assertEquals(40.0, detail.args[0] as Double, 1e-6)
+        assertEquals(60.0, detail.args[1] as Double, 1e-3)
+        assertEquals(30.0, detail.args[2] as Double, 1e-6)
+        val gate = PerformanceWarningGate()
+        assertFalse(gate.onDecision(decision))
+        assertTrue(gate.onDecision(decision))
+        assertTrue(gate.warningVisible)
+        assertEquals(DecisionBranch.DELIVERY_BELOW_VISIBLE_TARGET, gate.lastAffectedDecision?.branch)
+        // With a 30 fps cap the same retrieval is the expected cadence.
+        val capped = window.copy(appDrawCapHz = 30f)
+        assertEquals(DecisionBranch.STABLE, decidePerformanceAction(capped).branch)
+    }
+
+    @Test
+    fun deliveryShortfallExplainsActualAndTarget() {
+        val window = evidence(deliveries = 20, distinctDraws = 10)
+        val decision = decidePerformanceAction(window)
+        assertEquals(DecisionBranch.DELIVERY_BELOW_VISIBLE_TARGET, decision.branch)
+        assertEquals(RecommendedAction.REPEAT, decision.action)
+        val detail = performanceReason(decision, window)!!
+        assertEquals(PerformanceReason.DELIVERY_BELOW_TARGET, detail.reason)
+        assertEquals(listOf(20.0, 40.0, 10.0), detail.args)
+    }
+
+    @Test
+    fun drawnRateBelowTargetWithEnoughDeliveryExplainsDrawShortfall() {
+        val window = evidence(deliveries = 40, distinctDraws = 30)
+        val decision = decidePerformanceAction(window)
+        assertEquals(DecisionBranch.IRREGULAR_VISIBLE_UPDATES, decision.branch)
+        assertEquals(ActionHint.DISABLE_VISUAL_LAYER, decision.hint)
+        val detail = performanceReason(decision, window)!!
+        assertEquals(PerformanceReason.DRAWS_BELOW_TARGET, detail.reason)
+        assertEquals(listOf(30.0, 40.0, 80.0, 40.0, 25.0, 150.0), detail.args)
+    }
+
+    @Test
+    fun workerOverrunReasonNamesMeasuredAndTargetValues() {
+        val window = evidence(
+            overrunCount = 4,
+            maxConsecutiveOverruns = 1,
+            processP95Ns = 30_000_000L,
+            workerOccupancy = 0.7,
+        )
+        val decision = decidePerformanceAction(window)
+        assertEquals(DecisionBranch.WORKER_OVERRUNS, decision.branch)
+        assertEquals(RecommendedAction.REVIEW_SETTING, decision.action)
+        assertEquals(ActionHint.FFT_NEXT_INTERVAL, decision.hint)
+        val detail = performanceReason(decision, window)!!
+        assertEquals(PerformanceReason.WORKER_OVERRUNS, detail.reason)
+        assertEquals(listOf(4, 40, 10.0, 5.0, 1, 3, 30.0, 25.0, 70.0), detail.args)
+    }
+
+    @Test
+    fun slowWritesWithHopTimeoutsExplainWriteTimes() {
+        val window = evidence(
+            overrunCount = 4,
+            maxConsecutiveOverruns = 0,
+            writeP95Ns = 10_000_000L,
+            writeMaxNs = 10_000_000L,
+            workerOccupancy = 0.6,
+        )
+        val decision = decidePerformanceAction(window)
+        assertEquals(DecisionBranch.SLOW_WRITES_WITH_OVERRUNS, decision.branch)
+        assertEquals(ActionHint.SLOW_WRITES, decision.hint)
+        val detail = performanceReason(decision, window)!!
+        assertEquals(PerformanceReason.SLOW_WRITES, detail.reason)
+        assertEquals(listOf(4, 40, 10.0, 5.0, 10.0, 6.25, 10.0, 25.0, 60.0), detail.args)
+    }
+
+    @Test
+    fun lowProductionExplainsSpectralRate() {
+        val window = evidence(spectraProduced = 10, deliveries = 10, distinctDraws = 10)
+        val decision = decidePerformanceAction(window)
+        assertEquals(DecisionBranch.LOW_PRODUCTION, decision.branch)
+        assertEquals(ActionHint.INPUT_OR_SCHEDULING, decision.hint)
+        val detail = performanceReason(decision, window)!!
+        assertEquals(PerformanceReason.LOW_PRODUCTION, detail.reason)
+        assertEquals(listOf(10.0, 40.0, 80.0), detail.args)
+    }
+
+    @Test
+    fun workerPressureMatchesSharedThresholds() {
+        assertFalse(isWorkerPressure(overrunCount = 1, hops = 40, maxConsecutiveOverruns = 2))
+        assertTrue(isWorkerPressure(overrunCount = 2, hops = 40, maxConsecutiveOverruns = 0))
+        assertTrue(isWorkerPressure(overrunCount = 0, hops = 40, maxConsecutiveOverruns = 3))
+        assertFalse(isWorkerPressure(overrunCount = 0, hops = 0, maxConsecutiveOverruns = 3))
+    }
+
+    @Test
+    fun stableAndIncompleteDecisionsHaveNoTrigger() {
+        assertNull(
+            performanceReason(
+                decision(
+                    DecisionBranch.STABLE,
+                    RecommendedAction.KEEP_SETTINGS,
+                    ActionHint.OPTIONAL_SHORTER_INTERVAL,
+                ),
+                evidence(),
+            ),
+        )
+        assertNull(
+            performanceReason(
+                decision(DecisionBranch.INCOMPLETE, RecommendedAction.REPEAT, ActionHint.INCOMPLETE),
+                evidence(),
+            ),
+        )
+        val affected = decidePerformanceAction(evidence(deliveries = 20, distinctDraws = 10))
+        assertNull(
+            performanceReason(affected, evidence(windowNs = 0L, deliveries = 20, distinctDraws = 10)),
+        )
+        assertNull(
+            performanceReason(affected, evidence(hops = 0, deliveries = 20, distinctDraws = 10)),
+        )
+    }
 }

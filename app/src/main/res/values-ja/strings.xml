@@ -286,8 +286,15 @@
     <string name="help_cache_files">デコード済み再生ファイルはアプリのキャッシュに置かれ、パス・サイズ・更新日時が一致するソースで再利用されます。古い項目は自動で削除され、Android がいつでもキャッシュを消去できます。</string>
     <string name="loudness_lufs">LUFS（ITU-R BS.1770）</string>
     <string name="loudness_rms">RMS（重み付けなし dBFS）</string>
-    <string name="perf_warning_fft">リアルタイムに追従できません（解析 %1$d%% · 表示 %2$.0f fps）。</string>
-    <string name="perf_warning_band">リアルタイムに追従できません（解析 %1$d%% · 表示 %2$.0f fps）。</string>
+    <string name="perf_warning_fft">リアルタイムに追従できません（解析 %1$d%% · 配信 %2$.0f fps · 描画 %3$.0f fps）。</string>
+    <string name="perf_warning_band">リアルタイムに追従できません（解析 %1$d%% · 配信 %2$.0f fps · 描画 %3$.0f fps）。</string>
+    <string name="perf_reason_label">トリガー</string>
+    <string name="perf_reason_worker_overruns">ホップのタイムアウト: %1$d/%2$d ホップが予算超過 (%3$.0f%%、目標 %4$.0f%% 未満); 最長連続 %5$d ホップ (上限 %6$d); プロセス p95 %7$.1f ms (ホップ %8$.1f ms); 解析負荷 %9$.0f%%</string>
+    <string name="perf_reason_slow_writes">書き込み遅延を伴うホップのタイムアウト: %1$d/%2$d ホップが予算超過 (%3$.0f%%、目標 %4$.0f%% 未満); 書き込み p95 %5$.1f ms (目標 %6$.1f ms 未満)、最大 %7$.1f ms (上限 %8$.1f ms); 解析負荷 %9$.0f%%</string>
+    <string name="perf_reason_low_production">生成が少なすぎます: %1$.1f スペクトル/s (目標 %2$.1f/s、最低 %3$.0f%% 必要)</string>
+    <string name="perf_reason_delivery_below_target">配信不足: %1$.1f fps 配信 (表示目標 %2$.1f fps)、描画 %3$.1f fps</string>
+    <string name="perf_reason_draws_below_target">描画不足: %1$.1f fps 描画 (表示目標 %2$.1f fps、最低 %3$.0f%% 必要)、配信 %4$.1f fps、最長間隔 %5$.0f ms (上限 %6$.0f ms)</string>
+
     <string name="benchmark_note">合成音声で選択設定と高負荷ケースの 1 ホップあたりの分析コストを計測します。CPU 使用率、描画、録音の安定性ではなく、分析時間を表示します。</string>
     <string name="benchmark_run">ベンチマークを実行</string>
     <string name="benchmark_running">ベンチマークを実行中…</string>

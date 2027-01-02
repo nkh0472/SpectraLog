@@ -50,8 +50,15 @@
     <string name="footer_loudness_none">Loudness —</string>
     <string name="footer_loudness_true_peak">TP %1$s dBTP</string>
     <string name="record_only_note">Record-only mode is on while recording: spectrum, waterfall and scope are hidden to save battery. Only the save options you enabled (SPLG capture and/or CSV statistics) are written.</string>
-    <string name="perf_warning_fft">Cannot keep up (analysis %1$d%% · display %2$.0f fps).</string>
-    <string name="perf_warning_band">Cannot keep up (analysis %1$d%% · display %2$.0f fps).</string>
+    <string name="perf_warning_fft">Cannot keep up (analysis %1$d%% · delivery %2$.0f fps · draw %3$.0f fps).</string>
+    <string name="perf_warning_band">Cannot keep up (analysis %1$d%% · delivery %2$.0f fps · draw %3$.0f fps).</string>
+    <string name="perf_reason_label">Trigger</string>
+    <string name="perf_reason_worker_overruns">Hop timeout: %1$d of %2$d hops over budget (%3$.0f%%, target under %4$.0f%%); longest run %5$d hops (limit %6$d); process p95 %7$.1f ms (hop %8$.1f ms); analysis load %9$.0f%%</string>
+    <string name="perf_reason_slow_writes">Hop timeout with slow writes: %1$d of %2$d hops over budget (%3$.0f%%, target under %4$.0f%%); write p95 %5$.1f ms (target under %6$.1f ms), max %7$.1f ms (limit %8$.1f ms); analysis load %9$.0f%%</string>
+    <string name="perf_reason_low_production">Low production: %1$.1f spectra/s vs target %2$.1f/s (need at least %3$.0f%%)</string>
+    <string name="perf_reason_delivery_below_target">Delivery shortfall: %1$.1f fps delivered vs visible target %2$.1f fps; drawn %3$.1f fps</string>
+    <string name="perf_reason_draws_below_target">Draw shortfall: %1$.1f fps drawn vs visible target %2$.1f fps (need at least %3$.0f%%); delivered %4$.1f fps; longest gap %5$.0f ms (limit %6$.0f ms)</string>
+
     <string name="benchmark_note">Measures analysis cost per hop on synthetic audio, covering the selected configuration and high-load cases. It reports analysis timing, not CPU use, rendering or recording stability.</string>
     <string name="benchmark_run">Run benchmark</string>
     <string name="benchmark_running">Running benchmark…</string>

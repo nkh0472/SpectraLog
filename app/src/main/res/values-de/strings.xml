@@ -286,8 +286,15 @@
     <string name="help_cache_files">Dekodierte Wiedergabedateien liegen im App-Cache und werden bei gleichem Pfad, gleicher Größe und Änderungszeit wiederverwendet. Ältere Einträge werden automatisch entfernt; Android kann den Cache jederzeit leeren.</string>
     <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
     <string name="loudness_rms">RMS (unbewertetes dBFS)</string>
-    <string name="perf_warning_fft">Kommt nicht mit (Analyse %1$d%% · Anzeige %2$.0f fps).</string>
-    <string name="perf_warning_band">Kommt nicht mit (Analyse %1$d%% · Anzeige %2$.0f fps).</string>
+    <string name="perf_warning_fft">Kommt nicht mit (Analyse %1$d%% · Zustellung %2$.0f fps · Zeichnen %3$.0f fps).</string>
+    <string name="perf_warning_band">Kommt nicht mit (Analyse %1$d%% · Zustellung %2$.0f fps · Zeichnen %3$.0f fps).</string>
+    <string name="perf_reason_label">Auslöser</string>
+    <string name="perf_reason_worker_overruns">Hop-Timeout: %1$d von %2$d Hops über Budget (%3$.0f%%, Ziel unter %4$.0f%%); längste Serie %5$d Hops (Grenze %6$d); Prozess p95 %7$.1f ms (Hop %8$.1f ms); Analyseauslastung %9$.0f%%</string>
+    <string name="perf_reason_slow_writes">Hop-Timeout mit langsamen Schreibvorgängen: %1$d von %2$d Hops über Budget (%3$.0f%%, Ziel unter %4$.0f%%); Schreiben p95 %5$.1f ms (Ziel unter %6$.1f ms), max %7$.1f ms (Grenze %8$.1f ms); Analyseauslastung %9$.0f%%</string>
+    <string name="perf_reason_low_production">Geringe Produktion: %1$.1f Spektren/s gegenüber Ziel %2$.1f/s (mindestens %3$.0f%% nötig)</string>
+    <string name="perf_reason_delivery_below_target">Zu wenig Zustellung: %1$.1f fps zugestellt gegenüber sichtbarem Ziel %2$.1f fps; gezeichnet %3$.1f fps</string>
+    <string name="perf_reason_draws_below_target">Zu wenig Zeichnen: %1$.1f fps gezeichnet gegenüber sichtbarem Ziel %2$.1f fps (mindestens %3$.0f%% nötig); zugestellt %4$.1f fps; längste Lücke %5$.0f ms (Grenze %6$.0f ms)</string>
+
     <string name="benchmark_note">Misst die Analysezeit pro Hop mit synthetischem Audio für die gewählte Konfiguration und Hochlastfälle. Gemeldet wird die Analysezeit, nicht CPU-Auslastung, Darstellung oder Aufnahmestabilität.</string>
     <string name="benchmark_run">Benchmark starten</string>
     <string name="benchmark_running">Benchmark läuft…</string>

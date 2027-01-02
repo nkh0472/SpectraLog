@@ -295,8 +295,15 @@
     <string name="help_cache_files">解码后的回放文件保存在应用缓存中，路径、大小与修改时间相同即可复用。旧条目会自动移除，Android 也可随时清理缓存。</string>
     <string name="loudness_lufs">LUFS（ITU-R BS.1770）</string>
     <string name="loudness_rms">RMS（未加权 dBFS）</string>
-    <string name="perf_warning_fft">跟不上实时处理（分析占 %1$d%% · 显示 %2$.0f fps）。</string>
-    <string name="perf_warning_band">跟不上实时处理（分析占 %1$d%% · 显示 %2$.0f fps）。</string>
+    <string name="perf_warning_fft">跟不上实时处理（分析占 %1$d%% · 投递 %2$.0f fps · 绘制 %3$.0f fps）。</string>
+    <string name="perf_warning_band">跟不上实时处理（分析占 %1$d%% · 投递 %2$.0f fps · 绘制 %3$.0f fps）。</string>
+    <string name="perf_reason_label">触发原因</string>
+    <string name="perf_reason_worker_overruns">hop 超时：%1$d/%2$d 个 hop 超出预算（%3$.0f%%，目标低于 %4$.0f%%）；最长连续 %5$d 个 hop（上限 %6$d）；处理 p95 %7$.1f ms（hop %8$.1f ms）；分析负载 %9$.0f%%</string>
+    <string name="perf_reason_slow_writes">hop 超时且写入缓慢：%1$d/%2$d 个 hop 超出预算（%3$.0f%%，目标低于 %4$.0f%%）；写入 p95 %5$.1f ms（目标低于 %6$.1f ms），最大 %7$.1f ms（上限 %8$.1f ms）；分析负载 %9$.0f%%</string>
+    <string name="perf_reason_low_production">生成不足：%1$.1f 频谱/s，目标 %2$.1f/s（至少需 %3$.0f%%）</string>
+    <string name="perf_reason_delivery_below_target">投递不足：投递 %1$.1f fps，可见目标 %2$.1f fps；绘制 %3$.1f fps</string>
+    <string name="perf_reason_draws_below_target">绘制不足：绘制 %1$.1f fps，可见目标 %2$.1f fps（至少需 %3$.0f%%）；投递 %4$.1f fps；最长间隔 %5$.0f ms（上限 %6$.0f ms）</string>
+
     <string name="benchmark_note">使用合成音频测量所选配置及高负载场景的单步分析耗时。报告的是分析时间，不涵盖 CPU 占用、渲染或录音稳定性。</string>
     <string name="benchmark_run">运行基准测试</string>
     <string name="benchmark_running">正在运行基准测试…</string>

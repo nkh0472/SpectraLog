@@ -286,8 +286,15 @@
     <string name="help_cache_files">Arquivos de reprodução decodificados ficam no cache do app e são reutilizados quando uma fonte coincide em caminho, tamanho e data de modificação. Entradas antigas são removidas automaticamente e o Android pode limpar o cache a qualquer momento.</string>
     <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
     <string name="loudness_rms">RMS (dBFS sem ponderação)</string>
-    <string name="perf_warning_fft">Não está acompanhando (análise %1$d%% · exibição %2$.0f fps).</string>
-    <string name="perf_warning_band">Não está acompanhando (análise %1$d%% · exibição %2$.0f fps).</string>
+    <string name="perf_warning_fft">Não está acompanhando (análise %1$d%% · entrega %2$.0f fps · desenho %3$.0f fps).</string>
+    <string name="perf_warning_band">Não está acompanhando (análise %1$d%% · entrega %2$.0f fps · desenho %3$.0f fps).</string>
+    <string name="perf_reason_label">Gatilho</string>
+    <string name="perf_reason_worker_overruns">Tempo excedido do hop: %1$d de %2$d hops acima do orçamento (%3$.0f%%, meta abaixo de %4$.0f%%); maior sequência %5$d hops (limite %6$d); processo p95 %7$.1f ms (hop %8$.1f ms); carga de análise %9$.0f%%</string>
+    <string name="perf_reason_slow_writes">Tempo excedido do hop com gravações lentas: %1$d de %2$d hops acima do orçamento (%3$.0f%%, meta abaixo de %4$.0f%%); gravação p95 %5$.1f ms (meta abaixo de %6$.1f ms), máx %7$.1f ms (limite %8$.1f ms); carga de análise %9$.0f%%</string>
+    <string name="perf_reason_low_production">Produção baixa: %1$.1f espectros/s contra meta %2$.1f/s (precisa de pelo menos %3$.0f%%)</string>
+    <string name="perf_reason_delivery_below_target">Entrega insuficiente: %1$.1f fps entregues contra meta visível %2$.1f fps; desenhados %3$.1f fps</string>
+    <string name="perf_reason_draws_below_target">Desenho insuficiente: %1$.1f fps desenhados contra meta visível %2$.1f fps (precisa de pelo menos %3$.0f%%); entregues %4$.1f fps; maior intervalo %5$.0f ms (limite %6$.0f ms)</string>
+
     <string name="benchmark_note">Mede o custo de análise por salto em áudio sintético, cobrindo a configuração selecionada e casos de alta carga. Informa o tempo de análise, não o uso de CPU, a renderização ou a estabilidade da gravação.</string>
     <string name="benchmark_run">Executar benchmark</string>
     <string name="benchmark_running">Executando benchmark…</string>

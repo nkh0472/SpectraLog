@@ -286,8 +286,15 @@
     <string name="help_cache_files">Los archivos de reproducción decodificados viven en la caché de la app y se reutilizan cuando una fuente coincide en ruta, tamaño y fecha de modificación. Las entradas antiguas se eliminan automáticamente y Android puede vaciar la caché en cualquier momento.</string>
     <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
     <string name="loudness_rms">RMS (dBFS sin ponderación)</string>
-    <string name="perf_warning_fft">No puede mantener el ritmo (análisis %1$d%% · visualización %2$.0f fps).</string>
-    <string name="perf_warning_band">No puede mantener el ritmo (análisis %1$d%% · visualización %2$.0f fps).</string>
+    <string name="perf_warning_fft">No puede mantener el ritmo (análisis %1$d%% · entrega %2$.0f fps · dibujo %3$.0f fps).</string>
+    <string name="perf_warning_band">No puede mantener el ritmo (análisis %1$d%% · entrega %2$.0f fps · dibujo %3$.0f fps).</string>
+    <string name="perf_reason_label">Disparador</string>
+    <string name="perf_reason_worker_overruns">Tiempo de espera de hop: %1$d de %2$d hops fuera de presupuesto (%3$.0f%%, objetivo por debajo de %4$.0f%%); racha más larga %5$d hops (límite %6$d); proceso p95 %7$.1f ms (hop %8$.1f ms); carga de análisis %9$.0f%%</string>
+    <string name="perf_reason_slow_writes">Tiempo de espera de hop con escrituras lentas: %1$d de %2$d hops fuera de presupuesto (%3$.0f%%, objetivo por debajo de %4$.0f%%); escritura p95 %5$.1f ms (objetivo por debajo de %6$.1f ms), máx. %7$.1f ms (límite %8$.1f ms); carga de análisis %9$.0f%%</string>
+    <string name="perf_reason_low_production">Producción baja: %1$.1f espectros/s frente al objetivo %2$.1f/s (se necesita al menos %3$.0f%%)</string>
+    <string name="perf_reason_delivery_below_target">Entrega insuficiente: %1$.1f fps entregados frente al objetivo visible %2$.1f fps; dibujados %3$.1f fps</string>
+    <string name="perf_reason_draws_below_target">Dibujo insuficiente: %1$.1f fps dibujados frente al objetivo visible %2$.1f fps (se necesita al menos %3$.0f%%); entregados %4$.1f fps; hueco más largo %5$.0f ms (límite %6$.0f ms)</string>
+
     <string name="benchmark_note">Mide el coste de análisis por salto con audio sintético, cubriendo la configuración seleccionada y casos de alta carga. Informa del tiempo de análisis, no del uso de CPU, el dibujado ni la estabilidad de grabación.</string>
     <string name="benchmark_run">Ejecutar benchmark</string>
     <string name="benchmark_running">Ejecutando benchmark…</string>

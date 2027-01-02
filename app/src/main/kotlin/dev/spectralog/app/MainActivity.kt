@@ -241,6 +241,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private var lastLoudness: LoudnessSnapshot? = null
     private var lastPitch: PitchResult? = null
     private var lastPerformance: AnalysisSession.PerformanceSnapshot? = null
+    /** Evidence window that produced [PerformanceWarningGate.lastAffectedDecision]. */
+    private var lastAffectedEvidence: PerformanceActionEvidence? = null
     private var perfWarningDismissed = false
     private val perfWarningGate = PerformanceWarningGate()
     private val perfDrawTracker = PerformanceWindowTracker { SystemClock.elapsedRealtimeNanos() }
@@ -266,13 +268,17 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private var peakTrackingEnabled = false
     private var peakHarmonicsEnabled = false
     private val displayFrames = DisplayFrameCoalescer<DisplayFrame>()
-    private val displayFrameCallback = Choreographer.FrameCallback { drainDisplayFrame() }
+    private val displayFrameCallback = Choreographer.FrameCallback { frameTimeNanos ->
+        drainDisplayFrame(frameTimeNanos)
+    }
     private val scopeFrames = DisplayFrameCoalescer<FloatArray>()
-    private val scopeFrameCallback = Choreographer.FrameCallback { drainScopeFrame() }
+    private val scopeFrameCallback = Choreographer.FrameCallback { frameTimeNanos ->
+        drainScopeFrame(frameTimeNanos)
+    }
     /** Main-screen draw cap from the device check; 0 = follow the display. */
     private var frameRateCapHz = 0
-    private var lastDisplayDrainNs = 0L
-    private var lastScopeDrainNs = 0L
+    private val displayFrameGate = FrameRateGate()
+    private val scopeFrameGate = FrameRateGate()
     private var baseline: BaselineSnapshot? = null
     private var baselineWarnSignature: String? = null
     private var timeGestureActive = false
@@ -315,6 +321,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         override fun onDisplayRemoved(displayId: Int) {}
         override fun onDisplayChanged(displayId: Int) {
             checkLiveCheckRefreshRate()
+            syncFrameRateGate()
         }
     }
 
@@ -322,6 +329,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         super.onCreate(savedInstanceState)
         config = AppPrefs.load(this)
         frameRateCapHz = AppPrefs.maxFrameRateHz(this)
+        syncFrameRateGate()
         tunerPreset = AppPrefs.tunerPreset(this)
         tunerTarget = tunerPreset.target(AppPrefs.tunerTargetNote(this))
         slotLibrary = ConfigSlotStore.load(this)
@@ -3822,6 +3830,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         if (oldConfig != null && oldConfig != newConfig) perfWarningDismissed = false
         config = newConfig
         frameRateCapHz = AppPrefs.maxFrameRateHz(this)
+        syncFrameRateGate()
         slotLibrary = ConfigSlotStore.load(this)
         ReplayCache.trim(this, newConfig.cacheFileLimit)
         if (newConfig.tunerMode && AnalysisSession.state == AnalysisSession.State.REPLAYING) {
@@ -5047,8 +5056,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
      * delivery; only work whose final visible result depends on the newest
      * frame is deferred to the display cadence.
      */
-    private fun drainDisplayFrame() {
-        if (!allowFrameDrain(display = true)) return
+    private fun drainDisplayFrame(frameTimeNanos: Long) {
+        if (!allowFrameDrain(display = true, frameTimeNanos)) return
         val display = displayFrames.take() ?: return
         if (!pauseAllowsFrames()) return
         if (renderingSuspended) return
@@ -5102,8 +5111,8 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
     }
 
-    private fun drainScopeFrame() {
-        if (!allowFrameDrain(display = false)) return
+    private fun drainScopeFrame(frameTimeNanos: Long) {
+        if (!allowFrameDrain(display = false, frameTimeNanos)) return
         val samples = scopeFrames.take() ?: return
         if (!pauseAllowsFrames() || renderingSuspended || config.tunerMode || !config.showScope) return
         scope.setSamples(samples)
@@ -5113,23 +5122,29 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
      * Applies the user-selected maximum frame rate to the coalesced
      * spectrum/waterfall and scope drains. When a frame has to wait, the
      * callback is re-posted so the pending value is drawn on the next vblank
-     * instead of being dropped. Unlimited (0) leaves the display cadence alone.
+     * instead of being dropped. The decision uses the vsync timestamp and the
+     * [FrameRateGate] schedule, so a frame near a nominal interval boundary
+     * does not slip to an extra vsync. Unlimited (0) leaves the display cadence
+     * alone.
      */
-    private fun allowFrameDrain(display: Boolean): Boolean {
-        val intervalNs = FrameRateCap.minIntervalNanos(frameRateCapHz)
-        if (intervalNs <= 0L) return true
+    private fun allowFrameDrain(display: Boolean, frameTimeNanos: Long): Boolean {
         val pending = if (display) displayFrames.hasPendingValue else scopeFrames.hasPendingValue
         if (!pending) return true
-        val now = SystemClock.elapsedRealtimeNanos()
-        val last = if (display) lastDisplayDrainNs else lastScopeDrainNs
-        if (now - last < intervalNs) {
+        val gate = if (display) displayFrameGate else scopeFrameGate
+        if (!gate.shouldDrain(frameTimeNanos)) {
             Choreographer.getInstance().postFrameCallback(
                 if (display) displayFrameCallback else scopeFrameCallback,
             )
             return false
         }
-        if (display) lastDisplayDrainNs = now else lastScopeDrainNs = now
         return true
+    }
+
+    /** Keeps both drain gates on the current cap and display refresh rate. */
+    private fun syncFrameRateGate() {
+        val refreshHz = displayRefreshRateHz(currentDisplay())
+        displayFrameGate.configure(frameRateCapHz, refreshHz)
+        scopeFrameGate.configure(frameRateCapHz, refreshHz)
     }
 
     private fun clearPendingDisplayFrames() {
@@ -5162,9 +5177,24 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     override fun onPerformance(performance: AnalysisSession.PerformanceSnapshot) {
         if (!AnalysisSession.isActive()) return
-        lastPerformance = performance
-        evaluatePerformanceWindow(performance)
+        val windowEndNs = performanceWindowEndNs(performance)
+        val draws = perfDrawTracker.finishWindow(performance.windowNs, windowEndNs)
+        val drawFps = ratePerSecond(draws.distinctDraws, performance.windowNs).toFloat()
+        val enriched = performance.copy(
+            drawCount = draws.distinctDraws,
+            drawFps = drawFps,
+        )
+        lastPerformance = enriched
+        evaluatePerformanceWindow(enriched, draws, windowEndNs)
         updatePerformanceWarning()
+    }
+
+    private fun performanceWindowEndNs(
+        performance: AnalysisSession.PerformanceSnapshot,
+    ): Long = if (performance.windowEndNs > 0L) {
+        performance.windowEndNs
+    } else {
+        SystemClock.elapsedRealtimeNanos()
     }
 
     private fun updateTunerReadout(state: MainUiState = viewModel.uiState.value) {
@@ -5364,8 +5394,20 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             R.string.perf_warning_band
         }
         perfWarning.text = buildString {
-            append(getString(textRes, perf.analysisLoadPercent, perf.fps))
+            append(
+                getString(
+                    textRes,
+                    perf.analysisLoadPercent,
+                    perf.deliveryFps,
+                    perf.drawFps,
+                ),
+            )
             append('\n')
+            val reason = lastAffectedEvidence?.let { performanceReason(decision, it) }
+            if (reason != null) {
+                append(getString(R.string.perf_reason_label)).append(": ")
+                append(formatPerformanceReason(reason)).append('\n')
+            }
             append(getString(R.string.perf_action_label)).append(": ")
             append(formatPerformanceAction(decision)).append('\n')
             append(getString(R.string.perf_tradeoff_label)).append(": ")
@@ -5382,12 +5424,17 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     /** Drops all ongoing evidence; used whenever capture state or settings reset. */
     private fun clearPerformanceEvidence() {
         lastPerformance = null
+        lastAffectedEvidence = null
         perfWarningGate.reset()
         perfDrawTracker.reset()
         perfWindowBaselineSeen = false
     }
 
-    private fun evaluatePerformanceWindow(perf: AnalysisSession.PerformanceSnapshot) {
+    private fun evaluatePerformanceWindow(
+        perf: AnalysisSession.PerformanceSnapshot,
+        draws: DrawWindow,
+        windowEndNs: Long,
+    ) {
         val state = viewModel.uiState.value
         val applicable = state.sessionState == AnalysisSession.State.CAPTURING &&
             !config.tunerMode &&
@@ -5396,6 +5443,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             perfWarningGate.reset()
             perfDrawTracker.reset()
             perfWindowBaselineSeen = false
+            lastAffectedEvidence = null
             return
         }
         if (!perfWindowBaselineSeen) {
@@ -5407,7 +5455,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             perfDrawTracker.reset()
             return
         }
-        perfWarningGate.onDecision(decidePerformanceAction(performanceEvidence(perf)))
+        val evidence = performanceEvidence(perf, draws, windowEndNs)
+        val decision = decidePerformanceAction(evidence)
+        if (decision.affected) lastAffectedEvidence = evidence
+        perfWarningGate.onDecision(decision)
     }
 
     /**
@@ -5418,13 +5469,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
      */
     private fun performanceEvidence(
         perf: AnalysisSession.PerformanceSnapshot,
+        draws: DrawWindow,
+        windowEndNs: Long,
     ): PerformanceActionEvidence {
-        val nowNs = SystemClock.elapsedRealtimeNanos()
-        val windowEndNs = if (perf.windowEndNs > 0L) perf.windowEndNs else nowNs
-        val draws = perfDrawTracker.finishWindow(
-            windowNs = perf.windowNs,
-            windowEndNs = windowEndNs,
-        )
         val displayHz = displayRefreshRateHz(currentDisplay()).takeIf { it > 0f }
         val hopSamples = (config.sampleRate.toLong() * config.intervalMs / 1000L)
             .toInt()
@@ -5456,6 +5503,33 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
 
     /** Only features that are actually on may be suggested for disabling. */
     private fun activeVisualLayers(): List<VisualLayer> = visualLayersOf(config)
+
+    private fun formatPerformanceReason(detail: PerformanceReasonDetail): String {
+        val res = when (detail.reason) {
+            PerformanceReason.WORKER_OVERRUNS -> R.string.perf_reason_worker_overruns
+            PerformanceReason.SLOW_WRITES -> R.string.perf_reason_slow_writes
+            PerformanceReason.LOW_PRODUCTION -> R.string.perf_reason_low_production
+            PerformanceReason.DELIVERY_BELOW_TARGET -> R.string.perf_reason_delivery_below_target
+            PerformanceReason.DRAWS_BELOW_TARGET -> R.string.perf_reason_draws_below_target
+        }
+        return getString(res, *detail.args.toTypedArray())
+    }
+
+    /**
+     * Appends the trigger line (reason plus measured and target values) when the
+     * decision is affected. Takes the same evidence that produced the decision.
+     */
+    private fun appendPerformanceReason(
+        sb: StringBuilder,
+        decision: PerformanceDecision,
+        evidence: PerformanceActionEvidence,
+        trailingNewline: Boolean = true,
+    ) {
+        val detail = performanceReason(decision, evidence) ?: return
+        sb.append(getString(R.string.perf_reason_label)).append(": ")
+        sb.append(formatPerformanceReason(detail))
+        if (trailingNewline) sb.append('\n')
+    }
 
     private fun formatPerformanceAction(decision: PerformanceDecision): String = when (decision.branch) {
         DecisionBranch.INCOMPLETE -> getString(R.string.perf_action_incomplete)
@@ -7420,6 +7494,15 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         sb.append(formatPerformanceAction(decision)).append('\n')
         sb.append(getString(R.string.perf_tradeoff_label)).append(": ")
         sb.append(formatPerformanceTradeOff(decision)).append('\n')
+        appendPerformanceReason(
+            sb,
+            decision,
+            result.toActionEvidence(
+                displayHz = snapshot.refreshHz.takeIf { it.isFinite() && it > 0f },
+                appDrawCapHz = null,
+                activeLayers = visualLayersOf(snapshot.config),
+            ),
+        )
         sb.append(
             getString(
                 R.string.live_check_line_timing,
@@ -7592,6 +7675,15 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         sb.append(formatPerformanceAction(decision)).append('\n')
         sb.append(getString(R.string.perf_tradeoff_label)).append(": ")
         sb.append(formatPerformanceTradeOff(decision)).append('\n')
+        appendPerformanceReason(
+            sb,
+            decision,
+            result.toActionEvidence(
+                displayHz = refreshHz.takeIf { it.isFinite() && it > 0f },
+                appDrawCapHz = null,
+                activeLayers = emptyList(),
+            ),
+        )
         sb.append('\n').append(getString(R.string.perf_details_label)).append('\n')
         sb.append(getString(R.string.live_check_line_session, mode, input)).append('\n')
         if (refreshHz > 0f) {

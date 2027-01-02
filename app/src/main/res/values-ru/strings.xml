@@ -286,8 +286,15 @@
     <string name="help_cache_files">Декодированные файлы воспроизведения хранятся в кэше приложения и переиспользуются при совпадении пути, размера и времени изменения источника. Старые записи удаляются автоматически, а Android может очистить кэш в любой момент.</string>
     <string name="loudness_lufs">LUFS (ITU-R BS.1770)</string>
     <string name="loudness_rms">RMS (невзвешенный dBFS)</string>
-    <string name="perf_warning_fft">Не успевает (анализ %1$d%% · отображение %2$.0f fps).</string>
-    <string name="perf_warning_band">Не успевает (анализ %1$d%% · отображение %2$.0f fps).</string>
+    <string name="perf_warning_fft">Не успевает (анализ %1$d%% · доставка %2$.0f fps · отрисовка %3$.0f fps).</string>
+    <string name="perf_warning_band">Не успевает (анализ %1$d%% · доставка %2$.0f fps · отрисовка %3$.0f fps).</string>
+    <string name="perf_reason_label">Причина</string>
+    <string name="perf_reason_worker_overruns">Превышение времени хопа: %1$d из %2$d хопов вне бюджета (%3$.0f%%, цель ниже %4$.0f%%); самая длинная серия %5$d хопов (предел %6$d); процесс p95 %7$.1f мс (хоп %8$.1f мс); нагрузка анализа %9$.0f%%</string>
+    <string name="perf_reason_slow_writes">Превышение времени хопа при медленной записи: %1$d из %2$d хопов вне бюджета (%3$.0f%%, цель ниже %4$.0f%%); запись p95 %5$.1f мс (цель ниже %6$.1f мс), макс. %7$.1f мс (предел %8$.1f мс); нагрузка анализа %9$.0f%%</string>
+    <string name="perf_reason_low_production">Низкая продуктивность: %1$.1f спектров/с при цели %2$.1f/с (нужно не менее %3$.0f%%)</string>
+    <string name="perf_reason_delivery_below_target">Недостаточная доставка: %1$.1f fps доставлено при видимой цели %2$.1f fps; нарисовано %3$.1f fps</string>
+    <string name="perf_reason_draws_below_target">Недостаточная отрисовка: %1$.1f fps нарисовано при видимой цели %2$.1f fps (нужно не менее %3$.0f%%); доставлено %4$.1f fps; наибольший разрыв %5$.0f мс (предел %6$.0f мс)</string>
+
     <string name="benchmark_note">Измеряет стоимость анализа на один шаг на синтетическом звуке для выбранной конфигурации и высоконагруженных случаев. Показывает время анализа, а не загрузку ЦП, отрисовку или стабильность записи.</string>
     <string name="benchmark_run">Запустить бенчмарк</string>
     <string name="benchmark_running">Бенчмарк выполняется…</string>
