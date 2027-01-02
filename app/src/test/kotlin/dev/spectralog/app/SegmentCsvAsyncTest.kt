@@ -1,6 +1,7 @@
 package dev.spectralog.app
 
 import dev.spectralog.core.dsp.SpectrumFrame
+import dev.spectralog.core.format.SplgWriter
 import dev.spectralog.core.format.StatsCsvWriter
 import java.io.File
 import java.io.IOException
@@ -10,6 +11,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -291,6 +293,83 @@ class SegmentCsvAsyncTest {
             "CSV worker thread must exit when the capture closes",
             Thread.getAllStackTraces().keys.none { it.name == CSV_WORKER_NAME && it.isAlive },
         )
+        assertEquals(0L, segments.droppedCsvRows)
+        assertEquals(0L, segments.failedCsvRows)
+    }
+
+    @Test(timeout = 15_000)
+    fun rotationWaitsForQueuedCsvRowsBeforeClosingTheOldSidecar() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val writers = CopyOnWriteArrayList<TestCsvWriter>()
+        val wallClock = AtomicLong(CAPTURE_START_MS)
+        val segments = SegmentWriter(
+            outputDir = dir,
+            rate = RATE,
+            limits = SegmentLimits(maxFrames = 2L * HOP, keepCount = 2),
+            saveCapture = true,
+            saveStats = true,
+            captureStartMs = CAPTURE_START_MS,
+            initialStem = "capture-0",
+            uniqueStem = { prefix, atMs -> "$prefix-${atMs - CAPTURE_START_MS}" },
+            createWriter = { stem, startMs ->
+                SplgWriter(
+                    file = File(dir, "$stem.splg"),
+                    sampleRate = RATE,
+                    blockFrames = HOP,
+                    startTimeMillis = startMs,
+                    syncIntervalMs = 60_000L,
+                )
+            },
+            createCsv = { file ->
+                TestCsvWriter(
+                    file,
+                    blockFirstWrite = {
+                        entered.countDown()
+                        release.await()
+                    },
+                ).also { writers += it }
+            },
+            wallClockMs = { wallClock.get() },
+        )
+
+        try {
+            // hop 1 at 1000 ms: the row is queued and the worker blocks on its write.
+            segments.writePcm16(ShortArray(HOP))
+            wallClock.set(CAPTURE_START_MS + 1000)
+            segments.afterHop(FloatArray(HOP), 1000) { frame(1000) }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+            // hop 2 reaches the frame limit; rotation must wait for the row(s)
+            // queued for the old sidecar instead of dropping or leaking them.
+            segments.writePcm16(ShortArray(HOP))
+            wallClock.set(CAPTURE_START_MS + 2000)
+            var rotated = false
+            val rotator = Thread {
+                segments.afterHop(FloatArray(HOP), 2000) { frame(2000) }
+                rotated = true
+            }
+            rotator.start()
+            rotator.join(300)
+            assertFalse("rotation must wait for the queued CSV row", rotated)
+
+            release.countDown()
+            rotator.join(10_000)
+            assertTrue(rotated)
+
+            // The next hop opens the next segment with its own fresh CSV sidecar.
+            segments.writePcm16(ShortArray(HOP))
+            wallClock.set(CAPTURE_START_MS + 3000)
+            segments.afterHop(FloatArray(HOP), 3000) { frame(3000) }
+        } finally {
+            release.countDown()
+            segments.close()
+        }
+
+        assertEquals(2, writers.size)
+        assertEquals(listOf("1000", "2000"), writers[0].rows.map { it.substringBefore(',') })
+        assertTrue(writers[0].closeCalled.get())
+        assertEquals(listOf("1000"), writers[1].rows.map { it.substringBefore(',') })
         assertEquals(0L, segments.droppedCsvRows)
         assertEquals(0L, segments.failedCsvRows)
     }
