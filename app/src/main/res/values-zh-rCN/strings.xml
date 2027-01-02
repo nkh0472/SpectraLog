@@ -1348,4 +1348,12 @@
     <string name="acoustic_order_no_data">尚无阶次帧。点击开始并让设备稳定运转。</string>
     <string name="acoustic_order_col_order">阶次</string>
     <string name="tools_section_acoustic">声学分析</string>
+    <string name="benchmark_matrix_note">以 48 与 96 kHz 运行完整 FFT、Constant-Q 与 1/3 倍频程矩阵（包含可见区间的局部窗口），将每 hop 与各阶段耗时记录到应用外部文件目录的 TSV 文件。请先停止录制或回放；基准测试路径不会改变任何测量。</string>
+    <string name="benchmark_matrix_run">运行基准矩阵</string>
+    <string name="benchmark_matrix_running">正在运行基准矩阵…</string>
+    <string name="benchmark_matrix_result_title">基准矩阵</string>
+    <string name="benchmark_matrix_error">基准矩阵失败：%1$s</string>
+    <string name="benchmark_matrix_summary">已记录 %1$d 个场景、%2$d 项阶段耗时。</string>
+    <string name="benchmark_matrix_saved">已保存：%1$s</string>
+    <string name="benchmark_matrix_save_failed">无法保存 TSV 文件；请复制此对话框中的文本。</string>
 </resources>

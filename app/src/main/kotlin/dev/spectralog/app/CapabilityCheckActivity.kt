@@ -41,6 +41,7 @@ class CapabilityCheckActivity : LocalizedActivity() {
     private var generation = 0
     private var probeThread: Thread? = null
     private val benchmark = BenchmarkRunner(this)
+    private val benchmarkMatrix = BenchmarkMatrixRunner(this)
     private lateinit var text: AndroidCapabilityStrings
     private var maxFrameRateDetails: LinearLayout? = null
     private var maxFrameRateToggle: LinearLayout? = null
@@ -69,6 +70,7 @@ class CapabilityCheckActivity : LocalizedActivity() {
         probeThread?.interrupt()
         probeThread = null
         benchmark.destroy()
+        benchmarkMatrix.destroy()
         super.onDestroy()
     }
 
@@ -216,6 +218,18 @@ class CapabilityCheckActivity : LocalizedActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         })
         list.addView(actionButton(R.string.benchmark_run) { benchmark.start() }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(6) }
+        })
+        list.addView(TextView(this).apply {
+            text = getString(R.string.benchmark_matrix_note)
+            setTextColor(color(R.color.text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(12), 0, 0)
+        })
+        list.addView(actionButton(R.string.benchmark_matrix_run) { benchmarkMatrix.start() }.apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,

@@ -1348,4 +1348,12 @@
     <string name="acoustic_order_no_data">아직 차수 프레임이 없습니다. 시작을 누르고 기계를 일정하게 돌리세요.</string>
     <string name="acoustic_order_col_order">차수</string>
     <string name="tools_section_acoustic">음향 분석</string>
+    <string name="benchmark_matrix_note">48kHz 및 96kHz에서 가시 범위 부분 창을 포함한 FFT, Constant-Q, 1/3 옥타브 전체 매트릭스를 실행하고 홉별·단계별 시간을 앱의 외부 파일 디렉터리에 TSV 파일로 기록합니다. 먼저 녹음 또는 재생을 중지하세요. 벤치마크 경로는 어떤 측정값도 변경하지 않습니다.</string>
+    <string name="benchmark_matrix_run">벤치마크 매트릭스 실행</string>
+    <string name="benchmark_matrix_running">벤치마크 매트릭스 실행 중…</string>
+    <string name="benchmark_matrix_result_title">벤치마크 매트릭스</string>
+    <string name="benchmark_matrix_error">벤치마크 매트릭스 실패: %1$s</string>
+    <string name="benchmark_matrix_summary">%1$d개 사례와 %2$d개 단계 측정을 기록했습니다.</string>
+    <string name="benchmark_matrix_saved">저장됨: %1$s</string>
+    <string name="benchmark_matrix_save_failed">TSV 파일을 저장하지 못했습니다. 이 대화상자의 텍스트를 복사하세요.</string>
 </resources>

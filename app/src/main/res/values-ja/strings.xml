@@ -1348,4 +1348,12 @@
     <string name="acoustic_order_no_data">次数フレームはまだありません。開始を押し、機械を安定して回してください。</string>
     <string name="acoustic_order_col_order">次数</string>
     <string name="tools_section_acoustic">音響分析</string>
+    <string name="benchmark_matrix_note">48 kHz と 96 kHz で FFT・Constant-Q・1/3 オクターブの全マトリクスを、可視範囲の部分ウィンドウを含めて実行し、ホップごと・ステージごとの時間をアプリの外部ファイルディレクトリの TSV ファイルに記録します。先に録音または再生を停止してください。ベンチマーク経路は測定値を変更しません。</string>
+    <string name="benchmark_matrix_run">ベンチマークマトリクスを実行</string>
+    <string name="benchmark_matrix_running">ベンチマークマトリクスを実行中…</string>
+    <string name="benchmark_matrix_result_title">ベンチマークマトリクス</string>
+    <string name="benchmark_matrix_error">ベンチマークマトリクスに失敗しました: %1$s</string>
+    <string name="benchmark_matrix_summary">%1$d 件のケースと %2$d 件のステージ計測を記録しました。</string>
+    <string name="benchmark_matrix_saved">保存先: %1$s</string>
+    <string name="benchmark_matrix_save_failed">TSV ファイルを保存できませんでした。このダイアログのテキストをコピーしてください。</string>
 </resources>

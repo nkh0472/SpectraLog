@@ -1348,4 +1348,12 @@
     <string name="acoustic_order_no_data">尚無階次訊框。按下開始並讓設備穩定運轉。</string>
     <string name="acoustic_order_col_order">階次</string>
     <string name="tools_section_acoustic">聲學分析</string>
+    <string name="benchmark_matrix_note">以 48 與 96 kHz 執行完整 FFT、Constant-Q 與 1/3 倍頻程矩陣（包含可視區間的局部視窗），將每 hop 與各階段耗時記錄到應用程式外部檔案目錄的 TSV 檔案。請先停止錄製或播放；效能測試路徑不會改變任何測量。</string>
+    <string name="benchmark_matrix_run">執行效能矩陣</string>
+    <string name="benchmark_matrix_running">正在執行效能矩陣…</string>
+    <string name="benchmark_matrix_result_title">效能矩陣</string>
+    <string name="benchmark_matrix_error">效能矩陣失敗：%1$s</string>
+    <string name="benchmark_matrix_summary">已記錄 %1$d 個情境、%2$d 項階段耗時。</string>
+    <string name="benchmark_matrix_saved">已儲存：%1$s</string>
+    <string name="benchmark_matrix_save_failed">無法儲存 TSV 檔案；請複製此對話方塊中的文字。</string>
 </resources>

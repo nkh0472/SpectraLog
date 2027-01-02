@@ -1349,4 +1349,12 @@
     <string name="acoustic_order_no_data">No order frame yet. Tap Start and let the machine run steadily.</string>
     <string name="acoustic_order_col_order">Order</string>
     <string name="tools_section_acoustic">Acoustic analysis</string>
+    <string name="benchmark_matrix_note">Runs the full FFT, Constant-Q and 1/3 octave matrix at 48 and 96 kHz, including partial visible-range windows, and records per-hop and per-stage timings to a TSV file in the app’s external files directory. Stop recording or playback first; the benchmark path does not change any measurement.</string>
+    <string name="benchmark_matrix_run">Run benchmark matrix</string>
+    <string name="benchmark_matrix_running">Running benchmark matrix…</string>
+    <string name="benchmark_matrix_result_title">Benchmark matrix</string>
+    <string name="benchmark_matrix_error">Benchmark matrix failed: %1$s</string>
+    <string name="benchmark_matrix_summary">Recorded %1$d cases and %2$d stage timings.</string>
+    <string name="benchmark_matrix_saved">Saved: %1$s</string>
+    <string name="benchmark_matrix_save_failed">Could not save the TSV file; copy the text from this dialog.</string>
 </resources>

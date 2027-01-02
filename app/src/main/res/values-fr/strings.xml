@@ -1348,4 +1348,12 @@
     <string name="acoustic_order_no_data">Aucune trame d’ordres pour l’instant. Touchez Démarrer et faites tourner la machine régulièrement.</string>
     <string name="acoustic_order_col_order">Ordre</string>
     <string name="tools_section_acoustic">Analyse acoustique</string>
+    <string name="benchmark_matrix_note">Exécute la matrice complète FFT, Constant-Q et tiers d’octave à 48 et 96 kHz, y compris les fenêtres partielles de la plage visible, et enregistre les temps par saut et par étape dans un fichier TSV du répertoire de fichiers externes de l’application. Arrêtez d’abord l’enregistrement ou la lecture ; le chemin de benchmark ne modifie aucune mesure.</string>
+    <string name="benchmark_matrix_run">Exécuter la matrice de benchmark</string>
+    <string name="benchmark_matrix_running">Exécution de la matrice de benchmark…</string>
+    <string name="benchmark_matrix_result_title">Matrice de benchmark</string>
+    <string name="benchmark_matrix_error">Échec de la matrice de benchmark : %1$s</string>
+    <string name="benchmark_matrix_summary">%1$d cas et %2$d mesures d’étape enregistrés.</string>
+    <string name="benchmark_matrix_saved">Enregistré : %1$s</string>
+    <string name="benchmark_matrix_save_failed">Impossible d’enregistrer le fichier TSV ; copiez le texte de cette boîte de dialogue.</string>
 </resources>

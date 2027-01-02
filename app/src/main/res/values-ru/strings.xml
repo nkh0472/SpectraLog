@@ -1348,4 +1348,12 @@
     <string name="acoustic_order_no_data">Кадров порядков пока нет. Нажмите «Старт» и дайте машине работать ровно.</string>
     <string name="acoustic_order_col_order">Порядок</string>
     <string name="tools_section_acoustic">Акустический анализ</string>
+    <string name="benchmark_matrix_note">Запускает полную матрицу FFT, Constant-Q и 1/3-октавы на 48 и 96 кГц, включая частичные окна видимого диапазона, и сохраняет время на шаг и на этап в файл TSV в каталоге внешних файлов приложения. Сначала остановите запись или воспроизведение; ветка бенчмарка не меняет измерения.</string>
+    <string name="benchmark_matrix_run">Запустить матрицу бенчмарка</string>
+    <string name="benchmark_matrix_running">Выполняется матрица бенчмарка…</string>
+    <string name="benchmark_matrix_result_title">Матрица бенчмарка</string>
+    <string name="benchmark_matrix_error">Ошибка матрицы бенчмарка: %1$s</string>
+    <string name="benchmark_matrix_summary">Записано случаев: %1$d, измерений этапов: %2$d.</string>
+    <string name="benchmark_matrix_saved">Сохранено: %1$s</string>
+    <string name="benchmark_matrix_save_failed">Не удалось сохранить файл TSV; скопируйте текст из этого диалога.</string>
 </resources>
