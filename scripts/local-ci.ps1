@@ -159,6 +159,11 @@ $gradleArgs = @(
     '--console=plain',
     '--stacktrace',
     '--no-build-cache',
+    # A single-use daemon stops when the build ends. A resident Gradle daemon
+    # keeps inheriting the caller's stdout/stderr handles, so piping this
+    # script's output (for example `| Select-Object -Last 20`) would wait for
+    # the daemon instead of the build.
+    '--no-daemon',
     '--project-cache-dir', $cache,
     "-PbuildRoot=$($build.Replace('\', '/'))"
 )
