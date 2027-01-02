@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -210,5 +211,174 @@ class PartialSpectrumTest {
         val averaged = SpectrumAverager(SpectrumAveraging.POWER_AVERAGE, frames = 2).process(frame)
         assertEquals(2..2, averaged.computedRange)
         assertFalse(averaged.isFullSpectrum)
+    }
+
+    @Test
+    fun outputBufferIsReusedAndKeepsFrameSemantics() {
+        val fs = 48000
+        val hop = 1024
+        val window = SpectrumComputeWindow(700f, 1400f)
+        val centres = ThirdOctave.centerFrequencies(fs)
+        val input = FloatArray(hop) {
+            (0.3 * sin(2.0 * PI * 1000.0 * it / fs) + 0.3 * sin(2.0 * PI * 3150.0 * it / fs)).toFloat()
+        }
+        val allocated = ThirdOctave.create(fs)
+        val reused = ThirdOctave.create(fs)
+        val out = FloatArray(centres.size)
+        var expected: SpectrumFrame? = null
+        var actual: SpectrumFrame? = null
+        repeat(5) {
+            expected = allocated.analyze(input, timestampMs = it.toLong(), computeWindow = window)
+            actual = reused.analyze(input, timestampMs = it.toLong(), computeWindow = window, outDb = out)
+        }
+        assertSame(out, actual!!.binsDb)
+        assertEquals(expected!!.computedRange, actual.computedRange)
+        for (b in centres.indices) {
+            assertEquals("band $b", expected.binsDb[b], out[b], 0f)
+        }
+        // Reusing the buffer with a different span overwrites old active values:
+        // hidden bands return to the floor and newly active bands are computed.
+        val wide = reused.analyze(
+            input,
+            timestampMs = 99L,
+            computeWindow = SpectrumComputeWindow(2000f, 4000f),
+            outDb = out,
+        )
+        assertSame(out, wide.binsDb)
+        assertEquals(19..24, wide.computedRange)
+        assertEquals(-140f, out[centres.indexOfFirst { it == 1000f }], 0f)
+        assertTrue("reused buffer got a new active band", out[centres.indexOfFirst { it == 3150f }] > -100f)
+        assertEquals(-140f, out[0], 0f)
+    }
+
+    @Test
+    fun outputBufferValidationRejectsWrongSizeAndAliases() {
+        val fs = 48000
+        val analyzer = ThirdOctave.create(fs)
+        val bands = analyzer.bandCount
+        val samples = FloatArray(bands) { (0.1 * sin(2.0 * PI * 1000.0 * it / fs)).toFloat() }
+        val frame = analyzer.analyze(samples)
+        assertInvalid { analyzer.analyze(samples, outDb = FloatArray(bands - 1)) }
+        assertInvalid { analyzer.analyze(samples, outDb = FloatArray(bands + 1)) }
+        assertInvalid { analyzer.analyze(samples, outDb = samples) }
+        assertInvalid { analyzer.analyze(samples, outDb = frame.binFrequenciesHz) }
+    }
+
+    @Test
+    fun panningKeepsOverlappingBandsContinuousAndStartsEnteringBandsFresh() {
+        val fs = 48000
+        val hop = 512
+        val centres = ConstantQ.centerFrequencies(fs)
+        val leftWindow = SpectrumComputeWindow(30f, 60f)
+        val rightWindow = SpectrumComputeWindow(45f, 90f)
+        val input = FloatArray(hop) {
+            (0.5 * sin(2.0 * PI * 40.0 * it / fs) + 0.3 * sin(2.0 * PI * 80.0 * it / fs)).toFloat()
+        }
+        val full = ConstantQ.create(fs)
+        val partial = ConstantQ.create(fs)
+        repeat(40) {
+            full.analyze(input, timestampMs = it.toLong())
+            partial.analyze(input, timestampMs = it.toLong(), computeWindow = leftWindow)
+        }
+        val leftFull = full.analyze(input, timestampMs = 40L)
+        val leftFrame = partial.analyze(input, timestampMs = 40L, computeWindow = leftWindow)
+        val leftRange = leftFrame.computedRange!!
+        for (b in leftRange) {
+            assertEquals("left band $b", leftFull.binsDb[b], leftFrame.binsDb[b], 0.0001f)
+        }
+        val rightFull = full.analyze(input, timestampMs = 41L)
+        val rightFrame = partial.analyze(input, timestampMs = 41L, computeWindow = rightWindow)
+        val rightRange = rightFrame.computedRange!!
+        val firstVisibleRight = centres.indexOfFirst { it >= 45f }
+        val lastVisibleRight = centres.indexOfLast { it <= 90f }
+        assertEquals((firstVisibleRight - 1)..maxOf(lastVisibleRight + 1, firstVisibleRight), rightRange)
+        val overlap = maxOf(leftRange.first, rightRange.first)..minOf(leftRange.last, rightRange.last)
+        assertTrue("ranges overlap", overlap.first <= overlap.last)
+        for (b in overlap) {
+            assertEquals("overlap band $b", rightFull.binsDb[b], rightFrame.binsDb[b], 0.0001f)
+        }
+        for (b in leftRange) {
+            if (b !in rightRange) assertEquals("left-only band $b", -140f, rightFrame.binsDb[b], 0f)
+        }
+        // The 80 Hz band enters the active span with this hop: it must match an
+        // analyser that never saw earlier hops, not the continuously primed one.
+        val entering = centres.indexOfFirst { it >= 79.5f }
+        assertTrue(entering in rightRange && entering !in leftRange)
+        val freshFrame = ConstantQ.create(fs).analyze(input, timestampMs = 41L, computeWindow = rightWindow)
+        assertEquals(freshFrame.binsDb[entering], rightFrame.binsDb[entering], 0.0001f)
+        assertTrue(
+            "entering band must not reuse hidden history",
+            kotlin.math.abs(freshFrame.binsDb[entering] - rightFull.binsDb[entering]) > 0.01f,
+        )
+        // A second hop on the new span keeps the overlapping bands continuous.
+        val rightFull2 = full.analyze(input, timestampMs = 42L)
+        val rightFrame2 = partial.analyze(input, timestampMs = 42L, computeWindow = rightWindow)
+        for (b in overlap) {
+            assertEquals("overlap band $b hop 2", rightFull2.binsDb[b], rightFrame2.binsDb[b], 0.0001f)
+        }
+    }
+
+    @Test
+    fun zoomingOutRecomputesPreviouslyHiddenBandsFresh() {
+        val fs = 48000
+        val hop = 512
+        val full = ConstantQ.create(fs)
+        val partial = ConstantQ.create(fs)
+        val highWindow = SpectrumComputeWindow(5000f, 12000f)
+        val loud = sine(fs, hop, 40f, amplitude = 0.8f)
+        val highBand = ConstantQ.centerFrequencies(fs).indexOfFirst { it >= 5000f }
+        repeat(5) {
+            full.analyze(loud, timestampMs = it.toLong())
+            partial.analyze(loud, timestampMs = it.toLong(), computeWindow = highWindow)
+        }
+        val zoomedIn = partial.analyze(loud, timestampMs = 5L, computeWindow = highWindow)
+        full.analyze(loud, timestampMs = 5L)
+        assertEquals(-140f, zoomedIn.binsDb[0], 0f)
+        // Zoom back out to the whole spectrum: the next frame computes the
+        // previously hidden bands again from this hop only (fresh start).
+        val fullFrame = full.analyze(loud, timestampMs = 6L)
+        val zoomedOut = partial.analyze(loud, timestampMs = 6L)
+        assertNull(zoomedOut.computedRange)
+        assertTrue(zoomedOut.isFullSpectrum)
+        val freshValue = ConstantQ.create(fs).analyze(loud, timestampMs = 6L).binsDb[0]
+        assertEquals(freshValue, zoomedOut.binsDb[0], 0.0001f)
+        assertTrue(
+            "fresh and continuously primed differ for a 40 Hz tone",
+            kotlin.math.abs(freshValue - fullFrame.binsDb[0]) > 0.01f,
+        )
+        assertTrue("re-entered band is no longer the floor placeholder", zoomedOut.binsDb[0] > -140f)
+        // Bands that stayed active across the zoom keep their continuous state.
+        assertEquals(fullFrame.binsDb[highBand], zoomedOut.binsDb[highBand], 0.0001f)
+    }
+
+    @Test
+    fun windowChangesThatKeepTheActiveSpanDoNotResetBands() {
+        val fs = 48000
+        val hop = 512
+        val centres = ConstantQ.centerFrequencies(fs)
+        val spanA = SpectrumComputeWindow(22.0f, 26.0f)
+        val spanB = SpectrumComputeWindow(22.4f, 26.5f)
+        val tone = sine(fs, hop, 23f, amplitude = 0.7f)
+        val full = ConstantQ.create(fs)
+        val partial = ConstantQ.create(fs)
+        val expectedRange = (centres.indexOfFirst { it >= 22.0f } - 1)..
+            maxOf(centres.indexOfLast { it <= 26.0f } + 1, centres.indexOfFirst { it >= 22.0f })
+        val rangeB = (centres.indexOfFirst { it >= 22.4f } - 1)..
+            maxOf(centres.indexOfLast { it <= 26.5f } + 1, centres.indexOfFirst { it >= 22.4f })
+        assertEquals("both windows select the same bands", expectedRange, rangeB)
+        repeat(10) {
+            full.analyze(tone, timestampMs = it.toLong())
+            val frame = partial.analyze(tone, timestampMs = it.toLong(), computeWindow = spanA)
+            assertEquals(expectedRange, frame.computedRange)
+        }
+        // A different window covering the same active span must not reset state.
+        repeat(5) {
+            val fullFrame = full.analyze(tone, timestampMs = 10L + it)
+            val frame = partial.analyze(tone, timestampMs = 10L + it, computeWindow = spanB)
+            assertEquals(expectedRange, frame.computedRange)
+            for (b in expectedRange) {
+                assertEquals("band $b hop $it", fullFrame.binsDb[b], frame.binsDb[b], 0.0001f)
+            }
+        }
     }
 }
