@@ -113,7 +113,7 @@ jobs:
           chmod +x ./gradlew
 
       - name: Test and lint
-        run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug --stacktrace
+        run: ./gradlew :core:test :dsp-native:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug --stacktrace
 
   release:
     name: Sign and publish release APK
@@ -230,7 +230,7 @@ jobs:
           echo "SPECTRALOG_HYBRID_BUNDLE_DIR=$BUNDLE_DIR" >> "$GITHUB_ENV"
 
       - name: Test, lint and build v3.1/v3.2 signed release APK
-        run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:signReleaseV31V32 --stacktrace
+        run: ./gradlew :core:test :dsp-native:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:signReleaseV31V32 --stacktrace
 
       - name: Collect release APK
         run: |

@@ -147,7 +147,7 @@ foreach ($name in @('JAVA_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'GRADLE_USE
 }
 $savedErrorAction = $ErrorActionPreference
 
-$tasks = @(':core:test', ':app:testDebugUnitTest', ':app:assembleDebug', ':app:lintDebug')
+$tasks = @(':core:test', ':dsp-native:testDebugUnitTest', ':app:testDebugUnitTest', ':app:assembleDebug', ':app:lintDebug')
 $k0Configured = ($env:SPECTRALOG_KEYSTORE -and $env:SPECTRALOG_KEYSTORE_PASSWORD -and
     $env:SPECTRALOG_KEY_ALIAS -and $env:SPECTRALOG_KEY_PASSWORD)
 $hybridConfigured = $Release -and $k0Configured -and $env:SPECTRALOG_HYBRID_BUNDLE_DIR
