@@ -4728,8 +4728,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         if (requestCode == REQ_FILES && resultCode == RESULT_OK && !config.tunerMode) {
             val path = data?.getStringExtra(FilesActivity.EXTRA_PLAY_PATH) ?: return
-            val file = File(path)
-            if (!file.exists()) return
+            val file = PlayFilePathPolicy.resolveCaptureFile(
+                path,
+                AppPrefs.capturesDir(this),
+            ) ?: return
             if (AnalysisSession.state == AnalysisSession.State.CAPTURING) stopEverything()
             resumeMonitorAfterReplay = true
             resetRangeOnNextFrame = true
