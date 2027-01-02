@@ -283,7 +283,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 ./gradlew :core:test :app:testDebugUnitTest
 ```
 
-截至当前树，本地 JVM 套件包含 414 个核心测试（36 个核心测试套件）与 1230 个应用测试（112 个应用测试套件），全部通过；`:app:lintDebug` 报告 0 个错误。下方段落的计数已按该树更新。
+截至当前树，本地 JVM 套件包含 414 个核心测试（36 个核心测试套件）与 1231 个应用测试（112 个应用测试套件），全部通过；`:app:lintDebug` 报告 0 个错误。下方段落的计数已按该树更新。
 
 测试文件：
 

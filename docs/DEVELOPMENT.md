@@ -286,7 +286,7 @@ Notes:
 ./gradlew :core:test :app:testDebugUnitTest
 ```
 
-At the time of writing, the local JVM suite has 414 core tests (36 core suites) and 1230 app tests (112 app suites), all passing; `:app:lintDebug` reports 0 errors. The counts in the paragraphs below were updated for that tree.
+At the time of writing, the local JVM suite has 414 core tests (36 core suites) and 1231 app tests (112 app suites), all passing; `:app:lintDebug` reports 0 errors. The counts in the paragraphs below were updated for that tree.
 
 Test files:
 
