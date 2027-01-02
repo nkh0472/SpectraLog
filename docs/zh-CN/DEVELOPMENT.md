@@ -283,7 +283,7 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 ./gradlew :core:test :app:testDebugUnitTest
 ```
 
-截至当前树，本地 JVM 套件包含 397 个核心测试（36 个核心测试套件）与 1196 个应用测试（109 个应用测试套件），全部通过；`:app:lintDebug` 报告 0 个错误。下方段落的计数已按该树更新。
+截至当前树，本地 JVM 套件包含 414 个核心测试（36 个核心测试套件）与 1230 个应用测试（112 个应用测试套件），全部通过；`:app:lintDebug` 报告 0 个错误。下方段落的计数已按该树更新。
 
 测试文件：
 
@@ -468,6 +468,8 @@ base64 -w0 spectralog-hybrid-bundle.zip > spectralog-hybrid-bundle.zip.b64
 A3 单谱线漂移试验已有 JVM 覆盖：40/20/10 dB SNR 静止单音、5–200 Hz/s 已知扫频、快速与慢速交叉峰、短时峰值列表缺口与数字静音、样本时间驱动的漂移以及关联耗时（`PeakDriftTrialTest`，7 个测试）；试验仅保留结论；核心 `PeakTracker` 在慢速交叉后可能无提示跟随另一分支，因此 1.7.3 的应用层 `PeakTracker` 加入了显式 `HOLDING`/`LOST` 状态与有界搜索窗口。全部证据均来自 JVM 合成信号测试（无设备/ART 时序）。应用层跟踪器已有 JVM 覆盖：手动目标选择与取消自动种子/自动重捕（平坦或含噪声频谱即使存在可见峰也保持 `SEARCHING` 直到点选）、±max(5%·f, 25 Hz) 点选吸附窗口及回退到最近 bin、±max(3.5%·f, 15 Hz) 锁定窗口、邻峰更强时仍留在同一峰、`HOLDING` 最多 12 帧或 600 ms 后 `LOST`、缩放/平移使目标离开可见范围时失锁、Hz/s 变化率、轨迹保留/缺口（`PeakTrackerTest`，20 个测试）；`PeakTrackTextTest`（6 个测试）覆盖按 A4 基准的音名与 Hz/s 格式，`PeakTrackOverlayTest`（5 个测试）覆盖 2×–5× 谐波次数与叠加层几何。
 
 离线学习中心已有 JVM 覆盖：确定性标题锚点（CJK、重复标题后缀、去除标点/符号但保留 `-` 与 `_`、代码围栏内的 `#` 行）、Markdown 块级与行内解析（标题、段落、嵌套与编号列表、引用块、分隔线、围栏代码、代码跨度内含竖线的表格、HTML 换行与内联图片标签的安全处理及原始 HTML 剥离）、两种语言的文档目录覆盖、语言选择与英文回退、相对/站内/外部/不安全链接解析、`LICENSE`/`NOTICE` 文本资源、真实文档的全部标题与链接可解析、每个设置 id 对应有效的中英文锚点，以及十个语言目录的 `learning_*` 字符串键集合一致（`LearningCenterTest`，23 个测试）。设备渲染、320 dp/200% 字号布局、浅色/深色配色、TalkBack 焦点与行内链接目标、图片解码与替代文本、外部浏览器与 API 33+ 返回行为、语言切换重建与长文档滚动仍待验证。
+
+vNext 的 FFT 频率范围与帧率工作已有 JVM 覆盖：`SpectrumRangePolicyTest` 覆盖 FFT 奈奎斯特与频带模式上限，`SpectrumGridCacheTest` 覆盖 48 kHz 与 96 kHz 刻度网格，`SpectrumAnalyzerTest`/`PartialSpectrumTest` 覆盖 96 kHz 下到 47 kHz 的 FFT 帧以及封顶 20 kHz 的频带中心，`FrameRateGateTest`/`PerformanceActionTest` 覆盖 vsync 抽帧、投递/绘制 fps 分离与过载原因。24 kHz 以上的运行时行为、真实屏幕上的帧节拍与基准矩阵仍需设备验证。
 
 渲染热路径、峰值标签布局与局部频谱策略已有 JVM 覆盖：`PeakLabelLayoutTest`（15 个测试）、`PeakLabelFormatTest`（4）、`SpectrumGridCacheTest`（9）、`SpectrumColumnSamplerTest`（5）、`FixedNumberTextTest`（2）、`PartialSpectrumTest`（8，核心）、`LiveSpectrumComputePolicyTest`（11）、`AutoDbRangeTest`（40）与 `CaptureWaterfallPolicyTest`（10）。保留历史在暂停/恢复及同配置重启后保持连续，由 `WaterfallResumeContinuityTest`（4 个测试）覆盖。自定义滤波由 `SignalFilterTest`（11，核心）、`CustomFilterConfigTest`（8）与 `ConfigSlotTest`（35）覆盖；回放传输由 `ReplayTransportTest`（9）、`ReplayCursorTest`（10）、`ReplayPacerSpeedTest`（10）与 `ReplayPauseSeekTest`（8）覆盖；HUD 与设置新增项由 `RealtimeAdvancedStatsTest`（8）、`MonitorOverlayTest`（24）、`TimeSpanControlTest`（5）与 `SettingsModeTest`（16）覆盖；工具由 `SignalToneGeneratorTest`（13，核心）、`TunerTargetCenteringTest`（6）、`LoudnessSessionTest`（5）、`LoudnessReadoutTest`（6，含偏移平移 dBFS 读数）与 `TunerToneTest`（9）覆盖；首次引导与校准由 `AudioSourceAvailabilityTest`（16）、`CalibrationGuideTest`（3）、`MicCorrectionEditorTest`（25）、`OnboardingTest`（25）与 `FrequencyResponseWizardTest`（47）覆盖。1.7.3 新增测试包括 `ThemeModeTest`（7 个测试：四档主题对系统夜间模式的解析、`forcedNight`、编解码与纯黑颜色映射）、`LoudnessSplOffsetTest`（5 个测试：关闭/钳制/非有限偏移与平移）、`DialogButtonRulesTest`（3 个测试：正/负/中性角色映射）、`WaterfallJitterFillTest`（6）、`PeakTrackerTest`（18）、`PeakTrackTextTest`（6）与 `PeakTrackOverlayTest`（5）；核心试验的 `PeakTrackerTest` 仍为 15 个测试。
 

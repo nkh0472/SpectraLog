@@ -146,6 +146,7 @@ SpectrumFrame(sampleRate, fftSize, binsDb, timestampMs, binFrequenciesHz, analys
 屏幕坐标约定：`x` 从 0（左）到 1（右），`y` 从 0（上）到 1（下）。
 
 - 默认 `logScale = true`、`minHz = 20`、`maxHz = 24000`、`topDb = 0`、`bottomDb = -120`。
+- 应用通过 `SpectrumRangePolicy.maxHz(analysisMode, sampleRate)` 覆盖 `maxHz`：FFT 跟随奈奎斯特（`fs/2`），48 kHz 到 24 kHz、96 kHz 到 48 kHz；频带模式保持 `min(24 kHz, fs/2)`。`SpectrumGridCache` 增补到 96 kHz 的网格项以支持 96 kHz 坐标轴。
 - 对数轴：`f = minHz * (maxHz/minHz)^x`；线性轴：`f = minHz + (maxHz-minHz)*x`。
 - dB 轴：`y = (topDb - db)/(topDb - bottomDb)`，反向为 `yToDb`。
 - `dbForColumn(frame, column, columns)`：把第 `column` 列的屏幕区间映射为频率区间，取覆盖 bin 的**最大** dB 值（降采样，避免窄峰丢失）；`normalizedLevel` 再把该值归一化到 0..1，用于瀑布图着色。

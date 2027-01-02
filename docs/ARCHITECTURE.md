@@ -147,6 +147,7 @@ This lets the JVM engine (`JTransformsFft`) and the native engine (PFFFT; the na
 Screen coordinate convention: `x` from 0 (left) to 1 (right), `y` from 0 (top) to 1 (bottom).
 
 - Defaults: `logScale = true`, `minHz = 20`, `maxHz = 24000`, `topDb = 0`, `bottomDb = -120`.
+- The app overrides `maxHz` through `SpectrumRangePolicy.maxHz(analysisMode, sampleRate)`: FFT follows Nyquist (`fs/2`), so 48 kHz stops at 24 kHz and 96 kHz reaches 48 kHz; band modes keep `min(24 kHz, fs/2)`. `SpectrumGridCache` includes grid entries up to 96 kHz for the 96 kHz axis.
 - Log axis: `f = minHz * (maxHz/minHz)^x`; linear axis: `f = minHz + (maxHz-minHz)*x`.
 - dB axis: `y = (topDb - db)/(topDb - bottomDb)`, inverse is `yToDb`.
 - `dbForColumn(frame, column, columns)`: maps the screen interval of column `column` to a frequency interval and takes the **maximum** dB value over the covered bins (decimation, avoiding lost narrow peaks); `normalizedLevel` then normalizes that value to 0..1 for waterfall coloring.

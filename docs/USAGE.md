@@ -176,6 +176,7 @@ axis and never changes band centres or levels. The 1/3-octave centres and Q are 
 IEC 61260-1 and have no user adjustment. The spectrum frequency axis labels the current mode:
 the generic frequency grid in FFT, the 31 IEC nominal centres in 1/3 octave, and C0–C11 C-note
 ticks (twelve-tone equal temperament at the A4 reference) in Constant-Q. In Constant-Q a small frequency sub-label sits under each note name (for example `261.6 Hz` below 1 kHz and `1.05k` above), and labels near each other are spaced apart.
+In FFT the analysis and frequency axis extend to Nyquist (`fs/2`): 24 kHz at 48 kHz, 48 kHz at 96 kHz. The CQT and 1/3-octave band centres stop at 20 kHz, so those modes show no band data above 20 kHz even though the axis defaults to `min(24 kHz, fs/2)`.
 
 In Settings, only the control matching the averaging mode is enabled (frame count for Power average, time constant for Exponential), and the max-hold decay rate is disabled while decay is off. Display smoothing and beta snap-to-peak are on by default; existing installs migrate once.
 

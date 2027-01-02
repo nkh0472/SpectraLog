@@ -91,6 +91,8 @@ Notes:
 
 ## 2. FFT size, sample rate and time resolution
 
+**FFT frequency range.** FFT display and live analysis follow the selected sample rate up to Nyquist (`fs/2`): 48 kHz still stops at 24 kHz, 96 kHz extends to 48 kHz, and 192 kHz is accepted by the policy and grid though device validation is pending. The CQT and 1/3-octave band modes are unchanged: their band centres stop at `min(20 kHz, 0.45·fs)`, so their data ceiling is about 20 kHz even though the axis default remains `min(24 kHz, fs/2)`.
+
 Three numbers describe every frame:
 
 | Quantity | Formula | Meaning |
