@@ -10,7 +10,7 @@ import java.util.Locale
 import kotlin.math.pow
 
 class SpectrumGridCacheTest {
-    private val measure: (String) -> Float = { text -> text.length * 6f }
+    private val measure = TextMeasurer { text -> text.length * 6f }
 
     @Test
     fun axisLabelTextMatchesFormatterOutput() {
@@ -33,7 +33,7 @@ class SpectrumGridCacheTest {
     fun rebuildsOnlyWhenInputsChange() {
         val cache = SpectrumGridCache()
         var calls = 0
-        cache.measureText = { text ->
+        cache.measureText = TextMeasurer { text ->
             calls++
             text.length * 6f
         }
@@ -81,7 +81,7 @@ class SpectrumGridCacheTest {
                 val x = map.frequencyToX(freq.toFloat()).coerceIn(0f, 1f) * w
                 expectedXs.add(x)
                 val label = SpectrumAxisFormat.axisHz(freq.toFloat())
-                val tw = measure(label)
+                val tw = measure.measure(label)
                 val lx = (x + 2f * density).coerceAtMost((w - tw - 2f * density).coerceAtLeast(2f * density))
                 if (lx >= lastRight + minGap) {
                     expectedTexts.add(label)
@@ -162,7 +162,7 @@ class SpectrumGridCacheTest {
     @Test
     fun twoHundredPercentFontKeepsAxisLabelsInsideAndDbLabelsBelowTopInset() {
         val cache = SpectrumGridCache()
-        cache.measureText = { text -> text.length * 24f }
+        cache.measureText = TextMeasurer { text -> text.length * 24f }
         val density = 2f
         val ascent = 37.1f  // ~40 px text size at 320 dp / 200% font
         val descent = 9.8f
@@ -270,7 +270,7 @@ class SpectrumGridCacheTest {
         for (freq in centers) {
             val x = map.frequencyToX(freq).coerceIn(0f, 1f) * w
             val label = SpectrumAxisFormat.thirdOctaveHz(freq)
-            val tw = measure(label)
+            val tw = measure.measure(label)
             val lx = (x + 2f * density).coerceAtMost((w - tw - 2f * density).coerceAtLeast(2f * density))
             if (lx >= lastRight + minGap) {
                 expectedTexts.add(label)
@@ -435,7 +435,7 @@ class SpectrumGridCacheTest {
     fun analysisModeAndA4ReferenceInvalidateTheGridCache() {
         val cache = SpectrumGridCache()
         var calls = 0
-        cache.measureText = { text ->
+        cache.measureText = TextMeasurer { text ->
             calls++
             text.length * 6f
         }

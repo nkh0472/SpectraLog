@@ -20,13 +20,16 @@ import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import dev.spectralog.core.dsp.AnalysisMode
 import dev.spectralog.core.dsp.DisplayMap
+import dev.spectralog.core.dsp.FrequencyGrid
 import dev.spectralog.core.dsp.PeakDetector
+import dev.spectralog.core.dsp.PitchDetector
 import dev.spectralog.core.dsp.SpectrumFrame
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * Real-time spectrum plot. One finger inspects a frequency, two fingers zoom and
@@ -88,8 +91,12 @@ class SpectrumView @JvmOverloads constructor(
     /** Accessibility / Settings entry for the spectrum baseline dialog. */
     var onBaselineAction: (() -> Unit)? = null
     var onRangeSelectionChanged: ((Boolean) -> Unit)? = null
-    /** Called from [onDraw] with the sequence of the spectrum being drawn; null except during a live check. */
-    var onFrameDrawn: ((Long) -> Unit)? = null
+    /**
+     * Called from [onDraw] with the sequence of the spectrum being drawn; null
+     * except during a live check. A [LongConsumer] keeps the per-frame callback
+     * on primitive longs instead of boxing a [Long] on every draw.
+     */
+    var onFrameDrawn: java.util.function.LongConsumer? = null
     /** Spoken baseline state for the current frame; null when no baseline is set. */
     var baselineStatus: String? = null
     /** Current tracked peak; null while the optional peak tracking is off. */
@@ -274,8 +281,8 @@ class SpectrumView @JvmOverloads constructor(
     private val peakMetrics = peakPaint.fontMetrics
     private val trackMetrics = trackTextPaint.fontMetrics
     private val gridCache = SpectrumGridCache().apply {
-        measureText = { text -> labelPaint.measureText(text) }
-        measureSubText = { text -> subLabelPaint.measureText(text) }
+        measureText = TextMeasurer { text -> labelPaint.measureText(text) }
+        measureSubText = TextMeasurer { text -> subLabelPaint.measureText(text) }
     }
     private val path = Path()
     private val holdPath = Path()
@@ -311,6 +318,18 @@ class SpectrumView @JvmOverloads constructor(
     private var trackHarmonicLabelRight = Float.NEGATIVE_INFINITY
     /** True when [peakLayout] holds this frame's placed labels (used as obstacles by the track label). */
     private var peakLabelsReady = false
+    /** Cached grid identity of [derivedGridFrame] for provenance-less frames. */
+    private var derivedGridFrame: SpectrumFrame? = null
+    private var derivedGrid: FrequencyGrid? = null
+    /**
+     * Frequency-domain view of [map] handed to the column samplers. A dB-range
+     * change leaves the frequency mapping untouched, so the cached object lets
+     * [SpectrumColumnSampler.prepare] keep its column plan instead of rebuilding
+     * it for every auto-range or vertical-pinch frame.
+     */
+    private var samplerMap: DisplayMap? = null
+    /** Scientific pitch names cached by MIDI note; avoids formatting a new string every frame. */
+    private val noteNameCache = arrayOfNulls<String>(NOTE_NAME_CACHE_SIZE)
 
     private val gestureDetector = GestureDetector(
         context,
@@ -658,7 +677,14 @@ class SpectrumView @JvmOverloads constructor(
         ensurePeaks(newFrame, maxOf(maxPeaks, 6))
         for (i in 0 until peakCount) {
             val frequency = peakFreqs[i]
-            val index = recentPeaksHz.indexOfFirst { abs(it - frequency) <= it * 0.01f }
+            var index = -1
+            for (j in 0 until recentPeaksHz.size) {
+                val existing = recentPeaksHz[j]
+                if (abs(existing - frequency) <= existing * 0.01f) {
+                    index = j
+                    break
+                }
+            }
             if (index >= 0) recentPeaksHz.removeAt(index)
             recentPeaksHz.add(frequency)
         }
@@ -668,22 +694,20 @@ class SpectrumView @JvmOverloads constructor(
     /**
      * Peak detection runs once per frame and is shared by [rememberPeaks] and
      * [drawPeaks]; repeated draws of the same frame reuse the cached peaks.
+     * Peaks are scanned straight into the reusable arrays, matching
+     * [dev.spectralog.core.dsp.PeakDetector.findDisplayPeaks] without the list.
      */
     private fun ensurePeaks(f: SpectrumFrame, required: Int) {
         if (!peaksDirty && peakCacheMap == map && peakCacheReq == required && peakCacheFrame === f) return
-        val peaks = PeakDetector.findDisplayPeaks(
-            f,
+        ensurePeakCapacity(required)
+        val count = SpectrumPeakScan.findInto(
+            frame = f,
             minHz = map.minHz,
             maxHz = map.maxHz,
             maxPeaks = required,
+            outFrequenciesHz = peakFreqs,
+            outDbs = peakDbs,
         )
-        val count = peaks.size
-        ensurePeakCapacity(required)
-        for (i in 0 until count) {
-            val peak = peaks[i]
-            peakFreqs[i] = peak.frequencyHz
-            peakDbs[i] = peak.db
-        }
         peakCount = count
         peakCacheMap = map
         peakCacheReq = required
@@ -747,7 +771,17 @@ class SpectrumView @JvmOverloads constructor(
         val leftX = (xPx - 10f * density).coerceAtLeast(0f)
         val leftFreq = map.xToFrequency((leftX / width).coerceIn(0f, 1f))
         val toleranceHz = maxOf(abs(rightFreq - frequencyHz), abs(frequencyHz - leftFreq))
-        val nearest = recentPeaksHz.minByOrNull { abs(it - frequencyHz) } ?: return frequencyHz
+        var nearest = 0f
+        var best = Float.POSITIVE_INFINITY
+        for (i in recentPeaksHz.indices) {
+            val candidate = recentPeaksHz[i]
+            val distance = abs(candidate - frequencyHz)
+            if (distance < best) {
+                best = distance
+                nearest = candidate
+            }
+        }
+        if (best == Float.POSITIVE_INFINITY) return frequencyHz
         return if (abs(nearest - frequencyHz) <= toleranceHz) nearest else frequencyHz
     }
 
@@ -765,33 +799,37 @@ class SpectrumView @JvmOverloads constructor(
         }
         val drawnSequence = frameSequence
         val drawnCallback = onFrameDrawn
-        if (drawnCallback != null && drawnSequence > 0L) drawnCallback(drawnSequence)
+        if (drawnCallback != null && drawnSequence > 0L) drawnCallback.accept(drawnSequence)
         val cols = SpectrumHoldPolicy.columnsForWidth(w, pixelStep)
-        val frameKey = SpectrumHoldKey.of(f)
+        val grid = gridOf(f)
         val pending = pendingHold
         if (pending != null) {
             pendingHold = null
-            if (SpectrumHoldPolicy.canRestore(pending, map, w, pixelStep, frameKey = frameKey)) {
+            if (
+                SpectrumHoldPolicy.canRestore(
+                    pending, map, w, pixelStep,
+                    frameKey = SpectrumHoldKey(f.analysisMode, grid),
+                )
+            ) {
                 holdMap = pending.map
                 holdOwner = pending.owner
                 maxHold = pending.maxHold
                 lastHoldFrameMs = pending.lastHoldFrameMs
             }
         }
-        if (
-            SpectrumHoldPolicy.resetsHold(
-                holdMap,
-                map,
-                maxHold.size,
-                cols,
-                holdOwner = holdOwner,
-                frameKey = frameKey,
-            )
-        ) {
+        // Compare the owner fields directly so an unchanged analyzer grid does
+        // not allocate a fresh hold key on every draw. A key is only created
+        // when the history actually restarts.
+        val existingOwner = holdOwner
+        val ownerMatches = existingOwner != null &&
+            existingOwner.analysisMode == f.analysisMode &&
+            existingOwner.grid == grid
+        if (!ownerMatches || SpectrumHoldPolicy.resetsHold(holdMap, map, maxHold.size, cols)) {
             holdMap = map
-            holdOwner = frameKey
+            holdOwner = if (ownerMatches) existingOwner else SpectrumHoldKey(f.analysisMode, grid)
             lastHoldFrameMs = 0L
-            maxHold = FloatArray(cols) { Float.NEGATIVE_INFINITY }
+            if (maxHold.size != cols) maxHold = FloatArray(cols)
+            for (i in 0 until cols) maxHold[i] = Float.NEGATIVE_INFINITY
         }
         drawTrace(canvas, w, h, f)
         drawInspect(canvas, w, h)
@@ -827,13 +865,22 @@ class SpectrumView @JvmOverloads constructor(
             -subLabelMetrics.ascent, subLabelMetrics.descent,
         )
         val horizontalYs = gridCache.horizontalYs
+        val horizontalSegments = gridCache.horizontalSegments
+        // The grid geometry is cached as batched line segments, so the static
+        // layer costs two drawLines calls instead of one drawLine per tick.
+        if (horizontalYs.isNotEmpty()) {
+            canvas.drawLines(
+                horizontalSegments,
+                0,
+                horizontalYs.size * SpectrumGridCache.SEGMENT_STRIDE,
+                gridPaint,
+            )
+        }
         val dbLabelTexts = gridCache.dbLabelTexts
         val dbLabelBaselines = gridCache.dbLabelBaselines
         val dbLabelDbs = gridCache.dbLabelDbs
         val dbLabelX = gridCache.dbLabelX
         for (i in horizontalYs.indices) {
-            val y = horizontalYs[i]
-            canvas.drawLine(0f, y, w.toFloat(), y, gridPaint)
             val label = dbLabelTexts[i]
             if (label.isNotEmpty()) {
                 val index = Palettes.waterfallColorIndex(dbLabelDbs[i], map.topDb, map.bottomDb)
@@ -847,11 +894,10 @@ class SpectrumView @JvmOverloads constructor(
         val axisBaseline = gridCache.axisBaseline
         val axisSubLabelTexts = gridCache.axisSubLabelTexts
         val axisSubBaseline = gridCache.axisSubBaseline
-        val hasSubLabels = axisSubLabelTexts.size == axisLabelTexts.size &&
-            axisSubLabelTexts.any { it.isNotEmpty() }
+        val hasSubLabels = gridCache.hasSubLabels
+        // Axis labels come before the vertical lines so a later grid line stays
+        // on top of an earlier label, matching the original per-tick order.
         for (i in verticalXs.indices) {
-            val x = verticalXs[i]
-            canvas.drawLine(x, 0f, x, h.toFloat(), gridPaint)
             val label = axisLabelTexts[i]
             if (label.isNotEmpty()) {
                 canvas.drawText(label, axisLabelXs[i], axisBaseline, labelPaint)
@@ -862,6 +908,15 @@ class SpectrumView @JvmOverloads constructor(
                     }
                 }
             }
+        }
+        if (verticalXs.isNotEmpty()) {
+            val verticalSegments = gridCache.verticalSegments
+            canvas.drawLines(
+                verticalSegments,
+                0,
+                verticalXs.size * SpectrumGridCache.SEGMENT_STRIDE,
+                gridPaint,
+            )
         }
     }
 
@@ -880,7 +935,8 @@ class SpectrumView @JvmOverloads constructor(
         if (smoothCurve && smoothPower.size != cols) {
             smoothPower = DoubleArray(cols)
         }
-        traceSampler.prepare(map, f, cols)
+        val sampleMap = samplerMapFor(map)
+        traceSampler.prepare(sampleMap, f, cols)
         for (i in 0 until cols) {
             val db = traceSampler.columnDb(i)
             traceDb[i] = db
@@ -923,7 +979,7 @@ class SpectrumView @JvmOverloads constructor(
         val diff = differenceFrame
         if (diff != null) {
             path.rewind()
-            differenceSampler.prepare(map, diff, cols)
+            differenceSampler.prepare(sampleMap, diff, cols)
             for (i in 0 until cols) {
                 val x = (i * pixelStep).toFloat()
                 val db = differenceSampler.columnDb(i)
@@ -1090,9 +1146,10 @@ class SpectrumView @JvmOverloads constructor(
         if (showTrackHarmonics) {
             val top = minOf(map.maxHz, maxHzLimit)
             trackHarmonicLabelRight = Float.NEGATIVE_INFINITY
-            for (order in PeakTrackHarmonics.visibleOrders(frequencyHz, map.minHz, top)) {
+            for (order in PeakTrackHarmonics.FIRST_ORDER..PeakTrackHarmonics.LAST_ORDER) {
                 val harmonicHz = frequencyHz * order
                 if (harmonicHz <= frequencyHz) continue
+                if (harmonicHz < map.minHz || harmonicHz > top) continue
                 val hx = map.frequencyToX(harmonicHz).coerceIn(0f, 1f) * wf
                 canvas.drawLine(hx, 0f, hx, hf, trackHarmonicPaint)
                 val label = harmonicLabels[order]
@@ -1114,8 +1171,8 @@ class SpectrumView @JvmOverloads constructor(
         canvas.drawCircle(x, y, 6f * density, trackRingPaint)
 
         trackLabelBuilder.setLength(0)
-        trackLabelBuilder.append(PeakLabel.formatFrequency(frequencyHz))
-        val note = PeakTrackText.noteName(frequencyHz, a4ReferenceHz)
+        SpectrumDrawText.appendFrequency(trackLabelBuilder, frequencyHz)
+        val note = noteNameCached(frequencyHz)
         if (note != null) trackLabelBuilder.append(' ').append(note)
         val textWidth = trackTextPaint.measureText(trackLabelBuilder, 0, trackLabelBuilder.length)
         if (!textWidth.isFinite() || textWidth <= 0f) return
@@ -1173,6 +1230,53 @@ class SpectrumView @JvmOverloads constructor(
                 trackTextPaint,
             )
         }
+    }
+
+    /**
+     * Analyzer grid that owns the current max-hold history. Session frames
+     * carry it by reference; synthetic frames derive it once per frame and
+     * cache it, so repeated draws never copy band centres.
+     */
+    private fun gridOf(f: SpectrumFrame): FrequencyGrid {
+        val provenance = f.provenance
+        if (provenance != null) return provenance.grid
+        if (derivedGridFrame === f) {
+            val cached = derivedGrid
+            if (cached != null) return cached
+        }
+        val grid = FrequencyGrid.of(f)
+        derivedGridFrame = f
+        derivedGrid = grid
+        return grid
+    }
+
+    /**
+     * Frequency-only view of [map] for the column samplers. A dB-range change
+     * keeps returning the previous instance so the samplers keep their plan.
+     */
+    private fun samplerMapFor(map: DisplayMap): DisplayMap {
+        val cached = samplerMap
+        if (cached != null && cached.logScale == map.logScale &&
+            cached.minHz == map.minHz && cached.maxHz == map.maxHz
+        ) {
+            return cached
+        }
+        samplerMap = map
+        return map
+    }
+
+    /** Pitch name for the track label, cached per MIDI note to avoid per-frame strings. */
+    private fun noteNameCached(frequencyHz: Float): String? {
+        if (!frequencyHz.isFinite() || frequencyHz <= 0f) return null
+        val midi = SpectrumDrawText.midiNote(frequencyHz, a4ReferenceHz)
+        if (midi in 0 until noteNameCache.size) {
+            val cached = noteNameCache[midi]
+            if (cached != null) return cached
+            val name = PitchDetector.noteName(midi)
+            noteNameCache[midi] = name
+            return name
+        }
+        return PeakTrackText.noteName(frequencyHz, a4ReferenceHz)
     }
 
     private fun formatHz(hz: Float): String {
@@ -1547,6 +1651,7 @@ class SpectrumView @JvmOverloads constructor(
 
     companion object {
         private const val PEAK_LABEL_SLOT = 40
+        private const val NOTE_NAME_CACHE_SIZE = 256
         private const val MIN_DB_SELECTION_SPAN = 6f
         private const val MIN_VIEW_DB = -120f
         private const val MAX_VIEW_DB = 0f
@@ -1671,5 +1776,116 @@ class SpectrumView @JvmOverloads constructor(
         }
 
         private fun lnToFreq(logValue: Double): Double = kotlin.math.exp(logValue)
+    }
+}
+
+/**
+ * Text helpers shared by the spectrum overlays. [appendFrequency] writes the
+ * exact text [PeakLabel.formatFrequency] produces, and [midiNote] uses the same
+ * arithmetic as [PeakTrackText.noteName], without allocating a String per frame.
+ */
+internal object SpectrumDrawText {
+    fun appendFrequency(sb: StringBuilder, frequencyHz: Float) {
+        when {
+            !frequencyHz.isFinite() || frequencyHz <= 0f -> sb.append('—')
+            frequencyHz >= 1000f -> {
+                FixedNumberText.append(sb, frequencyHz / 1000f, 2)
+                sb.append(" kHz")
+            }
+            else -> {
+                FixedNumberText.append(sb, frequencyHz, 0)
+                sb.append(" Hz")
+            }
+        }
+    }
+
+    fun midiNote(frequencyHz: Float, a4ReferenceHz: Float): Int {
+        val a4 = if (a4ReferenceHz.isFinite() && a4ReferenceHz > 0f) a4ReferenceHz else 440f
+        return (69.0 + 12.0 * ln(frequencyHz / a4) / ln(2.0)).roundToInt()
+    }
+}
+
+/**
+ * Allocation-free equivalent of [PeakDetector.findDisplayPeaks] that writes
+ * into caller-owned arrays. It keeps the same candidates, the same parabolic
+ * frequency refinement and a stable descending level order (ties keep the
+ * earlier, lower bin first), so the drawn peak labels and the cached tracking
+ * peaks stay identical while avoiding a list allocation on every frame.
+ */
+internal object SpectrumPeakScan {
+    fun findInto(
+        frame: SpectrumFrame,
+        minHz: Float,
+        maxHz: Float,
+        maxPeaks: Int,
+        outFrequenciesHz: FloatArray,
+        outDbs: FloatArray,
+    ): Int {
+        if (maxPeaks <= 0) return 0
+        val db = frame.binsDb
+        val n = db.size
+        if (n == 0) return 0
+        // Frame bins are finite analyzer levels; this mirrors minOrNull() for
+        // that input while avoiding the boxed nullable return.
+        var floorDb = db[0]
+        for (i in 1 until n) {
+            val value = db[i]
+            if (value < floorDb) floorDb = value
+        }
+        val minClamped = minHz.coerceAtLeast(0f)
+        val maxClamped = maxHz.coerceAtMost(frame.sampleRate / 2f)
+        if (maxClamped < minClamped) return 0
+        val freqs = frame.binFrequenciesHz
+        val lo: Int
+        val hi: Int
+        if (freqs == null) {
+            val first = frame.binForFrequency(minClamped).coerceIn(0, frame.binCount - 1)
+            val last = frame.binForFrequency(maxClamped).coerceIn(first, frame.binCount - 1)
+            lo = first
+            hi = last
+        } else {
+            var low = 0
+            var high = freqs.size
+            while (low < high) {
+                val mid = (low + high) ushr 1
+                if (freqs[mid] < minClamped) low = mid + 1 else high = mid
+            }
+            val first = low
+            low = 0
+            high = freqs.size
+            while (low < high) {
+                val mid = (low + high) ushr 1
+                if (freqs[mid] <= maxClamped) low = mid + 1 else high = mid
+            }
+            val last = low - 1
+            if (last < first) return 0
+            lo = first
+            hi = last
+        }
+        if (hi - lo < 2) return 0
+        val start = maxOf(1, lo + 1)
+        val end = minOf(hi - 1, n - 2)
+        if (start > end) return 0
+        val limit = minOf(maxPeaks, outFrequenciesHz.size, outDbs.size)
+        var count = 0
+        for (b in start..end) {
+            val value = db[b]
+            if (value < floorDb) continue
+            if (!(value > db[b - 1] && value >= db[b + 1])) continue
+            // Stable descending insertion: equal levels keep the earlier bin first.
+            var insert = 0
+            while (insert < count && outDbs[insert] >= value) insert++
+            if (insert >= limit) continue
+            var move = minOf(count, limit - 1)
+            while (move > insert) {
+                outDbs[move] = outDbs[move - 1]
+                outFrequenciesHz[move] = outFrequenciesHz[move - 1]
+                move--
+            }
+            outDbs[insert] = value
+            outFrequenciesHz[insert] = PeakDetector.refineFrequency(frame, b)
+            if (count < limit) count++
+        }
+        return count
     }
 }
