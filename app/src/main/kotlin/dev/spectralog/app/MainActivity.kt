@@ -4565,6 +4565,12 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         invalidateTriggerPreview(TriggerPreviewInvalidation.BACKGROUNDED, notify = false)
         blackoutActive = true
         blackoutOverlay.visibility = View.VISIBLE
+        // Drop any coalesced display or scope frame so no view updates run
+        // underneath the opaque overlay.
+        clearPendingDisplayFrames()
+        // Display work is suspended while the screen is blacked out; the
+        // performance window must not count that as dropped frames.
+        clearPerformanceEvidence()
         updatePauseIcon()
         updateTriggerPreviewUi()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -4633,6 +4639,13 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         }
         UiTheme.applySystemBars(this, rootView)
         rootKeepScreenOn(config.keepScreenOn)
+        // Rows were not pushed while the screen was blacked out; resume the
+        // retained history directly after the last stored row instead of
+        // painting the blackout duration as an empty band.
+        waterfall.continueRetainedHistory()
+        // Start a fresh performance baseline so the blacked-out draws are not
+        // compared against the next window.
+        clearPerformanceEvidence()
         updateTriggerPreviewUi()
     }
 
@@ -5046,6 +5059,10 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 nowMs = SystemClock.elapsedRealtime(),
             )
         }
+        // The black-screen overlay hides every view: keep the per-delivery
+        // range observation above, but do not push invisible waterfall rows
+        // or schedule display work until the overlay is dismissed.
+        if (blackoutActive) return
         waterfall.pushFrame(frame)
         if (displayFrames.submit(DisplayFrame(frame, level, sequence))) {
             Choreographer.getInstance().postFrameCallback(displayFrameCallback)
@@ -5061,6 +5078,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private fun drainDisplayFrame(frameTimeNanos: Long) {
         if (!allowFrameDrain(display = true, frameTimeNanos)) return
         val display = displayFrames.take() ?: return
+        if (blackoutActive) return
         if (!pauseAllowsFrames()) return
         if (renderingSuspended) return
         val provenance = display.frame.provenance
@@ -5107,7 +5125,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     override fun onWaveform(samples: FloatArray) {
-        if (!pauseAllowsFrames() || renderingSuspended || config.tunerMode || !config.showScope) return
+        if (!pauseAllowsFrames() || renderingSuspended || blackoutActive ||
+            config.tunerMode || !config.showScope
+        ) {
+            return
+        }
         if (scopeFrames.submit(samples)) {
             Choreographer.getInstance().postFrameCallback(scopeFrameCallback)
         }
@@ -5116,7 +5138,11 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     private fun drainScopeFrame(frameTimeNanos: Long) {
         if (!allowFrameDrain(display = false, frameTimeNanos)) return
         val samples = scopeFrames.take() ?: return
-        if (!pauseAllowsFrames() || renderingSuspended || config.tunerMode || !config.showScope) return
+        if (blackoutActive || !pauseAllowsFrames() || renderingSuspended ||
+            config.tunerMode || !config.showScope
+        ) {
+            return
+        }
         scope.setSamples(samples)
     }
 
@@ -5167,7 +5193,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     override fun onLoudness(loudness: LoudnessSnapshot) {
-        if (!pauseAllowsFrames() || config.tunerMode) return
+        if (!pauseAllowsFrames() || config.tunerMode || blackoutActive) return
         lastLoudness = loudness
         val now = System.currentTimeMillis()
         if (now - lastFooterUpdate >= 200 && !displayFrames.hasPendingValue) {
@@ -5382,6 +5408,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val decision = perfWarningGate.lastAffectedDecision
         val applicable = perf != null &&
             !config.tunerMode &&
+            !blackoutActive &&
             state.sessionState == AnalysisSession.State.CAPTURING &&
             !(config.recordOnly && state.isRecording)
         if (perf == null || decision == null || !applicable ||
@@ -5440,6 +5467,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         val state = viewModel.uiState.value
         val applicable = state.sessionState == AnalysisSession.State.CAPTURING &&
             !config.tunerMode &&
+            !blackoutActive &&
             !(config.recordOnly && state.isRecording)
         if (!applicable) {
             perfWarningGate.reset()

@@ -66,6 +66,7 @@ private const val WF_WIDTH = 512
 private const val WF_ROWS = 512
 private const val REFERENCE_TOP_DB = 0f
 private const val REFERENCE_BOTTOM_DB = -160f
+private const val REFERENCE_SPAN_DB = REFERENCE_TOP_DB - REFERENCE_BOTTOM_DB
 private const val WATERFALL_FREQUENCY_EPSILON_HZ = 0.01f
 internal const val WATERFALL_GL_PALETTE_BYTES = 256 * 3
 
@@ -221,6 +222,12 @@ internal class WaterfallHistory {
     private var continueAfterGap = false
     private var referenceMap = DisplayMap(topDb = REFERENCE_TOP_DB, bottomDb = REFERENCE_BOTTOM_DB)
     private val row = ByteArray(WF_WIDTH)
+    /**
+     * Caches the 512-column bin plan of [referenceMap], so pushing a frame only
+     * evaluates the planned bin ranges/interpolations instead of repeating the
+     * per-column log/linear frequency conversion and binary searches.
+     */
+    private val columnSampler = SpectrumColumnSampler()
 
     private fun buildLevels(baseMs: Int): Array<Level> =
         Array(LEVELS) { index -> Level(baseMs.toLong() shl index) }
@@ -275,8 +282,8 @@ internal class WaterfallHistory {
      */
     @Synchronized
     fun setDisplayMap(map: DisplayMap): Boolean {
-        val next = map.copy(topDb = REFERENCE_TOP_DB, bottomDb = REFERENCE_BOTTOM_DB)
-        if (waterfallFrequencyMappingChanged(referenceMap, next)) {
+        if (waterfallFrequencyMappingChanged(referenceMap, map)) {
+            val next = map.copy(topDb = REFERENCE_TOP_DB, bottomDb = REFERENCE_BOTTOM_DB)
             var invalidated = false
             for (level in levels) {
                 if (level.filled > 0) invalidated = true
@@ -292,7 +299,16 @@ internal class WaterfallHistory {
             referenceMap = next
             return invalidated
         }
-        referenceMap = next
+        // Keep the previous map instance when the frequency columns did not
+        // change (for example a dB-only update) so no copy is needed and the
+        // sampler's column plan stays valid; otherwise adopt the new column
+        // boundaries exactly.
+        if (map.logScale != referenceMap.logScale ||
+            map.minHz != referenceMap.minHz ||
+            map.maxHz != referenceMap.maxHz
+        ) {
+            referenceMap = map.copy(topDb = REFERENCE_TOP_DB, bottomDb = REFERENCE_BOTTOM_DB)
+        }
         return false
     }
 
@@ -313,8 +329,12 @@ internal class WaterfallHistory {
     fun push(frame: SpectrumFrame) {
         val map = referenceMap
         if (frame.sampleRate / 2f < map.minHz) return
+        columnSampler.prepare(map, frame, WF_WIDTH)
         for (i in 0 until WF_WIDTH) {
-            val level = map.normalizedLevel(frame, i, WF_WIDTH, REFERENCE_BOTTOM_DB)
+            // Same arithmetic as DisplayMap.normalizedLevel with the fixed
+            // 0..-160 dB reference range, fed from the cached column plan.
+            val db = columnSampler.columnDb(i)
+            val level = ((db - REFERENCE_BOTTOM_DB) / REFERENCE_SPAN_DB).coerceIn(0f, 1f)
             // 0 is reserved for "no data" so gaps stay the background colour
             // while real samples use the full 1..255 range.
             row[i] = ((level * 254f).toInt().coerceIn(0, 254) + 1).toByte()
