@@ -174,6 +174,22 @@ class LearningCenterTest {
     }
 
     @Test
+    fun textAssetsLiveOnlyInTheGeneratedLearningDirectory() {
+        // LICENSE/NOTICE are bundled through the generated learning/ tree
+        // (syncLearningDocs, verified against the packaged APK by the Gradle
+        // verifyLearningAssets task). Hand-copied static assets are dead weight.
+        for (asset in LearningDocs.textAssetPaths) {
+            assertEquals("learning/$asset", LearningDocs.assetPath(asset))
+            val staticCopy = File(repoRoot, "app/src/main/assets/$asset")
+            assertFalse("$staticCopy must not exist", staticCopy.exists())
+        }
+        val topLevel = File(repoRoot, "app/src/main/assets").listFiles()
+            ?.map { it.name }?.toSet().orEmpty()
+        assertFalse("LICENSE" in topLevel)
+        assertFalse("NOTICE" in topLevel)
+    }
+
+    @Test
     fun languageSelectionUsesChineseOnlyWhenSelectedAndPresent() {
         for (doc in LearningDoc.entries) {
             assertEquals(doc.chinesePath, doc.pathFor(chinese = true) { true })

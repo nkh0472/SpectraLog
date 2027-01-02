@@ -22,6 +22,7 @@ import java.io.File
 import java.time.LocalDate
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.zip.ZipFile
 import javax.inject.Inject
 
 /**
@@ -234,6 +235,64 @@ abstract class SyncLearningDocsTask : DefaultTask() {
             target.parentFile?.mkdirs()
             file.copyTo(target, overwrite = true)
         }
+    }
+}
+
+/**
+ * Validates that the packaged debug APK ships the repository license texts only
+ * as generated Learning center assets: no top-level `assets/LICENSE` or
+ * `assets/NOTICE` duplicates, and exactly one `assets/learning/LICENSE` and
+ * `assets/learning/NOTICE` each whose bytes match the repository root files.
+ * Wired into `assembleDebug`/`check` so packaging regressions fail the build.
+ */
+abstract class VerifyLearningAssetsTask : DefaultTask() {
+    @get:InputFile
+    abstract val apk: RegularFileProperty
+
+    @get:InputFile
+    abstract val rootLicense: RegularFileProperty
+
+    @get:InputFile
+    abstract val rootNotice: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val apkFile = apk.get().asFile
+        if (!apkFile.isFile) {
+            throw GradleException("Missing APK for learning asset validation: ${apkFile.absolutePath}")
+        }
+        ZipFile(apkFile).use { zip ->
+            val names = zip.entries().asSequence().map { it.name }.toList()
+            for (forbidden in listOf("assets/LICENSE", "assets/NOTICE")) {
+                if (names.contains(forbidden)) {
+                    throw GradleException(
+                        "APK must not bundle $forbidden; the Learning center reads license texts " +
+                            "from generated assets under assets/learning/.",
+                    )
+                }
+            }
+            val expected = mapOf(
+                "assets/learning/LICENSE" to rootLicense.get().asFile,
+                "assets/learning/NOTICE" to rootNotice.get().asFile,
+            )
+            for ((entryName, source) in expected) {
+                val matches = names.count { it == entryName }
+                if (matches != 1) {
+                    throw GradleException("APK must contain exactly one $entryName (found $matches).")
+                }
+                val packaged = zip.getInputStream(zip.getEntry(entryName)).use { it.readBytes() }
+                val repository = source.readBytes()
+                if (!packaged.contentEquals(repository)) {
+                    throw GradleException(
+                        "$entryName in ${apkFile.name} does not match ${source.absolutePath}.",
+                    )
+                }
+            }
+        }
+        logger.lifecycle(
+            "Learning assets verified in ${apkFile.name}: LICENSE/NOTICE only under assets/learning/ and " +
+                "byte-identical to the repository root files.",
+        )
     }
 }
 
@@ -556,4 +615,18 @@ androidComponents {
             SyncLearningDocsTask::outputDirectory,
         )
     }
+}
+
+val verifyLearningAssets = tasks.register<VerifyLearningAssetsTask>("verifyLearningAssets") {
+    group = "verification"
+    description =
+        "Validates that the debug APK bundles LICENSE/NOTICE only under assets/learning/ " +
+            "and byte-identical to the repository root copies."
+    dependsOn("packageDebug")
+    apk.set(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
+    rootLicense.set(rootProject.file("LICENSE"))
+    rootNotice.set(rootProject.file("NOTICE"))
+}
+tasks.matching { it.name == "assembleDebug" || it.name == "check" }.configureEach {
+    dependsOn(verifyLearningAssets)
 }
