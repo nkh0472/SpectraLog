@@ -35,7 +35,22 @@ interface FftEngine : AutoCloseable {
     override fun close() {}
 }
 
-class JTransformsFft(override val size: Int) : FftEngine {
+/**
+ * Injectable FFT backend contract for platform-independent core code.
+ *
+ * [FftBackend] extends [FftEngine] so existing analysers and callers keep
+ * accepting any [FftEngine]; implementations are the JVM reference
+ * ([JTransformsFft]) or a native bridge supplied outside core (for example the
+ * PFFFT wrapper in the optional native module). Core never references Android
+ * or JNI types.
+ */
+interface FftBackend : FftEngine {
+    /** Short stable identifier for diagnostics and benchmarks, e.g. "jtransforms" or "pffft". */
+    val id: String
+}
+
+class JTransformsFft(override val size: Int) : FftBackend {
+    override val id: String get() = "jtransforms"
     private val fft = FloatFFT_1D(size.toLong())
 
     init {

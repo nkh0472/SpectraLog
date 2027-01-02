@@ -1,5 +1,6 @@
 package dev.spectralog.fft
 
+import dev.spectralog.core.dsp.FftBackend
 import dev.spectralog.core.dsp.FftEngine
 import dev.spectralog.core.dsp.JTransformsFft
 import java.util.concurrent.atomic.AtomicBoolean
@@ -7,7 +8,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Real forward FFT backed by the native PFFFT library.
  *
- * Output layout matches [FftEngine]: `out[0]` DC, `out[1]` Nyquist, and
+ * Output layout matches [FftBackend] / [FftEngine]: `out[0]` DC, `out[1]` Nyquist, and
  * `out[2k]` / `out[2k + 1]` = Re / Im of bin `k` for `1 <= k < size / 2`.
  *
  * Supported sizes are powers of two in 256..32768. Use [create] to obtain a
@@ -17,7 +18,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Instances are thread-safe for concurrent [forward] calls (they serialize on
  * the shared native work buffer) and [close] may be called more than once.
  */
-class NativeFft(override val size: Int) : FftEngine, AutoCloseable {
+class NativeFft(override val size: Int) : FftBackend, AutoCloseable {
+    override val id: String get() = "pffft"
     private val handle: Long
     private val closed = AtomicBoolean(false)
 
@@ -83,7 +85,7 @@ class NativeFft(override val size: Int) : FftEngine, AutoCloseable {
          * otherwise falls back to [JTransformsFft].
          */
         @JvmStatic
-        fun create(size: Int): FftEngine {
+        fun create(size: Int): FftBackend {
             if (isValidSize(size) && isAvailable()) {
                 try {
                     return NativeFft(size)
