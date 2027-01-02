@@ -21,6 +21,12 @@ import kotlin.math.sqrt
  * bands read [floorDb] and keep no stale state: a band is cleared once when it
  * leaves the active span and starts fresh when it re-enters, so its output
  * never depends on samples processed while it was hidden.
+ *
+ * An optional [backend] can take over the per-band filter, smoothing and dB
+ * work (for example a native kernel), while the analyzer keeps deciding the
+ * active span, the reset events and the floor fill. Without a backend the
+ * analyzer's built-in Kotlin implementation runs unchanged. The analyzer owns
+ * an injected backend and closes it from [close].
  */
 class BandSpectrumAnalyzer(
     val sampleRate: Int,
@@ -28,6 +34,7 @@ class BandSpectrumAnalyzer(
     val q: Float,
     val analysisMode: AnalysisMode,
     val floorDb: Float = -140f,
+    backend: BandBackend? = null,
 ) : AutoCloseable {
     private val centers: FloatArray = centerFrequenciesHz.copyOf()
     private val filters: Array<BiquadFilter>
@@ -35,14 +42,20 @@ class BandSpectrumAnalyzer(
     private val primed = BooleanArray(centers.size)
     private val timeConstants = DoubleArray(centers.size)
     private val floorAmplitude = 10.0.pow(floorDb / 20.0)
+    private val backend: BandBackend? = backend
+    private val backendAlpha: FloatArray? = if (backend != null) FloatArray(centers.size) else null
     /** Active band span of the previous hop; 0..-1 before the first hop. */
     private var activeFirst = 0
     private var activeLast = -1
+    private var closed = false
 
     init {
         require(analysisMode != AnalysisMode.FFT) { "BandSpectrumAnalyzer requires a band-based mode" }
         require(centers.isNotEmpty()) { "At least one band is required" }
         require(q > 0f) { "q must be positive" }
+        require(backend == null || (backend.bandCount == centers.size && backend.internalSampleRate == sampleRate)) {
+            "backend must have ${centers.size} bands at $sampleRate Hz"
+        }
         for (i in centers.indices) {
             require(centers[i] > 0f && centers[i] < sampleRate / 2f) {
                 "Band centre ${centers[i]} Hz must be inside (0, Nyquist)"
@@ -104,11 +117,20 @@ class BandSpectrumAnalyzer(
             // State follows the active span: bands that leave are cleared once
             // (no per-hop resets while hidden), and bands that enter start like
             // a freshly created analyser.
-            for (b in activeFirst..activeLast) {
-                if (b < firstBand || b > lastBand) clearBandState(b)
-            }
-            for (b in firstBand..lastBand) {
-                if (b < activeFirst || b > activeLast) clearBandState(b)
+            if (backend != null) {
+                for (b in activeFirst..activeLast) {
+                    if (b < firstBand || b > lastBand) backend.resetBands(b..b)
+                }
+                for (b in firstBand..lastBand) {
+                    if (b < activeFirst || b > activeLast) backend.resetBands(b..b)
+                }
+            } else {
+                for (b in activeFirst..activeLast) {
+                    if (b < firstBand || b > lastBand) clearBandState(b)
+                }
+                for (b in firstBand..lastBand) {
+                    if (b < activeFirst || b > activeLast) clearBandState(b)
+                }
             }
             activeFirst = firstBand
             activeLast = lastBand
@@ -116,14 +138,22 @@ class BandSpectrumAnalyzer(
         val db = outDb ?: FloatArray(centers.size)
         for (b in 0 until firstBand) db[b] = floorDb
         for (b in lastBand + 1 until centers.size) db[b] = floorDb
-        for (b in firstBand..lastBand) {
-            val meanPower = bandPowerSum(b, samples, offset, end) / length
-            val alpha = 1.0 - exp(-hopSeconds / timeConstants[b])
-            val smoothed = if (primed[b]) powers[b] + alpha * (meanPower - powers[b]) else meanPower
-            powers[b] = smoothed
-            primed[b] = true
-            val amplitude = sqrt(2.0 * smoothed).coerceAtLeast(floorAmplitude)
-            db[b] = (20.0 * log10(amplitude)).toFloat()
+        if (backend != null) {
+            val alpha = backendAlpha!!
+            for (b in firstBand..lastBand) {
+                alpha[b] = (1.0 - exp(-hopSeconds / timeConstants[b])).toFloat()
+            }
+            backend.analyzeHop(samples, offset, length, firstBand..lastBand, alpha, db)
+        } else {
+            for (b in firstBand..lastBand) {
+                val meanPower = bandPowerSum(b, samples, offset, end) / length
+                val alpha = 1.0 - exp(-hopSeconds / timeConstants[b])
+                val smoothed = if (primed[b]) powers[b] + alpha * (meanPower - powers[b]) else meanPower
+                powers[b] = smoothed
+                primed[b] = true
+                val amplitude = sqrt(2.0 * smoothed).coerceAtLeast(floorAmplitude)
+                db[b] = (20.0 * log10(amplitude)).toFloat()
+            }
         }
         return SpectrumFrame(
             sampleRate = sampleRate,
@@ -154,12 +184,27 @@ class BandSpectrumAnalyzer(
 
     /** Clears filter histories and smoothing state (start a fresh analysis). */
     fun reset() {
-        for (band in centers.indices) clearBandState(band)
+        if (backend != null) {
+            backend.reset()
+        } else {
+            for (band in centers.indices) clearBandState(band)
+        }
         activeFirst = 0
         activeLast = -1
     }
 
-    override fun close() = reset()
+    override fun close() {
+        if (closed) return
+        closed = true
+        activeFirst = 0
+        activeLast = -1
+        if (backend != null) {
+            backend.reset()
+            backend.close()
+        } else {
+            reset()
+        }
+    }
 }
 
 /** Nominal base-ten (IEC 61260 style) 1/3-octave centre frequencies up to 20 kHz. */
