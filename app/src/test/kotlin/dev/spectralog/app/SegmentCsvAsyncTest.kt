@@ -247,6 +247,34 @@ class SegmentCsvAsyncTest {
     }
 
     @Test(timeout = 15_000)
+    fun valueOverloadQueuesRowsAndKeepsLazyNullSemantics() {
+        var csvWriter: TestCsvWriter? = null
+        var elapsedMs = 0L
+        val segments = newCsvOnlySegment(
+            createCsv = { file -> TestCsvWriter(file).also { csvWriter = it } },
+            wallClockMs = { CAPTURE_START_MS + elapsedMs },
+        )
+
+        elapsedMs = 500
+        segments.afterHop(FloatArray(HOP), 500, frame(500))
+        elapsedMs = 1000
+        segments.afterHop(FloatArray(HOP), 1000, frame(1000))
+        // A null frame means "not ready yet": no row, and the partial second
+        // is carried over instead of advancing the CSV boundary.
+        elapsedMs = 2000
+        segments.afterHop(FloatArray(HOP), 2000, null)
+        elapsedMs = 3000
+        segments.afterHop(FloatArray(HOP), 3000, frame(3000))
+        segments.close()
+
+        assertEquals(
+            listOf("1000", "3000"),
+            csvWriter!!.rows.map { it.substringBefore(',') },
+        )
+        assertEquals(0L, segments.droppedCsvRows)
+    }
+
+    @Test(timeout = 15_000)
     fun closeReleasesCsvHandleAndEndsWorkerThread() {
         var csvWriter: TestCsvWriter? = null
         val segments = newCsvOnlySegment(

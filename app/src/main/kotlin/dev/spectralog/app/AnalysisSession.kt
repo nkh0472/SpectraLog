@@ -26,7 +26,6 @@ import dev.spectralog.core.dsp.MicCorrectionCurve
 import dev.spectralog.core.dsp.PitchDetector
 import dev.spectralog.core.dsp.PitchResult
 import dev.spectralog.core.dsp.ScopeMath
-import dev.spectralog.core.dsp.SpectrumComputeWindow
 import dev.spectralog.core.dsp.SpectrumAnalyzer
 import dev.spectralog.core.dsp.SpectrumAverager
 import dev.spectralog.core.dsp.SpectrumFrame
@@ -285,9 +284,6 @@ object AnalysisSession {
     @Volatile
     private var triggerPreview: TriggerPreview? = null
 
-    /** Displayed frequency span published by the UI for partial live spectra (#24). */
-    private data class LiveDisplayRange(val minHz: Float, val maxHz: Float)
-
     @Volatile
     private var liveDisplayRange: LiveDisplayRange? = null
 
@@ -306,18 +302,6 @@ object AnalysisSession {
     /** Marks whether a live feature needs all bins; see [LiveSpectrumComputePolicy]. */
     fun setFullSpectrumRequired(required: Boolean) {
         fullSpectrumRequired = required
-    }
-
-    private fun liveComputeWindow(cfg: AnalysisConfig, recording: Boolean): SpectrumComputeWindow? {
-        if (recording || fullSpectrumRequired) return null
-        val range = liveDisplayRange ?: return null
-        return LiveSpectrumComputePolicy.windowFor(
-            config = cfg,
-            visibleMinHz = range.minHz,
-            visibleMaxHz = range.maxHz,
-            recording = false,
-            fullSpectrumRequired = false,
-        )
     }
 
     /**
@@ -1005,6 +989,10 @@ object AnalysisSession {
                     },
                 )
             }
+            // The compute window depends only on the worker's immutable config
+            // and the displayed range/flags, so cache it instead of rebuilding
+            // the policy result (and band centre table) on every hop.
+            val computeWindowCache = LiveComputeWindowCache()
             while (!cancel.get() && !Thread.currentThread().isInterrupted) {
                 val check = liveCheck
                 val acquireStartNs = if (check != null) SystemClock.elapsedRealtimeNanos() else 0L
@@ -1151,7 +1139,12 @@ object AnalysisSession {
                     continue
                 }
                 val now = SystemClock.elapsedRealtime()
-                val computeWindow = liveComputeWindow(cfg, recording)
+                val computeWindow = computeWindowCache.windowFor(
+                    config = cfg,
+                    range = liveDisplayRange,
+                    recording = recording,
+                    fullSpectrumRequired = fullSpectrumRequired,
+                )
                 val rawFrame: SpectrumFrame? = if (cfg.analysisMode == AnalysisMode.FFT) {
                     if (ringSamples >= fftSize) {
                         spectrumAnalyzer!!.analyze(ring!!, now, computeWindow)
@@ -1164,16 +1157,14 @@ object AnalysisSession {
                 val curve = micCorrection
                 val frame = rawFrame?.let { raw ->
                     provenance = AnalysisContext.withMicCorrection(provenance, curve?.sha256)
-                    raw.copy(provenance = provenance)
+                    raw.withProvenance(provenance)
                 }
                 if (frame != null) {
                     val averaged = spectrumAverager!!.process(frame)
                         .let { curve?.apply(it) ?: it }
                     val levelSnap = level!!.takeSnapshot()
                     val waveform = if (waveformEnabled) waveformRing!!.copyOf() else null
-                    val loudnessSnap = loudness?.snapshot()?.let { snap ->
-                        snap.copy(weighting = weighting?.snapshot())
-                    }
+                    val loudnessSnap = loudness?.snapshot()?.withWeighting(weighting?.snapshot())
                     val sequence = ++liveSequence
                     publish(averaged, levelSnap, waveform, loudnessSnap, sequence)
                     produced = true
@@ -1182,7 +1173,7 @@ object AnalysisSession {
                     } else {
                         0L
                     }
-                    segments?.afterHop(floatBuf, now) { averaged }
+                    segments?.afterHop(floatBuf, now, averaged)
                     if (check != null && recording) {
                         writeNs += SystemClock.elapsedRealtimeNanos() - afterHopStartNs
                     }
@@ -1192,7 +1183,7 @@ object AnalysisSession {
                     } else {
                         0L
                     }
-                    segments?.afterHop(floatBuf, now) { null }
+                    segments?.afterHop(floatBuf, now, null)
                     if (check != null && recording) {
                         writeNs += SystemClock.elapsedRealtimeNanos() - afterHopStartNs
                     }
@@ -1651,6 +1642,11 @@ object AnalysisSession {
             // cumulative samples, so replay advances audio at the file's
             // sample rate instead of sleeping the requested interval per hop.
             val pacer = ReplayPacer(rate)
+            // Cancellation probes are stateless closures over `cancel`; hoist
+            // them out of the hop loop so replay does not allocate a lambda per
+            // hop at the pause/seek/pacing boundaries.
+            val cancelled = { cancel.get() || Thread.currentThread().isInterrupted }
+            val cancelRequested = { cancel.get() }
             replay@ while (!cancel.get() && !Thread.currentThread().isInterrupted) {
                 // Read one full hop through the frame cursor. A shorter read
                 // means EOF (a partial tail hop is dropped, as before).
@@ -1661,17 +1657,12 @@ object AnalysisSession {
                     // boundary before this hop is analyzed or published. While
                     // paused no sample time, spectrum, cursor or waterfall
                     // history advances.
-                    val pause = pauseControl.awaitPauseBoundary {
-                        cancel.get() || Thread.currentThread().isInterrupted
-                    }
+                    val pause = pauseControl.awaitPauseBoundary(cancelled)
                     if (!pause.shouldContinue) break@replay
                     if (pause.pausedNanos > 0L) pacer.shiftOriginBy(pause.pausedNanos)
                     val seekTarget = pause.seekTargetFrames
                     if (seekTarget != null) {
-                        if (!replayCursor.seekTo(seekTarget) {
-                                cancel.get() || Thread.currentThread().isInterrupted
-                            }
-                        ) {
+                        if (!replayCursor.seekTo(seekTarget, cancelled)) {
                             break@replay
                         }
                         // A seek invalidates every window that would mix
@@ -1737,7 +1728,7 @@ object AnalysisSession {
                 val curve = micCorrection
                 val frame = rawFrame?.let { raw ->
                     provenance = AnalysisContext.withMicCorrection(provenance, curve?.sha256)
-                    raw.copy(provenance = provenance)
+                    raw.withProvenance(provenance)
                 }?.let {
                     spectrumAverager.process(it).let { averaged ->
                         curve?.apply(averaged) ?: averaged
@@ -1748,11 +1739,10 @@ object AnalysisSession {
                 // the hop is still published: no input is skipped to
                 // catch up. A stop during this wait abandons the
                 // unpublished hop and ends replay.
-                if (!pacer.awaitSlot(hop) { cancel.get() }) break@replay
+                if (!pacer.awaitSlot(hop, cancelRequested)) break@replay
                 if (frame != null) {
-                    val loudnessSnap = loudness.snapshot().copy(
-                        weighting = weighting?.snapshot(),
-                    )
+                    val loudnessSnap = loudness.snapshot()
+                        .withWeighting(weighting?.snapshot())
                     publish(
                         frame,
                         level.takeSnapshot(),

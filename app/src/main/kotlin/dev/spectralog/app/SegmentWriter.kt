@@ -112,6 +112,26 @@ internal class SegmentWriter(
         rotateIfDue(nowElapsedMs)
     }
 
+    /**
+     * Value variant of [afterHop] for paths that already have their frame.
+     *
+     * The capturing `frame` lambda overloading [afterHop] is allocated on
+     * every hop by the live capture worker even though it is only invoked once
+     * per CSV row. Passing the frame value avoids that per-hop allocation; a
+     * null frame keeps the old lazy semantics (no row, partial second kept or
+     * discarded at rotation). [afterHop] with a lambda stays for record-only
+     * capture, whose frame must still be computed lazily only when due.
+     */
+    fun afterHop(
+        normalized: FloatArray,
+        nowElapsedMs: Long,
+        frame: SpectrumFrame?,
+    ) {
+        if (saveStats) secondStats.addNormalized(normalized)
+        writeCsvIfDue(nowElapsedMs, frame)
+        rotateIfDue(nowElapsedMs)
+    }
+
     override fun close() {
         if (closed) return
         closed = true
@@ -224,6 +244,17 @@ internal class SegmentWriter(
         if (!saveStats || closed || nowElapsedMs - lastCsvMs < 1000L) return
         val out = csv ?: return
         val currentFrame = frame() ?: return
+        enqueueCsvRow(out, currentFrame, nowElapsedMs)
+    }
+
+    private fun writeCsvIfDue(nowElapsedMs: Long, frame: SpectrumFrame?) {
+        if (!saveStats || closed || nowElapsedMs - lastCsvMs < 1000L) return
+        val out = csv ?: return
+        val currentFrame = frame ?: return
+        enqueueCsvRow(out, currentFrame, nowElapsedMs)
+    }
+
+    private fun enqueueCsvRow(out: StatsCsvWriter, currentFrame: SpectrumFrame, nowElapsedMs: Long) {
         lastCsvMs = nowElapsedMs
         val second = secondStats.takeSnapshot()
         val row = CsvRowJob(

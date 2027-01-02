@@ -2,6 +2,8 @@ package dev.spectralog.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -112,6 +114,24 @@ class TriggeredCaptureGateTest {
         val begin = gate.process(fill(10, 32767)) as TriggeredChunk.Begin
         assertTrue(begin.preRoll.isEmpty())
         assertEquals(10, begin.current.size)
+    }
+
+    @Test
+    fun chunksReferenceTheCurrentHopWithoutCopying() {
+        val gate = TriggeredCaptureGate(
+            sampleRate = 1_000,
+            thresholdDbfs = -20f,
+            preRollSeconds = 1,
+            postRollSeconds = 1,
+        )
+        val triggerHop = fill(100, 32767)
+        val begin = gate.process(triggerHop) as TriggeredChunk.Begin
+        assertSame("Begin must expose the caller's hop", triggerHop, begin.current)
+        assertNotSame("pre-roll stays an owned snapshot", triggerHop, begin.preRoll)
+
+        val nextHop = ShortArray(100)
+        val cont = gate.process(nextHop) as TriggeredChunk.Continue
+        assertSame("Continue must expose the caller's hop", nextHop, cont.samples)
     }
 
     @Test

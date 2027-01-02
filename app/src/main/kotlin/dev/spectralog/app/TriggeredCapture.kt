@@ -9,6 +9,13 @@ import kotlin.math.sqrt
  *
  * The worker owns the SPLG writer. The gate only decides when a segment opens,
  * what pre-roll belongs to it, and when the post-roll has finished.
+ *
+ * [Begin.current] and [Continue.samples] reference the hop array passed to
+ * [TriggeredCaptureGate.process] instead of defensively copying it on every
+ * hop. The caller must consume them (for example write them to the SPLG
+ * writer) before reusing or mutating that hop; the capture worker does so
+ * synchronously inside the same loop iteration. [Begin.preRoll] is always a
+ * snapshot owned by the chunk because it outlives the ring buffer write.
  */
 internal sealed interface TriggeredChunk {
     data class Begin(
@@ -56,7 +63,7 @@ internal class TriggeredCaptureGate(
                 remainingPostSamples = postRollSamples
                 val closes = postRollSamples <= 0L
                 active = !closes
-                return TriggeredChunk.Begin(pre, hop.copyOf(), closes)
+                return TriggeredChunk.Begin(pre, hop, closes)
             }
             preRoll.append(hop)
             return TriggeredChunk.Skip
@@ -70,7 +77,7 @@ internal class TriggeredCaptureGate(
         }
         val closes = remainingPostSamples <= 0L
         if (closes) active = false
-        return TriggeredChunk.Continue(hop.copyOf(), closes)
+        return TriggeredChunk.Continue(hop, closes)
     }
 }
 
