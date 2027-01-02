@@ -26,4 +26,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "SpectraLog"
-include(":app", ":core")
+include(":app", ":core", ":dsp-native")

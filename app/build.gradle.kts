@@ -436,12 +436,6 @@ android {
         ndk {
             abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64"))
         }
-        externalNativeBuild {
-            cmake {
-                arguments += listOf("-DANDROID_STL=c++_static")
-                cppFlags += listOf("-O3", "-ffast-math")
-            }
-        }
     }
 
     signingConfigs {
@@ -498,18 +492,6 @@ android {
         generateLocaleConfig = true
     }
 
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "4.4.5"
-            // Keep CMake's staging/configuration files with the rest of the build
-            // output when the user redirects it with -PbuildRoot=...
-            buildStagingDirectory = providers.gradleProperty("buildRoot").orNull
-                ?.let { file("$it/native-staging") }
-                ?: layout.buildDirectory.dir("native").get().asFile
-        }
-    }
-
     packaging {
         jniLibs {
             useLegacyPackaging = false
@@ -534,6 +516,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":dsp-native"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
