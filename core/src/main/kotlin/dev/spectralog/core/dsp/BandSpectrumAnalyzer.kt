@@ -15,6 +15,12 @@ import kotlin.math.sqrt
  * from the filter's own decay time. A full-scale sine exactly at a band
  * centre reads 0 dBFS (the 2x factor turns the mean square of a unit
  * amplitude sine, 0.5, into an amplitude of 1.0).
+ *
+ * With a [SpectrumComputeWindow] only the bands in the active span (visible
+ * centres plus one interpolation neighbour on each side) are filtered. Hidden
+ * bands read [floorDb] and keep no stale state: a band is cleared once when it
+ * leaves the active span and starts fresh when it re-enters, so its output
+ * never depends on samples processed while it was hidden.
  */
 class BandSpectrumAnalyzer(
     val sampleRate: Int,
@@ -29,6 +35,9 @@ class BandSpectrumAnalyzer(
     private val primed = BooleanArray(centers.size)
     private val timeConstants = DoubleArray(centers.size)
     private val floorAmplitude = 10.0.pow(floorDb / 20.0)
+    /** Active band span of the previous hop; 0..-1 before the first hop. */
+    private var activeFirst = 0
+    private var activeLast = -1
 
     init {
         require(analysisMode != AnalysisMode.FFT) { "BandSpectrumAnalyzer requires a band-based mode" }
@@ -50,15 +59,31 @@ class BandSpectrumAnalyzer(
 
     val bandCount: Int get() = centers.size
 
+    /**
+     * Processes one hop of [length] samples starting at [offset].
+     *
+     * When [computeWindow] is non-null only the active band span is updated;
+     * the returned frame still holds every band, with [floorDb] outside the
+     * span and the same [SpectrumFrame.computedRange] as a full-band pass.
+     *
+     * @param outDb optional caller-owned buffer of [bandCount] entries that
+     * receives the output. When supplied, the returned frame's
+     * [SpectrumFrame.binsDb] is this array (no copy), so the caller must not
+     * overwrite it while the frame is still in use. When null a new array is
+     * allocated, keeping frames independent.
+     */
     fun analyze(
         samples: FloatArray,
         offset: Int = 0,
         length: Int = samples.size,
         timestampMs: Long = System.currentTimeMillis(),
         computeWindow: SpectrumComputeWindow? = null,
+        outDb: FloatArray? = null,
     ): SpectrumFrame {
         require(length > 0) { "length must be positive" }
         require(offset >= 0 && offset + length <= samples.size) { "range is outside samples" }
+        require(outDb == null || outDb.size == centers.size) { "outDb must have ${centers.size} entries" }
+        require(outDb !== samples && outDb !== centers) { "outDb must be a separate output buffer" }
         val hopSeconds = length.toDouble() / sampleRate
         val end = offset + length
         val range: IntRange? = if (computeWindow == null) {
@@ -73,24 +98,26 @@ class BandSpectrumAnalyzer(
             (first - 1).coerceIn(0, centers.size - 1)..
                 maxOf(last + 1, first).coerceIn(0, centers.size - 1)
         }
-        val db = if (range == null) FloatArray(centers.size) else FloatArray(centers.size).also { it.fill(floorDb) }
-        for (b in centers.indices) {
-            if (range != null && b !in range) {
-                // Skip hidden bands entirely, but make their state match a
-                // freshly started analyser so a band that later re-enters the
-                // visible span never contributes stale energy.
-                filters[b].reset()
-                powers[b] = 0.0
-                primed[b] = false
-                continue
+        val firstBand = range?.first ?: 0
+        val lastBand = range?.last ?: (centers.size - 1)
+        if (firstBand != activeFirst || lastBand != activeLast) {
+            // State follows the active span: bands that leave are cleared once
+            // (no per-hop resets while hidden), and bands that enter start like
+            // a freshly created analyser.
+            for (b in activeFirst..activeLast) {
+                if (b < firstBand || b > lastBand) clearBandState(b)
             }
-            val filter = filters[b]
-            var sum = 0.0
-            for (i in offset until end) {
-                val y = filter.process(samples[i])
-                sum += y * y
+            for (b in firstBand..lastBand) {
+                if (b < activeFirst || b > activeLast) clearBandState(b)
             }
-            val meanPower = sum / length
+            activeFirst = firstBand
+            activeLast = lastBand
+        }
+        val db = outDb ?: FloatArray(centers.size)
+        for (b in 0 until firstBand) db[b] = floorDb
+        for (b in lastBand + 1 until centers.size) db[b] = floorDb
+        for (b in firstBand..lastBand) {
+            val meanPower = bandPowerSum(b, samples, offset, end) / length
             val alpha = 1.0 - exp(-hopSeconds / timeConstants[b])
             val smoothed = if (primed[b]) powers[b] + alpha * (meanPower - powers[b]) else meanPower
             powers[b] = smoothed
@@ -109,11 +136,27 @@ class BandSpectrumAnalyzer(
         )
     }
 
+    private fun clearBandState(band: Int) {
+        filters[band].reset()
+        powers[band] = 0.0
+        primed[band] = false
+    }
+
+    private fun bandPowerSum(band: Int, samples: FloatArray, offset: Int, end: Int): Double {
+        val filter = filters[band]
+        var sum = 0.0
+        for (i in offset until end) {
+            val y = filter.process(samples[i])
+            sum += y * y
+        }
+        return sum
+    }
+
     /** Clears filter histories and smoothing state (start a fresh analysis). */
     fun reset() {
-        for (filter in filters) filter.reset()
-        powers.fill(0.0)
-        primed.fill(false)
+        for (band in centers.indices) clearBandState(band)
+        activeFirst = 0
+        activeLast = -1
     }
 
     override fun close() = reset()
