@@ -71,6 +71,72 @@ class PartialSpectrumTest {
     }
 
     @Test
+    fun ninetySixKilohertzWindowCoveringNyquistMatchesFullFrame() {
+        val fs = 96000
+        val n = 16384 // Power-of-two FFT: 5.859375 Hz bins.
+        val input = highBandSines96k(n)
+        val full = SpectrumAnalyzer(fs, n, subtractDc = false).analyze(input)
+        val partial = SpectrumAnalyzer(fs, n, subtractDc = false).analyze(
+            input,
+            computeWindow = SpectrumComputeWindow(10f, 48000f),
+        )
+        val range = partial.computedRange
+        assertNotNull(range)
+        assertTrue(partial.isFullSpectrum)
+        assertEquals(0, range!!.first)
+        assertEquals(full.binCount - 1, range.last)
+        assertEquals(48000f, partial.frequencyOfBin(range.last), 0f)
+        for (i in 0 until full.binCount) {
+            assertEquals("bin $i", full.binsDb[i], partial.binsDb[i], 0f)
+        }
+        for (target in listOf(22000, 30000, 47000)) {
+            val bin = kotlin.math.round(target.toDouble() * n / fs).toInt()
+            assertEquals(target.toFloat(), full.frequencyOfBin(bin), 5.86f)
+            assertEquals("$target Hz", -6.0206, full.binsDb[bin].toDouble(), 0.2)
+        }
+    }
+
+    @Test
+    fun ninetySixKilohertzUpperHalfWindowKeepsHighBinsAndFloorsTheRest() {
+        val fs = 96000
+        val n = 16384
+        val input = highBandSines96k(n)
+        val full = SpectrumAnalyzer(fs, n, subtractDc = false).analyze(input)
+        val partial = SpectrumAnalyzer(fs, n, subtractDc = false).analyze(
+            input,
+            computeWindow = SpectrumComputeWindow(24000f, 48000f),
+        )
+        val range = partial.computedRange
+        assertNotNull(range)
+        assertEquals(partial.binCount - 1, range!!.last)
+        assertTrue(range.first <= partial.binForFrequency(24000f) - 1)
+        for (target in listOf(30000, 47000)) {
+            val bin = kotlin.math.round(target.toDouble() * n / fs).toInt()
+            assertEquals("$target Hz", full.binsDb[bin], partial.binsDb[bin], 0f)
+            assertEquals("$target Hz", -6.0206, partial.binsDb[bin].toDouble(), 0.2)
+        }
+        // The ~22 kHz bin sits below the visible upper half and is not computed.
+        val below = kotlin.math.round(22000.0 * n / fs).toInt()
+        assertFalse(below in range)
+        assertEquals(-140f, partial.binsDb[below], 0f)
+    }
+
+    /** Three 0.5-amplitude sines at the bin centres nearest 22, 30 and 47 kHz (fs = 96 kHz). */
+    private fun highBandSines96k(n: Int): FloatArray {
+        val fs = 96000
+        val targets = listOf(22000, 30000, 47000)
+        return FloatArray(n) { i ->
+            var value = 0.0
+            for (target in targets) {
+                val bin = kotlin.math.round(target.toDouble() * n / fs).toInt()
+                val centre = bin * fs.toFloat() / n
+                value += 0.5 * sin(2.0 * PI * centre * i / fs)
+            }
+            value.toFloat()
+        }
+    }
+
+    @Test
     fun fftWindowCoveringEverythingMatchesFullFrame() {
         val fs = 48000
         val n = 512

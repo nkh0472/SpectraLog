@@ -693,7 +693,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             },
         )
 
-        val limit = minOf(24000f, config.sampleRate / 2f)
+        val limit = SpectrumRangePolicy.maxHz(config.analysisMode, config.sampleRate)
         spectrum = SpectrumView(this).apply {
             maxHzLimit = limit
             onFrameDrawn = { sequence -> onSpectrumFrameDrawn(sequence) }
@@ -1617,7 +1617,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         viewMap = handoff?.viewMap ?: DisplayMap(
             logScale = config.logScale,
             minHz = 20f,
-            maxHz = minOf(24000f, config.sampleRate / 2f),
+            maxHz = SpectrumRangePolicy.maxHz(config.analysisMode, config.sampleRate),
             topDb = 0f,
             bottomDb = -120f,
         )
@@ -3841,8 +3841,17 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
             pendingBaselineSave = false
             inspectDb = Float.NaN
         }
-        if (oldConfig != null && oldConfig.sampleRate != newConfig.sampleRate) {
-            viewMap = viewMap.copy(maxHz = minOf(24000f, newConfig.sampleRate / 2f))
+        if (oldConfig != null &&
+            (oldConfig.sampleRate != newConfig.sampleRate ||
+                oldConfig.analysisMode != newConfig.analysisMode)
+        ) {
+            // FFT now reaches Nyquist, so a faster rate (or a switch from a
+            // band mode back to FFT) must also widen the visible range when the
+            // policy limit grows; applyConfig() below re-applies the map and
+            // clamps shrunk limits.
+            viewMap = viewMap.copy(
+                maxHz = SpectrumRangePolicy.maxHz(newConfig.analysisMode, newConfig.sampleRate),
+            )
         }
         if (oldConfig != null && oldConfig.autoRange != newConfig.autoRange) {
             autoDbRange.reset(SystemClock.elapsedRealtime())
@@ -4375,7 +4384,7 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
     }
 
     private fun applyConfig(state: MainUiState = viewModel.uiState.value) {
-        val limit = minOf(24000f, config.sampleRate / 2f)
+        val limit = SpectrumRangePolicy.maxHz(config.analysisMode, config.sampleRate)
         val recordOnly = config.recordOnly && state.isRecording
         val visibility = TunerModeState.visibility(config, state.isRecording)
         spectrumHolder.visibility = if (visibility.spectrum) View.VISIBLE else View.GONE
@@ -4997,7 +5006,9 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
                 if (check.phase != before) syncLiveCheckState()
             }
         }
-        val limit = minOf(24000f, frame.sampleRate / 2f)
+        // Replay may use a different sample rate from the configured one, and
+        // the FFT range depends on the frame that actually arrived.
+        val limit = SpectrumRangePolicy.maxHz(frame.analysisMode, frame.sampleRate)
         if (spectrum.maxHzLimit != limit) spectrum.maxHzLimit = limit
         if (resetRangeOnNextFrame) {
             resetRangeOnNextFrame = false
@@ -6647,6 +6658,14 @@ class MainActivity : LocalizedComponentActivity(), AnalysisSession.Listener {
         appliedConfig = updated
         perfWarningDismissed = false
         clearPerformanceEvidence()
+        if (retention.clampMaxFrequencyToLimit) {
+            // The policy limit can grow when switching back to FFT (Nyquist is
+            // above the legacy 24 kHz cap). applyConfig() only clamps the map,
+            // so widen the visible range explicitly.
+            viewMap = viewMap.copy(
+                maxHz = SpectrumRangePolicy.maxHz(updated.analysisMode, updated.sampleRate),
+            )
+        }
         applyConfig()
         if (AnalysisSession.state == AnalysisSession.State.CAPTURING) {
             val recording = !updated.tunerMode && AnalysisSession.recording

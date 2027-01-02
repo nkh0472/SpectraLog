@@ -14,7 +14,7 @@ class SpectrumGridCacheTest {
 
     @Test
     fun axisLabelTextMatchesFormatterOutput() {
-        for (hz in floatArrayOf(20f, 999f, 1000f, 3000f, 20000f, 24000f)) {
+        for (hz in floatArrayOf(20f, 999f, 1000f, 3000f, 20000f, 24000f, 30000f, 40000f, 48000f, 64000f, 96000f)) {
             val expected = if (hz >= 1000f) String.format(Locale.US, "%.0fk", hz / 1000f) else "${hz.toInt()} Hz"
             assertEquals(expected, SpectrumAxisFormat.axisHz(hz))
         }
@@ -63,6 +63,7 @@ class SpectrumGridCacheTest {
         )
         val allFrequencies = intArrayOf(
             20, 30, 50, 70, 100, 200, 300, 500, 700, 1000, 2000, 3000, 5000, 7000, 10000, 20000, 24000,
+            30000, 40000, 48000, 64000, 96000,
         )
         for ((map, w, density) in configs) {
             val cache = SpectrumGridCache()
@@ -216,6 +217,32 @@ class SpectrumGridCacheTest {
             if (!layout.labelPlaced[i]) continue
             assertTrue("peak label $i top must be >= topInset", layout.labelBaselines[i] - ascent >= cache.topInset)
         }
+    }
+
+    @Test
+    fun fftGridExtendsAboveLegacy24kHzToNyquistTicksWithoutOverlap() {
+        val map = DisplayMap(minHz = 20f, maxHz = 48000f, logScale = true)
+        val cache = SpectrumGridCache()
+        cache.measureText = measure
+        cache.update(map, 4000, 300, 2f, 10f, 3f)
+
+        // 17 legacy ticks + 30k/40k/48k; 64k and 96k stay hidden above the range.
+        assertEquals(20, cache.verticalXs.size)
+        val drawn = cache.axisLabelTexts.filter { it.isNotEmpty() }
+        assertTrue("24k" in drawn)
+        assertTrue("30k" in drawn)
+        assertTrue("40k" in drawn)
+        assertTrue("48k" in drawn)
+        assertTrue("64k" !in drawn)
+        assertNoOverlap(cache, 2f)
+
+        val fullMap = DisplayMap(minHz = 20f, maxHz = 96000f, logScale = true)
+        cache.update(fullMap, 4000, 300, 2f, 10f, 3f)
+        assertEquals(22, cache.verticalXs.size)
+        val fullDrawn = cache.axisLabelTexts.filter { it.isNotEmpty() }
+        assertTrue("64k" in fullDrawn)
+        assertTrue("96k" in fullDrawn)
+        assertNoOverlap(cache, 2f)
     }
 
     @Test

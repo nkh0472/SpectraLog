@@ -193,6 +193,77 @@ class LiveSpectrumComputePolicyTest {
     }
 
     @Test
+    fun ninetySixKilohertzFftFullRangeStaysFullButUpperHalfGetsAWindow() {
+        val config = defaultConfig.copy(sampleRate = 96000)
+        // 20 Hz..48 kHz covers every FFT bin at 96 kHz, so no partial window.
+        assertEquals(1f, LiveSpectrumComputePolicy.coverageFraction(config, 20f, 48000f)!!, 1e-6f)
+        assertNull(
+            LiveSpectrumComputePolicy.windowFor(
+                config, 20f, 48000f, recording = false, fullSpectrumRequired = false,
+            ),
+        )
+        // Showing only the upper half (24..48 kHz) hides ~half the bins.
+        assertEquals(
+            1026f / 2049f,
+            LiveSpectrumComputePolicy.coverageFraction(config, 24000f, 48000f)!!,
+            1e-6f,
+        )
+        val window = LiveSpectrumComputePolicy.windowFor(
+            config, 24000f, 48000f, recording = false, fullSpectrumRequired = false,
+        )
+        assertNotNull(window)
+        assertEquals(24000f, window!!.minHz, 0f)
+        assertEquals(48000f, window.maxHz, 0f)
+    }
+
+    @Test
+    fun bandModesAtNinetySixKilohertzIgnoreTheExtendedFftNyquistRange() {
+        // CQT keeps its 20 kHz centre cap, so the visible 20..48 kHz range
+        // still covers every band and gets no partial window.
+        val cqt = defaultConfig.copy(analysisMode = AnalysisMode.CQT, sampleRate = 96000)
+        val cqtCenters = ConstantQ.centerFrequencies(96000)
+        assertEquals(240, cqtCenters.size)
+        assertTrue(cqtCenters.last() <= 20000f)
+        assertEquals(1f, LiveSpectrumComputePolicy.coverageFraction(cqt, 20f, 48000f)!!, 1e-6f)
+        assertNull(
+            LiveSpectrumComputePolicy.windowFor(
+                cqt, 20f, 48000f, recording = false, fullSpectrumRequired = false,
+            ),
+        )
+        assertNull(
+            LiveSpectrumComputePolicy.windowFor(
+                cqt, 24000f, 48000f, recording = false, fullSpectrumRequired = false,
+            ),
+        )
+        assertNull(LiveSpectrumComputePolicy.coverageFraction(cqt, 24000f, 48000f))
+        assertNotNull(
+            LiveSpectrumComputePolicy.windowFor(
+                cqt, 500f, 2000f, recording = false, fullSpectrumRequired = false,
+            ),
+        )
+
+        val third = defaultConfig.copy(analysisMode = AnalysisMode.THIRD_OCTAVE, sampleRate = 96000)
+        val thirdCenters = ThirdOctave.centerFrequencies(96000)
+        assertEquals(31, thirdCenters.size)
+        assertEquals(20000f, thirdCenters.last(), 0f)
+        assertNull(
+            LiveSpectrumComputePolicy.windowFor(
+                third, 20f, 48000f, recording = false, fullSpectrumRequired = false,
+            ),
+        )
+        assertNull(
+            LiveSpectrumComputePolicy.windowFor(
+                third, 24000f, 48000f, recording = false, fullSpectrumRequired = false,
+            ),
+        )
+        assertNotNull(
+            LiveSpectrumComputePolicy.windowFor(
+                third, 500f, 2000f, recording = false, fullSpectrumRequired = false,
+            ),
+        )
+    }
+
+    @Test
     fun emptyBandSelectionIsRejected() {
         val config = defaultConfig.copy(analysisMode = AnalysisMode.THIRD_OCTAVE)
         val centers = ThirdOctave.centerFrequencies(config.sampleRate)

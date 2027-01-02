@@ -1,6 +1,7 @@
 package dev.spectralog.core.dsp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -59,5 +60,49 @@ class SpectrumAnalyzerTest {
         assertEquals(-6.0206f, snap.peakDb, 0.01f)
         assertEquals(1000L, snap.sampleCount)
         assertEquals(-160f, stats.takeSnapshot().rmsDb, 0.001f)
+    }
+
+    @Test
+    fun ninetySixKilohertzFftReadsHighBinsUpToNyquist() {
+        val fs = 96000
+        val n = 16384 // Power-of-two FFT: 5.859375 Hz bins.
+        for (target in listOf(22000, 30000, 47000)) {
+            // Probe the bin centre closest to 22 kHz / 30 kHz / 47 kHz.
+            val bin = kotlin.math.round(target.toDouble() * n / fs).toInt()
+            val centre = bin * fs.toFloat() / n
+            val input = FloatArray(n) { sin(2.0 * PI * centre * it / fs).toFloat() }
+            val frame = SpectrumAnalyzer(fs, n, WindowFunction.VON_HANN, subtractDc = false)
+                .analyze(input)
+            assertEquals(fs, frame.sampleRate)
+            assertEquals(n / 2 + 1, frame.binCount)
+            assertEquals(48000f, frame.frequencyOfBin(frame.binCount - 1), 0f)
+            assertEquals(centre, frame.frequencyOfBin(bin), 0f)
+            assertEquals(target.toFloat(), centre, 5.86f)
+            // A full-scale bin-centred sine reads 0 dBFS, so the policy-driven
+            // FFT range needs no extra level scaling above the legacy 24 kHz edge.
+            assertEquals("$target Hz", 0.0, frame.binsDb[bin].toDouble(), 0.2)
+            val peak = PeakDetector.findPeaks(
+                frame,
+                minHz = centre - 100f,
+                maxHz = centre + 100f,
+                maxPeaks = 1,
+            ).first()
+            assertEquals("peak near $target Hz", bin, peak.bin)
+            assertNull(frame.computedRange)
+            assertTrue(frame.isFullSpectrum)
+        }
+    }
+
+    @Test
+    fun bandModeCentresStayCappedAtTwentyKilohertzAtNinetySixKilohertz() {
+        val third = ThirdOctave.centerFrequencies(96000)
+        assertEquals(31, third.size)
+        assertEquals(20000f, third.last(), 0f)
+        assertEquals(20000f, ThirdOctave.NOMINAL_CENTERS_HZ.last(), 0f)
+
+        val cqt = ConstantQ.centerFrequencies(96000)
+        assertEquals(240, cqt.size)
+        assertTrue("highest CQT centre ${cqt.last()}", cqt.last() <= 20000f)
+        assertTrue("highest CQT centre ${cqt.last()}", cqt.last() > 19800f)
     }
 }

@@ -386,8 +386,11 @@ internal class SpectrumGridCache {
     companion object {
         private const val DEFAULT_A4_REFERENCE_HZ = 440f
         private const val CQT_NOTE_OCTAVES = 12
+        // FFT display ranges can now extend to Nyquist (48 kHz at 96 kHz, 96 kHz
+        // at 192 kHz), so the tick set continues above the legacy 24 kHz edge.
         private val GRID_FREQUENCIES = intArrayOf(
             20, 30, 50, 70, 100, 200, 300, 500, 700, 1000, 2000, 3000, 5000, 7000, 10000, 20000, 24000,
+            30000, 40000, 48000, 64000, 96000,
         )
     }
 }
